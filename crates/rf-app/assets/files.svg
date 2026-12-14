@@ -1,17 +1,17 @@
-<!-- Files logo: a bright blue tile and a white folder holding three bars (no gradient mesh, no bolt). Source of
-     tools/make_icon_cairo.py; files-small.svg is the bolder one for 16-24 px. -->
+<!-- Files logo: a bright blue tile and a white folder holding three bars. Square corners throughout (no radius anywhere),
+     as the interface itself. Source of tools/make_icon_cairo.py; files-small.svg is the bolder one for 16-24 px. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
   <defs>
     <linearGradient id="bg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="1024">
       <stop offset="0" stop-color="#4d86ff"/><stop offset="1" stop-color="#1244c8"/>
     </linearGradient>
-    <linearGradient id="fold" gradientUnits="userSpaceOnUse" x1="0" y1="250" x2="0" y2="800">
+    <linearGradient id="fold" gradientUnits="userSpaceOnUse" x1="0" y1="236" x2="0" y2="820">
       <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dbe6ff"/>
     </linearGradient>
   </defs>
   <rect width="1024" height="1024" fill="url(#bg)"/>
   <rect x="26" y="26" width="972" height="972" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="12"/>
-  <path d="M196 236h176l76 76h380a52 52 0 0 1 52 52v424a52 52 0 0 1-52 52H196a52 52 0 0 1-52-52V288a52 52 0 0 1 52-52z" fill="url(#fold)"/>
+  <path d="M144 236H372L448 312H880V820H144Z" fill="url(#fold)"/>
   <g fill="#1244c8">
     <rect x="244" y="524" width="536" height="52" opacity="0.92"/>
     <rect x="244" y="616" width="536" height="52" opacity="0.86"/>
