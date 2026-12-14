@@ -2332,6 +2332,13 @@ pub const EN: &[(&str, &str)] = &[
     ("Ekle:", "Insert:"),
     ("Köşe yuvarlaklığı", "Corner roundness"),
     ("Köşeler dik (kare)", "Square corners"),
+    ("Köşeler", "Corners"),
+    ("Sistemle aynı", "Same as system"),
+    ("Köşeler yuvarlak", "Round corners"),
+    (
+        "Arayüzün köşeleri: kartlar, düğmeler, menüler, kutular ve pencere çerçeveleri. Sistemle aynı seçilince Windows 11 yuvarlak, Windows 10 düz köşeler kullanır; elle de seçebilirsiniz.",
+        "The corners of the interface: cards, buttons, menus, boxes and window frames. Same as system rounds them on Windows 11 and keeps them square on Windows 10; either can be picked by hand.",
+    ),
     (
         "Arayüzün bütün köşeleri düz olur: kartlar, düğmeler, menüler, kutular ve pencere çerçeveleri. Kapalıyken köşeler özgün hâlinde, yuvarlak kalır.",
         "Every corner of the interface is square: cards, buttons, menus, boxes and the window frames. Off, the corners stay as they always were, round.",

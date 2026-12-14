@@ -786,6 +786,37 @@ fn is_default_preview_height(h: &f32) -> bool {
     *h == rf_core::previewpane::BOTTOM_DEFAULT_H
 }
 
+/// How the corners of the interface are chosen (Settings › Appearance › Theme): the system's own look, or one of the two by hand.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CornersPref {
+    /// Windows 11 and later round their windows and Windows 10 does not: the interface does what the system does.
+    #[default]
+    System,
+    /// Every corner square, whatever the system does.
+    Square,
+    /// Every corner round, whatever the system does.
+    Round,
+}
+
+impl CornersPref {
+    /// Every corner square? `System` answered by the Windows in use.
+    pub fn square(self) -> bool {
+        match self {
+            CornersPref::Square => true,
+            CornersPref::Round => false,
+            CornersPref::System => system_corners_are_square(),
+        }
+    }
+}
+
+/// Whether the Windows in use squares its windows (10 and earlier, so "same as system" is square there). A build number that cannot
+/// be read counts as Windows 11, the system the program is made for.
+pub fn system_corners_are_square() -> bool {
+    let build = rf_win::osver::build();
+    build != 0 && build < 22000
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -930,6 +961,10 @@ pub struct Settings {
     pub hidden_places: Vec<String>,
     /// The accent colour of files as "#RRGGBB"; empty: Windows' own accent (Settings > Appearance).
     pub accent_color: String,
+    /// How the corners are chosen (Settings › Appearance › Theme): by the system, or square / round by hand. Written since this
+    /// build; a file without it takes the system's look (`migrate`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub corners: Option<CornersPref>,
     /// Every corner of the interface square instead of round (Settings › Appearance › "Square corners"; off: the original look).
     /// Read at paint time through `crate::theme::corner`, the toolkit's own widgets through its `Theme::radius`, and the window
     /// frames through `rf_win::window::set_square_corners` — one switch for the whole app, no restart.
@@ -1815,9 +1850,10 @@ impl Default for Settings {
             hidden_drives: Vec::new(),
             hidden_places: Vec::new(),
             accent_color: String::new(),
-            // on: this build opens square; the switch brings the rounded corners back
-            square_corners: true,
-            square_corners_offered: false,
+            // the system's own look: square on Windows 10, rounded on Windows 11 (the menu picks either by hand)
+            corners: Some(CornersPref::System),
+            square_corners: CornersPref::System.square(),
+            square_corners_offered: true,
             acrylic_offered: false,
             seasonal_off_offered: false,
             // on: the disk usage map reads as a map of folders, not of one grey field
@@ -2518,12 +2554,13 @@ impl Settings {
             }
             self.seasonal_off_offered = true;
         }
-        if !self.square_corners_offered {
-            if !self.square_corners {
-                self.square_corners = true;
-            }
-            self.square_corners_offered = true;
-        }
+        // the corners follow the system unless one of the two was picked by hand: Windows 11 rounds its windows and Windows 10 does
+        // not. A file from an earlier build has no `corners` key, and starts on the system's look instead of the square default the
+        // old migration wrote into it; a choice made in the settings is kept.
+        let corners = self.corners.unwrap_or(CornersPref::System);
+        self.corners = Some(corners);
+        self.square_corners = corners.square();
+        self.square_corners_offered = true;
         // older files: "restore_session = false" means "start with a new tab"
         if !self.restore_session && self.startup == StartupPref::Continue {
             self.startup = StartupPref::NewTab;
@@ -2982,18 +3019,21 @@ mod tests {
         assert_eq!(back.pinned, Some(vec![url]), "{text}");
     }
 
-    /// This build opens square: a settings file without the key does too, a file from an earlier build that still carries the
-    /// rounded default is turned on once, and a choice made here survives a save and a load.
+    /// The corners follow the system unless one of the two is picked by hand, and a choice made here survives a save and a load.
     #[test]
-    fn square_corners_open_default_and_survive_a_save() {
+    fn square_corners_follow_the_system_unless_picked() {
         let old = Settings::parse_migrated("theme = \"dark\"\n").unwrap();
-        assert!(old.square_corners, "a file without the key opens square");
-        let rounded = Settings::parse_migrated("square_corners = false\n").unwrap();
-        assert!(rounded.square_corners, "the old rounded default is turned on once");
-        let off = Settings { square_corners: false, square_corners_offered: true, ..Settings::default() };
-        let text = toml::to_string(&off).unwrap();
-        assert!(text.contains("square_corners = false"), "{text}");
-        assert!(!Settings::parse_migrated(&text).unwrap().square_corners, "a choice survives");
+        assert_eq!(old.corners, Some(CornersPref::System), "a file without the key takes the system's look");
+        assert_eq!(old.square_corners, system_corners_are_square(), "which is square on Windows 10 and round on 11");
+        let picked = Settings { corners: Some(CornersPref::Square), square_corners: true, ..Settings::default() };
+        let text = toml::to_string(&picked).unwrap();
+        assert!(text.contains("corners = \"square\""), "{text}");
+        let back = Settings::parse_migrated(&text).unwrap();
+        assert_eq!(back.corners, Some(CornersPref::Square));
+        assert!(back.square_corners, "a choice survives");
+        let rounded = Settings { corners: Some(CornersPref::Round), square_corners: false, ..Settings::default() };
+        assert!(!Settings::parse_migrated(&toml::to_string(&rounded).unwrap()).unwrap().square_corners);
+        assert!(!CornersPref::Round.square() && CornersPref::Square.square());
     }
 
     #[test]

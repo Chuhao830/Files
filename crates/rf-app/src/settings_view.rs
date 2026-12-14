@@ -15,7 +15,7 @@ use crate::fluent_menu::{self, Item, Menu, MenuIcon};
 use crate::select_box::{Choice, select_box};
 use crate::i18n::Lang;
 use crate::settings::{
-    self, AnimPref, BackdropPref, ClickPref, DatePref, DefaultView, DeletePref, IconThemePref, IdePref, PlaceholderIconsPref, ProgramCommands, RendererPref,
+    self, AnimPref, BackdropPref, ClickPref, CornersPref, DatePref, DefaultView, DeletePref, IconThemePref, IdePref, PlaceholderIconsPref, ProgramCommands, RendererPref,
     Settings, StartupPref, ThemePref,
 };
 use crate::settings_nav::{self as nav, Cat, Place, Sub};
@@ -2901,9 +2901,22 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         (ag(AppearanceGroup::Theme), card(
             p,
             L::AppWindow,
-            t!("Köşeler dik (kare)"),
-            Some(t!("Arayüzün bütün köşeleri düz olur: kartlar, düğmeler, menüler, kutular ve pencere çerçeveleri. Kapalıyken köşeler özgün hâlinde, yuvarlak kalır.")),
-            sw("square-corners", p, s.square_corners, |s, v| s.square_corners = v),
+            t!("Köşeler"),
+            Some(t!("Arayüzün köşeleri: kartlar, düğmeler, menüler, kutular ve pencere çerçeveleri. Sistemle aynı seçilince Windows 11 yuvarlak, Windows 10 düz köşeler kullanır; elle de seçebilirsiniz.")),
+            dropdown(
+                "corners",
+                p,
+                s.corners.unwrap_or(CornersPref::System),
+                vec![
+                    (CornersPref::System, t!("Sistemle aynı").into()),
+                    (CornersPref::Square, t!("Köşeler dik (kare)").into()),
+                    (CornersPref::Round, t!("Köşeler yuvarlak").into()),
+                ],
+                |s, v| {
+                    s.corners = Some(v);
+                    s.square_corners = v.square();
+                },
+            ),
         )),
         (ag(AppearanceGroup::Theme), card(
             p,
