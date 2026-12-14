@@ -164,16 +164,16 @@ jobs:
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.IO.Compression.FileSystem
-          foreach ($pair in @(@('Releases/files-win-Portable.zip', 'launcher/x64/files-launcher.exe'))) {
-            $z = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $pair[0]))
-            $e = $z.Entries | Where-Object FullName -eq 'files.exe'
-            $tmp = New-TemporaryFile
-            [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $tmp.FullName, $true)
-            $z.Dispose()
-            $a = (Get-FileHash $tmp.FullName).Hash; $b = (Get-FileHash $pair[1]).Hash
-            if ($a -ne $b) { throw "$($pair[0]): the root files.exe is not our launcher" }
-            Write-Host "$($pair[0]): root files.exe is our launcher"
-          }
+          $zip = 'Releases/files-win-Portable.zip'
+          $our = 'launcher/x64/files-launcher.exe'
+          $z = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $zip))
+          $e = $z.Entries | Where-Object FullName -eq 'files.exe'
+          $tmp = New-TemporaryFile
+          [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $tmp.FullName, $true)
+          $z.Dispose()
+          $a = (Get-FileHash $tmp.FullName).Hash; $b = (Get-FileHash $our).Hash
+          if ($a -ne $b) { throw "${zip}: the root files.exe is not our launcher" }
+          Write-Host "${zip}: root files.exe is our launcher"
       # The installers are signed after packing (.signpath/installers.xml), as Velopack's own signing does it.
       - name: Stage installers for signing
         if: env.SIGNPATH_API_TOKEN != ''
