@@ -4342,10 +4342,15 @@ impl FolderView {
         cx.notify();
     }
 
+    /// How much bigger than the card the layout always had this row's cards are (`CARD_SCALES`).
+    fn card_scale(&self) -> f32 {
+        CARD_SCALES[(self.grid_size as usize).min(CARD_SCALES.len() - 1)]
+    }
+
     fn grid_tile_w(&self) -> Pixels {
         match self.grid_style {
             GridStyle::Tiles => px(GRID_SIZES[self.grid_size as usize].0),
-            GridStyle::Cards => px(300.),
+            GridStyle::Cards => px(CARD_W * self.card_scale()),
             GridStyle::List => px(self.list_tile_w),
             // (what is not a picture is drawn as the Grid's smallest tile)
             GridStyle::Photos => px(photos::OTHER_W),
@@ -4357,7 +4362,7 @@ impl FolderView {
             GridStyle::Tiles => px(GRID_SIZES[self.grid_size as usize].1 - if crate::settings::compact_items() { COMPACT_TILE_SAVE } else { 0. }
                 + extra_name_lines() as f32 * TILE_NAME_LINE
                 + if crate::settings::tile_size_line() { TILE_NAME_LINE } else { 0. }),
-            GridStyle::Cards => px(CARD_ROW_H),
+            GridStyle::Cards => px(CARD_ROW_H * self.card_scale().max(1.)),
             // (Settings › Compact spacing: lower lines, as Details' rows are; it did not touch the List, a Discord report)
             GridStyle::List => px(if crate::settings::compact_items() { LIST_ROW_COMPACT } else { LIST_ROW }),
         }
@@ -4365,7 +4370,7 @@ impl FolderView {
     fn grid_thumb_px(&self) -> u32 {
         match self.grid_style {
             GridStyle::Tiles => GRID_SIZES[self.grid_size as usize].2,
-            GridStyle::Cards => 96,
+            GridStyle::Cards => (CARD_THUMB as f32 * self.card_scale()) as u32,
             GridStyle::List => 32,
             // (a picture's own thumbnail is asked for at its row's size, `photo_cell`; this is for the tiles of the others)
             GridStyle::Photos => GRID_SIZES[0].2,
@@ -4394,6 +4399,7 @@ impl FolderView {
         match (mode, style) {
             (ViewMode::Details, _) => ROW_SIZES.len(),
             (ViewMode::Grid, GridStyle::Tiles | GridStyle::Photos) => GRID_SIZES.len(),
+            (ViewMode::Grid, GridStyle::Cards) => CARD_SCALES.len(),
             _ => 5,
         }
     }
@@ -4403,6 +4409,7 @@ impl FolderView {
         match (self.view_mode, self.grid_style) {
             (ViewMode::Details, _) => Some(self.row_size),
             (ViewMode::Grid, GridStyle::Tiles | GridStyle::Photos) => Some(self.grid_size),
+            (ViewMode::Grid, GridStyle::Cards) => Some(self.grid_size.min(CARD_SCALES.len() as u8 - 1)),
             // (the List filled column by column sizes each column by its names already: no slider there)
             (ViewMode::Grid, GridStyle::List) if self.list_rows == 0 => Some(self.list_size),
             _ => None,
@@ -4440,6 +4447,7 @@ impl FolderView {
         let max = match (self.view_mode, self.grid_style) {
             (ViewMode::Details, _) => ROW_SIZES.len(),
             (_, GridStyle::List) => LIST_WIDTHS.len() + 1,
+            (_, GridStyle::Cards) => CARD_SCALES.len(),
             _ => GRID_SIZES.len(),
         } as i32 - 1;
         let next = (now as i32 + delta).clamp(0, max) as u8;
@@ -4452,6 +4460,7 @@ impl FolderView {
         match (self.view_mode, self.grid_style) {
             (ViewMode::Details, _) => self.row_size = n.min(ROW_SIZES.len() as u8 - 1),
             (ViewMode::Grid, GridStyle::Tiles | GridStyle::Photos) => self.grid_size = n.min(GRID_SIZES.len() as u8 - 1),
+            (ViewMode::Grid, GridStyle::Cards) => self.grid_size = n.min(CARD_SCALES.len() as u8 - 1),
             (ViewMode::Grid, GridStyle::List) => {
                 // (one width for every folder, as the List had: kept in Settings, not with the folder's layout)
                 let n = n.min(LIST_WIDTHS.len() as u8);
@@ -4474,6 +4483,16 @@ impl FolderView {
         if self.photos() {
             // (Photos has the sizes of the Grid's tiles and stays Photos while they change)
             let n = (self.grid_size as i32 + delta).clamp(0, GRID_SIZES.len() as i32 - 1) as u8;
+            if n != self.grid_size {
+                self.grid_size = n;
+                self.remember_layout(cx);
+                cx.notify();
+            }
+            return;
+        }
+        // the Cards' own size steps, as the Grid's tiles have theirs (the slider used to be dead here)
+        if self.view_mode == ViewMode::Grid && self.grid_style == GridStyle::Cards {
+            let n = (self.grid_size as i32 + delta).clamp(0, CARD_SCALES.len() as i32 - 1) as u8;
             if n != self.grid_size {
                 self.grid_size = n;
                 self.remember_layout(cx);
@@ -4882,7 +4901,7 @@ impl FolderView {
         let style = self.grid_style;
         let visual_px = match style {
             GridStyle::Tiles | GridStyle::Photos => px(thumb_px as f32 * TILE_VISUAL),
-            GridStyle::Cards => px(60.),
+            GridStyle::Cards => px(CARD_VISUAL * self.card_scale()),
             GridStyle::List => px(20.),
         };
         // the picture is asked for at the screen's pixels: at 150 % and more the tile shows more pixels than the size step's own,
@@ -9923,6 +9942,16 @@ const CARD_FACT_LINE: f32 = 16.;
 const CARD_LINE_GAP: f32 = 2.;
 /// The height of a row of cards, with the gap between rows.
 const CARD_ROW_H: f32 = 88.;
+/// A card's width at the middle size step (the card the layout always had).
+pub(crate) const CARD_W: f32 = 300.;
+/// A card's picture, in pixels, at the middle size step.
+const CARD_THUMB: u32 = 96;
+/// The box that picture sits in, at the middle size step.
+const CARD_VISUAL: f32 = 60.;
+/// The Card layout's size steps, as a factor of that middle card: the Size slider's stops for Cards (issue: the slider was dead
+/// there). A row of cards is as tall as it always was or taller, since its text keeps its lines; a narrower card only takes less
+/// room.
+const CARD_SCALES: [f32; 5] = [0.78, 0.9, 1.0, 1.25, 1.6];
 
 /// The room a card leaves above and below its text when it has all four lines (a file's): what keeps one card's text apart from
 /// the next card's.
