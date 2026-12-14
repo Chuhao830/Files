@@ -2333,6 +2333,7 @@ pub const EN: &[(&str, &str)] = &[
     ("Köşe yuvarlaklığı", "Corner roundness"),
     ("Köşeler dik (kare)", "Square corners"),
     ("Köşeler", "Corners"),
+    ("Arayüz", "Interface"),
     ("Sistemle aynı", "Same as system"),
     ("Köşeler yuvarlak", "Round corners"),
     (

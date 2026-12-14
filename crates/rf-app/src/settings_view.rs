@@ -2901,7 +2901,7 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         (ag(AppearanceGroup::Theme), card(
             p,
             L::AppWindow,
-            t!("Köşeler"),
+            t!("Arayüz"),
             Some(t!("Arayüzün köşeleri: kartlar, düğmeler, menüler, kutular ve pencere çerçeveleri. Sistemle aynı seçilince Windows 11 yuvarlak, Windows 10 düz köşeler kullanır; elle de seçebilirsiniz.")),
             dropdown(
                 "corners",
