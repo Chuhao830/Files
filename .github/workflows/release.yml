@@ -1,0 +1,230 @@
+name: Release
+
+# Push a tag like v0.1.0: builds, packs with Velopack (Setup.exe, portable zip, update
+# packages) and publishes the GitHub release that installed copies update from.
+#
+# A BETA is a tag whose version has a hyphen (v0.7.0-beta.1). It is published as a GitHub
+# PRE-RELEASE: installed copies leave pre-releases out when they look for updates (unless their
+# beta switch is on, or they are a beta themselves), so nobody is moved to a beta by itself.
+on:
+  push:
+    tags: ["v*"]
+  # (this fork only: a release can also be started by hand on a tag ref)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  # (the SignPath action reads the uploaded unsigned files back through the Actions API)
+  actions: read
+
+jobs:
+  # This fork ships x64 only (the user needs nothing else); the program files go to the release job below as an artifact.
+  build:
+    name: build
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        include:
+          - arch: x64
+            rust-target: x86_64-pc-windows-msvc
+            # (the runner's own target: built as before, without --target, into target/release)
+            target-args: ""
+            out: target/release
+            dir: publish
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust
+        # the "stable" branch, pinned to its commit (pinned, it needs the toolchain named)
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+        with:
+          toolchain: stable
+          targets: ${{ matrix.rust-target }}
+      - name: Build cache
+        # v2, pinned to its commit
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          # (only read: a tag can restore only from main's caches, which cache.yml makes)
+          shared-key: release-${{ matrix.arch }}
+          save-if: false
+      - name: Build
+        # (rf-shellguard: the small program that puts Explorer's taskbar back if the dock dies; without it the dock leaves the taskbar alone)
+        # (rf-elevate: the helper behind the switch for the jobs that need administrator rights; without it the switch says so)
+        # (--locked: the release is built from Cargo.lock as committed, the way CI builds ARM64, and stops if the lock is out of date)
+        # (rf-launcher: our own launcher, put in place of Velopack's stub while packing; see scripts/vpk-sign.ps1)
+        run: cargo build --release --locked ${{ matrix.target-args }} -p rf-app -p rf-dialog -p rf-shellguard -p rf-elevate -p rf-launcher
+      - name: Collect files
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory ${{ matrix.dir }} | Out-Null
+          $a = '${{ matrix.out }}'
+          Copy-Item "$a/files.exe", "$a/directlook.exe", "$a/files-shellguard.exe", "$a/files-elevated.exe", "$a/files-launcher.exe", "$a/files_dialog.dll", LICENSE ${{ matrix.dir }}
+      - name: Upload
+        # v7.0.2, pinned to its commit
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ matrix.dir }}
+          path: ${{ matrix.dir }}
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    needs: build
+    runs-on: windows-latest
+    # The "release" environment may only be used from a v* tag (and from main, for the signing test), and only the repository's
+    # owner can create a v* tag (the "Release tags" ruleset). Secrets kept in the environment are out of reach of any other run.
+    environment: release
+    env:
+      # Code signing through SignPath Foundation (see .signpath/ and the README's "Code signing policy"). It runs when the secret
+      # SIGNPATH_API_TOKEN and the repository variable SIGNPATH_POLICY (the signing policy: release-signing) are both set; without
+      # either the release is built unsigned, as before. Every signing request waits for the maintainer's approval in SignPath (the
+      # Foundation's rule for release signing): a release stops at each "Sign" step until it is approved there.
+      SIGNPATH_API_TOKEN: ${{ vars.SIGNPATH_POLICY != '' && secrets.SIGNPATH_API_TOKEN || '' }}
+      SIGNPATH_ORGANIZATION_ID: 20e56ca1-e084-442d-95a5-748dbdfdc22c
+      SIGNPATH_PROJECT: files
+      SIGNPATH_POLICY: ${{ vars.SIGNPATH_POLICY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Program files (x64)
+        # v8.0.2, pinned to its commit
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: publish
+          path: publish
+      - name: Version
+        id: v
+        shell: pwsh
+        run: |
+          $v = '${{ github.ref_name }}'.TrimStart('v')
+          "version=$v" | Out-File -Append $env:GITHUB_OUTPUT
+          "pre=$(if ($v.Contains('-')) { 'true' } else { 'false' })" | Out-File -Append $env:GITHUB_OUTPUT
+      # The program files are signed BEFORE packing: Velopack puts them into Setup.exe, the portable zip and the update packages, so
+      # what gets installed is signed. One request for both architectures (.signpath/binaries.xml).
+      - name: Stage binaries for signing
+        if: env.SIGNPATH_API_TOKEN != ''
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory unsigned-binaries/x64 -Force | Out-Null
+          Copy-Item publish/*.exe, publish/*.dll unsigned-binaries/x64
+      - name: Upload binaries for signing
+        id: unsigned-binaries
+        if: env.SIGNPATH_API_TOKEN != ''
+        # v7.0.2, pinned to its commit
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: unsigned-binaries
+          path: unsigned-binaries
+      - name: Sign binaries
+        if: env.SIGNPATH_API_TOKEN != ''
+        # v3.2, pinned to its commit
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b
+        with:
+          api-token: ${{ env.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ env.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ env.SIGNPATH_PROJECT }}
+          signing-policy-slug: ${{ env.SIGNPATH_POLICY }}
+          artifact-configuration-slug: binaries
+          github-artifact-id: ${{ steps.unsigned-binaries.outputs.artifact-id }}
+          parameters: |
+            version: ${{ toJSON(steps.v.outputs.version) }}
+          wait-for-completion: true
+          # (the maintainer approves each request by hand: a few hours of room)
+          wait-for-completion-timeout-in-seconds: 21600
+          output-artifact-directory: signed-binaries
+      - name: Use the signed binaries
+        if: env.SIGNPATH_API_TOKEN != ''
+        shell: pwsh
+        run: |
+          Copy-Item signed-binaries/x64/* publish -Force
+          # nothing goes out unsigned by mistake
+          foreach ($f in Get-ChildItem publish/*.exe, publish/*.dll) {
+            $s = Get-AuthenticodeSignature $f.FullName
+            # (a signer at all: a test-signing certificate is not trusted on the runner, so its status is not Valid)
+            if (-not $s.SignerCertificate) { throw "$($f.FullName) is not signed: $($s.Status)" }
+          }
+      - name: Launcher out of the program files
+        # files-launcher.exe came with the program files (and was signed with them, when signing is on), but it is not one of
+        # them: it takes the place of Velopack's stub at the root (scripts/vpk-sign.ps1), so it must not be packed into current\.
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory launcher/x64 -Force | Out-Null
+          Move-Item publish/files-launcher.exe launcher/x64/
+      - name: Install vpk
+        # same version as the velopack crate in crates/rf-app/Cargo.toml
+        run: dotnet tool install -g vpk --version 1.2.161
+      - name: Previous release (for delta updates)
+        continue-on-error: true
+        # (a beta is packed against the newest release of any kind, a release against the newest release that is not a beta)
+        run: vpk download github --repoUrl https://github.com/${{ github.repository }} --token ${{ github.token }} ${{ steps.v.outputs.pre == 'true' && '--pre' || '' }}
+      - name: Pack
+        # (--signTemplate: Velopack hands every file it would sign to scripts/vpk-sign.ps1, which puts our launcher in place of its
+        # stub, the file antivirus engines flag; issues 1200 and 1507)
+        run: vpk pack -u files -v ${{ steps.v.outputs.version }} -p publish -e files.exe --packTitle Files --packAuthors "Özer Güzel" -i crates/rf-app/assets/files.ico -s crates/rf-app/assets/splash.gif --splashProgressColor "#2f6bff" --signParallel 1 --signTemplate "powershell -NoProfile -ExecutionPolicy Bypass -File ${{ github.workspace }}/scripts/vpk-sign.ps1 ${{ github.workspace }}/launcher/x64/files-launcher.exe {{file}}"
+      - name: Check that our launcher was packed
+        # nothing goes out with Velopack's stub by mistake: the portable zips' root files.exe must be our launcher
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          foreach ($pair in @(@('Releases/files-win-Portable.zip', 'launcher/x64/files-launcher.exe'))) {
+            $z = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $pair[0]))
+            $e = $z.Entries | Where-Object FullName -eq 'files.exe'
+            $tmp = New-TemporaryFile
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $tmp.FullName, $true)
+            $z.Dispose()
+            $a = (Get-FileHash $tmp.FullName).Hash; $b = (Get-FileHash $pair[1]).Hash
+            if ($a -ne $b) { throw "$($pair[0]): the root files.exe is not our launcher" }
+            Write-Host "$($pair[0]): root files.exe is our launcher"
+          }
+      # The installers are signed after packing (.signpath/installers.xml), as Velopack's own signing does it.
+      - name: Stage installers for signing
+        if: env.SIGNPATH_API_TOKEN != ''
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory unsigned-installers -Force | Out-Null
+          Copy-Item Releases/files-win-Setup.exe unsigned-installers
+      - name: Upload installers for signing
+        id: unsigned-installers
+        if: env.SIGNPATH_API_TOKEN != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: unsigned-installers
+          path: unsigned-installers
+      - name: Sign installers
+        if: env.SIGNPATH_API_TOKEN != ''
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b
+        with:
+          api-token: ${{ env.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ env.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ env.SIGNPATH_PROJECT }}
+          signing-policy-slug: ${{ env.SIGNPATH_POLICY }}
+          artifact-configuration-slug: installers
+          github-artifact-id: ${{ steps.unsigned-installers.outputs.artifact-id }}
+          parameters: |
+            version: ${{ toJSON(steps.v.outputs.version) }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 21600
+          output-artifact-directory: signed-installers
+      - name: Use the signed installers
+        if: env.SIGNPATH_API_TOKEN != ''
+        shell: pwsh
+        run: |
+          Copy-Item signed-installers/files-win-Setup.exe Releases -Force
+          foreach ($f in 'Releases/files-win-Setup.exe') {
+            $s = Get-AuthenticodeSignature $f
+            if (-not $s.SignerCertificate) { throw "$f is not signed: $($s.Status)" }
+          }
+      - name: Publish
+        if: steps.v.outputs.pre != 'true'
+        run: vpk upload github --repoUrl https://github.com/${{ github.repository }} --token ${{ github.token }} --publish --releaseName "files ${{ steps.v.outputs.version }}" --tag ${{ github.ref_name }}
+      - name: Publish (beta)
+        if: steps.v.outputs.pre == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Uploaded as a DRAFT, then made public and marked pre-release in ONE call: there is no moment at which a beta is a public
+        # ordinary release that an installed copy could take.
+        run: |
+          vpk upload github --repoUrl https://github.com/${{ github.repository }} --token ${{ github.token }} --pre --releaseName "files ${{ steps.v.outputs.version }}" --tag ${{ github.ref_name }}
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          gh release edit ${{ github.ref_name }} --repo ${{ github.repository }} --draft=false --prerelease
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+

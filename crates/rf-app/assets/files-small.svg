@@ -1,0 +1,5 @@
+<!-- Files logo, small sizes: bolder folder, no inner bars (they vanish under 24 px). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <rect width="1024" height="1024" fill="#2f6bff"/>
+  <path d="M176 232h188l96 96h372a44 44 0 0 1 44 44v396a44 44 0 0 1-44 44H176a44 44 0 0 1-44-44V276a44 44 0 0 1 44-44z" fill="#ffffff"/>
+</svg>
