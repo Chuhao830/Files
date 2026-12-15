@@ -48,10 +48,7 @@ pub fn due(s: &Settings, helper_outdated: bool) -> Option<Notice> {
     if s.background_notice_due {
         return Some(Notice::Background);
     }
-    // (the decorations are off by default: the strip offers them once a season)
-    if !s.seasonal_decor && season_stamp().is_some_and(|stamp| s.seasonal_strip_seen != stamp) {
-        return Some(Notice::Seasonal);
-    }
+    // (this fork: no seasonal strip at all — the decorations are not offered, not drawn)
     None
 }
 

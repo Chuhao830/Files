@@ -28,7 +28,8 @@ impl Season {
 }
 
 /// THE FLAG: the season an update turned on, or `None`. Set it for the next one in the update that should bring it.
-pub const SEASON: Option<Season> = Some(Season { first: (2026, 12, 10), last: (2027, 1, 7) });
+/// (this fork: no season at all — the New Year decorations and the strip that offers them are gone)
+pub const SEASON: Option<Season> = None;
 
 /// The season that holds today, if any.
 pub fn season_now() -> Option<Season> {

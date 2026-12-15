@@ -2131,19 +2131,6 @@ fn general(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
     v.push(card(p, L::ChevronsUpDown, t!("Akıcı kaydırma"), None, sw("smooth", p, s.smooth_scroll, |s, v| s.smooth_scroll = v)));
     part_at(v.len(), Sub::Shortcuts);
     v.extend(crate::snip::settings_cards(p, s));
-    // the season's decorations (seasonal.rs): the switch is always here; what it says follows the season an update turned on
-    part_at(v.len(), Sub::GeneralSeasonal);
-    v.push(card(
-        p,
-        L::Snowflake,
-        t!("Yılbaşı süsleri"),
-        Some(if crate::seasonal::season_now().is_some() {
-            t!("10 Aralık ile 7 Ocak arasında Dock'un adalarının üstünde kar, arama kutularında buz olur. Hareket etmez, ek bir yük getirmez.")
-        } else {
-            t!("Şu an süslerin dönemi değil; bir sonraki dönem bir güncellemeyle gelir.")
-        }),
-        sw("seasonal-decor", p, s.seasonal_decor, |s, v| s.seasonal_decor = v),
-    ));
     v
 }
 

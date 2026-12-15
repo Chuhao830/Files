@@ -262,14 +262,17 @@ pub fn get_image(path: &Path, size: u32, kind: Kind) -> anyhow::Result<Bgra> {
         let _ = DeleteObject(HGDIOBJ(hbmp.0));
     }
     if icon_drawn {
-        return r.map(|b| normalize_icon(b, size));
+        // (drawn one to one: the shell hands a type the artwork drawn FOR this size, with the line weights that size was designed
+        // with — scaled from another size, a page's hairlines average away into the white. Only a picture that came back bigger
+        // than the tile is brought down, and nothing small is blown up.)
+        return r.map(|b| fit_to(b, size));
     }
-    // A "thumbnail" that is really an icon drawn on a padded ground — some archive and packaged types come back that way — is set
-    // in the box like an icon; a picture, whose drawing fills its canvas, is left as the shell gave it.
+    // A "thumbnail" that is really an icon drawn on a padded ground — some archive and packaged types come back that way — is
+    // drawn like an icon; a picture, whose drawing fills its canvas, is left as the shell gave it.
     if matches!(kind, Kind::Thumbnail)
         && r.as_ref().is_ok_and(|b| content_rect(b).is_some_and(|(_, _, w, h)| w.max(h) * 100 < size * 60))
     {
-        return r.map(|b| normalize_icon(b, size));
+        return r.map(|b| fit_to(b, size));
     }
     // A folder's preview is the folder drawn with its first pictures in it, on a transparent ground. For some folders (a hidden one,
     // some with programs' pictures in them) the shell hands it over with no alpha at all, and it came out as a black square with the
@@ -371,66 +374,6 @@ fn content_rect(b: &Bgra) -> Option<(u32, u32, u32, u32)> {
         }
     }
     None
-}
-
-/// An icon set in the box the way a row of Explorer's icons reads: the drawing's solid part at 88 % of `size`, centred, whether
-/// that makes it smaller or bigger.
-///
-/// WHAT IT IS FOR: the shell hands each type what its author drew, on a canvas of whatever size was asked for, with the room that
-/// author left around the figure (WinRAR's stack nearly fills its square, Notepad's page a third of it) and often a soft shadow
-/// beside it. Drawn as handed over, one row shows five different sizes, and the viewer cannot see that it is the artwork's own
-/// doing — Explorer's rows read even, and this is what makes ours read even too, in the cards, the grid and the list alike, since
-/// the share is the box's own.
-///
-/// Up goes through Catmull-Rom, down through Lanczos, alpha premultiplied around the resize ([`fit_to`]'s handling).
-fn normalize_icon(b: Bgra, size: u32) -> Bgra {
-    const FILL: f32 = 0.88;
-    if size == 0 || b.data.len() != (b.width as usize) * (b.height as usize) * 4 {
-        return b;
-    }
-    let Some((x0, y0, w, h)) = content_rect(&b) else { return b };
-    if w == size && h == size && x0 == 0 && y0 == 0 {
-        return b;
-    }
-    let mut crop = Vec::with_capacity((w * h * 4) as usize);
-    for y in y0..y0 + h {
-        let from = ((y * b.width + x0) * 4) as usize;
-        crop.extend_from_slice(&b.data[from..from + (w * 4) as usize]);
-    }
-    // (premultiplied before the resize: straight alpha resampled over a transparent ground leaves a dark rim)
-    for p in crop.chunks_exact_mut(4) {
-        let a = p[3] as u32;
-        if a != 255 {
-            p[0] = ((p[0] as u32 * a + 127) / 255) as u8;
-            p[1] = ((p[1] as u32 * a + 127) / 255) as u8;
-            p[2] = ((p[2] as u32 * a + 127) / 255) as u8;
-        }
-    }
-    let Some(crop) = image::RgbaImage::from_raw(w, h, crop) else { return b };
-    let target = (size as f32 * FILL).max(1.);
-    let scale = target / w.max(h) as f32;
-    let tw = ((w as f32 * scale).round() as u32).clamp(1, size);
-    let th = ((h as f32 * scale).round() as u32).clamp(1, size);
-    let filter = if scale >= 1.0 { image::imageops::FilterType::CatmullRom } else { image::imageops::FilterType::Lanczos3 };
-    let scaled = image::imageops::resize(&crop, tw, th, filter);
-    let (ox, oy) = ((size - tw) / 2, (size - th) / 2);
-    let mut out = vec![0u8; (size as usize) * (size as usize) * 4];
-    let src = scaled.as_raw();
-    for y in 0..th {
-        let from = (y * tw * 4) as usize;
-        let at = (((oy + y) * size + ox) * 4) as usize;
-        out[at..at + (tw * 4) as usize].copy_from_slice(&src[from..from + (tw * 4) as usize]);
-    }
-    // (straight alpha again: what the toolkit blends is straight, not premultiplied)
-    for p in out.chunks_exact_mut(4) {
-        let a = p[3] as u32;
-        if a != 0 && a != 255 {
-            p[0] = ((p[0] as u32 * 255 + a / 2) / a).min(255) as u8;
-            p[1] = ((p[1] as u32 * 255 + a / 2) / a).min(255) as u8;
-            p[2] = ((p[2] as u32 * 255 + a / 2) / a).min(255) as u8;
-        }
-    }
-    Bgra { width: size, height: size, data: out }
 }
 
 fn fit_to(b: Bgra, size: u32) -> Bgra {
