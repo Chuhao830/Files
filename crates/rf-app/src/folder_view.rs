@@ -4997,8 +4997,7 @@ impl FolderView {
                 if thumbs_on {
                     c.thumbnail_fit(&d, e, thumb_px, box_px, cx)
                 } else {
-                    // (the tile's own size in screen pixels, as Explorer asks the shell for a size it draws 1:1: the icon was
-                    // requested at 96 and squeezed into a 60 px box, which is what softened every stroke next to Explorer's)
+                    // (the tile's own size: the icon is asked for at 256 and cut down to this box once, in `thumbs`)
                     c.icon_sized(&d, e, box_px, cx)
                 }
             })

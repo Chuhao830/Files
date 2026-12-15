@@ -232,7 +232,10 @@ pub fn get_image(path: &Path, size: u32, kind: Kind) -> anyhow::Result<Bgra> {
     let sz = SIZE { cx: size as i32, cy: size as i32 };
     // An icon asked at a size it has no image for (53, 105 px: a tile at 175 %) is stretched by the shell itself, with a dark rim
     // around its edges; it is asked at the next size icons are drawn at and brought down here with a proper filter (issue 253).
-    let icon_px = icon_step(size);
+    // Every type icon is asked for at 256 px — the jumbo tier Explorer draws at — and brought down to the tile here, once.
+    // Asked at the tile's own 40 or 60 px the shell stretched whatever it had (a 32 px picture), so the small types came out
+    // soft and their sizes jumped from one type to the next.
+    let icon_px = if matches!(kind, Kind::Icon) { 256 } else { icon_step(size) };
     let icon_sz = SIZE { cx: icon_px as i32, cy: icon_px as i32 };
     let hbmp = match kind {
         Kind::Icon => unsafe { factory.GetImage(icon_sz, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK)? },
