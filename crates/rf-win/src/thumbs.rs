@@ -567,8 +567,36 @@ fn urgent_image(path: &Path, size: u32, kind: Kind) -> Option<Bgra> {
 /// 1.5 s after the shell host had started. Read back from a file, an icon costs well under a millisecond. A shortcut's icon can
 /// change while the shortcut file does not (its program was updated), so an icon served from the file is made again once the
 /// workers have nothing else to do (`REFRESH`), and the file then holds the new one: a changed icon is late by one start at most.
+/// The picture a tile draws for `req`.
+///
+/// A FILE TYPE'S ICON IS ASKED AT THE PIXELS ITS BOX HAS, and taken as the shell drew it. It used to be asked at three times the
+/// box (an asker that gives its size in the interface's pixels wants a bigger picture on a scaled display) and brought down to the
+/// box here: a tile 44 px wide asked for 96 px art and threw 4 of every 5 pixels away, and a page's one-pixel grey rules, averaged
+/// with the white either side, came out at 225 of 255 — "the icons look washed out", which no filter could undo because the
+/// averaging had already happened, before the tile ever saw the picture. Explorer asks for the size it draws at, and so does this:
+/// `icon_step` gives the size Windows draws icons at that is nearest, and the tile draws it one to one.
+///
+/// A THUMBNAIL THAT TURNS OUT TO BE AN ICON (a type whose provider is not installed: a PDF read by no Edge) is asked again the same
+/// way, at the box's pixels, instead of being squeezed down from the big canvas its type's artwork came on.
+fn make_picture(req: &Request) -> anyhow::Result<Bgra> {
+    if matches!(req.kind, Kind::Icon)
+        && let Some(box) = req.fit
+    {
+        return get_image(&req.path, box, Kind::Icon);
+    }
+    let b = get_image(&req.path, req.size, req.kind)?;
+    if matches!(req.kind, Kind::Thumbnail | Kind::ThumbnailOnly)
+        && let Some(box) = req.fit
+        && content_rect(&b).is_some_and(|(_, _, w, h)| w.max(h) * 100 < box * 60)
+        && let Ok(icon) = get_image(&req.path, box, Kind::Icon)
+    {
+        return Ok(icon);
+    }
+    Ok(fit_to(b, kept_px(req.size, req.fit)))
+}
+
 fn make_or_read(req: &Request) -> Option<Bgra> {
-    let make = || get_image(&req.path, req.size, req.kind).ok().map(|b| fit_to(b, kept_px(req.size, req.fit)));
+    let make = || make_picture(req).ok();
     let kind = match req.kind {
         Kind::Thumbnail => 1,
         Kind::ThumbnailOnly => 2,
@@ -617,8 +645,7 @@ fn refresh_kept_icons(stack: &Mutex<Vec<Request>>, foreground: bool) {
     }
     while stack.lock().is_empty() {
         let Some(req) = REFRESH.lock().pop() else { break };
-        let Ok(b) = get_image(&req.path, req.size, req.kind) else { continue };
-        let b = fit_to(b, kept_px(req.size, req.fit));
+        let Ok(b) = make_picture(&req) else { continue };
         if let Some((store, key)) = crate::thumb_disk::key_for(&req.path, req.size, req.fit.unwrap_or(0), 4) {
             crate::thumb_disk::put_safe(&store, &key, &b);
         }
