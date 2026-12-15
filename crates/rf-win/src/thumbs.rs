@@ -230,13 +230,11 @@ pub fn get_image(path: &Path, size: u32, kind: Kind) -> anyhow::Result<Bgra> {
     let w = wide(path);
     let factory: IShellItemImageFactory = unsafe { SHCreateItemFromParsingName(PCWSTR(w.as_ptr()), None)? };
     let sz = SIZE { cx: size as i32, cy: size as i32 };
-    // Every type icon is asked for at 256 px — the jumbo tier Explorer draws at — and cut down to the tile here, once. Asked at
-    // the tile's own 40 or 60 px, the shell centred whatever picture it had (often a 32 px one) in a canvas that size, so the
-    // types came out soft, and at sizes that jumped from one type to the next.
-    // (256 for every tile up to that size; a tile bigger than 256 — a 300 % display — asks at the next step above it)
-    let icon_px = icon_step(size.max(256)) as i32;
+    // An icon asked at a size it has no image for (53, 105 px: a tile at 175 %) is stretched by the shell itself, with a dark rim
+    // around its edges; it is asked at the next size icons are drawn at and brought down here with a proper filter (issue 253).
+    // This is the shell's own way of drawing an icon in a list, and Explorer's, untouched.
+    let icon_px = icon_step(size) as i32;
     let icon_sz = SIZE { cx: icon_px, cy: icon_px };
-    let mut icon_drawn = matches!(kind, Kind::Icon);
     let hbmp = match kind {
         Kind::Icon => unsafe { factory.GetImage(icon_sz, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK)? },
         Kind::Thumbnail => match unsafe { factory.GetImage(sz, SIIGBF(SIIGBF_THUMBNAILONLY.0 | SIIGBF_RESIZETOFIT.0 | SIIGBF_BIGGERSIZEOK.0)) } {
@@ -250,9 +248,7 @@ pub fn get_image(path: &Path, size: u32, kind: Kind) -> anyhow::Result<Bgra> {
                 {
                     return Ok(b);
                 }
-                // (a type with no thumbnail to give: its icon, in the master size, cut down like every other icon — this is the
-                // way most files come to the tile, so it is where the sizes used to jump)
-                icon_drawn = true;
+                // (a type with no thumbnail to give: its icon, asked for like every other icon)
                 unsafe { factory.GetImage(icon_sz, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK)? }
             }
         },
@@ -262,10 +258,8 @@ pub fn get_image(path: &Path, size: u32, kind: Kind) -> anyhow::Result<Bgra> {
     unsafe {
         let _ = DeleteObject(HGDIOBJ(hbmp.0));
     }
-    if icon_drawn {
-        // (the artwork cut to what it draws and made to fill the box: a type whose mark keeps wide empty borders — WinRAR's,
-        // Notepad's — is the same visual size as the one beside it, and nothing sits small inside a big box)
-        return r.map(|b| normalize_icon(b, size));
+    if matches!(kind, Kind::Icon) {
+        return r.map(|b| fit_to(b, size));
     }
     // A folder's preview is the folder drawn with its first pictures in it, on a transparent ground. For some folders (a hidden one,
     // some with programs' pictures in them) the shell hands it over with no alpha at all, and it came out as a black square with the
@@ -279,7 +273,7 @@ pub fn get_image(path: &Path, size: u32, kind: Kind) -> anyhow::Result<Bgra> {
         unsafe {
             let _ = DeleteObject(HGDIOBJ(hbmp.0));
         }
-        return r.map(|b| normalize_icon(b, size));
+        return r.map(|b| fit_to(b, size));
     }
     r
 }
@@ -323,87 +317,6 @@ fn kept_px(size: u32, fit: Option<u32>) -> u32 {
 ///
 /// The mean is taken with the colours weighted by their alpha: a transparent pixel's colour is black, and it would darken the
 /// picture's edge otherwise.
-/// An icon cut to its own drawing and set at 92 % of `size`, centred on a transparent square of `size`.
-///
-/// WHAT IT IS FOR: Windows hands every type the picture its author drew, and those pictures either leave very different room
-/// around their figure (WinRAR's mark fills its square, Notepad's page a third of it) or come only in small sizes (`.rar`,
-/// `.zip` at 32 px), and the shell pads them into whatever canvas it was asked for. Drawn as handed over, a row of cards reads
-/// as five different icon sizes: the earlier versions did exactly that, both when they kept the padded square and when they
-/// capped the blow-up at three times. Explorer's own rows look even, because every type's mark is set at the same size in the
-/// same box. So: the drawing is cut to the pixels it has, scaled so its longer side is 92 % of the box (no cap — a 16 px mark
-/// asked for a 60 px tile is the same size as a 256 px one), and centred.
-///
-/// Up goes through Catmull-Rom, down through Lanczos: one high-quality resize in the one direction the picture needs is what
-/// keeps the edges firm. The alpha is premultiplied before the resize and straight again after ([`fit_to`]'s handling), so a
-/// transparent ground leaves no dark rim.
-fn normalize_icon(b: Bgra, size: u32) -> Bgra {
-    const FILL: f32 = 0.92;
-    if size == 0 || b.data.len() != (b.width as usize) * (b.height as usize) * 4 {
-        return b;
-    }
-    // the room the drawing itself takes (faint pixels — a type icon's drop shadow, its glow — are not the drawing: counting
-    // them shrinks the figure to three quarters of the box, which is what WinRAR's .rar and .zip icons did)
-    let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0u32, 0u32);
-    for y in 0..b.height {
-        for x in 0..b.width {
-            if b.data[((y * b.width + x) * 4 + 3) as usize] > 64 {
-                x0 = x0.min(x);
-                y0 = y0.min(y);
-                x1 = x1.max(x + 1);
-                y1 = y1.max(y + 1);
-            }
-        }
-    }
-    if x0 >= x1 || y0 >= y1 {
-        return b;
-    }
-    let (w, h) = (x1 - x0, y1 - y0);
-    // (the whole square already: nothing to cut)
-    if (x0, y0, w, h) == (0, 0, b.width, b.height) && b.width == size && b.height == size {
-        return b;
-    }
-    let mut crop = Vec::with_capacity((w * h * 4) as usize);
-    for y in y0..y1 {
-        let from = ((y * b.width + x0) * 4) as usize;
-        crop.extend_from_slice(&b.data[from..from + (w * 4) as usize]);
-    }
-    // (premultiplied before the resize: straight alpha resampled over a transparent ground leaves a dark rim)
-    for p in crop.chunks_exact_mut(4) {
-        let a = p[3] as u32;
-        if a != 255 {
-            p[0] = ((p[0] as u32 * a + 127) / 255) as u8;
-            p[1] = ((p[1] as u32 * a + 127) / 255) as u8;
-            p[2] = ((p[2] as u32 * a + 127) / 255) as u8;
-        }
-    }
-    let Some(crop) = image::RgbaImage::from_raw(w, h, crop) else { return b };
-    let longest = w.max(h) as f32;
-    let target = (size as f32 * FILL).max(1.);
-    let scale = target / longest;
-    let tw = ((w as f32 * scale).round() as u32).clamp(1, size);
-    let th = ((h as f32 * scale).round() as u32).clamp(1, size);
-    let filter = if scale >= 1.0 { image::imageops::FilterType::CatmullRom } else { image::imageops::FilterType::Lanczos3 };
-    let scaled = image::imageops::resize(&crop, tw, th, filter);
-    let (ox, oy) = ((size - tw) / 2, (size - th) / 2);
-    let mut out = vec![0u8; (size as usize) * (size as usize) * 4];
-    let src = scaled.as_raw();
-    for y in 0..th {
-        let from = (y * tw * 4) as usize;
-        let at = (((oy + y) * size + ox) * 4) as usize;
-        out[at..at + (tw * 4) as usize].copy_from_slice(&src[from..from + (tw * 4) as usize]);
-    }
-    // (straight alpha again: what the toolkit blends is straight, not premultiplied)
-    for p in out.chunks_exact_mut(4) {
-        let a = p[3] as u32;
-        if a != 0 && a != 255 {
-            p[0] = ((p[0] as u32 * 255 + a / 2) / a).min(255) as u8;
-            p[1] = ((p[1] as u32 * 255 + a / 2) / a).min(255) as u8;
-            p[2] = ((p[2] as u32 * 255 + a / 2) / a).min(255) as u8;
-        }
-    }
-    Bgra { width: size, height: size, data: out }
-}
-
 fn fit_to(b: Bgra, size: u32) -> Bgra {
     let longest = b.width.max(b.height);
     if size == 0 || longest <= size || b.data.len() != (b.width as usize) * (b.height as usize) * 4 {
