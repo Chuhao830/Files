@@ -24,9 +24,9 @@ fn main() {
             let _ = std::fs::write(&path, b"");
         }
         // the old way: asked big (three times the box) and brought down to the box with a weighted mean
-        let old = get_image(&path, BOX * 3, Kind::Icon).map(|b| shrink(&b, BOX)).unwrap_or_else(blank);
+        let old = get_image(&path, BOX * 3, Kind::Icon).map(|b| shrink(&b, BOX)).unwrap_or_else(|_| blank());
         // the new way: asked at the box's pixels, taken as it comes
-        let new = get_image(&path, BOX, Kind::Icon).unwrap_or_else(blank);
+        let new = get_image(&path, BOX, Kind::Icon).unwrap_or_else(|_| blank());
         println!(
             "{ext:5} old: darkest {:3}, dark pixels {:4}   new: darkest {:3}, dark pixels {:4}",
             darkest(&old),
@@ -116,7 +116,7 @@ fn sheet(rows: &[(String, Bgra, Bgra)]) -> Bgra {
         let top = pad + i as u32 * (tile + pad);
         for (j, b) in [old, new].iter().enumerate() {
             let left = pad + j as u32 * (tile + pad);
-            let b = if b.width == BOX { b.clone() } else { shrink(b, BOX) };
+            let b = if b.width == BOX { (*b).clone() } else { shrink(b, BOX) };
             for y in 0..b.height {
                 for x in 0..b.width {
                     let at = ((y * b.width + x) * 4) as usize;
