@@ -341,11 +341,12 @@ fn normalize_icon(b: Bgra, size: u32) -> Bgra {
     if size == 0 || b.data.len() != (b.width as usize) * (b.height as usize) * 4 {
         return b;
     }
-    // the room the drawing itself takes
+    // the room the drawing itself takes (faint pixels — a type icon's drop shadow, its glow — are not the drawing: counting
+    // them shrinks the figure to three quarters of the box, which is what WinRAR's .rar and .zip icons did)
     let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0u32, 0u32);
     for y in 0..b.height {
         for x in 0..b.width {
-            if b.data[((y * b.width + x) * 4 + 3) as usize] > 8 {
+            if b.data[((y * b.width + x) * 4 + 3) as usize] > 64 {
                 x0 = x0.min(x);
                 y0 = y0.min(y);
                 x1 = x1.max(x + 1);
