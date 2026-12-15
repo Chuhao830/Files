@@ -580,15 +580,15 @@ fn urgent_image(path: &Path, size: u32, kind: Kind) -> Option<Bgra> {
 /// way, at the box's pixels, instead of being squeezed down from the big canvas its type's artwork came on.
 fn make_picture(req: &Request) -> anyhow::Result<Bgra> {
     if matches!(req.kind, Kind::Icon)
-        && let Some(box) = req.fit
+        && let Some(px) = req.fit
     {
-        return get_image(&req.path, box, Kind::Icon);
+        return get_image(&req.path, px, Kind::Icon);
     }
     let b = get_image(&req.path, req.size, req.kind)?;
     if matches!(req.kind, Kind::Thumbnail | Kind::ThumbnailOnly)
-        && let Some(box) = req.fit
-        && content_rect(&b).is_some_and(|(_, _, w, h)| w.max(h) * 100 < box * 60)
-        && let Ok(icon) = get_image(&req.path, box, Kind::Icon)
+        && let Some(px) = req.fit
+        && content_rect(&b).is_some_and(|(_, _, w, h)| w.max(h) * 100 < px * 60)
+        && let Ok(icon) = get_image(&req.path, px, Kind::Icon)
     {
         return Ok(icon);
     }

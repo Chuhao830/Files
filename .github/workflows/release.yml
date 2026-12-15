@@ -52,6 +52,19 @@ jobs:
         # (--locked: the release is built from Cargo.lock as committed, the way CI builds ARM64, and stops if the lock is out of date)
         # (rf-launcher: our own launcher, put in place of Velopack's stub while packing; see scripts/vpk-sign.ps1)
         run: cargo build --release --locked ${{ matrix.target-args }} -p rf-app -p rf-dialog -p rf-shellguard -p rf-elevate -p rf-launcher
+      - name: Icon shot
+        # (before anything ships: the same shell request the tiles make, the old way and the new one side by side, so the icons can
+        # be looked at — and their line darkness printed — instead of guessed at)
+        if: matrix.arch == 'x64'
+        run: cargo run --release --locked -p rf-win --example icon_shot
+      - name: Icon shot (upload)
+        if: matrix.arch == 'x64'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: icon-shot
+          path: icon_shot.png
+          if-no-files-found: error
+          retention-days: 3
       - name: Collect files
         shell: pwsh
         run: |
