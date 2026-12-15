@@ -298,7 +298,10 @@ fn is_common_picture(path: &Path) -> bool {
 }
 
 /// The sizes icons come in (Windows' image lists and the usual .ico sizes): an icon asked at another size is asked at the next one up.
-const ICON_STEPS: [u32; 10] = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256];
+/// The sizes Windows draws icons at that the icons themselves are drawn for: 20 and 40 are in the list the shell names, but most
+/// artwork ships 16, 24, 32, 48, 64, 96, 128 and 256 only, and asking for a size an icon has no art for gets the shell's own stretch
+/// of a neighbouring one — a PDF at 40 came back as its 32 px drawing enlarged: its red band wider than its page, its rules fewer.
+const ICON_STEPS: [u32; 8] = [16, 24, 32, 48, 64, 96, 128, 256];
 
 /// The icon size to ask the shell for, for a picture `size` px big: the size icons are drawn at that is nearest to it.
 ///
@@ -309,7 +312,8 @@ const ICON_STEPS: [u32; 10] = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256];
 fn icon_step(size: u32) -> u32 {
     let mut best = ICON_STEPS[0];
     for &s in &ICON_STEPS {
-        if (s as i64 - size as i64).abs() < (best as i64 - size as i64).abs() {
+        // (a tie goes to the bigger: a card's 44 px box takes 48 art a little into its margins, where 32 would leave the mark small)
+        if (s as i64 - size as i64).abs() <= (best as i64 - size as i64).abs() {
             best = s;
         }
     }

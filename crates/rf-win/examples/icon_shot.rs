@@ -39,6 +39,24 @@ fn main() {
     let sheet = sheet(&rows);
     image::save_buffer("icon_shot.png", &sheet.data, sheet.width, sheet.height, image::ColorType::Rgba8).unwrap();
     println!("wrote icon_shot.png ({} x {}): rows = the type, left the old way, right the new", sheet.width, sheet.height);
+
+    // (and every size on its own, so a size an icon has no art for — the shell's stretch of a neighbour — can be seen)
+    let dir2 = std::env::temp_dir().join("files-icon-shot");
+    let steps = [32u32, 40, 48, 64];
+    let mut sizes: Vec<(String, Vec<Bgra>)> = Vec::new();
+    for ext in ["txt", "pdf", "zip"] {
+        let path = dir2.join(format!("本文档.{ext}"));
+        let mut row = Vec::new();
+        for step in steps {
+            let b = get_image(&path, step, Kind::Icon).unwrap_or_else(|_| blank());
+            println!("{ext:4} asked {step:3} -> {} x {}", b.width, b.height);
+            row.push(b);
+        }
+        sizes.push((ext.to_string(), row));
+    }
+    let grid = grid_of(&sizes, &steps);
+    image::save_buffer("icon_steps.png", &grid.data, grid.width, grid.height, image::ColorType::Rgba8).unwrap();
+    println!("wrote icon_steps.png ({} x {}): columns = asked 32, 40, 48, 64", grid.width, grid.height);
 }
 
 fn blank() -> Bgra {
@@ -104,6 +122,36 @@ fn dark_count(b: &Bgra) -> u32 {
         .chunks_exact(4)
         .filter(|p| p[3] >= 200 && (p[0] as u32 + p[1] as u32 + p[2] as u32) / 3 < 180)
         .count() as u32
+}
+
+/// Each type's icon at each asked size, drawn one to one on white: what the shell hands back for sizes an icon may have no art for.
+fn grid_of(rows: &[(String, Vec<Bgra>)], steps: &[u32]) -> Bgra {
+    let cell = steps.iter().copied().max().unwrap_or(64) + 4;
+    let pad = 8 * ZOOM;
+    let (w, h) = (pad + cell * steps.len() as u32, pad + (cell + 6) * rows.len() as u32);
+    let mut out = vec![255u8; (w * h * 4) as usize];
+    for (i, (_, pictures)) in rows.iter().enumerate() {
+        for (j, b) in pictures.iter().enumerate() {
+            let left = pad + j as u32 * cell;
+            let top = pad + i as u32 * (cell + 6);
+            for y in 0..b.height.min(cell) {
+                for x in 0..b.width.min(cell) {
+                    let at = ((y * b.width + x) * 4) as usize;
+                    let a = b.data[at + 3] as u32;
+                    if a == 0 {
+                        continue;
+                    }
+                    let to = (((top + y) * w + left + x) * 4) as usize;
+                    for c in 0..3 {
+                        let src = b.data[at + c] as u32;
+                        let under = out[to + (2 - c)] as u32;
+                        out[to + (2 - c)] = ((src * a + under * (255 - a)) / 255) as u8;
+                    }
+                }
+            }
+        }
+    }
+    Bgra { width: w, height: h, data: out }
 }
 
 /// The two versions of every type's icon side by side on white tiles: a column per version, a row per type, `ZOOM` times the size.
