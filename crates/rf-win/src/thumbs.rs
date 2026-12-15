@@ -235,6 +235,7 @@ pub fn get_image(path: &Path, size: u32, kind: Kind) -> anyhow::Result<Bgra> {
     // This is the shell's own way of drawing an icon in a list, and Explorer's, untouched.
     let icon_px = icon_step(size) as i32;
     let icon_sz = SIZE { cx: icon_px, cy: icon_px };
+    let mut icon_drawn = matches!(kind, Kind::Icon);
     let hbmp = match kind {
         Kind::Icon => unsafe { factory.GetImage(icon_sz, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK)? },
         Kind::Thumbnail => match unsafe { factory.GetImage(sz, SIIGBF(SIIGBF_THUMBNAILONLY.0 | SIIGBF_RESIZETOFIT.0 | SIIGBF_BIGGERSIZEOK.0)) } {
@@ -248,7 +249,9 @@ pub fn get_image(path: &Path, size: u32, kind: Kind) -> anyhow::Result<Bgra> {
                 {
                     return Ok(b);
                 }
-                // (a type with no thumbnail to give: its icon, asked for like every other icon)
+                // (a type with no thumbnail to give: its icon, in the master size and set in the box like every other icon —
+                // this is the way most files come to the tile)
+                icon_drawn = true;
                 unsafe { factory.GetImage(icon_sz, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK)? }
             }
         },
@@ -258,8 +261,15 @@ pub fn get_image(path: &Path, size: u32, kind: Kind) -> anyhow::Result<Bgra> {
     unsafe {
         let _ = DeleteObject(HGDIOBJ(hbmp.0));
     }
-    if matches!(kind, Kind::Icon) {
-        return r.map(|b| fit_to(b, size));
+    if icon_drawn {
+        return r.map(|b| normalize_icon(b, size));
+    }
+    // A "thumbnail" that is really an icon drawn on a padded ground — some archive and packaged types come back that way — is set
+    // in the box like an icon; a picture, whose drawing fills its canvas, is left as the shell gave it.
+    if matches!(kind, Kind::Thumbnail)
+        && r.as_ref().is_ok_and(|b| content_rect(b).is_some_and(|(_, _, w, h)| w.max(h) * 100 < size * 60))
+    {
+        return r.map(|b| normalize_icon(b, size));
     }
     // A folder's preview is the folder drawn with its first pictures in it, on a transparent ground. For some folders (a hidden one,
     // some with programs' pictures in them) the shell hands it over with no alpha at all, and it came out as a black square with the
@@ -317,6 +327,112 @@ fn kept_px(size: u32, fit: Option<u32>) -> u32 {
 ///
 /// The mean is taken with the colours weighted by their alpha: a transparent pixel's colour is black, and it would darken the
 /// picture's edge otherwise.
+/// The rectangle a drawing actually takes: (x, y, width, height) of its solid part, or — for a picture the shell handed over
+/// opaque on a flat ground — of everything that is not that ground. `None` when the picture is blank.
+///
+/// The alpha threshold is tried high first and lowered only when nothing is found: a type's icon is opaque in its body and
+/// translucent in its shadow, so a high bar cuts the shadow off the measurement; an icon the shell hands over thin all over would
+/// otherwise measure as blank.
+fn content_rect(b: &Bgra) -> Option<(u32, u32, u32, u32)> {
+    if b.width == 0 || b.height == 0 || b.data.len() != (b.width as usize) * (b.height as usize) * 4 {
+        return None;
+    }
+    let px = |x: u32, y: u32| {
+        let i = ((y * b.width + x) * 4) as usize;
+        (b.data[i], b.data[i + 1], b.data[i + 2], b.data[i + 3])
+    };
+    // (a ground the picture was drawn on: only when the four corners are opaque and the same colour)
+    let corners = [px(0, 0), px(b.width - 1, 0), px(0, b.height - 1), px(b.width - 1, b.height - 1)];
+    let same = |c: &(u8, u8, u8, u8)| {
+        c.0.abs_diff(corners[0].0) < 12 && c.1.abs_diff(corners[0].1) < 12 && c.2.abs_diff(corners[0].2) < 12
+    };
+    let ground = corners[0];
+    let opaque_ground = corners.iter().all(|c| c.3 == 255) && corners.iter().all(|c| same(c));
+    for floor in [96u8, 32, 0] {
+        let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0u32, 0u32);
+        for y in 0..b.height {
+            for x in 0..b.width {
+                let (r, g, bl, a) = px(x, y);
+                let ink = if opaque_ground {
+                    a > 128 && (r.abs_diff(ground.0) > 12 || g.abs_diff(ground.1) > 12 || bl.abs_diff(ground.2) > 12)
+                } else {
+                    a > floor
+                };
+                if ink {
+                    x0 = x0.min(x);
+                    y0 = y0.min(y);
+                    x1 = x1.max(x + 1);
+                    y1 = y1.max(y + 1);
+                }
+            }
+        }
+        if x0 < x1 && y0 < y1 {
+            return Some((x0, y0, x1 - x0, y1 - y0));
+        }
+    }
+    None
+}
+
+/// An icon set in the box the way a row of Explorer's icons reads: the drawing's solid part at 88 % of `size`, centred, whether
+/// that makes it smaller or bigger.
+///
+/// WHAT IT IS FOR: the shell hands each type what its author drew, on a canvas of whatever size was asked for, with the room that
+/// author left around the figure (WinRAR's stack nearly fills its square, Notepad's page a third of it) and often a soft shadow
+/// beside it. Drawn as handed over, one row shows five different sizes, and the viewer cannot see that it is the artwork's own
+/// doing — Explorer's rows read even, and this is what makes ours read even too, in the cards, the grid and the list alike, since
+/// the share is the box's own.
+///
+/// Up goes through Catmull-Rom, down through Lanczos, alpha premultiplied around the resize ([`fit_to`]'s handling).
+fn normalize_icon(b: Bgra, size: u32) -> Bgra {
+    const FILL: f32 = 0.88;
+    if size == 0 || b.data.len() != (b.width as usize) * (b.height as usize) * 4 {
+        return b;
+    }
+    let Some((x0, y0, w, h)) = content_rect(&b) else { return b };
+    if w == size && h == size && x0 == 0 && y0 == 0 {
+        return b;
+    }
+    let mut crop = Vec::with_capacity((w * h * 4) as usize);
+    for y in y0..y0 + h {
+        let from = ((y * b.width + x0) * 4) as usize;
+        crop.extend_from_slice(&b.data[from..from + (w * 4) as usize]);
+    }
+    // (premultiplied before the resize: straight alpha resampled over a transparent ground leaves a dark rim)
+    for p in crop.chunks_exact_mut(4) {
+        let a = p[3] as u32;
+        if a != 255 {
+            p[0] = ((p[0] as u32 * a + 127) / 255) as u8;
+            p[1] = ((p[1] as u32 * a + 127) / 255) as u8;
+            p[2] = ((p[2] as u32 * a + 127) / 255) as u8;
+        }
+    }
+    let Some(crop) = image::RgbaImage::from_raw(w, h, crop) else { return b };
+    let target = (size as f32 * FILL).max(1.);
+    let scale = target / w.max(h) as f32;
+    let tw = ((w as f32 * scale).round() as u32).clamp(1, size);
+    let th = ((h as f32 * scale).round() as u32).clamp(1, size);
+    let filter = if scale >= 1.0 { image::imageops::FilterType::CatmullRom } else { image::imageops::FilterType::Lanczos3 };
+    let scaled = image::imageops::resize(&crop, tw, th, filter);
+    let (ox, oy) = ((size - tw) / 2, (size - th) / 2);
+    let mut out = vec![0u8; (size as usize) * (size as usize) * 4];
+    let src = scaled.as_raw();
+    for y in 0..th {
+        let from = (y * tw * 4) as usize;
+        let at = (((oy + y) * size + ox) * 4) as usize;
+        out[at..at + (tw * 4) as usize].copy_from_slice(&src[from..from + (tw * 4) as usize]);
+    }
+    // (straight alpha again: what the toolkit blends is straight, not premultiplied)
+    for p in out.chunks_exact_mut(4) {
+        let a = p[3] as u32;
+        if a != 0 && a != 255 {
+            p[0] = ((p[0] as u32 * 255 + a / 2) / a).min(255) as u8;
+            p[1] = ((p[1] as u32 * 255 + a / 2) / a).min(255) as u8;
+            p[2] = ((p[2] as u32 * 255 + a / 2) / a).min(255) as u8;
+        }
+    }
+    Bgra { width: size, height: size, data: out }
+}
+
 fn fit_to(b: Bgra, size: u32) -> Bgra {
     let longest = b.width.max(b.height);
     if size == 0 || longest <= size || b.data.len() != (b.width as usize) * (b.height as usize) * 4 {
