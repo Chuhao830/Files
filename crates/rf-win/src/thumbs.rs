@@ -230,13 +230,13 @@ pub fn get_image(path: &Path, size: u32, kind: Kind) -> anyhow::Result<Bgra> {
     let w = wide(path);
     let factory: IShellItemImageFactory = unsafe { SHCreateItemFromParsingName(PCWSTR(w.as_ptr()), None)? };
     let sz = SIZE { cx: size as i32, cy: size as i32 };
-    // An icon asked at a size it has no image for (53, 105 px: a tile at 175 %) is stretched by the shell itself, with a dark rim
-    // around its edges; it is asked at the next size icons are drawn at and brought down here with a proper filter (issue 253).
-    // Every type icon is asked for at 256 px — the jumbo tier Explorer draws at — and brought down to the tile here, once.
-    // Asked at the tile's own 40 or 60 px the shell stretched whatever it had (a 32 px picture), so the small types came out
-    // soft and their sizes jumped from one type to the next.
-    let icon_px = if matches!(kind, Kind::Icon) { 256 } else { icon_step(size) };
-    let icon_sz = SIZE { cx: icon_px as i32, cy: icon_px as i32 };
+    // Every type icon is asked for at 256 px — the jumbo tier Explorer draws at — and cut down to the tile here, once. Asked at
+    // the tile's own 40 or 60 px, the shell centred whatever picture it had (often a 32 px one) in a canvas that size, so the
+    // types came out soft, and at sizes that jumped from one type to the next.
+    // (256 for every tile up to that size; a tile bigger than 256 — a 300 % display — asks at the next step above it)
+    let icon_px = icon_step(size.max(256)) as i32;
+    let icon_sz = SIZE { cx: icon_px, cy: icon_px };
+    let mut icon_drawn = matches!(kind, Kind::Icon);
     let hbmp = match kind {
         Kind::Icon => unsafe { factory.GetImage(icon_sz, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK)? },
         Kind::Thumbnail => match unsafe { factory.GetImage(sz, SIIGBF(SIIGBF_THUMBNAILONLY.0 | SIIGBF_RESIZETOFIT.0 | SIIGBF_BIGGERSIZEOK.0)) } {
@@ -250,7 +250,10 @@ pub fn get_image(path: &Path, size: u32, kind: Kind) -> anyhow::Result<Bgra> {
                 {
                     return Ok(b);
                 }
-                unsafe { factory.GetImage(sz, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK)? }
+                // (a type with no thumbnail to give: its icon, in the master size, cut down like every other icon — this is the
+                // way most files come to the tile, so it is where the sizes used to jump)
+                icon_drawn = true;
+                unsafe { factory.GetImage(icon_sz, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK)? }
             }
         },
         Kind::ThumbnailOnly => unsafe { factory.GetImage(sz, SIIGBF(SIIGBF_THUMBNAILONLY.0 | SIIGBF_RESIZETOFIT.0 | SIIGBF_BIGGERSIZEOK.0))? },
@@ -259,10 +262,9 @@ pub fn get_image(path: &Path, size: u32, kind: Kind) -> anyhow::Result<Bgra> {
     unsafe {
         let _ = DeleteObject(HGDIOBJ(hbmp.0));
     }
-    if matches!(kind, Kind::Icon) {
-        // (a type whose artwork carries wide empty borders — WinRAR's, Notepad's — came out smaller than the type beside it, and a
-        // figure that only had a 32 px picture stayed small in a 60 px box: every icon is cut to what it draws and made to fill the
-        // box, the way a list of Explorer's icons reads as one size)
+    if icon_drawn {
+        // (the artwork cut to what it draws and made to fill the box: a type whose mark keeps wide empty borders — WinRAR's,
+        // Notepad's — is the same visual size as the one beside it, and nothing sits small inside a big box)
         return r.map(|b| normalize_icon(b, size));
     }
     // A folder's preview is the folder drawn with its first pictures in it, on a transparent ground. For some folders (a hidden one,
@@ -272,12 +274,12 @@ pub fn get_image(path: &Path, size: u32, kind: Kind) -> anyhow::Result<Bgra> {
         && r.as_ref().is_ok_and(|b| b.data.chunks_exact(4).all(|p| p[3] == 255))
         && std::fs::metadata(path).is_ok_and(|m| m.is_dir())
     {
-        let hbmp = unsafe { factory.GetImage(sz, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK)? };
+        let hbmp = unsafe { factory.GetImage(icon_sz, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK)? };
         let r = hbitmap_to_bgra(hbmp);
         unsafe {
             let _ = DeleteObject(HGDIOBJ(hbmp.0));
         }
-        return r;
+        return r.map(|b| normalize_icon(b, size));
     }
     r
 }
