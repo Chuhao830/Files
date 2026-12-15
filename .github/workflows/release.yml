@@ -159,6 +159,19 @@ jobs:
         # (--signTemplate: Velopack hands every file it would sign to scripts/vpk-sign.ps1, which puts our launcher in place of its
         # stub, the file antivirus engines flag; issues 1200 and 1507)
         run: vpk pack -u files -v ${{ steps.v.outputs.version }} -p publish -e files.exe --packTitle Files --packAuthors "Özer Güzel" -i crates/rf-app/assets/files.ico -s crates/rf-app/assets/splash.gif --splashProgressColor "#2f6bff" --signParallel 1 --signTemplate "powershell -NoProfile -ExecutionPolicy Bypass -File ${{ github.workspace }}/scripts/vpk-sign.ps1 ${{ github.workspace }}/launcher/x64/files-launcher.exe {{file}}"
+      - name: Drop the updater from the portable zip
+        # (this build ships without Velopack's Update.exe: it is started by the root launcher and updates itself through nothing,
+        # so the file only ever showed up as a second, unexplained program beside Files.exe)
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = (Resolve-Path 'Releases/files-win-Portable.zip').Path
+          $z = [IO.Compression.ZipFile]::Open($zip, 'Update')
+          $gone = @($z.Entries | Where-Object { $_.FullName -eq 'Update.exe' -or $_.FullName -eq 'current/Update.exe' })
+          foreach ($e in $gone) { $e.Delete() }
+          $z.Dispose()
+          if (-not $gone) { Write-Host "${zip}: no Update.exe in the portable copy" }
+          else { Write-Host "${zip}: $($gone.Count) Update.exe removed from the portable copy" }
       - name: Check that our launcher was packed
         # nothing goes out with Velopack's stub by mistake: the portable zips' root files.exe must be our launcher
         shell: pwsh
