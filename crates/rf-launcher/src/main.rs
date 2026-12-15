@@ -18,12 +18,21 @@ use std::process::{Command, ExitCode};
 fn main() -> ExitCode {
     let Ok(me) = std::env::current_exe() else { return ExitCode::FAILURE };
     let update = me.with_file_name("Update.exe");
-    if !update.exists() {
-        return ExitCode::FAILURE;
-    }
+    // (this build ships without Update.exe: the portable copy is started straight from `current`, which is what the shortcuts,
+    // the Run entry and the folder association do anyway — there is nothing to update in it)
+    let (program, mut args) = if update.exists() {
+        (update, vec![std::ffi::OsString::from("start"), std::ffi::OsString::from("--")])
+    } else {
+        let app = me.with_file_name("current").join("files.exe");
+        if !app.exists() {
+            return ExitCode::FAILURE;
+        }
+        (app, Vec::new())
+    };
+    args.extend(std::env::args_os().skip(1));
     // (no console window for Update.exe: it is a console program)
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    match Command::new(&update).arg("start").arg("--").args(std::env::args_os().skip(1)).creation_flags(CREATE_NO_WINDOW).spawn() {
+    match Command::new(&program).args(&args).creation_flags(CREATE_NO_WINDOW).spawn() {
         Ok(child) => {
             // the app's window may come to the front: it was the user who started this
             let _ = unsafe { windows::Win32::UI::WindowsAndMessaging::AllowSetForegroundWindow(child.id()) };

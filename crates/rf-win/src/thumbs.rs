@@ -328,7 +328,7 @@ fn kept_px(size: u32, fit: Option<u32>) -> u32 {
 /// The drawing is cut to the pixels it has, then scaled to 92 % of the box's side (never more than four times: a 16 px mark blown
 /// up to 256 would be a blur), and centred on a square of `size`, with the alpha handled as [`fit_to`] does.
 fn normalize_icon(b: Bgra, size: u32) -> Bgra {
-    const FILL: f32 = 0.92;
+    const FILL: f32 = 1.0;
     if size == 0 || b.data.len() != (b.width as usize) * (b.height as usize) * 4 {
         return b;
     }
@@ -370,7 +370,7 @@ fn normalize_icon(b: Bgra, size: u32) -> Bgra {
     let Some(crop) = image::RgbaImage::from_raw(w, h, crop) else { return b };
     let longest = w.max(h) as f32;
     let target = (size as f32 * FILL).max(1.);
-    let scale = (target / longest).min(4.);
+    let scale = (target / longest).min(3.);
     let tw = ((w as f32 * scale).round() as u32).clamp(1, size);
     let th = ((h as f32 * scale).round() as u32).clamp(1, size);
     let scaled = image::imageops::resize(&crop, tw, th, image::imageops::FilterType::Lanczos3);

@@ -4997,8 +4997,9 @@ impl FolderView {
                 if thumbs_on {
                     c.thumbnail_fit(&d, e, thumb_px, box_px, cx)
                 } else {
-                    // (the tile's own size: the 32 px list icon stretched over a tile was blurred, issue 253)
-                    c.icon_sized(&d, e, thumb_px, cx)
+                    // (the tile's own size in screen pixels, as Explorer asks the shell for a size it draws 1:1: the icon was
+                    // requested at 96 and squeezed into a 60 px box, which is what softened every stroke next to Explorer's)
+                    c.icon_sized(&d, e, box_px, cx)
                 }
             })
         });
@@ -5016,7 +5017,7 @@ impl FolderView {
         // every plain folder, one per file type) instead of ours
         let placeholder = thumb.is_none() && cx.global::<crate::settings::Settings>().windows_placeholder_icons.applies(e.is_dir());
         let thumb = if placeholder {
-            self.parent_of(ei).map(|d| d.to_path_buf()).and_then(|d| self.images.update(cx, |c, cx| c.windows_icon(&d, e, thumb_px, cx)))
+            self.parent_of(ei).map(|d| d.to_path_buf()).and_then(|d| self.images.update(cx, |c, cx| c.windows_icon(&d, e, box_px, cx)))
         } else {
             thumb
         };
