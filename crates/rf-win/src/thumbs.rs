@@ -323,81 +323,25 @@ fn kept_px(size: u32, fit: Option<u32>) -> u32 {
 ///
 /// The mean is taken with the colours weighted by their alpha: a transparent pixel's colour is black, and it would darken the
 /// picture's edge otherwise.
-/// An icon cut to its own drawing and made to fill `size` (92 % of it) in the middle of a transparent square.
+/// An icon drawn the way Explorer draws it: the whole square Windows handed over — the empty room its author left around the
+/// figure, and all — scaled down once to `size` and handed on as it is.
 ///
-/// WHAT IT IS FOR: Windows hands every type the picture its author drew, and those pictures leave different room around their
-/// figure: WinRAR's mark covers most of its square, Notepad's page a third of it. Side by side in one row of cards they read as
-/// different sizes, and a type that only has a 32 px picture stayed 32 px in a 60 px box. [Also: an icon asked at a size it has no
-/// image for is stretched by the shell with a dark rim (see `icon_step`), so the figure came out with a border of its own.]
+/// WHAT IT IS FOR: the earlier cut-and-fill (the drawing's own bounds taken, blown up to the box) made a type's mark fill the
+/// tile whatever room its author left, so a mark with wide borders — Notepad's, a plain `txt`'s — grew past the one beside it,
+/// and a mark that only has a 16 px picture stayed small under the cap. Explorer never does that: it draws every icon on its
+/// own square, at the tile's size, and the sizes stay even because the authors drew them even. This is that.
 ///
-/// The drawing is cut to the pixels it has, then scaled to 92 % of the box's side (never more than four times: a 16 px mark blown
-/// up to 256 would be a blur), and centred on a square of `size`, with the alpha handled as [`fit_to`] does.
+/// One scale, high quality, and only ever down: an icon asked at 256 px lands in a 40 px tile through a single Lanczos-class
+/// resize, which is what makes it read as sharp as Explorer's. `fit_to` carries the alpha handling (premultiplied before the
+/// resize, straight again after), so a transparent ground leaves no dark rim.
 fn normalize_icon(b: Bgra, size: u32) -> Bgra {
-    const FILL: f32 = 1.0;
     if size == 0 || b.data.len() != (b.width as usize) * (b.height as usize) * 4 {
         return b;
     }
-    // the room the drawing itself takes
-    let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0u32, 0u32);
-    for y in 0..b.height {
-        for x in 0..b.width {
-            if b.data[((y * b.width + x) * 4 + 3) as usize] > 8 {
-                x0 = x0.min(x);
-                y0 = y0.min(y);
-                x1 = x1.max(x + 1);
-                y1 = y1.max(y + 1);
-            }
-        }
-    }
-    if x0 >= x1 || y0 >= y1 {
+    if b.width <= size && b.height <= size {
         return b;
     }
-    let (w, h) = (x1 - x0, y1 - y0);
-    // (already the whole square at the box's size: nothing to cut and nothing to scale)
-    if (w, h) == (size, size) {
-        return b;
-    }
-    // the drawing itself, gathered out of the square it was drawn on
-    let mut crop = Vec::with_capacity((w * h * 4) as usize);
-    for y in y0..y1 {
-        let from = ((y * b.width + x0) * 4) as usize;
-        crop.extend_from_slice(&b.data[from..from + (w * 4) as usize]);
-    }
-    // (premultiplied before the resize, as `fit_to` does: straight alpha resampled over a transparent ground leaves a dark rim)
-    for p in crop.chunks_exact_mut(4) {
-        let a = p[3] as u32;
-        if a != 255 {
-            p[0] = ((p[0] as u32 * a + 127) / 255) as u8;
-            p[1] = ((p[1] as u32 * a + 127) / 255) as u8;
-            p[2] = ((p[2] as u32 * a + 127) / 255) as u8;
-        }
-    }
-    let Some(crop) = image::RgbaImage::from_raw(w, h, crop) else { return b };
-    let longest = w.max(h) as f32;
-    let target = (size as f32 * FILL).max(1.);
-    let scale = (target / longest).min(3.);
-    let tw = ((w as f32 * scale).round() as u32).clamp(1, size);
-    let th = ((h as f32 * scale).round() as u32).clamp(1, size);
-    let scaled = image::imageops::resize(&crop, tw, th, image::imageops::FilterType::Lanczos3);
-    // the scaled drawing placed in the middle: copied, not blended onto an empty ground
-    let (ox, oy) = ((size - tw) / 2, (size - th) / 2);
-    let mut out = vec![0u8; (size as usize) * (size as usize) * 4];
-    let src = scaled.as_raw();
-    for y in 0..th {
-        let from = (y * tw * 4) as usize;
-        let at = (((oy + y) * size + ox) * 4) as usize;
-        out[at..at + (tw * 4) as usize].copy_from_slice(&src[from..from + (tw * 4) as usize]);
-    }
-    // (the same alpha handling as `fit_to`: what the toolkit blends is straight, not premultiplied)
-    for p in out.chunks_exact_mut(4) {
-        let a = p[3] as u32;
-        if a != 0 && a != 255 {
-            p[0] = ((p[0] as u32 * 255 + a / 2) / a).min(255) as u8;
-            p[1] = ((p[1] as u32 * 255 + a / 2) / a).min(255) as u8;
-            p[2] = ((p[2] as u32 * 255 + a / 2) / a).min(255) as u8;
-        }
-    }
-    Bgra { width: size, height: size, data: out }
+    fit_to(b, size)
 }
 
 fn fit_to(b: Bgra, size: u32) -> Bgra {
