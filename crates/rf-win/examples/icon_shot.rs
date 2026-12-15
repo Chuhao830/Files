@@ -5,7 +5,7 @@
 //! prints, per type, the darkest pixel of each of the two: a page's rules that come out at 225 of 255 are what "the icons look
 //! washed out" was, and 128 is what Explorer's show.
 
-use rf_win::thumbs::{Bgra, Kind, get_image};
+use rf_win::thumbs::{Bgra, Kind, get_image, has_provider};
 
 /// The box a card's icon has, in screen pixels, at 100 %: 44 px (Settings' card layout).
 const BOX: u32 = 44;
@@ -14,6 +14,9 @@ const ZOOM: u32 = 4;
 
 fn main() {
     // (COM is set up inside `get_image`, as the tiles have it)
+    for ext in ["pdf", "docx", "psd", "txt"] {
+        println!("{ext:5} thumbnail provider: {}", has_provider(ext));
+    }
     let dir = std::env::temp_dir().join("files-icon-shot");
     std::fs::create_dir_all(&dir).unwrap();
     let types = ["txt", "pdf", "zip", "rar", "docx", "exe"];

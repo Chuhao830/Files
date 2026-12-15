@@ -205,9 +205,15 @@ pub fn has_sure_thumbnail(e: &Entry) -> bool {
     if e.is_dir() || e.is_cloud_placeholder() {
         return false;
     }
-    matches!(category(e), Category::Image | Category::Video | Category::Pdf)
-        || matches!(&*e.ext, "docx" | "pptx" | "xlsx" | "psd" | "blend" | "3mf" | "stl" | "glb")
+    matches!(category(e), Category::Image | Category::Video)
+        // (our own decoders: these have a picture whether or not the shell can draw one)
+        || matches!(&*e.ext, "psd" | "blend" | "3mf" | "stl" | "glb")
         || rf_win::design::is_design_ext(&e.ext)
+        // (a PDF, an Office document: a picture only where a provider is installed for it. Treated as a thumbnail type without one,
+        // a PDF was asked for a picture the shell had none of, got its type's icon on a big canvas, and that icon was then brought
+        // down to the tile like a photograph would be — its rules averaged into the white, "the PDF still looks washed out")
+        || (matches!(category(e), Category::Pdf) || matches!(&*e.ext, "docx" | "pptx" | "xlsx"))
+            && (rf_win::thumbs::has_provider(&e.ext) || PACKAGED_PROVIDERS.contains(&&*e.ext))
 }
 
 /// Any other type a thumbnail provider is registered for with Windows: a sound file's cover, a font's sample, and whatever an
