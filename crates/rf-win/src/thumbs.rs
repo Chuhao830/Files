@@ -352,10 +352,13 @@ fn normalize_icon(b: Bgra, size: u32) -> Bgra {
     if (w, h) == (size, size) {
         return b;
     }
-    let src = image::RgbaImage::from_raw(b.width, b.height, b.data);
-    let Some(src) = src else { return Bgra { width: 0, height: 0, data: Vec::new() } };
+    // the drawing itself, gathered out of the square it was drawn on
+    let mut crop = Vec::with_capacity((w * h * 4) as usize);
+    for y in y0..y1 {
+        let from = ((y * b.width + x0) * 4) as usize;
+        crop.extend_from_slice(&b.data[from..from + (w * 4) as usize]);
+    }
     // (premultiplied before the resize, as `fit_to` does: straight alpha resampled over a transparent ground leaves a dark rim)
-    let mut crop = image::imageops::crop_imm(&src, x0, y0, w, h).to_image().into_raw();
     for p in crop.chunks_exact_mut(4) {
         let a = p[3] as u32;
         if a != 255 {
