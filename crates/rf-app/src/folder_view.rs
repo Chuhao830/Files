@@ -5035,7 +5035,17 @@ impl FolderView {
                 // width and took its height from its proportions, out of the tile, whatever `ObjectFit::Contain` was asked for.
                 let size = im.size(0);
                 let (iw, ih) = ((size.width.0 as f32).max(1.0), (size.height.0 as f32).max(1.0));
-                let (fw, fh) = if iw >= ih { (visual_px, visual_px * (ih / iw)) } else { (visual_px * (iw / ih), visual_px) };
+                let (fw, fh) = if is_thumb {
+                    if iw >= ih { (visual_px, visual_px * (ih / iw)) } else { (visual_px * (iw / ih), visual_px) }
+                } else {
+                    // A file type's icon at the pixels it came in, in this window's pixels: an icon is drawn at the sizes Windows
+                    // draws icons at (16, 20, 24, 32, 40, 48, 64, 96, 128, 256), and hand it over in any other box and the graphics
+                    // card resamples it — a page's one-pixel rules average into the white and the icon looks washed out, while the
+                    // room the author left around the figure is Explorer's own. So the box follows the picture, by at most a few
+                    // pixels, instead of the picture being squeezed into the box.
+                    let scale = window.scale_factor();
+                    (px(iw / scale), px(ih / scale))
+                };
                 (img(im).w(fw).h(fh).flex_shrink_0().object_fit(ObjectFit::Contain).when(is_thumb, |i| i.rounded(crate::theme::corner(px(4.)))).into_any_element(), visual_px, (fw, fh))
             }
             None => (
