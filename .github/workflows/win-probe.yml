@@ -36,12 +36,48 @@ jobs:
           New-Item -ItemType Directory C:\probe\icons\pdf, C:\probe\icons\txt | Out-Null
           foreach ($dir in @(@("pdf","C:\probe\sample\thinkplus U盘保修卡.pdf"), @("txt","C:\probe\sample\本文档.txt"))) {
             foreach ($px in @(16,20,24,28,32,36,40,44,48,54,60,64,72,80,90,96,120,128,144,180,192,256)) {
-              try { $h = [IconProbe]::Get($dir[1], $px); $bmp = [System.Drawing.Image]::FromHbitmap($h); $bmp.Save("C:\probe\icons\$($dir[0])\$px.png"); $bmp.Dispose(); [IconProbe]::DeleteObject($h) | Out-Null } catch { Write-Output "fail $($dir[0]) $px $_" }
+              try { $h = [IconProbe]::Get($dir[1], $px, 1); $bmp = [System.Drawing.Image]::FromHbitmap($h); $bmp.Save("C:\probe\icons\$($dir[0])\$px.png"); $bmp.Dispose(); [IconProbe]::DeleteObject($h) | Out-Null } catch { Write-Output "fail $($dir[0]) $px $_" }
             }
           }
           Copy-Item -Recurse C:\probe\icons "$env:GITHUB_WORKSPACE\probe_icons"
           (Get-ChildItem "$env:GITHUB_WORKSPACE\probe_icons\pdf").Count
           (Get-ChildItem "$env:GITHUB_WORKSPACE\probe_icons\txt").Count
+      - name: Flags matrix
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          Add-Type -Path "$env:GITHUB_WORKSPACE\.github\probe\IconProbe.cs"
+          foreach ($fl in @(0,4,5)) {
+            New-Item -ItemType Directory "C:\probe\flags\$fl" -Force | Out-Null
+            foreach ($px in @(32,48,54,64,72,90,96,128,144,256)) {
+              try { $h = [IconProbe]::Get("C:\probe\sample\thinkplus U盘保修卡.pdf", $px, $fl); $bmp = [System.Drawing.Image]::FromHbitmap($h); $bmp.Save("C:\probe\flags\$fl\$px.png"); $bmp.Dispose(); [IconProbe]::DeleteObject($h) | Out-Null } catch { Write-Output "fail flags $fl $px $_" }
+            }
+          }
+          New-Item -ItemType Directory "$env:GITHUB_WORKSPACE\probe_flags" -Force | Out-Null
+          Copy-Item -Recurse "C:\probe\flags\*" "$env:GITHUB_WORKSPACE\probe_flags"
+          (Get-ChildItem -Recurse "$env:GITHUB_WORKSPACE\probe_flags" -File).Count
+      - name: Explorer view modes
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Get-Process explorer -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq 'sample' } | ForEach-Object { $_.CloseMainWindow() | Out-Null }
+          Start-Sleep -Seconds 1
+          $shell = New-Object -ComObject Shell.Application
+          $shell.Open("C:\probe\sample")
+          Start-Sleep -Seconds 4
+          $win = $shell.Windows() | Where-Object { $_.LocationURL -like "*probe/sample*" } | Select-Object -First 1
+          if (-not $win) { $shell.Windows() | ForEach-Object { Write-Output $_.LocationURL }; throw "window not found" }
+          try { $win.Width = 1024; $win.Height = 740; $win.Left = 0; $win.Top = 0 } catch { Write-Output "size $_" }
+          foreach ($m in @(1,2,3,4,5,6,7,8,9,10)) {
+            try { $win.Document.CurrentView.ViewMode = $m } catch { Write-Output "mode $m $_" }
+            Start-Sleep -Milliseconds 1500
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$env:GITHUB_WORKSPACE\explorer_mode$m.png")
+            $g.Dispose(); $bmp.Dispose()
+          }
       - name: Explorer views
         shell: pwsh
         run: |
@@ -69,4 +105,5 @@ jobs:
           path: |
             explorer_*.png
             probe_icons
+            probe_flags
           retention-days: 3

@@ -9,13 +9,13 @@ public static class IconProbe {
   [ComImport, Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
   interface IShellItemImageFactory { [PreserveSig] int GetImage(SIZE size, int flags, out IntPtr phbm); }
   [DllImport("gdi32.dll")] public static extern bool DeleteObject(IntPtr h);
-  public static IntPtr Get(string path, int px) {
+  public static IntPtr Get(string path, int px, int flags) {
     Guid g = new Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b");
     IShellItemImageFactory f;
     int hr = SHCreateItemFromParsingName(path, IntPtr.Zero, ref g, out f);
     if (hr != 0) throw new Exception("create " + hr);
     IntPtr h;
-    hr = f.GetImage(new SIZE { cx = px, cy = px }, 1, out h);
+    hr = f.GetImage(new SIZE { cx = px, cy = px }, flags, out h);
     if (hr != 0) throw new Exception("get " + hr);
     return h;
   }
