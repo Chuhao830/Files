@@ -233,7 +233,7 @@ pub fn get_image(path: &Path, size: u32, kind: Kind) -> anyhow::Result<Bgra> {
     // An icon asked at a size it has no image for (53, 105 px: a tile at 175 %) is stretched by the shell itself, with a dark rim
     // around its edges; it is asked at the next size icons are drawn at and brought down here with a proper filter (issue 253).
     // This is the shell's own way of drawing an icon in a list, and Explorer's, untouched.
-    let icon_px = icon_step_for(path, size) as i32;
+    let icon_px = icon_step(size) as i32;
     let icon_sz = SIZE { cx: icon_px, cy: icon_px };
     let mut icon_drawn = matches!(kind, Kind::Icon);
     let hbmp = match kind {
@@ -318,19 +318,6 @@ fn icon_step(size: u32) -> u32 {
         }
     }
     best
-}
-
-/// [`icon_step`], with the one type whose artwork differs from what Explorer shows at the size a card asks for.
-///
-/// Explorer's medium view draws the PDF icon as the wide red band across the page; the shell's smaller slots for `.pdf` (16 to
-/// 48 px) are another drawing — a dark outline with a red block narrower than the page — which beside Explorer read as "the PDF is
-/// still not the same". Its 64 px artwork is the wide band, so a PDF's box under 64 px asks for that.
-fn icon_step_for(path: &Path, size: u32) -> u32 {
-    let step = icon_step(size);
-    if step < 64 && path.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf")) {
-        return 64;
-    }
-    step
 }
 
 /// How many pixels of a picture are kept (its longer side), for a request of `size` that may name its box (`fit`).
@@ -599,6 +586,13 @@ fn make_picture(req: &Request) -> anyhow::Result<Bgra> {
     if matches!(req.kind, Kind::Icon)
         && let Some(px) = req.fit
     {
+        // A PDF's 64 px slot from the shell is its 48 px drawing blown up — soft letters beside crisp ones (seen in the card view
+        // screenshot). Its 96 px artwork is the one drawn at that size (the wide red band Explorer shows), so a PDF's box under
+        // 96 px takes that and comes down with the nearest pixel: the edges stay hard instead of the smoothing that read as blur.
+        if px < 96 && req.path.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf")) {
+            let b = get_image(&req.path, 96, Kind::Icon)?;
+            return Ok(shrink_nearest(&b, px));
+        }
         return get_image(&req.path, px, Kind::Icon);
     }
     let b = get_image(&req.path, req.size, req.kind)?;
@@ -610,6 +604,27 @@ fn make_picture(req: &Request) -> anyhow::Result<Bgra> {
         return Ok(icon);
     }
     Ok(fit_to(b, kept_px(req.size, req.fit)))
+}
+
+/// A picture brought down to `size` by taking the nearest source pixel for each one, no averaging: edges stay hard.
+fn shrink_nearest(b: &Bgra, size: u32) -> Bgra {
+    if b.width <= size && b.height <= size || size == 0 {
+        return Bgra { width: b.width, height: b.height, data: b.data.clone() };
+    }
+    let (sw, sh) = (b.width.max(1) as u64, b.height.max(1) as u64);
+    let side = |v: u32| ((v as u64 * size as u64 + sw.max(sh) / 2) / sw.max(sh)).max(1) as u32;
+    let (dw, dh) = (side(b.width), side(b.height));
+    let mut out = vec![0u8; (dw * dh * 4) as usize];
+    for y in 0..dh {
+        let sy = ((y as u64 * sh + sh / 2) / dh as u64).min(sh - 1) as u32;
+        for x in 0..dw {
+            let sx = ((x as u64 * sw + sw / 2) / dw as u64).min(sw - 1) as u32;
+            let from = ((sy * sw as u32 + sx) * 4) as usize;
+            let to = ((y * dw + x) * 4) as usize;
+            out[to..to + 4].copy_from_slice(&b.data[from..from + 4]);
+        }
+    }
+    Bgra { width: dw, height: dh, data: out }
 }
 
 fn make_or_read(req: &Request) -> Option<Bgra> {
