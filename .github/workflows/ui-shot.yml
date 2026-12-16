@@ -21,10 +21,10 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory C:\shot\sample | Out-Null
-          "hello" | Set-Content C:\shot\sample\本文档.txt -Encoding UTF8
-          1..50 | ForEach-Object { "line $_ of a sample document" } | Set-Content C:\shot\sample\thinkplus U盘保修卡.pdf -Encoding UTF8
+          "hello" | Set-Content "C:\shot\sample\本文档.txt" -Encoding UTF8
+          1..50 | ForEach-Object { "line $_ of a sample document" } | Set-Content "C:\shot\sample\thinkplus U盘保修卡.pdf" -Encoding UTF8
           New-Item -ItemType File C:\shot\sample\XX-2.mcam | Out-Null
-          Compress-Archive -Path C:\shot\sample\本文档.txt -DestinationPath C:\shot\sample\Y0202801.zip -Force
+          Compress-Archive -Path "C:\shot\sample\本文档.txt" -DestinationPath "C:\shot\sample\Y0202801.zip" -Force
           Add-Type -AssemblyName System.Drawing
           $bmp = New-Object System.Drawing.Bitmap 120, 90
           $g = [System.Drawing.Graphics]::FromImage($bmp)
