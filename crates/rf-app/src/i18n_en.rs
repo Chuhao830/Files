@@ -1021,6 +1021,7 @@ pub const EN: &[(&str, &str)] = &[
     ("Pencereler ve düz menüler opak olur, yazılar Windows'un ClearType yumuşatmasıyla çizilir. Yeniden açılan pencerelerde geçerli olur.", "Windows and solid menus become opaque, and their text is drawn with Windows' ClearType smoothing. Applies to windows opened after the change."),
     ("Dosya Gezgini'nin ölçüleri", "File Explorer's measures"),
     ("Windows Dosya Gezgini görünümünde onun ölçüleri: listede ve kenar çubuğunda 12 piksel Segoe UI (açık temada siyah), Ayrıntılar satırları 28, kenar çubuğu satırları 32 piksel", "With the Windows File Explorer look, its measures: 12 px Segoe UI in the list and the sidebar (black in the light theme), Details rows 28 px apart, the sidebar's 32"),
+    ("Kart görünümünde dosya adları biraz kalın yazılır; kapatınca normal kalınlıkta olur.", "Names in the Cards layout are a little bolder; when off they are written in the regular weight."),
     ("Kompakt menüler", "Compact menus"),
     ("Windows Dosya Gezgini görünümünde menüler Windows'un kendi menüsü boyutunda olur: daha sık satırlar ve 12 piksel yazı", "With the Windows File Explorer look, menus at the size of Windows' own: closer rows and 12 px text"),
     ("Komut çubuğu yalnızca listenin üstünde", "The command bar over the list only"),
@@ -3192,5 +3193,4 @@ pub const EN: &[(&str, &str)] = &[
     ("Explorer hiç başlamaz", "Explorer doesn't start"),
     ("Anahtarlar bir moda uymuyor", "The switches match no mode"),
     ("Adları hafif kalın göster", "Force slightly bolder names"),
-    ("Dosya Gezgini'nin ölçüleri açıkken bile dosya adları kart görünümünde biraz kalın kalır.", "File names stay a little bolder in the Cards layout even with File Explorer's measures on."),
 ];

@@ -429,7 +429,14 @@ impl FolderView {
                 click: None,
             });
         }
-        if explorer_theme && rf_win::clipboard::can_paste() {
+        // Windows' own rows for the clipboard and deleting, in the menu's body as Explorer writes them: the icon strip at the top
+        // of the menu had them, and a request came for the named rows too (Cut, Copy, Paste, Delete, with their keys beside).
+        // (a folder alone gets them too: Explorer cuts, copies and deletes folders from here; archive members have no file to cut)
+        if !in_archive {
+            v.push(Item::action(t!("Kes"), icon(L::Scissors), act(me, |v, w, cx| v.copy_to_clipboard(Transfer::Move, w, cx))).hint(crate::keymap_editor::menu_keys("Ctrl+X", cx)));
+            v.push(Item::action(t!("Kopyala"), icon(L::Copy), act(me, |v, w, cx| v.copy_to_clipboard(Transfer::Copy, w, cx))).hint(crate::keymap_editor::menu_keys("Ctrl+C", cx)));
+        }
+        if rf_win::clipboard::can_paste() {
             v.push(
                 Item::action(
                     t!("Yapıştır"),
@@ -439,6 +446,7 @@ impl FolderView {
                 .hint(crate::keymap_editor::menu_keys("Ctrl+V", cx)),
             );
         }
+        v.push(Item::action(t!("Sil"), icon(L::Trash), act(me, |v, w, cx| v.delete_selected(false, w, cx))).hint(crate::keymap_editor::menu_keys("Del", cx)));
         // Explorer's "Send to" in the first menu (issue 117): its entries come with the shell's items (see `show_context_menu`)
         if send_to_fits(items, cx) {
             v.push(Item::Sub { hint: None, mnemonic: None, label: t!("Gönder").into(), icon: icon(L::Send), items: Sub::Pending { key: "sendto", fallback: None }, click: None });

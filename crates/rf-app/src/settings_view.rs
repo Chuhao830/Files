@@ -3022,7 +3022,7 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             p,
             L::Type,
             t!("Adları hafif kalın göster"),
-            Some(t!("Dosya Gezgini'nin ölçüleri açıkken bile dosya adları kart görünümünde biraz kalın kalır.")),
+            Some(t!("Kart görünümünde dosya adları biraz kalın yazılır; kapatınca normal kalınlıkta olur.")),
             sw("force-bold-names", p, s.force_bold_names, |s, v| s.force_bold_names = v),
         )),
         (ag(AppearanceGroup::Window), card(

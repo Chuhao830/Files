@@ -1143,8 +1143,8 @@ pub struct Settings {
     /// With the Windows File Explorer look, File Explorer's own measures (issue 693): Segoe UI at 12 px (9 pt) in the list and the
     /// sidebar, black in the light theme, Details rows 28 px apart at the default size, the sidebar's rows 32.
     pub explorer_metrics: bool,
-    /// Keeps the names in the Cards layout a little bolder (medium weight) even when `explorer_metrics` is on: with Explorer's
-    /// measures they are written in the regular weight like Explorer's Content view, and this switch puts the heavier name back.
+    /// The Cards layout's names in the medium weight, a little bolder than the text around them (on by default, as the layout wrote
+    /// them before Explorer's measures; off writes them in the regular weight, which Explorer's Content view uses).
     pub force_bold_names: bool,
     /// With the Windows File Explorer look, menus at the size of Windows' own: rows 24 px apart (Windows' classic menu: 22), 12 px
     /// text, narrower (issue 693).
@@ -1931,7 +1931,7 @@ impl Default for Settings {
             menu_material: MenuMaterial::default(),
             compact_window: false,
             explorer_metrics: false,
-            force_bold_names: false,
+            force_bold_names: true,
             compact_menus: false,
             commandbar_over_list: false,
             commandbar_on_home: false,
@@ -2276,7 +2276,7 @@ pub fn compact_menus() -> bool {
     COMPACT_MENUS.load(Ordering::Relaxed)
 }
 
-/// Settings › "Force slightly bolder names": the Cards layout's names keep the medium weight even with Explorer's measures.
+/// Settings › "Force slightly bolder names": the Cards layout's names are written in the medium weight (off: the regular one).
 pub fn force_bold_names() -> bool {
     FORCE_BOLD_NAMES.load(Ordering::Relaxed)
 }
