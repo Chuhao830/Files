@@ -3020,6 +3020,13 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         )),
         (ag(AppearanceGroup::Window), card(
             p,
+            L::Type,
+            t!("Adları hafif kalın göster"),
+            Some(t!("Dosya Gezgini'nin ölçüleri açıkken bile dosya adları kart görünümünde biraz kalın kalır.")),
+            sw("force-bold-names", p, s.force_bold_names, |s, v| s.force_bold_names = v),
+        )),
+        (ag(AppearanceGroup::Window), card(
+            p,
             L::Menu,
             t!("Kompakt menüler"),
             Some(t!("Windows Dosya Gezgini görünümünde menüler Windows'un kendi menüsü boyutunda olur: daha sık satırlar ve 12 piksel yazı")),

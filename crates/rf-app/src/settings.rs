@@ -1143,6 +1143,9 @@ pub struct Settings {
     /// With the Windows File Explorer look, File Explorer's own measures (issue 693): Segoe UI at 12 px (9 pt) in the list and the
     /// sidebar, black in the light theme, Details rows 28 px apart at the default size, the sidebar's rows 32.
     pub explorer_metrics: bool,
+    /// Keeps the names in the Cards layout a little bolder (medium weight) even when `explorer_metrics` is on: with Explorer's
+    /// measures they are written in the regular weight like Explorer's Content view, and this switch puts the heavier name back.
+    pub force_bold_names: bool,
     /// With the Windows File Explorer look, menus at the size of Windows' own: rows 24 px apart (Windows' classic menu: 22), 12 px
     /// text, narrower (issue 693).
     pub compact_menus: bool,
@@ -1928,6 +1931,7 @@ impl Default for Settings {
             menu_material: MenuMaterial::default(),
             compact_window: false,
             explorer_metrics: false,
+            force_bold_names: false,
             compact_menus: false,
             commandbar_over_list: false,
             commandbar_on_home: false,
@@ -2191,6 +2195,7 @@ static WINDOWS_PLACEHOLDER_ICONS: AtomicU8 = AtomicU8::new(0);
 static SOLID_CLEARTYPE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static EXPLORER_METRICS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static COMPACT_MENUS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static FORCE_BOLD_NAMES: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static DOCK_ON_RIGHT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// The Dock stands on the screen's right edge: its islands are top, middle and bottom (the texts that name them follow).
@@ -2269,6 +2274,11 @@ pub fn list_text_px(window: &Window) -> Pixels {
 /// Settings › "Compact menus", with the Windows look on: read by the menus' measures, where there is no `App` at hand.
 pub fn compact_menus() -> bool {
     COMPACT_MENUS.load(Ordering::Relaxed)
+}
+
+/// Settings › "Force slightly bolder names": the Cards layout's names keep the medium weight even with Explorer's measures.
+pub fn force_bold_names() -> bool {
+    FORCE_BOLD_NAMES.load(Ordering::Relaxed)
 }
 
 /// Settings › "Command bar height" (0: the look's own), read by the bar's measures.
@@ -2741,6 +2751,7 @@ impl Settings {
         SOLID_CLEARTYPE.store(self.solid_cleartype, Ordering::Relaxed);
         EXPLORER_METRICS.store(self.windows_file_explorer_theme && self.explorer_metrics, Ordering::Relaxed);
         COMPACT_MENUS.store(self.windows_file_explorer_theme && self.compact_menus, Ordering::Relaxed);
+        FORCE_BOLD_NAMES.store(self.force_bold_names, Ordering::Relaxed);
         COMMAND_BAR_HEIGHT.store(self.command_bar_height, Ordering::Relaxed);
         DOCK_ON_RIGHT.store(self.dock_position == DockPosition::Right, Ordering::Relaxed);
         MAIN_ONLY.store(main_window_only(self.backdrop), Ordering::Relaxed);

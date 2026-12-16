@@ -9,6 +9,9 @@ on:
       grid:
         description: default_grid_size index (0 = smallest card, 4 = largest)
         default: "0"
+      extra:
+        description: extra lines appended to settings.toml (use | for newlines)
+        default: ""
 
 jobs:
   shot:
@@ -41,7 +44,11 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory C:\shot\files\data | Out-Null
-          Set-Content C:\shot\files\data\settings.toml "default_view = `"cards`"`nsquare_corners = true`ndefault_grid_size = ${{ inputs.grid }}`n" -Encoding UTF8
+          $toml = "default_view = `"cards`"`nsquare_corners = true`ndefault_grid_size = ${{ inputs.grid }}`n" + ($env:EXTRA -replace "\|", "`n") + "`n"
+          Set-Content C:\shot\files\data\settings.toml $toml -Encoding UTF8
+          Get-Content C:\shot\files\data\settings.toml
+        env:
+          EXTRA: ${{ inputs.extra }}
       - name: Screenshot Files
         shell: pwsh
         run: |

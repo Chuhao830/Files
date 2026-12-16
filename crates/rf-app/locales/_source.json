@@ -19185,5 +19185,17 @@
   "key": "Disk kullanımı haritasında her klasör kendi rengini alır, altındaki öğeler aynı rengin açığıyla çizilir. Kapalıyken klasörler gri kalır, dosyalar türüne göre renklenir (özgün görünüm).",
   "tr": "Disk kullanımı haritasında her klasör kendi rengini alır, altındaki öğeler aynı rengin açığıyla çizilir. Kapalıyken klasörler gri kalır, dosyalar türüne göre renklenir (özgün görünüm).",
   "en": "Each folder in the disk usage map takes a colour of its own, and what is inside it a lighter shade of the same colour. Off, folders stay grey and files take their kind's colour (the original look)."
+ },
+ {
+  "id": "f0634f07",
+  "key": "Adları hafif kalın göster",
+  "tr": "Adları hafif kalın göster",
+  "en": "Force slightly bolder names"
+ },
+ {
+  "id": "7a278d77",
+  "key": "Dosya Gezgini'nin ölçüleri açıkken bile dosya adları kart görünümünde biraz kalın kalır.",
+  "tr": "Dosya Gezgini'nin ölçüleri açıkken bile dosya adları kart görünümünde biraz kalın kalır.",
+  "en": "File names stay a little bolder in the Cards layout even with File Explorer's measures on."
  }
 ]

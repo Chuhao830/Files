@@ -3191,4 +3191,6 @@ pub const EN: &[(&str, &str)] = &[
     ("Ayrıca Dock, Başlat ve masaüstü", "Plus the Dock, Start and desktop"),
     ("Explorer hiç başlamaz", "Explorer doesn't start"),
     ("Anahtarlar bir moda uymuyor", "The switches match no mode"),
+    ("Adları hafif kalın göster", "Force slightly bolder names"),
+    ("Dosya Gezgini'nin ölçüleri açıkken bile dosya adları kart görünümünde biraz kalın kalır.", "File names stay a little bolder in the Cards layout even with File Explorer's measures on."),
 ];
