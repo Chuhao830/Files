@@ -586,12 +586,12 @@ fn make_picture(req: &Request) -> anyhow::Result<Bgra> {
     if matches!(req.kind, Kind::Icon)
         && let Some(px) = req.fit
     {
-        // A PDF's 64 px slot from the shell is its 48 px drawing blown up — soft letters beside crisp ones (seen in the card view
-        // screenshot). Its 96 px artwork is the one drawn at that size (the wide red band Explorer shows), so a PDF's box under
-        // 96 px takes that and comes down with the nearest pixel: the edges stay hard instead of the smoothing that read as blur.
-        if px < 96 && req.path.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf")) {
-            let b = get_image(&req.path, 96, Kind::Icon)?;
-            return Ok(shrink_nearest(&b, px));
+        // Windows' PDF icon is its 48 px drawing — the lined page with a dark outline and the red band inside it, which is what
+        // Explorer shows. The shell's 64 and 96 px slots for .pdf are another artwork: a pale page with the red band across its
+        // whole width, and the 64 is that drawing blown up soft. Beside Explorer it read as "the PDF is still not the same" and
+        // then as "the PDF is blurry". A PDF therefore always takes the 48 px artwork, as it is.
+        if req.path.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf")) {
+            return get_image(&req.path, 48, Kind::Icon);
         }
         return get_image(&req.path, px, Kind::Icon);
     }
@@ -604,27 +604,6 @@ fn make_picture(req: &Request) -> anyhow::Result<Bgra> {
         return Ok(icon);
     }
     Ok(fit_to(b, kept_px(req.size, req.fit)))
-}
-
-/// A picture brought down to `size` by taking the nearest source pixel for each one, no averaging: edges stay hard.
-fn shrink_nearest(b: &Bgra, size: u32) -> Bgra {
-    if b.width <= size && b.height <= size || size == 0 {
-        return Bgra { width: b.width, height: b.height, data: b.data.clone() };
-    }
-    let (sw, sh) = (b.width.max(1) as u64, b.height.max(1) as u64);
-    let side = |v: u32| ((v as u64 * size as u64 + sw.max(sh) / 2) / sw.max(sh)).max(1) as u32;
-    let (dw, dh) = (side(b.width), side(b.height));
-    let mut out = vec![0u8; (dw * dh * 4) as usize];
-    for y in 0..dh {
-        let sy = ((y as u64 * sh + sh / 2) / dh as u64).min(sh - 1) as u32;
-        for x in 0..dw {
-            let sx = ((x as u64 * sw + sw / 2) / dw as u64).min(sw - 1) as u32;
-            let from = ((sy * sw as u32 + sx) * 4) as usize;
-            let to = ((y * dw + x) * 4) as usize;
-            out[to..to + 4].copy_from_slice(&b.data[from..from + 4]);
-        }
-    }
-    Bgra { width: dw, height: dh, data: out }
 }
 
 fn make_or_read(req: &Request) -> Option<Bgra> {
