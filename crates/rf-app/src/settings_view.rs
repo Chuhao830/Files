@@ -3021,9 +3021,9 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         (ag(AppearanceGroup::Window), card(
             p,
             L::Type,
-            t!("Adları hafif kalın göster"),
-            Some(t!("Kart görünümünde dosya adları biraz kalın yazılır; kapatınca normal kalınlıkta olur.")),
-            sw("force-bold-names", p, s.force_bold_names, |s, v| s.force_bold_names = v),
+            t!("Kart görünümünde ad kalınlığı"),
+            Some(t!("Kart görünümünde dosya adlarının kalınlığı: normal, biraz kalın ya da yarı kalın. (Dosya Gezgini'nin ölçüleri 12 piksel yazı kullandığında aradaki fark küçük kalıyordu.)")),
+            dropdown("card-name-weight", p, s.card_name_weight, vec![(0, t!("Normal")), (1, t!("Biraz kalın")), (2, t!("Yarı kalın"))], |s, v| s.card_name_weight = v),
         )),
         (ag(AppearanceGroup::Window), card(
             p,

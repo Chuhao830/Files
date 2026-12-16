@@ -12,7 +12,7 @@ on:
       configs:
         description: >-
           configs to shoot, ";" apart, each "name:settings.toml lines with | between" (a name ending in +menu also right-clicks a file)
-        default: "bold-on:force_bold_names = true;bold-off:force_bold_names = false;bold-off-explorer:windows_file_explorer_theme = true|explorer_metrics = true|force_bold_names = false;menu+menu:force_bold_names = true"
+        default: "w0:card_name_weight = 0;w1:card_name_weight = 1;w2:card_name_weight = 2;w0x:windows_file_explorer_theme = true|explorer_metrics = true|card_name_weight = 0;w2x:windows_file_explorer_theme = true|explorer_metrics = true|card_name_weight = 2;menu+menu:card_name_weight = 2"
 
 jobs:
   shot:

@@ -19197,5 +19197,29 @@
     "key": "Dosya Gezgini'nin ölçüleri açıkken bile dosya adları kart görünümünde biraz kalın kalır.",
     "tr": "Kart görünümünde dosya adları biraz kalın yazılır; kapatınca normal kalınlıkta olur.",
     "en": "Names in the Cards layout are a little bolder; when off they are written in the regular weight."
+  },
+  {
+    "id": "773ea73d",
+    "key": "Kart görünümünde ad kalınlığı",
+    "tr": "Kart görünümünde ad kalınlığı",
+    "en": "Card name weight"
+  },
+  {
+    "id": "e7ebcd81",
+    "key": "Kart görünümünde dosya adlarının kalınlığı: normal, biraz kalın ya da yarı kalın. (Dosya Gezgini'nin ölçüleri 12 piksel yazı kullandığında aradaki fark küçük kalıyordu.)",
+    "tr": "Kart görünümünde dosya adlarının kalınlığı: normal, biraz kalın ya da yarı kalın. (Dosya Gezgini'nin ölçüleri 12 piksel yazı kullandığında aradaki fark küçük kalıyordu.)",
+    "en": "How heavy the Cards layout's names are: regular, a little bolder, or semibold. (At Explorer's own 12 px the step from regular to medium was hard to see.)"
+  },
+  {
+    "id": "72a6bcb0",
+    "key": "Biraz kalın",
+    "tr": "Biraz kalın",
+    "en": "A little bolder"
+  },
+  {
+    "id": "61612a3f",
+    "key": "Yarı kalın",
+    "tr": "Yarı kalın",
+    "en": "Semibold"
   }
 ]
