@@ -39,7 +39,9 @@ jobs:
               try { $h = [IconProbe]::Get($dir[1], $px); $bmp = [System.Drawing.Image]::FromHbitmap($h); $bmp.Save("C:\probe\icons\$($dir[0])\$px.png"); $bmp.Dispose(); [IconProbe]::DeleteObject($h) | Out-Null } catch { Write-Output "fail $($dir[0]) $px $_" }
             }
           }
-          Get-ChildItem C:\probe\icons\pdf | Measure-Object | Select-Object -ExpandProperty Count
+          Copy-Item -Recurse C:\probe\icons "$env:GITHUB_WORKSPACE\probe_icons"
+          (Get-ChildItem "$env:GITHUB_WORKSPACE\probe_icons\pdf").Count
+          (Get-ChildItem "$env:GITHUB_WORKSPACE\probe_icons\txt").Count
       - name: Explorer views
         shell: pwsh
         run: |
@@ -66,5 +68,5 @@ jobs:
           name: win-probe
           path: |
             explorer_*.png
-            C:\probe\icons
+            probe_icons
           retention-days: 3
