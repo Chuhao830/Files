@@ -36,7 +36,7 @@ jobs:
           New-Item -ItemType Directory C:\probe\icons\pdf, C:\probe\icons\txt | Out-Null
           foreach ($dir in @(@("pdf","C:\probe\sample\thinkplus U盘保修卡.pdf"), @("txt","C:\probe\sample\本文档.txt"))) {
             foreach ($px in @(16,20,24,28,32,36,40,44,48,54,60,64,72,80,90,96,120,128,144,180,192,256)) {
-              try { $h = [IconProbe]::Get($dir[1], $px); $bmp = [System.Drawing.Image]::FromHbitmap($h); $bmp.Save("C:\probe\icons\$($dir[0])\$px.png")); $bmp.Dispose(); [IconProbe]::DeleteObject($h) | Out-Null } catch { Write-Output "fail $($dir[0]) $px $_" }
+              try { $h = [IconProbe]::Get($dir[1], $px); $bmp = [System.Drawing.Image]::FromHbitmap($h); $bmp.Save("C:\probe\icons\$($dir[0])\$px.png"); $bmp.Dispose(); [IconProbe]::DeleteObject($h) | Out-Null } catch { Write-Output "fail $($dir[0]) $px $_" }
             }
           }
           Get-ChildItem C:\probe\icons\pdf | Measure-Object | Select-Object -ExpandProperty Count
