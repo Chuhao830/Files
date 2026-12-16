@@ -98,6 +98,12 @@ jobs:
             $bmp.Save("$env:GITHUB_WORKSPACE\explorer_$($v[1]).png")
             $g.Dispose(); $bmp.Dispose()
           }
+      - name: Explorer real views (WinPS)
+        shell: powershell
+        run: ./ .github\probe\views.ps1
+      - name: DPI 150
+        shell: powershell
+        run: ./ .github\probe\dpi.ps1
       - name: Upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
