@@ -390,6 +390,22 @@ fn content_rect(b: &Bgra) -> Option<(u32, u32, u32, u32)> {
     None
 }
 
+/// A square drawing carried up to `size` px by taking the nearest source pixel: the same strokes, hard edges, no averaging.
+fn scale_nearest(b: &Bgra, size: u32) -> Bgra {
+    let (sw, sh) = (b.width.max(1), b.height.max(1));
+    let mut data = vec![0u8; (size as usize) * (size as usize) * 4];
+    for y in 0..size as usize {
+        let sy = y * sh as usize / size as usize;
+        for x in 0..size as usize {
+            let sx = x * sw as usize / size as usize;
+            let si = (sy * sw as usize + sx) * 4;
+            let di = (y * size as usize + x) * 4;
+            data[di..di + 4].copy_from_slice(&b.data[si..si + 4]);
+        }
+    }
+    Bgra { width: size, height: size, data }
+}
+
 fn fit_to(b: Bgra, size: u32) -> Bgra {
     let longest = b.width.max(b.height);
     if size == 0 || longest <= size || b.data.len() != (b.width as usize) * (b.height as usize) * 4 {
@@ -586,12 +602,16 @@ fn make_picture(req: &Request) -> anyhow::Result<Bgra> {
     if matches!(req.kind, Kind::Icon)
         && let Some(px) = req.fit
     {
-        // Windows' PDF icon is its 48 px drawing — the lined page with a dark outline and the red band inside it, which is what
-        // Explorer shows. The shell's 64 and 96 px slots for .pdf are another artwork: a pale page with the red band across its
-        // whole width, and the 64 is that drawing blown up soft. Beside Explorer it read as "the PDF is still not the same" and
-        // then as "the PDF is blurry". A PDF therefore always takes the 48 px artwork, as it is.
+        // Windows gives a PDF one high-contrast drawing at 48 px — the lined page with a dark outline and the red band inside it —
+        // and a different, paler artwork from 64 px up (the red band across the whole page). Measured on a Windows 11 machine, a
+        // real PDF asked at 16..256 px: 48 is that drawing, every larger step is the 256 px pale one brought down. In a card the
+        // other types are drawn at `icon_step(px)`; a PDF takes the 48 px drawing and, when that step is bigger, carries it up to
+        // the same pixels with the nearest pixel, so it stays crisp and the same size as its neighbours (a plain 48 px PDF next to
+        // 96 px ones read as "the PDF is clearly smaller than the others").
         if req.path.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf")) {
-            return get_image(&req.path, 48, Kind::Icon);
+            let step = icon_step(px);
+            let b = get_image(&req.path, 48, Kind::Icon)?;
+            return Ok(if step > 48 { scale_nearest(&b, step) } else { b });
         }
         return get_image(&req.path, px, Kind::Icon);
     }
