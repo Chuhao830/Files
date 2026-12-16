@@ -19221,5 +19221,11 @@
     "key": "Yarı kalın",
     "tr": "Yarı kalın",
     "en": "Semibold"
+  },
+  {
+    "id": "4aaafb62",
+    "key": "Kalın",
+    "tr": "Kalın",
+    "en": "Bold"
   }
 ]

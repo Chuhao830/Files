@@ -5295,7 +5295,7 @@ impl FolderView {
                         .min_w_0()
                         .gap(px(CARD_LINE_GAP))
                         // (with Explorer's measures the name is in the list's 12 px and not heavier, as Explorer's Content and Tiles views write it)
-                        .child(div().map(|d| { let d = if crate::settings::explorer_metrics() { d.text_size(px(12.)) } else { d.text_sm() }; match crate::settings::card_name_weight() { 0 => d.font_weight(FontWeight::NORMAL), 1 => d.font_weight(FontWeight::MEDIUM), _ => d.font_weight(FontWeight::SEMIBOLD) } }).line_height(px(CARD_NAME_LINE)).whitespace_nowrap().overflow_hidden().text_ellipsis().when(dim, |d| d.opacity(0.6)).on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, _| this.name_hit = true)).child(name_text.clone()))
+                        .child(div().map(|d| { let d = if crate::settings::explorer_metrics() { d.text_size(px(12.)) } else { d.text_sm() }; match crate::settings::card_name_weight() { 0 => d.font_weight(FontWeight::NORMAL), 1 => d.font_weight(FontWeight::MEDIUM), _ => d.font_weight(FontWeight::BOLD) } }).line_height(px(CARD_NAME_LINE)).whitespace_nowrap().overflow_hidden().text_ellipsis().when(dim, |d| d.opacity(0.6)).on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, _| this.name_hit = true)).child(name_text.clone()))
                         .children(facts.unwrap_or_default().into_iter().map(|t| div().text_xs().line_height(px(CARD_FACT_LINE)).text_color(p.text_secondary).whitespace_nowrap().overflow_hidden().text_ellipsis().child(t))),
                 )
                 .children(mark),

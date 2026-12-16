@@ -1026,6 +1026,7 @@ pub const EN: &[(&str, &str)] = &[
     ("Kart görünümünde dosya adlarının kalınlığı: normal, biraz kalın ya da yarı kalın. (Dosya Gezgini'nin ölçüleri 12 piksel yazı kullandığında aradaki fark küçük kalıyordu.)", "How heavy the Cards layout's names are: regular, a little bolder, or semibold. (At Explorer's own 12 px the step from regular to medium was hard to see.)"),
     ("Biraz kalın", "A little bolder"),
     ("Yarı kalın", "Semibold"),
+    ("Kalın", "Bold"),
     ("Kompakt menüler", "Compact menus"),
     ("Windows Dosya Gezgini görünümünde menüler Windows'un kendi menüsü boyutunda olur: daha sık satırlar ve 12 piksel yazı", "With the Windows File Explorer look, menus at the size of Windows' own: closer rows and 12 px text"),
     ("Komut çubuğu yalnızca listenin üstünde", "The command bar over the list only"),
