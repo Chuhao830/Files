@@ -1,0 +1,74 @@
+name: UI shot
+
+# Looks at the shipped build the way the user does: starts the portable copy on a folder of test files in Cards view and takes a
+# screenshot, and does the same with Windows' own File Explorer, so the two can be compared side by side before a package is handed
+# over. Started by hand; nothing here is published.
+on:
+  workflow_dispatch:
+
+jobs:
+  shot:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Portable copy
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory C:\shot\files | Out-Null
+          Invoke-WebRequest "https://github.com/Chuhao830/Files/releases/download/v1.2.3/files-win-Portable.zip" -OutFile C:\shot\files.zip
+          Expand-Archive C:\shot\files.zip -DestinationPath C:\shot\files -Force
+      - name: Sample folder
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory C:\shot\sample | Out-Null
+          "hello" | Set-Content C:\shot\sample\本文档.txt -Encoding UTF8
+          1..50 | ForEach-Object { "line $_ of a sample document" } | Set-Content C:\shot\sample\thinkplus U盘保修卡.pdf -Encoding UTF8
+          New-Item -ItemType File C:\shot\sample\XX-2.mcam | Out-Null
+          Compress-Archive -Path C:\shot\sample\本文档.txt -DestinationPath C:\shot\sample\Y0202801.zip -Force
+          Add-Type -AssemblyName System.Drawing
+          $bmp = New-Object System.Drawing.Bitmap 120, 90
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.Clear([System.Drawing.Color]::FromArgb(60, 120, 200))
+          $g.FillRectangle([System.Drawing.Brushes]::White, 10, 10, 40, 30)
+          $bmp.Save("C:\shot\sample\Snipaste_2026.png")
+          $bmp.Save("C:\shot\sample\Set.png")
+          $g.Dispose(); $bmp.Dispose()
+      - name: Cards view
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory C:\shot\files\data | Out-Null
+          Set-Content C:\shot\files\data\settings.toml "default_view = `"cards`"`nsquare_corners = true`n" -Encoding UTF8
+      - name: Screenshot Files
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Process C:\shot\files\Files.exe -ArgumentList "C:\shot\sample"
+          Start-Sleep -Seconds 12
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("$env:GITHUB_WORKSPACE\files_card.png")
+          $g.Dispose(); $bmp.Dispose()
+          Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force
+      - name: Screenshot Explorer
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Start-Process explorer.exe "C:\shot\sample"
+          Start-Sleep -Seconds 5
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("$env:GITHUB_WORKSPACE\explorer_card.png")
+          $g.Dispose(); $bmp.Dispose()
+      - name: Upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ui-shot
+          path: |
+            files_card.png
+            explorer_card.png
+          retention-days: 3
