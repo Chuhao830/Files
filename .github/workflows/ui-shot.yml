@@ -5,6 +5,10 @@ name: UI shot
 # over. Started by hand; nothing here is published.
 on:
   workflow_dispatch:
+    inputs:
+      grid:
+        description: default_grid_size index (0 = smallest card, 4 = largest)
+        default: "0"
 
 jobs:
   shot:
@@ -37,7 +41,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory C:\shot\files\data | Out-Null
-          Set-Content C:\shot\files\data\settings.toml "default_view = `"cards`"`nsquare_corners = true`n" -Encoding UTF8
+          Set-Content C:\shot\files\data\settings.toml "default_view = `"cards`"`nsquare_corners = true`ndefault_grid_size = ${{ inputs.grid }}`n" -Encoding UTF8
       - name: Screenshot Files
         shell: pwsh
         run: |
@@ -49,7 +53,7 @@ jobs:
           $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
           $g = [System.Drawing.Graphics]::FromImage($bmp)
           $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-          $bmp.Save("$env:GITHUB_WORKSPACE\files_card.png")
+          $bmp.Save("$env:GITHUB_WORKSPACE\files_card_${{ inputs.grid }}.png")
           $g.Dispose(); $bmp.Dispose()
           Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force
       - name: Screenshot Explorer
@@ -69,6 +73,6 @@ jobs:
         with:
           name: ui-shot
           path: |
-            files_card.png
+            files_card_*.png
             explorer_card.png
           retention-days: 3
