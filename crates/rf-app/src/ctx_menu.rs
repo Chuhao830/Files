@@ -828,6 +828,11 @@ impl FolderView {
         v.push(Item::Sub { hint: None, mnemonic: None, label: t!("Yeni").into(), icon: icon(L::CirclePlus), items: Sub::Pending { key: "new", fallback: Some(fallback) }, click: None });
         // (the archive's top level is the archive FILE, which exists: only a real folder is not inside one, issue 447)
         let in_archive = crate::archive_view::split(dir).is_some() && !dir.is_dir();
+        // (Explorer's folder menu has Paste first, and Paste shortcut under it: Paste was only in the icon strip, and only while the
+        // Windows look was on)
+        if !in_archive && rf_win::clipboard::can_paste() {
+            v.push(Item::action(t!("Yapıştır"), icon(L::ClipboardPaste), act(me, |v, w, cx| v.paste(w, cx))).hint(crate::keymap_editor::menu_keys("Ctrl+V", cx)));
+        }
         if !in_archive {
             v.push(Item::action(t!("Kısayol yapıştır"), icon(L::ClipboardPaste), act(me, |v, w, cx| v.paste_shortcuts(w, cx))).enabled(rf_win::clipboard::has_files()));
         }
