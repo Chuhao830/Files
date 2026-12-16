@@ -35,13 +35,13 @@ jobs:
       - name: Portable copy
         shell: pwsh
         run: |
-          New-Item -ItemType Directory C:\shot\files -Out-Null
+          New-Item -ItemType Directory C:\shot\files -Force | Out-Null
           $a = 'target\release'
           Copy-Item "$a\files.exe", "$a\directlook.exe", "$a\files-shellguard.exe", "$a\files-elevated.exe", "$a\files-launcher.exe", "$a\files_dialog.dll", LICENSE C:\shot\files
       - name: Sample folder
         shell: pwsh
         run: |
-          New-Item -ItemType Directory C:\shot\sample | Out-Null
+          New-Item -ItemType Directory C:\shot\sample -Force | Out-Null
           "hello" | Set-Content "C:\shot\sample\本文档.txt" -Encoding UTF8
           1..50 | ForEach-Object { "line $_ of a sample document" } | Set-Content "C:\shot\sample\thinkplus U盘保修卡.pdf" -Encoding UTF8
           New-Item -ItemType File C:\shot\sample\XX-2.mcam | Out-Null
