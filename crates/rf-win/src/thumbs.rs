@@ -233,7 +233,7 @@ pub fn get_image(path: &Path, size: u32, kind: Kind) -> anyhow::Result<Bgra> {
     // An icon asked at a size it has no image for (53, 105 px: a tile at 175 %) is stretched by the shell itself, with a dark rim
     // around its edges; it is asked at the next size icons are drawn at and brought down here with a proper filter (issue 253).
     // This is the shell's own way of drawing an icon in a list, and Explorer's, untouched.
-    let icon_px = icon_step(size) as i32;
+    let icon_px = icon_step_for(path, size) as i32;
     let icon_sz = SIZE { cx: icon_px, cy: icon_px };
     let mut icon_drawn = matches!(kind, Kind::Icon);
     let hbmp = match kind {
@@ -318,6 +318,19 @@ fn icon_step(size: u32) -> u32 {
         }
     }
     best
+}
+
+/// [`icon_step`], with the one type whose artwork differs from what Explorer shows at the size a card asks for.
+///
+/// Explorer's medium view draws the PDF icon as the wide red band across the page; the shell's smaller slots for `.pdf` (16 to
+/// 48 px) are another drawing — a dark outline with a red block narrower than the page — which beside Explorer read as "the PDF is
+/// still not the same". Its 64 px artwork is the wide band, so a PDF's box under 64 px asks for that.
+fn icon_step_for(path: &Path, size: u32) -> u32 {
+    let step = icon_step(size);
+    if step < 64 && path.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf")) {
+        return 64;
+    }
+    step
 }
 
 /// How many pixels of a picture are kept (its longer side), for a request of `size` that may name its box (`fit`).
