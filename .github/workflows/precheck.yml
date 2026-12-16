@@ -35,9 +35,11 @@ jobs:
       - name: Portable copy
         shell: pwsh
         run: |
-          New-Item -ItemType Directory C:\shot\files -Force | Out-Null
+          # the portable layout the app looks for: <root>\.portable, the programs in <root>\current, the settings in <root>\data
+          New-Item -ItemType Directory C:\shot\files\current -Force | Out-Null
+          New-Item -ItemType File C:\shot\files\.portable -Force | Out-Null
           $a = 'target\release'
-          Copy-Item "$a\files.exe", "$a\directlook.exe", "$a\files-shellguard.exe", "$a\files-elevated.exe", "$a\files-launcher.exe", "$a\files_dialog.dll", LICENSE C:\shot\files
+          Copy-Item "$a\files.exe", "$a\directlook.exe", "$a\files-shellguard.exe", "$a\files-elevated.exe", "$a\files-launcher.exe", "$a\files_dialog.dll", LICENSE C:\shot\files\current
       - name: Sample folder
         shell: pwsh
         run: |
@@ -85,7 +87,7 @@ jobs:
             Write-Host "== $name"; Write-Host $toml
             Get-Process files -ErrorAction SilentlyContinue | Stop-Process -Force
             Start-Sleep -Milliseconds 800
-            Start-Process C:\shot\files\files.exe -ArgumentList "C:\shot\sample"
+            Start-Process C:\shot\files\current\files.exe -ArgumentList "C:\shot\sample"
             Start-Sleep -Seconds 12
             if ($name -like '*+menu') {
               # (a right click on the second card's name: its context menu, with the rows this run is about)
