@@ -3030,7 +3030,18 @@ mod tests {
         assert_eq!(back.pinned, Some(vec![url]), "{text}");
     }
 
-    /// The corners follow the system unless one of the two is picked by hand, and a choice made here survives a save and a load.
+    /// This fork's square-corners switch (in place of the upstream key that followed the system) survives a save and a load.
+    #[test]
+    fn square_corners_survive_a_save_and_a_load() {
+        let picked = Settings { square_corners: true, ..Settings::default() };
+        let text = toml::to_string(&picked).unwrap();
+        assert!(text.contains("square_corners = true"), "{text}");
+        assert!(Settings::parse_migrated(&text).unwrap().square_corners, "a choice survives");
+        let rounded = Settings { square_corners: false, ..Settings::default() };
+        assert!(!Settings::parse_migrated(&toml::to_string(&rounded).unwrap()).unwrap().square_corners);
+        assert_eq!(Settings::parse_migrated("theme = \"dark\"\n").unwrap().square_corners, Settings::default().square_corners);
+    }
+
     #[test]
     fn square_corners_follow_the_system_unless_picked() {
         let old = Settings::parse_migrated("theme = \"dark\"\n").unwrap();
