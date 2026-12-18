@@ -3144,6 +3144,27 @@ impl Workspace {
     /// Folder completions for the address text, computed off the UI thread (network paths can
     /// be slow); stale answers are dropped with the task.
     fn update_suggestions(&mut self, text: String, cx: &mut Context<Self>) {
+        // Explorer's address bar: on an empty field the list is the folders visited before, most
+        // recent first (the ones typed or pasted here are already in that history, recorded on navigation).
+        if text.trim().is_empty() {
+            let here = self.active_tab().read(cx).location();
+            let here_path = match &here { Location::Path(p) => Some(p.clone()), _ => None };
+            let mut list = Vec::new();
+            for v in crate::folder_history::snapshot() {
+                if here_path.as_ref().is_some_and(|h| h == &v.path) || list.contains(&v.path) {
+                    continue;
+                }
+                list.push(v.path);
+                if list.len() >= 8 {
+                    break;
+                }
+            }
+            self.addr_suggest = list;
+            self.addr_sel = None;
+            self._addr_task = None;
+            cx.notify();
+            return;
+        }
         // "@pro": the matching folder aliases
         if text.trim_start().starts_with(crate::aliases::PREFIX) && !text.contains(['\\', '/']) {
             self._addr_task = None;
@@ -3358,6 +3379,7 @@ impl Workspace {
             s.focus(window, cx);
             s.select_all(window, cx);
         });
+        self.update_suggestions(String::new(), cx);
         cx.notify();
     }
 
