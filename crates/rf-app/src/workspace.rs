@@ -3221,7 +3221,7 @@ impl Workspace {
         let hidden = cx.global::<crate::settings::Settings>().show_hidden;
         let work = cx.background_spawn(async move { rf_win::complete::complete_dirs(&expanded, 8, hidden) });
         self._addr_task = Some(cx.spawn(async move |this, cx| {
-            let list = work.await.map(AddrEntry::Plain);
+            let list = work.await.into_iter().map(AddrEntry::Plain).collect();
             let _ = this.update(cx, |ws, cx| {
                 if ws.editing_address {
                     ws.addr_suggest = list;
@@ -3425,7 +3425,7 @@ impl Workspace {
                                 .rounded(crate::theme::radius_sm())
                                 .text_color(p.text_tertiary)
                                 .hover(|s| s.bg(p.hover).text_color(p.text))
-                                .tooltip(move |w, cx| gpui_kit::component::tooltip::Tooltip::new(t!("Favorilerden çıkar")).build(w, cx))
+                                .aria_label(t!("Favorilerden çıkar"))
                                 .child(Icon::new(L::X).size(px(12.)))
                                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                                 .on_click(cx.listener(move |this, _, window, cx| {
