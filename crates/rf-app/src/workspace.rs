@@ -3416,6 +3416,7 @@ impl Workspace {
                         .child(div().overflow_hidden().text_ellipsis().whitespace_nowrap().text_color(p.text_secondary).child(target.to_string_lossy().into_owned()))
                         .child(
                             div()
+                                .id(("addr-fav-x", i))
                                 .ml_auto()
                                 .size(px(20.))
                                 .flex_shrink_0()
