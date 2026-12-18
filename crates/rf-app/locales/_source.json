@@ -19227,5 +19227,35 @@
     "key": "Kalın",
     "tr": "Kalın",
     "en": "Bold"
+  },
+  {
+    "id": "7a078658",
+    "key": "Adres çubuğunda geçmişi göster",
+    "tr": "Adres çubuğunda geçmişi göster",
+    "en": "Show address bar history"
+  },
+  {
+    "id": "8b42a25b",
+    "key": "Adres çubuğu odaklanınca açılır listeden önceki ziyaret edilen klasörler gösterilir.",
+    "tr": "Adres çubuğu odaklanınca açılır listeden önceki ziyaret edilen klasörler gösterilir.",
+    "en": "When the address bar is focused, the dropdown lists folders visited before."
+  },
+  {
+    "id": "364f4da5",
+    "key": "Favoriler",
+    "tr": "Favoriler",
+    "en": "Favorites"
+  },
+  {
+    "id": "c65463e1",
+    "key": "Şu anki konumu favorilere ekle",
+    "tr": "Şu anki konumu favorilere ekle",
+    "en": "Pin current location to Favorites"
+  },
+  {
+    "id": "b48c2d51",
+    "key": "Favorilerden çıkar",
+    "tr": "Favorilerden çıkar",
+    "en": "Remove from Favorites"
   }
 ]

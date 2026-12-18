@@ -31,6 +31,28 @@ mod address_cmd;
 #[path = "bookmarks_bar.rs"]
 mod bookmarks_bar;
 
+/// One row of the address bar dropdown: a pinned bookmarked folder, a recent-visited folder, or an on-the-fly completion.
+#[derive(Clone, PartialEq, Eq)]
+enum AddrEntry {
+    Fav { path: PathBuf, name: String },
+    Recent(PathBuf),
+    Plain(PathBuf),
+}
+
+impl AddrEntry {
+    fn path(&self) -> &PathBuf {
+        match self {
+            AddrEntry::Fav { path, .. } | AddrEntry::Recent(path) | AddrEntry::Plain(path) => path,
+        }
+    }
+    fn fav_name(&self) -> Option<&str> {
+        match self {
+            AddrEntry::Fav { name, .. } => Some(name.as_str()),
+            _ => None,
+        }
+    }
+}
+
 /// Payload while a pinned sidebar entry is dragged (reordering).
 #[derive(Clone)]
 struct PinDrag {
@@ -200,7 +222,7 @@ pub struct Workspace {
     tab_lens_claimed: bool,
     plus_lens_claimed: bool,
     /// Address-bar folder completions for the typed text, and the highlighted one.
-    addr_suggest: Vec<PathBuf>,
+    addr_suggest: Vec<AddrEntry>,
     addr_sel: Option<usize>,
     _addr_task: Option<Task<()>>,
     search: Entity<InputState>,
@@ -1205,7 +1227,7 @@ impl Workspace {
             InputEvent::PressEnter { .. } => {
                 let from_completion = this.addr_sel.and_then(|i| this.addr_suggest.get(i)).is_some();
                 let text = match this.addr_sel.and_then(|i| this.addr_suggest.get(i)) {
-                    Some(p) => p.to_string_lossy().into_owned(),
+                    Some(e) => e.path().to_string_lossy().into_owned(),
                     None => input.read(cx).value().to_string(),
                 };
                 this.finish_address_edit();
@@ -3144,19 +3166,36 @@ impl Workspace {
     /// Folder completions for the address text, computed off the UI thread (network paths can
     /// be slow); stale answers are dropped with the task.
     fn update_suggestions(&mut self, text: String, cx: &mut Context<Self>) {
-        // Explorer's address bar: on an empty field the list is the folders visited before, most
-        // recent first (the ones typed or pasted here are already in that history, recorded on navigation).
+        // Explorer's address bar: on an empty field the list is the pinned bookmarks (kept forever,
+        // on regardless of the history setting) followed by the folders visited before, most recent
+        // first; the recent-visited part is hidden when Settings › Address bar history is off.
         if text.trim().is_empty() {
             let here = self.active_tab().read(cx).location();
             let here_path = match &here { Location::Path(p) => Some(p.clone()), _ => None };
-            let mut list = Vec::new();
-            for v in crate::folder_history::snapshot() {
-                if here_path.as_ref().is_some_and(|h| h == &v.path) || list.contains(&v.path) {
+            let same = |a: &Path, b: &Path| a.to_string_lossy().trim_end_matches(['\\', '/']).eq_ignore_ascii_case(b.to_string_lossy().trim_end_matches(['\\', '/']));
+            let mut list: Vec<AddrEntry> = Vec::new();
+            let mut used: Vec<PathBuf> = Vec::new();
+            for bm in crate::bookmarks::items(cx) {
+                let crate::bookmarks::Bookmark::Link { name, target } = &bm else { continue };
+                let Some(path) = crate::bookmarks::local_path(target) else { continue };
+                if here_path.as_ref().is_some_and(|h| same(h, &path)) || used.iter().any(|u| same(u, &path)) {
                     continue;
                 }
-                list.push(v.path);
-                if list.len() >= 8 {
-                    break;
+                used.push(path.clone());
+                list.push(AddrEntry::Fav { path, name: name.clone() });
+            }
+            if cx.global::<crate::settings::Settings>().address_history {
+                let mut recent = 0;
+                for v in crate::folder_history::snapshot() {
+                    if recent >= 8 {
+                        break;
+                    }
+                    if here_path.as_ref().is_some_and(|h| same(h, &v.path)) || used.iter().any(|u| same(u, &v.path)) {
+                        continue;
+                    }
+                    used.push(v.path.clone());
+                    list.push(AddrEntry::Recent(v.path));
+                    recent += 1;
                 }
             }
             self.addr_suggest = list;
@@ -3168,7 +3207,7 @@ impl Workspace {
         // "@pro": the matching folder aliases
         if text.trim_start().starts_with(crate::aliases::PREFIX) && !text.contains(['\\', '/']) {
             self._addr_task = None;
-            self.addr_suggest = crate::aliases::matches(&text).into_iter().map(|(_, p)| p).take(8).collect();
+            self.addr_suggest = crate::aliases::matches(&text).into_iter().map(|(_, p)| AddrEntry::Plain(p)).take(8).collect();
             self.addr_sel = None;
             cx.notify();
             return;
@@ -3182,7 +3221,7 @@ impl Workspace {
         let hidden = cx.global::<crate::settings::Settings>().show_hidden;
         let work = cx.background_spawn(async move { rf_win::complete::complete_dirs(&expanded, 8, hidden) });
         self._addr_task = Some(cx.spawn(async move |this, cx| {
-            let list = work.await;
+            let list = work.await.map(AddrEntry::Plain);
             let _ = this.update(cx, |ws, cx| {
                 if ws.editing_address {
                     ws.addr_suggest = list;
@@ -3206,8 +3245,8 @@ impl Workspace {
             return;
         }
         let pick = self.addr_sel.unwrap_or(0);
-        if let Some(p) = self.addr_suggest.get(pick).cloned() {
-            let text = format!("{}\\", p.to_string_lossy().trim_end_matches('\\'));
+        if let Some(e) = self.addr_suggest.get(pick).cloned() {
+            let text = format!("{}\\", e.path().to_string_lossy().trim_end_matches('\\'));
             self.address.update(cx, |s, cx| s.set_value(text.clone(), window, cx));
             self.update_suggestions(text, cx);
         }
@@ -3314,7 +3353,19 @@ impl Workspace {
     }
 
     fn render_suggestions(&self, p: &Palette, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if !self.editing_address || self.addr_suggest.is_empty() {
+        let here = self.active_tab().read(cx).location();
+        let here_path = match &here { Location::Path(p) => Some(p.clone()), _ => None };
+        let same = |a: &Path, b: &Path| a.to_string_lossy().trim_end_matches(['\\', '/']).eq_ignore_ascii_case(b.to_string_lossy().trim_end_matches(['\\', '/']));
+        let fav_targets: Vec<PathBuf> = crate::bookmarks::items(cx)
+            .into_iter()
+            .filter_map(|b| match b {
+                crate::bookmarks::Bookmark::Link { target, .. } => crate::bookmarks::local_path(&target),
+                _ => None,
+            })
+            .collect();
+        let already_fav = here_path.as_ref().is_some_and(|h| fav_targets.iter().any(|u| same(u, h)));
+        let show_add = here_path.is_some() && !already_fav;
+        if self.addr_suggest.is_empty() && !show_add {
             return None;
         }
         let alias_mode = self.address.read(cx).value().trim_start().starts_with(crate::aliases::PREFIX);
@@ -3329,12 +3380,116 @@ impl Workspace {
             .border_1()
             .border_color(p.border)
             .shadow_lg();
-        for (i, path) in self.addr_suggest.iter().enumerate() {
+        let mut fav_header = true;
+        for (i, entry) in self.addr_suggest.iter().enumerate() {
             let sel = self.addr_sel == Some(i);
-            let target = path.clone();
+            let target = entry.path().clone();
+            if matches!(entry, AddrEntry::Fav { .. }) {
+                if fav_header {
+                    fav_header = false;
+                    list = list.child(
+                        div()
+                            .px_2()
+                            .pt_1()
+                            .pb_0p5()
+                            .text_xs()
+                            .text_color(p.text_tertiary)
+                            .child(t!("Favoriler")),
+                    );
+                }
+                let fav_name = entry.fav_name().unwrap_or_default().to_string();
+                list = list.child(
+                    h_flex()
+                        .id(("addr-sug", i))
+                        .mx_1()
+                        .px_2()
+                        .h(px(28.))
+                        .gap_2()
+                        .items_center()
+                        .rounded(crate::theme::radius_sm())
+                        .text_sm()
+                        .when(sel, |d| d.bg(p.selection))
+                        .hover(|s| s.bg(p.hover))
+                        .cursor_pointer()
+                        .child(Icon::new(L::Bookmark).size(px(14.)).text_color(p.accent))
+                        .child(div().flex_shrink_0().font_weight(FontWeight::SEMIBOLD).text_ellipsis().whitespace_nowrap().max_w(px(160.)).child(fav_name.clone()))
+                        .child(div().overflow_hidden().text_ellipsis().whitespace_nowrap().text_color(p.text_secondary).child(target.to_string_lossy().into_owned()))
+                        .child(
+                            div()
+                                .ml_auto()
+                                .size(px(20.))
+                                .flex_shrink_0()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .rounded(crate::theme::radius_sm())
+                                .text_color(p.text_tertiary)
+                                .hover(|s| s.bg(p.hover).text_color(p.text))
+                                .tooltip(move |w, cx| gpui_kit::component::tooltip::Tooltip::new(t!("Favorilerden çıkar")).build(w, cx))
+                                .child(Icon::new(L::X).size(px(12.)))
+                                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    let _ = window;
+                                    let removed = target.clone();
+                                    crate::bookmarks::update(cx, |list| {
+                                        list.retain(|b| match b {
+                                            crate::bookmarks::Bookmark::Link { target, .. } => crate::bookmarks::local_path(target) != Some(removed.clone()),
+                                            _ => true,
+                                        });
+                                    });
+                                    this.update_suggestions(String::new(), cx);
+                                    cx.notify();
+                                })),
+                        )
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |this, _, window, cx| {
+                                cx.stop_propagation();
+                                this.finish_address_edit();
+                                this.navigate(Location::Path(target.clone()), window, cx);
+                                this.focus_active(window, cx);
+                                cx.notify();
+                            }),
+                        ),
+                );
+            } else {
+                list = list.child(
+                    h_flex()
+                        .id(("addr-sug", i))
+                        .mx_1()
+                        .px_2()
+                        .h(px(28.))
+                        .gap_2()
+                        .items_center()
+                        .rounded(crate::theme::radius_sm())
+                        .text_sm()
+                        .when(sel, |d| d.bg(p.selection))
+                        .hover(|s| s.bg(p.hover))
+                        .cursor_pointer()
+                        .child(Icon::new(L::Folder).size(px(14.)).text_color(p.accent))
+                        .children(alias_mode.then(|| crate::aliases::name_of(&target)).flatten().map(|n| {
+                            div().flex_shrink_0().font_weight(FontWeight::SEMIBOLD).child(format!("@{n}"))
+                        }))
+                        .child(div().overflow_hidden().text_ellipsis().whitespace_nowrap().when(alias_mode, |d| d.text_color(p.text_secondary)).child(target.to_string_lossy().into_owned()))
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |this, _, window, cx| {
+                                cx.stop_propagation();
+                                this.finish_address_edit();
+                                this.navigate(Location::Path(target.clone()), window, cx);
+                                this.focus_active(window, cx);
+                                cx.notify();
+                            }),
+                        ),
+                );
+            }
+        }
+        if show_add {
+            let here = here_path.clone().unwrap();
+            let here_text = here.to_string_lossy().into_owned();
             list = list.child(
                 h_flex()
-                    .id(("addr-sug", i))
+                    .id("addr-add-fav")
                     .mx_1()
                     .px_2()
                     .h(px(28.))
@@ -3342,21 +3497,17 @@ impl Workspace {
                     .items_center()
                     .rounded(crate::theme::radius_sm())
                     .text_sm()
-                    .when(sel, |d| d.bg(p.selection))
                     .hover(|s| s.bg(p.hover))
                     .cursor_pointer()
-                    .child(Icon::new(L::Folder).size(px(14.)).text_color(p.accent))
-                    .children(alias_mode.then(|| crate::aliases::name_of(path)).flatten().map(|n| {
-                        div().flex_shrink_0().font_weight(FontWeight::SEMIBOLD).child(format!("@{n}"))
-                    }))
-                    .child(div().overflow_hidden().text_ellipsis().whitespace_nowrap().when(alias_mode, |d| d.text_color(p.text_secondary)).child(path.to_string_lossy().into_owned()))
+                    .child(Icon::new(L::Pin).size(px(14.)).text_color(p.accent))
+                    .child(div().flex_shrink_0().font_weight(FontWeight::SEMIBOLD).child(t!("Şu anki konumu favorilere ekle")))
+                    .child(div().overflow_hidden().text_ellipsis().whitespace_nowrap().text_color(p.text_secondary).child(here_text))
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |this, _, window, cx| {
-                            cx.stop_propagation();
-                            this.finish_address_edit();
-                            this.navigate(Location::Path(target.clone()), window, cx);
-                            this.focus_active(window, cx);
+                            let _ = window;
+                            crate::bookmarks::update(cx, |list| list.push(crate::bookmarks::Bookmark::for_path(&here)));
+                            this.update_suggestions(String::new(), cx);
                             cx.notify();
                         }),
                     ),

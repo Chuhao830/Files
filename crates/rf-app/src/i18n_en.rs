@@ -3198,4 +3198,9 @@ pub const EN: &[(&str, &str)] = &[
     ("Explorer hiç başlamaz", "Explorer doesn't start"),
     ("Anahtarlar bir moda uymuyor", "The switches match no mode"),
     ("Adları hafif kalın göster", "Force slightly bolder names"),
+    ("Adres çubuğunda geçmişi göster", "Show address bar history"),
+    ("Adres çubuğu odaklanınca açılır listeden önceki ziyaret edilen klasörler gösterilir.", "When the address bar is focused, the dropdown lists folders visited before."),
+    ("Favoriler", "Favorites"),
+    ("Şu anki konumu favorilere ekle", "Pin current location to Favorites"),
+    ("Favorilerden çıkar", "Remove from Favorites"),
 ];

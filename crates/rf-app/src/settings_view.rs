@@ -3027,6 +3027,13 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         )),
         (ag(AppearanceGroup::Window), card(
             p,
+            L::Clock,
+            t!("Adres çubuğunda geçmişi göster"),
+            Some(t!("Adres çubuğu odaklanınca açılır listeden önceki ziyaret edilen klasörler gösterilir.")),
+            sw("address-history", p, s.address_history, |s, v| s.address_history = v),
+        )),
+        (ag(AppearanceGroup::Window), card(
+            p,
             L::Menu,
             t!("Kompakt menüler"),
             Some(t!("Windows Dosya Gezgini görünümünde menüler Windows'un kendi menüsü boyutunda olur: daha sık satırlar ve 12 piksel yazı")),

@@ -1146,6 +1146,9 @@ pub struct Settings {
     /// How heavy the Cards layout's names are: 0 regular, 1 medium (a little bolder, the layout's own default), 2 semibold (a
     /// request: at Explorer's 12 px the step from regular to medium was hard to see).
     pub card_name_weight: u8,
+    /// Address bar: when the field is focused, the dropdown lists folders visited before (the user's pinned Favorites stay
+    /// separate and on regardless). Off: only Favorites show, the recent-visited list is hidden.
+    pub address_history: bool,
     /// With the Windows File Explorer look, menus at the size of Windows' own: rows 24 px apart (Windows' classic menu: 22), 12 px
     /// text, narrower (issue 693).
     pub compact_menus: bool,
@@ -1932,6 +1935,7 @@ impl Default for Settings {
             compact_window: false,
             explorer_metrics: false,
             card_name_weight: 1,
+            address_history: true,
             compact_menus: false,
             commandbar_over_list: false,
             commandbar_on_home: false,
