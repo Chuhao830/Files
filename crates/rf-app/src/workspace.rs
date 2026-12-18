@@ -3398,6 +3398,7 @@ impl Workspace {
                     );
                 }
                 let fav_name = entry.fav_name().unwrap_or_default().to_string();
+                let removed = target.clone();
                 list = list.child(
                     h_flex()
                         .id(("addr-sug", i))
@@ -3430,7 +3431,6 @@ impl Workspace {
                                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                                 .on_click(cx.listener(move |this, _, window, cx| {
                                     let _ = window;
-                                    let removed = target.clone();
                                     crate::bookmarks::update(cx, |list| {
                                         list.retain(|b| match b {
                                             crate::bookmarks::Bookmark::Link { target, .. } => crate::bookmarks::local_path(target) != Some(removed.clone()),
