@@ -65,12 +65,12 @@ pub(crate) fn surface(mode: TransferProgress, status_bar_on: bool, picker: bool)
     }
 }
 
-/// Whether a conflict question opens its dialog at once. With a strip or a card the question
-/// is on them, and the dialog (whose backdrop would cover them) opens only from "Seç…". With
-/// the Status Center only there is nothing else to ask on, and with no window at all the
-/// dialog's code answers for itself.
-pub(crate) fn question_in_dialog(mode: TransferProgress, any_window: bool) -> bool {
-    mode == TransferProgress::StatusCenter || !any_window
+/// Whether a conflict question opens its dialog at once. The conflict question opens the
+/// centered dialog, as Explorer does, rather than the narrow strip at the bottom: the strip
+/// keeps the running transfer, the dialog answers the arriving versus the already-there file.
+/// With no window at all the dialog's code answers for itself.
+pub(crate) fn question_in_dialog(_mode: TransferProgress, any_window: bool) -> bool {
+    any_window
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -723,8 +723,8 @@ mod tests {
     fn a_question_opens_its_dialog_at_once_only_where_nothing_else_can_ask_it() {
         use TransferProgress::{FloatingCard, StatusBar, StatusCenter};
         assert!(question_in_dialog(StatusCenter, true));
-        assert!(!question_in_dialog(StatusBar, true), "the strip asks; its dialog would cover it");
-        assert!(!question_in_dialog(FloatingCard, true));
+        assert!(question_in_dialog(StatusBar, true), "the conflict opens the centered dialog");
+        assert!(question_in_dialog(FloatingCard, true));
         // no window at all: the dialog's own code answers the copy
         assert!(question_in_dialog(StatusBar, false));
         assert!(question_in_dialog(FloatingCard, false));

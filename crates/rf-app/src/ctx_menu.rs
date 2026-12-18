@@ -446,6 +446,7 @@ impl FolderView {
                 .hint(crate::keymap_editor::menu_keys("Ctrl+V", cx)),
             );
         }
+        v.push(Item::action(t!("Yeniden adlandır"), icon(L::TextCursorInput), act(me, |v, w, cx| v.rename_selection(w, cx))).hint(crate::keymap_editor::menu_keys("F2", cx)));
         v.push(Item::action(t!("Sil"), icon(L::Trash), act(me, |v, w, cx| v.delete_selected(false, w, cx))).hint(crate::keymap_editor::menu_keys("Del", cx)));
         // Explorer's "Send to" in the first menu (issue 117): its entries come with the shell's items (see `show_context_menu`)
         if send_to_fits(items, cx) {
