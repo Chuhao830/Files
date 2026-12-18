@@ -3425,7 +3425,6 @@ impl Workspace {
                                 .rounded(crate::theme::radius_sm())
                                 .text_color(p.text_tertiary)
                                 .hover(|s| s.bg(p.hover).text_color(p.text))
-                                .aria_label(t!("Favorilerden çıkar"))
                                 .child(Icon::new(L::X).size(px(12.)))
                                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                                 .on_click(cx.listener(move |this, _, window, cx| {
