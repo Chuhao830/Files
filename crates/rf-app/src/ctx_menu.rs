@@ -834,7 +834,7 @@ impl FolderView {
         if !in_archive && rf_win::clipboard::can_paste() {
             v.push(Item::action(t!("Yapıştır"), icon(L::ClipboardPaste), act(me, |v, w, cx| v.paste(w, cx))).hint(crate::keymap_editor::menu_keys("Ctrl+V", cx)));
         }
-        if !in_archive {
+        if !in_archive && mp.paste_shortcut {
             v.push(Item::action(t!("Kısayol yapıştır"), icon(L::ClipboardPaste), act(me, |v, w, cx| v.paste_shortcuts(w, cx))).enabled(rf_win::clipboard::has_files()));
         }
         // HyperDownload installed: a link downloaded into this folder (it was only in the command palette)

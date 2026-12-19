@@ -580,6 +580,8 @@ pub struct MenuPrefs {
     pub open_in_new_window: bool,
     pub copy_path: bool,
     pub create_shortcut: bool,
+    /// "Kısayol yapıştır": the paste-shortcut item on the folder's background menu.
+    pub paste_shortcut: bool,
     pub pin: bool,
     pub compress: bool,
     /// "Dönüştür": pictures into another format, next to the originals (the converter).
@@ -644,6 +646,7 @@ impl Default for MenuPrefs {
             open_in_new_window: true,
             copy_path: true,
             create_shortcut: true,
+            paste_shortcut: true,
             pin: true,
             compress: true,
             convert: true,
