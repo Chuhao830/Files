@@ -35,11 +35,11 @@ jobs:
       - name: Portable copy
         shell: pwsh
         run: |
-          # the portable layout the app looks for: <root>\.portable, the programs in <root>\current, the settings in <root>\data
+          # the portable layout the app looks for: the launcher <root>\files.exe beside the programs in <root>\current, settings in <root>\data
           New-Item -ItemType Directory C:\shot\files\current -Force | Out-Null
-          New-Item -ItemType File C:\shot\files\.portable -Force | Out-Null
           $a = 'target\release'
-          Copy-Item "$a\files.exe", "$a\directlook.exe", "$a\files-shellguard.exe", "$a\files-elevated.exe", "$a\files-launcher.exe", "$a\files_dialog.dll", LICENSE C:\shot\files\current
+          Copy-Item "$a\files.exe", "$a\directlook.exe", "$a\files-shellguard.exe", "$a\files-elevated.exe", "$a\files_dialog.dll", LICENSE C:\shot\files\current
+          Copy-Item "$a\files-launcher.exe" C:\shot\files\files.exe
       - name: Sample folder
         shell: pwsh
         run: |

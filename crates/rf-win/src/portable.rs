@@ -1,9 +1,10 @@
 //! The portable copy keeps its settings next to itself.
 //!
 //! WHY (issue 71: "The portable version should save the settings in the same folder as the executable and not inside the system's
-//! AppData/Roaming folder"). Velopack's portable zip is a folder with `Update.exe`, a `.portable` file, and the program in `current\`;
-//! an update replaces `current\` and nothing else. So the data goes into `data\` beside `current\`: it moves with the folder (a USB
-//! stick, another PC) and survives updates.
+//! AppData/Roaming folder"). The portable zip is a folder with the launcher `files.exe` at the root and the program in `current\`;
+//! an update replaces `current\` and nothing else. The sibling launcher is what marks a copy as portable (an installed copy has
+//! no launcher beside its program folder), so no blank `.portable` marker file is shipped for a cleanup tool to delete. The data
+//! goes into `data\` beside `current\`: it moves with the folder (a USB stick, another PC) and survives updates.
 //!
 //! The first time the folder is made, the files the program had kept in `%APPDATA%\files` until now (its settings, layouts,
 //! sessions) are COPIED into it, so a portable copy that ran before keeps what it had. Folders (the file index, the jobs) are not
@@ -17,16 +18,16 @@
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-/// The data folder of a portable copy started from `exe`: `<root>\data` when `exe` is in `<root>\current` and the marker
-/// `<root>\current\.portable` exists (`is_file` says whether a path is a file). The marker lives inside `current\` so the
-/// portable folder's root only shows `current\`, `data\` and the launcher.
+/// The data folder of a portable copy started from `exe`: `<root>\data` when `exe` is in `<root>\current` and the launcher
+/// `<root>\files.exe` sits beside `current\` (`is_file` says whether a path is a file). An installed copy runs from its own
+/// program folder, with no sibling launcher, so there is no blank `.portable` marker to leave behind for a cleanup tool to delete.
 pub fn data_dir_for(exe: &Path, is_file: &dyn Fn(&Path) -> bool) -> Option<PathBuf> {
     let current = exe.parent()?;
     if !current.file_name()?.to_string_lossy().eq_ignore_ascii_case("current") {
         return None;
     }
     let root = current.parent()?;
-    is_file(&current.join(".portable")).then(|| root.join("data"))
+    is_file(&root.join("files.exe")).then(|| root.join("data"))
 }
 
 /// A file bigger than this is not copied from AppData (none of the settings files comes near it).
@@ -54,7 +55,7 @@ fn newest_sibling_data(root: &Path) -> Option<PathBuf> {
     let mut best: Option<(std::time::SystemTime, PathBuf)> = None;
     for e in std::fs::read_dir(parent).ok()?.flatten() {
         let data = e.path().join("data");
-        if e.path() == root || !e.path().join("current").join(".portable").is_file() {
+        if e.path() == root || !e.path().join("files.exe").is_file() {
             continue;
         }
         if own.is_some() && std::fs::canonicalize(&data).ok() == own {
@@ -163,10 +164,10 @@ mod tests {
 
     #[test]
     fn only_a_copy_in_a_portable_folder_has_a_data_folder_of_its_own() {
-        let marker = |root: &'static str| move |p: &Path| p == Path::new(root).join("current").join(".portable");
+        let launcher = |root: &'static str| move |p: &Path| p == Path::new(root).join("files.exe");
         let exe = Path::new(r"E:\Tools\files\current\files.exe");
-        assert_eq!(data_dir_for(exe, &marker(r"E:\Tools\files")), Some(PathBuf::from(r"E:\Tools\files\data")));
-        assert_eq!(data_dir_for(exe, &|_| false), None, "an installed copy has no .portable inside current");
+        assert_eq!(data_dir_for(exe, &launcher(r"E:\Tools\files")), Some(PathBuf::from(r"E:\Tools\files\data")));
+        assert_eq!(data_dir_for(exe, &|_| false), None, "an installed copy has no sibling launcher");
         assert_eq!(data_dir_for(Path::new(r"E:\build\files.exe"), &|_| true), None, "a build is not in current");
     }
 
@@ -207,7 +208,7 @@ mod tests {
         let version = |v: &str, settings: Option<&str>| {
             let root = apps.join(v);
             std::fs::create_dir_all(root.join("current")).unwrap();
-            std::fs::write(root.join("current").join(".portable"), b"").unwrap();
+            std::fs::write(root.join("files.exe"), b"").unwrap();
             if let Some(t) = settings {
                 std::fs::create_dir_all(root.join("data")).unwrap();
                 std::fs::write(root.join("data").join("settings.toml"), t).unwrap();
