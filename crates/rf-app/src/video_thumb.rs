@@ -85,7 +85,7 @@ pub fn is_video_file(path: &Path) -> bool {
     let mut head = [0u8; 600];
     let Ok(mut f) = std::fs::File::open(path) else { return false };
     let n = f.read(&mut head).unwrap_or(0);
-    crate::look::viewers::video::is_transport_stream(&head[..n])
+    crate::preview_kits::video::is_transport_stream(&head[..n])
 }
 
 fn bad(msg: &str) -> io::Error {

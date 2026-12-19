@@ -167,7 +167,7 @@ fn is_table(e: &Entry) -> bool {
 /// The head of a CSV / TSV as a small table: the first row as the header, long cells cut, the columns as wide as their text (to a
 /// limit), the whole sideways-scrollable. DirectLook's own parser and separator guess (comma, semicolon, tab, bar).
 fn table_preview(id: &'static str, text: &str, ext: &str, p: &Palette) -> AnyElement {
-    use crate::look::viewers::csv::{detect, parse};
+    use crate::preview_kits::csv::{detect, parse};
     const ROWS: usize = 60;
     const COLS: usize = 12;
     const CELL_CHARS: usize = 24;
@@ -318,8 +318,8 @@ impl Preview {
                 .text_sm()
                 // (right-to-left lines and Markdown blocks are drawn by `rtl_markdown`: the toolkit lays them out left to right)
                 .when(is_table(&e), |d| d.child(table_preview("ql-table", &text, &e.ext, &p)))
-                .when(!is_markdown(&e) && !is_table(&e), |d| d.font_family("Cascadia Mono").child(crate::look::viewers::rtl_markdown::plain_text(&text, window, cx)))
-                .when(is_markdown(&e), |d| d.child(gpui_kit::component::text::TextView::markdown("ql-md", text.clone()).markdown_extensions(crate::look::viewers::rtl_markdown::extensions())))
+                .when(!is_markdown(&e) && !is_table(&e), |d| d.font_family("Cascadia Mono").child(crate::preview_kits::rtl::plain_text(&text, window, cx)))
+                .when(is_markdown(&e), |d| d.child(gpui_kit::component::text::TextView::markdown("ql-md", text.clone()).markdown_extensions(crate::preview_kits::rtl::extensions())))
                 .into_any_element()
         } else {
             self.hide_host();
@@ -955,7 +955,7 @@ impl Preview {
                     // (Markdown without HTML blocks: they close the app, see `html_blocks_as_text`; GitHub's alerts as titled quotes,
                     // as DirectLook shows them, Discord 2026-12-09)
                     real.and_then(|r| read_text_head(&r)).map(|t| {
-                        use crate::look::viewers::markdown::{github_alerts, html_blocks_as_text};
+                        use crate::preview_kits::markdown::{github_alerts, html_blocks_as_text};
                         if md { html_blocks_as_text(&github_alerts(&t)) } else { t }
                     })
                 });
@@ -1252,8 +1252,8 @@ impl Render for Preview {
                         .text_xs()
                         // (right-to-left lines and Markdown blocks are drawn by `rtl_markdown`: the toolkit lays them out left to right)
                         .when(is_table(&e), |d| d.p_0().child(table_preview("pv-table", text, &e.ext, &p)))
-                        .when(!md && !is_table(&e), |d| d.font_family("Cascadia Mono").text_color(p.text_secondary).child(crate::look::viewers::rtl_markdown::plain_text(text, window, cx)))
-                        .when(md, |d| d.child(gpui_kit::component::text::TextView::markdown("pv-md", text.clone()).markdown_extensions(crate::look::viewers::rtl_markdown::extensions()))),
+                        .when(!md && !is_table(&e), |d| d.font_family("Cascadia Mono").text_color(p.text_secondary).child(crate::preview_kits::rtl::plain_text(text, window, cx)))
+                        .when(md, |d| d.child(gpui_kit::component::text::TextView::markdown("pv-md", text.clone()).markdown_extensions(crate::preview_kits::rtl::extensions()))),
                 );
             }
         }

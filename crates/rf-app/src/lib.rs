@@ -120,6 +120,7 @@ pub(crate) mod toolbar_layout;
 mod theme;
 mod themes;
 mod thumb_cache;
+mod preview_kits;
 mod win_hwnd;
 mod workspace;
 

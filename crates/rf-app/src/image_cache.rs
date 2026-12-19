@@ -30,10 +30,7 @@ pub enum PackPicture {
 /// Pack and appearance changes invalidate every pending/ready pack slot. Reuse the existing "clear cache"
 /// path: rare, and it also drops shell pictures that may have been drawn with the old icon theme.
 pub fn clear_for_pack_change(cx: &mut App) {
-    let images = crate::look::LookManager::images(cx);
-    let _ = images.update(cx, |c, cx| {
-        c.clear_all(cx);
-    });
+    crate::thumb_cache::clear_all(cx);
 }
 
 pub struct ImageCache {
