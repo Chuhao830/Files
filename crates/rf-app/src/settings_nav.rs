@@ -22,7 +22,6 @@ pub enum Cat {
     Input,
     Search,
     Shell,
-    Look,
     Addons,
     Advanced,
     About,
@@ -64,9 +63,6 @@ pub enum Sub {
     DockRight,
     Desktop,
     Integration,
-    LookWindow,
-    LookContent,
-    LookTypes,
     Addons,
     Ferry,
     Organizer,
@@ -79,7 +75,7 @@ pub enum Sub {
 }
 
 /// The categories, in the order of the list: icon and name.
-pub const CATS: [(Cat, L, &str); 12] = [
+pub const CATS: [(Cat, L, &str); 11] = [
     (Cat::General, L::Settings, "Genel"),
     (Cat::Appearance, L::Palette, "Görünüm"),
     (Cat::Tabs, L::PanelTop, "Sekmeler"),
@@ -88,7 +84,6 @@ pub const CATS: [(Cat, L, &str); 12] = [
     (Cat::Input, L::Keyboard, "Klavye ve fare"),
     (Cat::Search, L::Search, "Arama"),
     (Cat::Shell, L::PanelBottom, "Dock ve kabuk"),
-    (Cat::Look, L::Eye, "DirectLook"),
     (Cat::Addons, L::Package, "Eklentiler"),
     (Cat::Advanced, L::Wrench, "Gelişmiş"),
     (Cat::About, L::Info, "Hakkında"),
@@ -157,9 +152,6 @@ pub static SUBS: [SubInfo; 45] = [
     s(Sub::DockRight, Cat::Shell, L::PanelRight, "Dock: sağ ada", "Tepsi, saat, takvim, bildirimler", true),
     s(Sub::Desktop, Cat::Shell, L::Monitor, "Masaüstü", "files masaüstü ve simgeleri", true),
     s(Sub::Integration, Cat::Shell, L::AppWindow, "Windows ile bütünleşme", "Varsayılan dosya yöneticisi, Windows kabuğu, Aç / Kaydet", true),
-    s(Sub::LookWindow, Cat::Look, L::Eye, "Pencere", "DirectLook'u açma, penceresi ve davranışı", true),
-    s(Sub::LookContent, Cat::Look, L::FileText, "İçerik", "Resim zemini, videolar, metin", true),
-    s(Sub::LookTypes, Cat::Look, L::FileType, "Önizlenecek dosyalar", "Hangi dosyaların önizleneceği", true),
     s(Sub::Addons, Cat::Addons, L::Package, "Eklentiler", "Eklentileri kurma ve kaldırma", true),
     s(Sub::Ferry, Cat::Addons, L::Send, "Ferry", "Yakındaki cihazlara dosya gönderme", true),
     s(Sub::Organizer, Cat::Addons, L::WandSparkles, "Dosya düzenleyici", "Klasörleri kurallarla düzenleme", true),
@@ -219,7 +211,6 @@ pub fn from_old(page: Page) -> Place {
         Page::FileTypes => Sub::FileTypes,
         Page::Actions => Sub::Shortcuts,
         Page::Tags => Sub::Tags,
-        Page::Look => Sub::LookWindow,
         Page::Ferry => Sub::Ferry,
         Page::Search => Sub::HyperSearch,
         Page::Addons => Sub::Addons,
@@ -249,10 +240,8 @@ pub fn place_from_arg(name: &str) -> Place {
         "advanced" => Place::cat(Cat::Advanced),
         "addons" => Place::sub(Sub::Addons),
         "about" => Place::sub(Sub::About),
-        // (DirectLook's own "Settings": its page, as before the categories)
-        "directlook" => Place::sub(Sub::LookWindow),
-        // a category's own name: its list of cards; anything else is DirectLook's, what the argument was first made for
-        other => CATS.iter().find(|c| arg_of_cat(c.0) == other).map_or(Place::sub(Sub::LookWindow), |c| Place::cat(c.0)),
+        // a category's own name: its list of cards; anything else opens the General category
+        other => CATS.iter().find(|c| arg_of_cat(c.0) == other).map_or(Place::cat(Cat::General), |c| Place::cat(c.0)),
     }
 }
 
@@ -267,7 +256,6 @@ pub fn arg_of_cat(cat: Cat) -> &'static str {
         Cat::Input => "input",
         Cat::Search => "search",
         Cat::Shell => "shell",
-        Cat::Look => "directlook",
         Cat::Addons => "addons",
         Cat::Advanced => "advanced",
         Cat::About => "about",
@@ -311,9 +299,6 @@ pub fn arg_of(sub: Sub) -> &'static str {
         Sub::DockRight => "dockright",
         Sub::Desktop => "desktop",
         Sub::Integration => "integration",
-        Sub::LookWindow => "window",
-        Sub::LookContent => "content",
-        Sub::LookTypes => "files",
         Sub::Addons => "addons",
         Sub::Ferry => "ferry",
         Sub::Organizer => "organizer",
@@ -364,8 +349,7 @@ mod tests {
             ("hypersearch", Page::Search),
             ("addons", Page::Addons),
             ("about", Page::About),
-            ("look", Page::Look),
-            ("", Page::Look),
+            ("", Page::General),
         ] {
             assert_eq!(place_from_arg(arg), from_old(page), "--settings={arg}");
         }
@@ -376,8 +360,6 @@ mod tests {
         // a category's own name opens it (its list of cards)
         assert_eq!(place_from_arg("files"), Place::cat(Cat::Files));
         assert_eq!(place_from_arg("shell"), Place::cat(Cat::Shell));
-        // DirectLook's own "Settings" (its tray menu) opens its page, as it always did (review)
-        assert_eq!(place_from_arg("directlook"), Place::sub(Sub::LookWindow));
         // a sub-page of the old page's category holds what the old page had
         for page in [Page::General, Page::Appearance, Page::Advanced] {
             let old = from_old(page);

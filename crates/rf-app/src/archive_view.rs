@@ -580,25 +580,6 @@ static LOOK_COPIES: Mutex<Option<HashMap<(PathBuf, i64, PathBuf), PathBuf>>> = M
 /// Members bigger than this are not extracted just because the selection passed over them.
 const LOOK_FOLLOW_MAX: u64 = 64 << 20;
 
-/// Sends a DirectLook message for `path`. An item inside an archive is extracted first (in the
-/// background) and DirectLook gets the real file; `follow` (selection moved) skips big members.
-pub fn look_send(path: PathBuf, size: u64, follow: bool) {
-    use crate::look::ipc::{Msg, send};
-    let msg = move |p: PathBuf| if follow { Msg::Follow(p) } else { Msg::Toggle(p) };
-    if path.exists() || split(&path).is_none() {
-        send(msg(path), !follow);
-        return;
-    }
-    if follow && size > LOOK_FOLLOW_MAX {
-        return;
-    }
-    std::thread::spawn(move || {
-        if let Some(real) = real_copy(&path) {
-            send(msg(real), !follow);
-        }
-    });
-}
-
 /// A real file for an item inside an archive: extracted once (blocking), then reused while the
 /// archive is unchanged. `None` when it isn't in an archive or can't be extracted.
 pub fn real_copy(path: &Path) -> Option<PathBuf> {

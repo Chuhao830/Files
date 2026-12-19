@@ -61,7 +61,6 @@ jobs:
           name: files-arm64
           path: |
             target/aarch64-pc-windows-msvc/release/files.exe
-            target/aarch64-pc-windows-msvc/release/directlook.exe
             target/aarch64-pc-windows-msvc/release/files-shellguard.exe
             target/aarch64-pc-windows-msvc/release/files-elevated.exe
             target/aarch64-pc-windows-msvc/release/files-launcher.exe

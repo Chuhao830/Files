@@ -63,7 +63,6 @@ mod last_window;
 mod launch_prefetch;
 mod logfile;
 mod layouts;
-pub mod look;
 mod image_cache;
 pub mod video_thumb;
 mod video_thumb_helper;
@@ -105,7 +104,6 @@ mod program_launch;
 mod properties_view;
 mod quick_commands;
 mod quick_search;
-mod quicklook;
 mod run_mode;
 mod run_names;
 mod settings_rows;
@@ -533,12 +531,7 @@ fn save_and_quit(cx: &mut App) {
     // the search index keeps its place in the change journal (or its changes): the next start
     // then catches up instead of walking the drives; bounded, quitting must not hang on it
     let (tx, rx) = std::sync::mpsc::channel();
-    // DirectLook leaves with files unless it has work of its own (issue 440: it stayed, idle, holding 200 MB)
-    let look_leaves = !look::config::LookSettings::load().stays_alone();
     std::thread::spawn(move || {
-        if look_leaves {
-            rf_win::single_instance::send_to(&look::ipc::app_name(), &look::ipc::Msg::Quit.encode());
-        }
         rf_win::indexer::stop();
         let _ = tx.send(());
     });
@@ -575,7 +568,6 @@ pub(crate) fn restart(cx: &mut App) {
     let Ok(me) = std::env::current_exe() else { return };
     let pid = std::process::id().to_string();
     std::thread::spawn(move || {
-        rf_win::single_instance::send_to(&look::ipc::app_name(), &look::ipc::Msg::Quit.encode());
         dock::control::stop_for_update();
         // (no folder: the new process opens the last session; its working directory is never the installation folder)
         let dir = std::env::temp_dir();
@@ -820,7 +812,6 @@ pub fn main() {
     // non-folders: hand those back to Explorer so nothing becomes unreachable.
     // The folder check is bounded: an offline network path must not keep the window from
     // appearing for the whole SMB timeout. Undecided after 2 s = treat as a (slow) folder.
-    // `--settings=directlook`: DirectLook'un simge menüsünden "DirectLook ayarları"
     // `--settings=speed`: straight to Settings → Speed test
     // `--settings=dock`: straight to Settings → Dock
     let settings_arg = std::env::args().nth(1).and_then(|a| a.strip_prefix("--settings=").map(str::to_string));
@@ -1300,10 +1291,6 @@ pub fn main() {
         // HyperDownload's browser registration, when an older files wrote it without an extension id this one knows
         if std::env::var_os("RUSTYFILES_MULTI_INSTANCE").is_none() && !bar_preview {
             let _ = std::thread::Builder::new().name("hd-host".into()).spawn(hyperdownload::refresh_host_if_stale);
-        }
-        // DirectLook ayrı süreç: önceden başlatılır ki ilk Boşluk beklemesin (testlerde değil)
-        if cx.global::<settings::Settings>().directlook_enabled && std::env::var_os("RUSTYFILES_MULTI_INSTANCE").is_none() && !bar_preview {
-            look::ipc::send(look::ipc::Msg::Wake, true);
         }
         // "Safely remove" / eject: let go of a drive when Windows asks (see rf_win::removal)
         {

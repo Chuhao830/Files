@@ -1,8 +1,6 @@
-//! Hızlı Bakış (QuickLook) için sistem geneli parçalar: tuş süzgeci, kanca, hedef pencere.
+//! Shared Win32 helpers used by the file list: key/target classification, positioning, image decode and PDF render.
 
-pub mod keys;
 pub mod target;
-pub mod hook;
 pub mod win;
 pub mod decode;
 pub mod pdf;

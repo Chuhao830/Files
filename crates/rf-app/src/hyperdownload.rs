@@ -501,26 +501,8 @@ pub fn download_source(source: Source, dir: PathBuf, cx: &mut gpui_kit::App) {
     let shown_dir = dir.clone();
     // a torrent's file list is chosen in a window: the download's thread asks the window through this
     let (ask_tx, mut ask_rx) = futures::channel::mpsc::unbounded::<Ask>();
-    // a video of a torrent can be watched while it downloads: the card gets an "İzle" button (its id is known once it is made)
+    // the downloads card's id (its shape is set once the card is made)
     let card = Arc::new(std::sync::atomic::AtomicU64::new(0));
-    let (watch_tx, mut watch_rx) = futures::channel::mpsc::unbounded::<PathBuf>();
-    {
-        let card = card.clone();
-        cx.spawn(async move |cx| {
-            use futures::StreamExt;
-            while let Some(path) = watch_rx.next().await {
-                let id = card.load(std::sync::atomic::Ordering::Relaxed);
-                let _ = cx.update(|cx| {
-                    let p = path.clone();
-                    let run: std::rc::Rc<dyn Fn(&mut gpui_kit::App)> = std::rc::Rc::new(move |_cx| {
-                        crate::look::ipc::send(crate::look::ipc::Msg::Show(p.clone(), crate::look::ShowOpts::default()), true);
-                    });
-                    crate::status_center::set_live_action(cx, id, (crate::t!("İzle").to_string(), run));
-                });
-            }
-        })
-        .detach();
-    }
     cx.spawn(async move |cx| {
         use futures::StreamExt;
         while let Some((name, files, suggested, reply)) = ask_rx.next().await {
@@ -552,7 +534,6 @@ pub fn download_source(source: Source, dir: PathBuf, cx: &mut gpui_kit::App) {
             let gid = gid.as_str().unwrap_or_default().to_string();
             let mut paused = false;
             let mut asked = false;
-            let mut offered = false;
             let mut mark = PartMark(None);
             loop {
                 std::thread::sleep(Duration::from_millis(300));
@@ -630,24 +611,6 @@ pub fn download_source(source: Source, dir: PathBuf, cx: &mut gpui_kit::App) {
                         }
                     }
                     continue;
-                }
-                // a torrent's video: offered for watching while it downloads (from the add-on's local stream)
-                if !offered && s.status == "active" && v.get("hdKind").and_then(Value::as_str) == Some("torrent") {
-                    let main = v.get("hdMainFile").and_then(Value::as_str).and_then(|m| m.parse::<usize>().ok());
-                    let file = main.and_then(|m| v["files"].as_array().and_then(|f| f.get(m - 1)).and_then(|f| f["path"].as_str()).map(str::to_string));
-                    // (a magnet, or a torrent whose files were chosen, gets a GID of its own once it runs: `tellStatus` names it and
-                    // `hd.streamUrl` takes only that one; with the GID it was added under it said "only a torrent's files stream" and
-                    // Watch never came. Seen on the Mac with HyperDownload 0.2.0, the add-on's rpc.rs works the same way here.)
-                    let live = v.get("gid").and_then(Value::as_str).unwrap_or(gid.as_str());
-                    if let (Some(m), Some(file)) = (main, file)
-                        && rf_player::can_open(Path::new(&file))
-                        && let Ok(url) = rpc.call("hd.streamUrl", vec![json!(live), json!(m.to_string())])
-                        && let Some(url) = url.as_str()
-                    {
-                        let name = Path::new(&file).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                        let _ = watch_tx.unbounded_send(crate::look::stream::path(url, &name));
-                        offered = true;
-                    }
                 }
                 match s.status.as_str() {
                     "complete" => {

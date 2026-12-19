@@ -757,35 +757,6 @@ pub fn parse_launch(msg: &str) -> (Location, Option<String>) {
     if m.is_empty() { (Location::Home, None) } else { (Location::Path(PathBuf::from(m)), None) }
 }
 
-/// DirectLook asked for the next or the previous item (an arrow key in its window): the list of the newest window moves its
-/// selection by one and DirectLook is sent the item now selected. Only while DirectLook was opened from our list.
-fn step_quick_look(forward: bool, cx: &mut App) {
-    if !crate::folder_view::QUICK_LOOK_OPEN.load(std::sync::atomic::Ordering::Relaxed) {
-        return;
-    }
-    let list = cx.try_global::<OpenWorkspaces>().map(|g| g.0.clone()).unwrap_or_default();
-    for (handle, ws) in list.into_iter().rev() {
-        let Some(ws) = ws.upgrade() else { continue };
-        if ws.read(cx).picker.is_some() {
-            continue;
-        }
-        let done = handle
-            .update(cx, |_, _, cx| {
-                let view = ws.read(cx).active_tab().clone();
-                view.update(cx, |v, cx| v.step_selection(forward, cx));
-                view.read(cx).preview_target()
-            })
-            .ok();
-        if let Some(target) = done {
-            if let Some((path, e)) = target {
-                *LOOK_FOLLOWED.lock().unwrap() = Some(path.clone());
-                crate::archive_view::look_send(path, e.size, true);
-            }
-            return;
-        }
-    }
-}
-
 /// Writes every open main window's session and placement into the settings, as closing a window does (a restart quits without
 /// closing them, and the new process opened at the place the window had at its LAST close: seen in a test copy).
 /// The open windows of the file manager, each with its workspace (the state API reads them, issue 690).
@@ -872,39 +843,6 @@ fn select_in_open_folder(file: &std::path::Path, cx: &mut App) -> bool {
 /// The `/select,` file of the first launch, picked up by the first window.
 pub static START_SELECT: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
-/// DirectLook'a en son gönderilen dosya (seçim değişince yalnız yenisi gider).
-static LOOK_FOLLOWED: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
-
-/// The two files Space compares: exactly two selected, both files. A folder is not compared, nor
-/// an item inside an archive (`inside_archive`: it has no path of its own to open).
-fn look_pair(selection: &[(PathBuf, bool)], inside_archive: impl Fn(&Path) -> bool) -> Option<(PathBuf, PathBuf)> {
-    match selection {
-        [(a, false), (b, false)] if !inside_archive(a) && !inside_archive(b) => Some((a.clone(), b.clone())),
-        _ => None,
-    }
-}
-
-/// True for a picture that a double click or Enter should show in DirectLook (Settings → DirectLook → "Open pictures in
-/// DirectLook") instead of handing it to the system's photo viewer, whose arrows only walk the folder it was given.
-pub(crate) fn opens_in_look(path: &std::path::Path, cx: &App) -> bool {
-    let s = cx.global::<crate::settings::Settings>();
-    s.look_pictures_open
-        && s.directlook_enabled
-        && path
-            .extension()
-            .map(|x| x.to_string_lossy().to_lowercase())
-            .is_some_and(|x| crate::look::viewers::image::EXTENSIONS.contains(&x.as_str()))
-}
-
-/// Shows `path` in DirectLook the way Space does (`toggle_quick_look`): the list keeps its item selected, and the arrows in the
-/// preview — the keys and the ones on the picture — step to the items beside it. For `opens_in_look`.
-pub(crate) fn open_in_quick_look(path: PathBuf, size: u64) {
-    *LOOK_FOLLOWED.lock().unwrap() = Some(path.clone());
-    // an item inside an archive is extracted first
-    crate::archive_view::look_send(path, size, false);
-    crate::folder_view::QUICK_LOOK_OPEN.store(true, std::sync::atomic::Ordering::Relaxed);
-}
-
 /// Whether any non-picker main browser window is currently open.
 pub(crate) fn has_browser_window(cx: &App) -> bool {
     let open = cx.windows();
@@ -965,22 +903,6 @@ pub fn route_ipc_shown(msg: String, cx: &mut App) -> bool {
     if let Some(pipe) = msg.strip_prefix(crate::picker::PICK_PREFIX) {
         crate::picker::begin(pipe.to_string(), cx);
         return true;
-    }
-    match crate::look::ipc::ToApp::decode(&msg) {
-        Some(crate::look::ipc::ToApp::LookClosed) => {
-            crate::folder_view::QUICK_LOOK_OPEN.store(false, std::sync::atomic::Ordering::Relaxed);
-            *LOOK_FOLLOWED.lock().unwrap() = None;
-            return true;
-        }
-        Some(crate::look::ipc::ToApp::Step(forward)) => {
-            step_quick_look(forward, cx);
-            return true;
-        }
-        Some(crate::look::ipc::ToApp::OpenSettings) => {
-            crate::settings_view::open_page(crate::settings_view::Page::Look, cx);
-            return show_settings(cx);
-        }
-        None => {}
     }
     // `files --settings=<page>` while files runs (the Dock's "Dock settings", its control centre)
     if let Some(page) = msg.strip_prefix(crate::settings_view::OPEN_PAGE_PREFIX) {
@@ -1853,7 +1775,6 @@ impl Workspace {
                     crate::open_main_window_in_front_at(Some(loc), Some(WindowBounds::Windowed(b)), cx);
                 });
             }
-            FolderEvent::QuickLook => this.toggle_quick_look(cx),
             // (Windows' own Open / Save dialog closes on Escape: ours too, issue 389)
             FolderEvent::Escape => {
                 if this.picker.is_some() {
@@ -2587,53 +2508,6 @@ impl Workspace {
         }
     }
 
-    /// Boşluk: DirectLook'a (ayrı süreç) aç/kapat iletisi. DirectLook kapalıyken bir şey yapmaz.
-    fn toggle_quick_look(&mut self, cx: &mut Context<Self>) {
-        use std::sync::atomic::Ordering;
-        // Settings › DirectLook › "Space opens QuickLook": the file goes to QuickLook (a file inside an archive has no path it can open)
-        if cx.global::<crate::settings::Settings>().space_quicklook {
-            match self.active_tab().read(cx).preview_target() {
-                Some((path, _)) if crate::archive_view::split_inside(&path).is_none() => crate::quicklook::space(path),
-                target => log::info!("quicklook: Space with nothing QuickLook can open ({:?})", target.map(|(p, _)| p)),
-            }
-            return;
-        }
-        if !cx.global::<crate::settings::Settings>().directlook_enabled {
-            return;
-        }
-        let open = crate::folder_view::QUICK_LOOK_OPEN.load(Ordering::Relaxed);
-        // two files selected: DirectLook shows them side by side
-        if !open {
-            let tab = self.active_tab().read(cx);
-            // (the upper one on the left; a selection of thousands is not walked for this)
-            let two = if tab.selected.len() == 2 { tab.selection_shown_with_kind() } else { Vec::new() };
-            if let Some((left, right)) = look_pair(&two, |p| crate::archive_view::split_inside(p).is_some()) {
-                // the item under the cursor is one of the two: moving off it shows that next item alone, as before
-                *LOOK_FOLLOWED.lock().unwrap() = tab.preview_target().map(|(p, _)| p);
-                crate::look::ipc::send(crate::look::ipc::Msg::Compare(left, right), true);
-                crate::folder_view::QUICK_LOOK_OPEN.store(true, Ordering::Relaxed);
-                cx.notify();
-                return;
-            }
-        }
-        let target = self.active_tab().read(cx).preview_target().map(|(p, e)| (p, e.size));
-        match (open, target) {
-            (true, _) => {
-                crate::look::ipc::send(crate::look::ipc::Msg::Close, false);
-                crate::folder_view::QUICK_LOOK_OPEN.store(false, Ordering::Relaxed);
-                *LOOK_FOLLOWED.lock().unwrap() = None;
-            }
-            (false, Some((path, size))) => {
-                *LOOK_FOLLOWED.lock().unwrap() = Some(path.clone());
-                // an item inside an archive is extracted first
-                crate::archive_view::look_send(path, size, false);
-                crate::folder_view::QUICK_LOOK_OPEN.store(true, Ordering::Relaxed);
-            }
-            (false, None) => {}
-        }
-        cx.notify();
-    }
-
     fn release_paths(&mut self, paths: &[PathBuf], cx: &mut Context<Self>) {
         // a pane inside a folder that goes holds its watcher there: it goes to the folder above the one that goes
         let key = |p: &Path| p.to_string_lossy().trim_start_matches(r"\\?\").trim_end_matches('\\').to_lowercase();
@@ -2683,7 +2557,6 @@ impl Workspace {
             // release the hosted preview window before the pane takes it back
             ql.update(cx, |pv, _| pv.set_occluded(true));
         }
-        crate::folder_view::QUICK_LOOK_OPEN.store(false, std::sync::atomic::Ordering::Relaxed);
         cx.notify();
     }
 
@@ -8866,24 +8739,6 @@ impl Render for Workspace {
         if window.is_window_active() {
             rf_win::fileops::set_dialog_owner(crate::win_hwnd::hwnd_of(window));
         }
-        // an open QuickLook preview follows the focused item too (`quicklook::selection_is` sends only what changed)
-        if cx.global::<crate::settings::Settings>().space_quicklook
-            && window.is_window_active()
-            && let Some((path, _)) = self.active_tab().read(cx).preview_target()
-        {
-            crate::quicklook::selection_is(&path);
-        }
-        // Hızlı Bakış penceresi uygulamadan açıldıysa odaktaki öğeyi izler (oklar burada çalışır)
-        let look_open = crate::folder_view::QUICK_LOOK_OPEN.load(std::sync::atomic::Ordering::Relaxed);
-        if look_open && window.is_window_active() {
-            if let Some((path, e)) = self.active_tab().read(cx).preview_target() {
-                let mut last = LOOK_FOLLOWED.lock().unwrap();
-                if last.as_ref() != Some(&path) {
-                    *last = Some(path.clone());
-                    crate::archive_view::look_send(path, e.size, true);
-                }
-            }
-        }
         // Quick Look follows the focused item (arrow keys keep working underneath)
         let ql_target = self.quick_look.as_ref().and_then(|_| self.active_tab().read(cx).preview_target());
         if self.quick_look.is_some() && ql_target.is_none() {
@@ -9024,15 +8879,6 @@ impl Render for Workspace {
                 });
             }))
             .on_action(cx.listener(|this, _: &CloseTab, window, cx| {
-                // With a DirectLook preview on the screen, Ctrl+W closes the preview and keeps the tab; the next one closes the tab
-                // (issue 2292: DirectLook opens without the keyboard, so the key came here and closed the tab behind it)
-                if crate::folder_view::QUICK_LOOK_OPEN.load(std::sync::atomic::Ordering::Relaxed) {
-                    crate::look::ipc::send(crate::look::ipc::Msg::Close, false);
-                    crate::folder_view::QUICK_LOOK_OPEN.store(false, std::sync::atomic::Ordering::Relaxed);
-                    *LOOK_FOLLOWED.lock().unwrap() = None;
-                    cx.notify();
-                    return;
-                }
                 let i = this.active;
                 this.close_tab(i, window, cx)
             }))
@@ -9411,25 +9257,12 @@ impl Render for Workspace {
 
 #[cfg(test)]
 mod tests {
-    use super::{breadcrumbs, format_selection_status, look_pair, parse_location, tab_hints};
+    use super::{breadcrumbs, format_selection_status, parse_location, tab_hints};
     use crate::folder_view::SelectionDuration;
     use crate::t;
     use crate::workspace::tab_terminal_dir;
     use rf_core::Location;
     use std::path::{Path, PathBuf};
-
-    #[test]
-    fn space_compares_two_selected_files_only() {
-        let (a, b, c) = (PathBuf::from(r"C:\x\a.txt"), PathBuf::from(r"C:\x\b.txt"), PathBuf::from(r"C:\x\c"));
-        let none = |_: &Path| false;
-        assert_eq!(look_pair(&[(a.clone(), false), (b.clone(), false)], none), Some((a.clone(), b.clone())));
-        // one file, three, or a folder among them: Space previews as before
-        assert_eq!(look_pair(&[(a.clone(), false)], none), None);
-        assert_eq!(look_pair(&[(a.clone(), false), (b.clone(), false), (c.clone(), false)], none), None);
-        assert_eq!(look_pair(&[(a.clone(), false), (c.clone(), true)], none), None);
-        // an item inside an archive has no path to open
-        assert_eq!(look_pair(&[(a.clone(), false), (b.clone(), false)], |p: &Path| p == b.as_path()), None);
-    }
 
     #[test]
     fn crumbs() {

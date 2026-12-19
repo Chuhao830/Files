@@ -1295,9 +1295,13 @@ impl QuickSearch {
                 let msg = format!("{}{}", crate::workspace::SELECT_HERE_PREFIX, path.display());
                 cx.defer(move |cx| crate::workspace::route_ipc(msg, cx));
             }
-            (Target::Path { path, .. }, How::Preview) => {
-                rf_win::look::win::allow_any_foreground();
-                crate::look::ipc::send(crate::look::ipc::Msg::Show(path.clone(), crate::look::ShowOpts::default()), true);
+            (Target::Path { path, dir: false }, How::Preview) => {
+                let p = path.clone();
+                launch(move || {
+                    if let Err(e) = rf_win::openrules::open(&p) {
+                        log::warn!("quick search: open {}: {e:#}", p.display());
+                    }
+                });
             }
             (Target::Path { path, dir: true }, How::Open) => {
                 // a folder opens in files

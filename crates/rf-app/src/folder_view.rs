@@ -481,8 +481,6 @@ pub enum FolderEvent {
     /// Dual pane: show a folder in the other pane.
     OpenInOtherPane(Location),
     OpenInNewWindow(Location),
-    /// Space / Esc: open or close Quick Look for the focused item.
-    QuickLook,
     /// Escape with nothing of the list's own to undo (no rename, no DirectLook): an Open / Save dialog closes on it (issue 389).
     Escape,
     /// Browsing into a protected archive: (archive, the given password was wrong).
@@ -703,9 +701,6 @@ impl Render for ColumnGhost {
         div()
     }
 }
-
-/// Quick Look is showing (Esc closes it instead of clearing the selection).
-pub static QUICK_LOOK_OPEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Filter + sort + grouping result, computable on any thread.
 struct View {
@@ -1179,8 +1174,6 @@ pub struct FolderView {
     load_serial: u64,
     /// Entries of an in-flight background refresh (swapped in atomically when complete).
     soft_pending: Option<Vec<Entry>>,
-    /// When Space opened Quick Look (a long press closes it again on release).
-    space_hold: Option<Instant>,
     /// When the current soft reload (watcher) started (for the live trace).
     soft_started: Instant,
     _watch: Option<rf_win::watch::DirWatch>,
@@ -1472,7 +1465,6 @@ impl FolderView {
             first_click: None,
             load_serial: 0,
             soft_pending: None,
-            space_hold: None,
             soft_started: Instant::now(),
             _watch: None,
             _watch_task: None,
@@ -4234,11 +4226,6 @@ impl FolderView {
         cx.notify();
     }
 
-    /// The selection moves to the next or the previous item (DirectLook's arrow keys, see `workspace::step_quick_look`).
-    pub(crate) fn step_selection(&mut self, forward: bool, cx: &mut Context<Self>) {
-        self.move_cursor(if forward { 1 } else { -1 }, false, cx);
-    }
-
     /// Use the file list's row navigation while retaining focus in the filter input.
     pub(crate) fn step_filter_selection(&mut self, forward: bool, cx: &mut Context<Self>) -> bool {
         if self.visible.is_empty() || self.renaming.is_some() {
@@ -6214,21 +6201,6 @@ impl FolderView {
         )
     }
 
-    /// Space held to peek (QuickLook's "hold to preview"): released after a long press, the
-    /// preview it opened closes. A short press keeps toggling as before.
-    fn on_key_up(&mut self, ev: &KeyUpEvent, cx: &mut Context<Self>) {
-        if ev.keystroke.key != "space" {
-            return;
-        }
-        let Some(pressed) = self.space_hold.take() else { return };
-        if pressed.elapsed() >= std::time::Duration::from_millis(400)
-            && QUICK_LOOK_OPEN.load(Ordering::Relaxed)
-            && crate::look::config::LookSettings::load().look_hold_to_close
-        {
-            cx.emit(FolderEvent::QuickLook);
-        }
-    }
-
     /// Explorer-style type-ahead: typing selects the next item whose name starts with the typed text.
     fn on_typeahead(&mut self, ev: &KeyDownEvent, cx: &mut Context<Self>) {
         let m = &ev.keystroke.modifiers;
@@ -6255,24 +6227,6 @@ impl FolderView {
         }
         if ((m.control || m.alt) && !altgr) || m.platform || self.renaming.is_some() {
             return;
-        }
-        let now = Instant::now();
-        // Space: Quick Look — unless a type-ahead name is being typed ("my file")
-        if ev.keystroke.key == "space" && !m.shift {
-            let typing = !self.typeahead.0.is_empty() && now.duration_since(self.typeahead.1) <= std::time::Duration::from_millis(900);
-            if !typing {
-                // holding Space repeats the key: one toggle per press
-                if ev.is_held {
-                    cx.stop_propagation();
-                    return;
-                }
-                if self.cursor_entry().is_some() || QUICK_LOOK_OPEN.load(Ordering::Relaxed) {
-                    self.space_hold = (!QUICK_LOOK_OPEN.load(Ordering::Relaxed)).then_some(now);
-                    cx.emit(FolderEvent::QuickLook);
-                    cx.stop_propagation();
-                }
-                return;
-            }
         }
         let Some(ch) = ev.keystroke.key_char.as_ref().filter(|c| !c.chars().any(|c| c.is_control())) else { return };
         // Settings → "Typing in a folder": the letters go to the search box (File Pilot's way, Discord 2026-11-30) or to the filter bar
@@ -7261,10 +7215,6 @@ impl FolderView {
             cx.emit(FolderEvent::Picked(vec![path]));
         } else if is_lnk(&path) {
             self.open_shortcut(path, cx);
-        } else if crate::workspace::opens_in_look(&path, cx) {
-            // Settings → DirectLook → "Open pictures in DirectLook": the picture shows in the preview window instead of going to
-            // the system's photo viewer, so the arrows in it (and on it) step through the folder it lies in
-            crate::workspace::open_in_quick_look(path, e.size);
         } else {
             open_in_background_sorted(path, self.sort.key, self.sort.dir == SortDir::Asc, cx);
         }
@@ -10305,10 +10255,6 @@ impl Render for FolderView {
                     cx.notify();
                     return;
                 }
-                if QUICK_LOOK_OPEN.load(Ordering::Relaxed) {
-                    cx.emit(FolderEvent::QuickLook);
-                    return;
-                }
                 if this.renaming.is_some() {
                     this.cancel_rename(window, cx);
                     return;
@@ -10415,7 +10361,6 @@ impl Render for FolderView {
                 this.end_autoscroll(cx);
                 this.on_typeahead(ev, cx)
             }))
-            .on_key_up(cx.listener(|this, ev: &KeyUpEvent, _, cx| this.on_key_up(ev, cx)))
             .on_mouse_down(MouseButton::Middle, cx.listener(|this, ev: &MouseDownEvent, window, cx| this.begin_autoscroll(ev.position, window, cx)))
             .on_mouse_down(
                 MouseButton::Navigate(NavigationDirection::Back),

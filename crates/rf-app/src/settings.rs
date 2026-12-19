@@ -383,27 +383,6 @@ impl MenuMaterial {
     }
 }
 
-/// Hızlı Bakış penceresinin arka planı.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "lowercase")]
-pub enum LookBackdrop {
-    #[default]
-    Mica,
-    Acrylic,
-    Tabbed,
-    /// Düz renk (tema rengi ya da `look_backdrop_color`).
-    None,
-}
-
-/// Hızlı Bakış resim görüntüleyicisinin zemini.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "lowercase")]
-pub enum LookImageTheme {
-    #[default]
-    Dark,
-    Light,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum DeletePref {
@@ -1486,15 +1465,6 @@ pub struct Settings {
     // ---- Advanced
     pub show_flatten: bool,
 
-    // ---- DirectLook (Hızlı Bakış, ayrı program): ayarları kendi dosyasında (`look::config`)
-    /// DirectLook kullanılsın mı (kapalıyken files onu başlatmaz, Boşluk bir şey yapmaz).
-    pub directlook_enabled: bool,
-    /// Space hands the file to QuickLook (QL-Win) instead of DirectLook (`quicklook`).
-    pub space_quicklook: bool,
-    /// A double click (or Enter) on a picture shows it in DirectLook instead of handing it to the system's photo viewer, so a
-    /// folder of pictures can be flipped through with the preview's arrows.
-    pub look_pictures_open: bool,
-
     // ---- Quick search (quick_search.rs)
     /// A global shortcut opens the quick search: apps, files, bookmarks, the web.
     pub quick_search: bool,
@@ -2080,9 +2050,6 @@ impl Default for Settings {
             git_path: String::new(),
             git_integration: true,
             show_flatten: false,
-            space_quicklook: false,
-            look_pictures_open: false,
-            directlook_enabled: true,
             quick_search: true,
             quick_search_keys: "alt-space".into(),
             web_search: WebSearch::Google,
@@ -2936,11 +2903,8 @@ pub fn prewarm_icon_pack(cx: &mut App) {
 /// Mutates the global settings, applies side effects, saves in the background and refreshes windows.
 pub fn update(cx: &mut App, f: impl FnOnce(&mut Settings)) {
     let old = cx.global::<Settings>().clone();
-    let explorer_theme_before = old.windows_file_explorer_theme;
     cx.update_global::<Settings, _>(|s, _| f(s));
     let s = cx.global::<Settings>().clone();
-    // (DirectLook reads both from the file: the explorer theme, and background mode for whether it shows its own tray icon)
-    let directlook_reload = s.windows_file_explorer_theme != explorer_theme_before || s.run_in_background != old.run_in_background;
     // the dialog DLL reads its per-app list from a file of its own (issue 371)
     if s.dialog_windows_apps != old.dialog_windows_apps {
         crate::picker::mirror_windows_apps(s.dialog_windows_apps.clone());
@@ -2960,10 +2924,6 @@ pub fn update(cx: &mut App, f: impl FnOnce(&mut Settings)) {
     let theme_changed = s.theme != old.theme;
     std::thread::spawn(move || {
         s.save();
-        // after the save, or DirectLook reads the old value (two tray icons once background mode was turned on)
-        if directlook_reload {
-            crate::look::ipc::send(crate::look::ipc::Msg::Reload, false);
-        }
         // after the save: the dock process reads the file when it is told to reload
         crate::dock::control::sync_process(&s);
     });

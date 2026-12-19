@@ -72,9 +72,6 @@ fn after_install_or_update() {
     if rf_win::dialogs::starts_with_windows() {
         let _ = rf_win::dialogs::set_start_with_windows(&me, true);
     }
-    if rf_win::dialogs::starts_with_windows_as("DirectLook") {
-        let _ = rf_win::dialogs::set_start_with_windows_as("DirectLook", &me.with_file_name("directlook.exe"), &["--background"], true);
-    }
     let _ = crate::dialog_registration(crate::DialogReg::Follow);
     // the icon the user chose for files' shortcuts (the update wrote them with the default)
     if let Some(icon) = crate::settings::Settings::load().app_icon {
@@ -110,10 +107,7 @@ fn before_uninstall() {
     if let Some(dir) = crate::settings::path().and_then(|p| p.parent().map(Path::to_path_buf)) {
         rf_win::taskbar_autohide::release(&dir);
     }
-    // DirectLook holds its exe open
-    rf_win::single_instance::send_to(&crate::look::ipc::app_name(), &crate::look::ipc::Msg::Quit.encode());
-    std::thread::sleep(Duration::from_millis(500));
-    // and so does a running dock (a process of its own that outlives files' window)
+    // a running dock (a process of its own that outlives files' window)
     crate::dock::control::stop_for_update();
 }
 
@@ -534,8 +528,6 @@ pub fn restart_to_update() {
     }
     let Some(um) = manager() else { return };
     let pending = PENDING.lock().unwrap().clone();
-    rf_win::single_instance::send_to(&crate::look::ipc::app_name(), &crate::look::ipc::Msg::Quit.encode());
-    std::thread::sleep(Duration::from_millis(300));
     // the dock is its own process and holds the exe open too; the new version's start brings it back
     crate::dock::control::stop_for_update();
     let asset = match pending {

@@ -315,7 +315,6 @@ fn prepare_files_settings() -> std::io::Result<()> {
     std::fs::create_dir_all(&warm)?;
     std::fs::write(
         warm.join("settings.toml"),
-        "restore_session = false\nrun_in_background = true\nauto_update = false\nstar_asked = true\nstarts = 1\nsearch_index = false\nname_index = false\ndirectlook_enabled = false\ntips_off = true\n",
     )
 }
 
@@ -741,7 +740,6 @@ star_asked = true
 starts = 1
 search_index = false
 name_index = false
-directlook_enabled = false
 ").unwrap();
         let warm = App {
             kind: AppKind::Rustyfiles,
@@ -797,7 +795,6 @@ star_asked = true
 starts = 1
 search_index = false
 name_index = false
-directlook_enabled = false
 ").unwrap();
         let warm = App {
             kind: AppKind::Rustyfiles,
@@ -890,7 +887,6 @@ mod live_all {
         std::fs::create_dir_all(&cfg).unwrap();
         std::fs::write(
             cfg.join("settings.toml"),
-            "restore_session = false\nrun_in_background = true\nauto_update = false\nstar_asked = true\nstarts = 1\nsearch_index = false\nname_index = false\ndirectlook_enabled = false\n",
         )
         .unwrap();
         let warm = App {

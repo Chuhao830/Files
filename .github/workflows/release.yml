@@ -70,7 +70,7 @@ jobs:
         run: |
           New-Item -ItemType Directory ${{ matrix.dir }} | Out-Null
           $a = '${{ matrix.out }}'
-          Copy-Item "$a/files.exe", "$a/directlook.exe", "$a/files-shellguard.exe", "$a/files-elevated.exe", "$a/files-launcher.exe", "$a/files_dialog.dll", LICENSE ${{ matrix.dir }}
+          Copy-Item "$a/files.exe", "$a/files-shellguard.exe", "$a/files-elevated.exe", "$a/files-launcher.exe", "$a/files_dialog.dll", LICENSE ${{ matrix.dir }}
       - name: Upload
         # v7.0.2, pinned to its commit
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
