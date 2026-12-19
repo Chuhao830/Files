@@ -6246,6 +6246,7 @@ impl FolderView {
         if ch.is_empty() || self.visible.is_empty() {
             return;
         }
+        let now = Instant::now();
         let fresh = now.duration_since(self.typeahead.1) > std::time::Duration::from_millis(900);
         if fresh {
             self.typeahead.0.clear();

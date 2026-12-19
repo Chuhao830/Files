@@ -1303,6 +1303,11 @@ impl QuickSearch {
                     }
                 });
             }
+            (Target::Path { path, dir: true }, How::Preview) => {
+                // a folder opens in files (the standalone previewer was removed)
+                let msg = path.display().to_string();
+                cx.defer(move |cx| crate::workspace::route_ipc(msg, cx));
+            }
             (Target::Path { path, dir: true }, How::Open) => {
                 // a folder opens in files
                 let msg = path.display().to_string();

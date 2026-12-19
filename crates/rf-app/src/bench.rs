@@ -315,6 +315,7 @@ fn prepare_files_settings() -> std::io::Result<()> {
     std::fs::create_dir_all(&warm)?;
     std::fs::write(
         warm.join("settings.toml"),
+        "restore_session = false\nrun_in_background = true\nauto_update = false\nstar_asked = true\nstarts = 1\nsearch_index = false\nname_index = false\ntips_off = true\n",
     )
 }
 
