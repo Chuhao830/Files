@@ -3203,4 +3203,6 @@ pub const EN: &[(&str, &str)] = &[
     ("Favoriler", "Favorites"),
     ("Şu anki konumu favorilere ekle", "Pin current location to Favorites"),
     ("Favorilerden çıkar", "Remove from Favorites"),
+    ("Kart altında tür / boyut / tarih", "Kind / size / date under the card"),
+    ("Kart görünümünde adın altında küçük yazılan tür, boyut ve değiştirme tarihi; kapatınca yalnız ad kalır.", "The small kind, size and modified-date lines under the card name; off leaves only the name."),
 ];

@@ -5193,7 +5193,7 @@ impl FolderView {
                 .child(crate::rtl::display_text(&self.row_label(e, ext_display, renamed.as_ref())))
                 .into_any_element(),
         };
-        let facts = (style == GridStyle::Cards).then(|| {
+        let facts = (style == GridStyle::Cards && cx.global::<crate::settings::Settings>().card_facts).then(|| {
             let mut f = vec![icons::type_label(e).to_string()];
             if !e.is_dir() {
                 f.push(format::size(e.size));

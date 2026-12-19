@@ -3165,6 +3165,13 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         )),
         (ag(AppearanceGroup::Files), card(
             p,
+            L::FileText,
+            t!("Kart altında tür / boyut / tarih"),
+            Some(t!("Kart görünümünde adın altında küçük yazılan tür, boyut ve değiştirme tarihi; kapatınca yalnız ad kalır.")),
+            sw("card-facts", p, s.card_facts, |s, v| s.card_facts = v),
+        )),
+        (ag(AppearanceGroup::Files), card(
+            p,
             L::Play,
             t!("Videolarda oynat işareti"),
             Some(t!("Izgarada videoların küçük resminin üstünde, resimlerden ayırt edilsin diye")),
