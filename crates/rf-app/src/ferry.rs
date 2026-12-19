@@ -662,7 +662,7 @@ fn open_window(cx: &mut App) {
         None => glassy(cx),
     };
     match cx.open_window(opts, move |window, cx| {
-        let hwnd = crate::look::window::hwnd_of(window);
+        let hwnd = crate::win_hwnd::hwnd_of(window);
         rf_win::window::set_dark_mode(hwnd, Palette::for_window(window).dark);
         cx.new(|cx| QuestionView::new(glass, window, cx))
     }) {
@@ -683,7 +683,7 @@ struct QuestionView {
 
 impl QuestionView {
     fn new(glassy: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let glass = glassy.then(|| crate::glass_watch::PopupGlass::start_panel(crate::look::window::hwnd_of(window), Palette::for_window(window).dark));
+        let glass = glassy.then(|| crate::glass_watch::PopupGlass::start_panel(crate::win_hwnd::hwnd_of(window), Palette::for_window(window).dark));
         let watch = glass.is_some().then(|| crate::glass_watch::watch(cx, |this: &mut Self| this.glass.as_mut()));
         QuestionView { glass, _glass_watch: watch }
     }
@@ -765,7 +765,7 @@ impl Render for QuestionView {
                             let h = b.size.height.ceil();
                             if (f32::from(h) - f32::from(vh)).abs() > 1. {
                                 window.on_next_frame(move |w, _| {
-                                    let hwnd = crate::look::window::hwnd_of(w);
+                                    let hwnd = crate::win_hwnd::hwnd_of(w);
                                     let new_h = (f32::from(h) * w.scale_factor()).round() as i32;
                                     if let Some((r, _)) = rf_win::window::rect(hwnd) {
                                         rf_win::window::place_quietly(hwnd, [r[0], r[3] - new_h, r[2], r[3]]);
@@ -1043,7 +1043,7 @@ pub(crate) fn page_seen(window: AnyWindowHandle, cx: &mut App) {
                 let Some(view) = cx.has_global::<Ferry>().then(|| cx.global::<Ferry>().viewing.as_ref().map(|v| (v.window, v.seen))).flatten() else {
                     return true;
                 };
-                let minimized = view.0.update(cx, |_, w, _| rf_win::window::is_minimized(crate::look::window::hwnd_of(w))).unwrap_or(true);
+                let minimized = view.0.update(cx, |_, w, _| rf_win::window::is_minimized(crate::win_hwnd::hwnd_of(w))).unwrap_or(true);
                 if minimized || view.1.elapsed() > PAGE_GONE {
                     page_gone(cx);
                     return true;

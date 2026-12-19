@@ -284,7 +284,7 @@ fn ensure_window(island: &Rc<RefCell<IslandGlass>>, cx: &mut App) -> Option<(Win
     let isl = island.clone();
     let handle = popup_win::open_hidden(preview::layout(&[None], 1000.0).size(), display, glass, scale, on_window_close, move |_, _| PreviewView::new(isl), cx)?;
     let hwnd = handle.update(cx, |v, window, _| {
-        let h = crate::look::window::hwnd_of(window);
+        let h = crate::win_hwnd::hwnd_of(window);
         v.hwnd = h;
         h
     }).ok().filter(|h| *h != 0)?;

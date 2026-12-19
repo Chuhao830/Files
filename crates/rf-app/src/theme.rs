@@ -243,7 +243,7 @@ impl Palette {
             // (opaque black whatever the material: no glass, no washes)
             return p;
         }
-        let hwnd = crate::look::window::hwnd_of(window);
+        let hwnd = crate::win_hwnd::hwnd_of(window);
         // one place decides the look of the controls: every control asks the palette
         p.liquid = crate::glass::liquid(hwnd);
         if crate::glass::shown(hwnd) {

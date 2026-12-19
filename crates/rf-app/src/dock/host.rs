@@ -2504,7 +2504,7 @@ fn open_island<V: Render + 'static>(
             return None;
         }
     };
-    let hwnd = handle.update(cx, |_, window, _| crate::look::window::hwnd_of(window)).ok()?;
+    let hwnd = handle.update(cx, |_, window, _| crate::win_hwnd::hwnd_of(window)).ok()?;
     let entity = inner.borrow_mut().take()?;
     Some((handle.into(), hwnd, entity))
 }

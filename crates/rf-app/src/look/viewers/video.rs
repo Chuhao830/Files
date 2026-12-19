@@ -1078,7 +1078,7 @@ impl Render for MediaView {
                 if let Some(rd) = &self.rd {
                     rd.reposition(rect);
                 } else if !self.rd_opening && self.rd_fallback.is_some() {
-                    let owner = crate::look::window::hwnd_of(window);
+                    let owner = crate::win_hwnd::hwnd_of(window);
                     self.rd_open(owner, rect, cx);
                 }
             }
@@ -1086,7 +1086,7 @@ impl Render for MediaView {
             if self.mf_rect != Some(rect) {
                 let first = self.mf_rect.is_none();
                 self.mf_rect = Some(rect);
-                let owner = crate::look::window::hwnd_of(window);
+                let owner = crate::win_hwnd::hwnd_of(window);
                 self.mf_owner = owner;
                 let path = self.path.clone();
                 let r = windows::Win32::Foundation::RECT { left: rect[0], top: rect[1], right: rect[2], bottom: rect[3] };

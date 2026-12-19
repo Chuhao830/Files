@@ -143,7 +143,7 @@ fn ensure_window(island: &Rc<RefCell<IslandGlass>>, cx: &mut App) -> Option<(Win
     let display = cx.primary_display().map(|d| d.id());
     let isl = island.clone();
     let handle = popup_win::open_hidden((model::WIDTH, 160.0), display, glass, scale, on_window_close, move |window, cx| MenuView::new(isl, window, cx), cx)?;
-    let hwnd = handle.update(cx, |_, window, _| crate::look::window::hwnd_of(window)).ok().filter(|h| *h != 0)?;
+    let hwnd = handle.update(cx, |_, window, _| crate::win_hwnd::hwnd_of(window)).ok().filter(|h| *h != 0)?;
     host_g(cx).made = Some(Made { handle, hwnd, window: handle.window_id() });
     Some((handle, hwnd, true))
 }
@@ -383,7 +383,7 @@ impl MenuView {
     fn new(island: Rc<RefCell<IslandGlass>>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         MenuView {
             island,
-            hwnd: crate::look::window::hwnd_of(window),
+            hwnd: crate::win_hwnd::hwnd_of(window),
             popup: None,
             _watch: None,
             shown: false,

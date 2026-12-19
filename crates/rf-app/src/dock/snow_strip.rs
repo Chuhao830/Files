@@ -126,7 +126,7 @@ fn open(w: &Want, cx: &mut App) -> Option<Strip> {
             return None;
         }
     };
-    let hwnd = handle.update(cx, |_, window, _| crate::look::window::hwnd_of(window)).ok()?;
+    let hwnd = handle.update(cx, |_, window, _| crate::win_hwnd::hwnd_of(window)).ok()?;
     // Exactly the strip and nothing around it: the toolkit opened the pop-up taller than asked (about 39 px for 10) and Windows drew its
     // 1 px frame along the bottom, a grey line through the middle of the bar (seen on both monitors). The window is put at the rectangle,
     // its frame's colour is none, and its region is the rectangle, which also cuts off whatever the system draws around it.

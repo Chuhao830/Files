@@ -356,7 +356,7 @@ fn show_ex(
         close(window, cx);
     }
     let material = cx.global::<crate::settings::Settings>().menu_material;
-    let auto_liquid = auto_liquid.unwrap_or_else(|| crate::glass::liquid(crate::look::window::hwnd_of(window)));
+    let auto_liquid = auto_liquid.unwrap_or_else(|| crate::glass::liquid(crate::win_hwnd::hwnd_of(window)));
     let (liquid, background) = material.resolve(auto_liquid, explorer_context, crate::settings::materials_available(), crate::settings::glass_available());
     let restore = window.focused(cx);
     let main = window.window_handle();
@@ -450,7 +450,7 @@ pub fn current(window: &Window, cx: &App) -> Option<Entity<MenuView>> {
 
 /// The screen rectangle of a window of ours (device px); `None` when it is gone.
 fn screen_rect(w: AnyWindowHandle, cx: &mut App) -> Option<rf_win::dock::layout::Rect> {
-    let hwnd = w.update(cx, |_, window, _| crate::look::window::hwnd_of(window)).ok()?;
+    let hwnd = w.update(cx, |_, window, _| crate::win_hwnd::hwnd_of(window)).ok()?;
     let mut r = windows::Win32::Foundation::RECT::default();
     // SAFETY: a plain read of a window's rectangle.
     unsafe { windows::Win32::UI::WindowsAndMessaging::GetWindowRect(windows::Win32::Foundation::HWND(hwnd as *mut _), &mut r).ok()? };
@@ -564,7 +564,7 @@ fn close_inner(restore_window: bool, window: &mut Window, cx: &mut App) {
                             window.focus(f, cx);
                         }
                         window.refresh();
-                        crate::look::window::hwnd_of(window)
+                        crate::win_hwnd::hwnd_of(window)
                     })
                     .unwrap_or(0);
                 if hwnd != 0 {
@@ -625,7 +625,7 @@ fn run_in_main(run: Run, window: &mut Window, cx: &mut App) {
             cx.defer(move |cx| {
                 let now: Vec<WindowId> = cx.windows().into_iter().map(|w| w.window_id()).collect();
                 if should_reactivate_menu_owner(host(cx).is_some(), &before, &now) {
-                    let hwnd = main.update(cx, |_, window, _| crate::look::window::hwnd_of(window)).unwrap_or(0);
+                    let hwnd = main.update(cx, |_, window, _| crate::win_hwnd::hwnd_of(window)).unwrap_or(0);
                     if hwnd != 0 {
                         cx.spawn(async move |_| rf_win::window::bring_to_front_quietly(hwnd)).detach();
                     }
@@ -796,7 +796,7 @@ impl LevelView {
         if level == 0 {
             window.focus(&focus, cx);
         }
-        let glass = liquid.map(|dark| PopupGlass::start(crate::look::window::hwnd_of(window), dark));
+        let glass = liquid.map(|dark| PopupGlass::start(crate::win_hwnd::hwnd_of(window), dark));
         let watch = glass.is_some().then(|| glass_watch::watch(cx, |this: &mut Self| this.glass.as_mut()));
         Self { menu, level, opaque, focus, glass, _watch: watch, _subs: subs }
     }

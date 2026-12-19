@@ -68,7 +68,7 @@ pub(super) fn create(cx: &mut App) -> bool {
     let size = crate::dock::tray_strip::overflow_size(cx);
     let Some(handle) = open_hidden(size, display, near, scale, move |window, cx| OverflowView::new(isl, window, cx), cx) else { return false };
     let Ok(view) = handle.entity(cx) else { return false };
-    let hwnd = handle.update(cx, |_, window, _| crate::look::window::hwnd_of(window)).unwrap_or(0);
+    let hwnd = handle.update(cx, |_, window, _| crate::win_hwnd::hwnd_of(window)).unwrap_or(0);
     if hwnd == 0 {
         return false;
     }

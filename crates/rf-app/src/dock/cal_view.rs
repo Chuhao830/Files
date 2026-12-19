@@ -158,7 +158,7 @@ impl CalView {
     pub fn new(island: Rc<RefCell<IslandGlass>>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         CalView {
             island,
-            hwnd: crate::look::window::hwnd_of(window),
+            hwnd: crate::win_hwnd::hwnd_of(window),
             popup: None,
             _watch: None,
             shown: false,

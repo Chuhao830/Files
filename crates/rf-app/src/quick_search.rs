@@ -1096,7 +1096,7 @@ pub fn toggle(cx: &mut App) {
         ..Default::default()
     };
     match cx.open_window(opts, move |window, cx| {
-        let hwnd = crate::look::window::hwnd_of(window);
+        let hwnd = crate::win_hwnd::hwnd_of(window);
         rf_win::window::set_dark_mode(hwnd, Palette::for_window(window).dark);
         if opaque {
             rf_win::window::set_rounded_no_border(hwnd);
@@ -1172,7 +1172,7 @@ impl QuickSearch {
                 // Issue 1283 ("HyperSearch intermittently closes while I am typing"): the foreground is looked at again a moment later.
                 // It may have come back (a window of the system passing through, or none at all for an instant), and then the search
                 // stays; otherwise it closes, and the log says which window took the foreground, so that the next report names it.
-                let me = crate::look::window::hwnd_of(window);
+                let me = crate::win_hwnd::hwnd_of(window);
                 cx.spawn(async move |this, cx| {
                     // (up to half a second: the foreground back to the search keeps it; another window's closes it; nobody's waits)
                     let mut front = 0;
@@ -1203,7 +1203,7 @@ impl QuickSearch {
         }));
         subs.push(cx.observe(&images, |_, _, cx| cx.notify()));
         input.update(cx, |s, cx| s.focus(window, cx));
-        let glass = glassy.then(|| crate::glass_watch::PopupGlass::start_panel(crate::look::window::hwnd_of(window), Palette::for_window(window).dark));
+        let glass = glassy.then(|| crate::glass_watch::PopupGlass::start_panel(crate::win_hwnd::hwnd_of(window), Palette::for_window(window).dark));
         let glass_watch = glass.is_some().then(|| crate::glass_watch::watch(cx, |this: &mut Self| this.glass.as_mut()));
         let mut this = Self {
             input,
@@ -1368,7 +1368,7 @@ impl QuickSearch {
         self.dragging = true;
         self.suppress_click = true;
         let wid = window.window_handle().window_id();
-        let me_hwnd = crate::look::window::hwnd_of(window);
+        let me_hwnd = crate::win_hwnd::hwnd_of(window);
         let query = self.input.read(cx).value().to_string();
         let ui_thread = unsafe { windows::Win32::System::Threading::GetCurrentThreadId() };
         unsafe {

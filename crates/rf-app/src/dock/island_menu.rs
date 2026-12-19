@@ -424,7 +424,7 @@ fn open_now(req: MenuRequest, cx: &mut App) {
                 log::warn!("dock: cannot make the right island's menu window");
                 return;
             };
-            let Some(hwnd) = handle.update(cx, |_, window, _| crate::look::window::hwnd_of(window)).ok().filter(|h| *h != 0) else { return };
+            let Some(hwnd) = handle.update(cx, |_, window, _| crate::win_hwnd::hwnd_of(window)).ok().filter(|h| *h != 0) else { return };
             host_g(cx).made = Some(Made { handle, hwnd, window: handle.window_id() });
             (handle, hwnd)
         }
@@ -580,7 +580,7 @@ impl MenuView {
     fn new(island: Rc<RefCell<IslandGlass>>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         MenuView {
             island,
-            hwnd: crate::look::window::hwnd_of(window),
+            hwnd: crate::win_hwnd::hwnd_of(window),
             popup: None,
             _watch: None,
             shown: false,

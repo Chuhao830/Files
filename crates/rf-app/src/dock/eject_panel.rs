@@ -62,7 +62,7 @@ pub(super) fn create(cx: &mut App) -> bool {
     let size = crate::dock::eject_view::size_for(crate::dock::eject_view::drives(cx).len());
     let Some(handle) = open_hidden(size, display, near, scale, move |window, cx| EjectView::new(isl, window, cx), cx) else { return false };
     let Ok(view) = handle.entity(cx) else { return false };
-    let hwnd = handle.update(cx, |_, window, _| crate::look::window::hwnd_of(window)).unwrap_or(0);
+    let hwnd = handle.update(cx, |_, window, _| crate::win_hwnd::hwnd_of(window)).unwrap_or(0);
     if hwnd == 0 {
         return false;
     }

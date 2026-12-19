@@ -120,6 +120,7 @@ pub(crate) mod toolbar_layout;
 mod theme;
 mod themes;
 mod thumb_cache;
+mod win_hwnd;
 mod workspace;
 
 use std::path::PathBuf;
@@ -438,7 +439,7 @@ fn open_main_window_in_front_with_start(
     cx: &mut App,
 ) -> Option<rf_win::switcher::activate::Outcome> {
     let (handle, ws) = open_main_window_handle(start, None, bounds, cx)?;
-    let hwnd = handle.update(cx, |_, window, _| look::window::hwnd_of(window)).ok().filter(|h| *h != 0)?;
+    let hwnd = handle.update(cx, |_, window, _| crate::win_hwnd::hwnd_of(window)).ok().filter(|h| *h != 0)?;
     let outcome = rf_win::switcher::activate::activate(&mut rf_win::switcher::activate::Win32Ops, hwnd);
     let _ = handle.update(cx, |_, window, _| {
         let ws = ws.clone();
@@ -446,7 +447,7 @@ fn open_main_window_in_front_with_start(
         // next loop turn), ensure the new window keeps foreground if our app still owns it and focus
         // its active folder view so keyboard input works right away.
         window.on_next_frame(move |window, cx| {
-            let hwnd = look::window::hwnd_of(window);
+            let hwnd = crate::win_hwnd::hwnd_of(window);
             if hwnd != 0 && !rf_win::window::is_foreground(hwnd) && rf_win::window::app_in_front() {
                 rf_win::switcher::activate::activate(&mut rf_win::switcher::activate::Win32Ops, hwnd);
             }

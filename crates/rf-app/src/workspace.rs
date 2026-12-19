@@ -1039,7 +1039,7 @@ pub fn route_ipc_shown(msg: String, cx: &mut App) -> bool {
                 // In front, as Explorer's window comes: the request comes from another program (Win+E caught by the dock, the
                 // desktop, a download manager), so this program is not the one in front and a plain request to come forward was
                 // refused (issue 379). The switcher's way to the front tries harder and flashes the button at worst.
-                let hwnd = crate::look::window::hwnd_of(window);
+                let hwnd = crate::win_hwnd::hwnd_of(window);
                 if hwnd == 0 || rf_win::switcher::activate::activate(&mut rf_win::switcher::activate::Win32Ops, hwnd) == rf_win::switcher::activate::Outcome::Gone {
                     window.activate_window();
                 }
@@ -1171,9 +1171,9 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> Self {
         // a press on a file leaves the window behind until it is not a drag, as in Explorer (issue 169)
-        rf_win::press_activate::install(crate::look::window::hwnd_of(window));
+        rf_win::press_activate::install(crate::win_hwnd::hwnd_of(window));
         // the portable copy: a taskbar pin of this window starts its launcher, which updates keep (issue 184)
-        rf_win::portable::mark_window(crate::look::window::hwnd_of(window), crate::installer::window_app_id());
+        rf_win::portable::mark_window(crate::win_hwnd::hwnd_of(window), crate::installer::window_app_id());
         if let Some(mut rx) = ipc {
             cx.spawn_in(window, async move |this, cx| {
                 use futures::StreamExt;
@@ -4492,7 +4492,7 @@ impl Workspace {
                     t!("Paylaş"),
                     true,
                     with(|_, p, w, cx| {
-                        crate::share::open(crate::look::window::hwnd_of(w), vec![p], cx);
+                        crate::share::open(crate::win_hwnd::hwnd_of(w), vec![p], cx);
                     }),
                 ),
                 Quick::new(L::Trash, t!("Sil  (Del)"), !root, with(|ws, p, w, cx| {
@@ -4680,7 +4680,7 @@ impl Workspace {
             return;
         }
         cx.stop_active_drag(window);
-        let own = crate::look::window::hwnd_of(window);
+        let own = crate::win_hwnd::hwnd_of(window);
         let scale = window.scale_factor().max(0.01);
         let (x, y) = ((f32::from(ev.position.x) * scale).round() as i32, (f32::from(ev.position.y) * scale).round() as i32);
         let Some((under, at)) = rf_win::window::root_window_at(own, x, y) else { return };
@@ -4693,7 +4693,7 @@ impl Workspace {
         let list = cx.try_global::<OpenWorkspaces>().map(|g| g.0.clone()).unwrap_or_default();
         let target = list.into_iter().find_map(|(handle, ws)| {
             let ws = ws.upgrade().filter(|w| *w != me && w.read(cx).picker.is_none())?;
-            (handle.update(cx, |_, w, _| crate::look::window::hwnd_of(w)).ok()? == under).then_some((handle, ws))
+            (handle.update(cx, |_, w, _| crate::win_hwnd::hwnd_of(w)).ok()? == under).then_some((handle, ws))
         });
         match target {
             Some((handle, ws)) => {
@@ -7515,7 +7515,7 @@ impl Workspace {
             let dark = Palette::for_window(window).dark;
             // (over glass the screen shows the desktop behind the window, not the window's tint; before a new dialog finishes
             // presenting, it can show the caller app behind it, issue 851)
-            self.rail_peek_bg = rf_win::window::screen_color(crate::look::window::hwnd_of(window), at(3.), at(110.), at(height - 60.))
+            self.rail_peek_bg = rf_win::window::screen_color(crate::win_hwnd::hwnd_of(window), at(3.), at(110.), at(height - 60.))
                 .filter(|_| self.glass_hwnd == 0)
                 .map(|[r, g, b]| Hsla::from(gpui_kit::rgb(u32::from(r) << 16 | u32::from(g) << 8 | u32::from(b))))
                 .filter(|c| rail_peek_color_matches(*c, dark));
@@ -8193,7 +8193,7 @@ impl Workspace {
     /// Gives this window the glass (the window is already set transparent). A failure to even start is treated like a failure later:
     /// the window goes to Mica and the settings page says why.
     fn start_glass(&mut self, dark: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let hwnd = crate::look::window::hwnd_of(window);
+        let hwnd = crate::win_hwnd::hwnd_of(window);
         self.glass_gen = self.glass_gen.wrapping_add(1);
         let attached = hwnd != 0 && rf_win::glass::attach(hwnd, dark);
         if !attached {
@@ -8408,7 +8408,7 @@ impl Render for Workspace {
                 BackdropPref::Glass => WindowBackgroundAppearance::MicaBackdrop,
             }));
             // (a main window keeps the system's corners whatever the material: Acrylic asks for a popup's small ones, issue 385)
-            rf_win::window::set_system_corners(crate::look::window::hwnd_of(window));
+            rf_win::window::set_system_corners(crate::win_hwnd::hwnd_of(window));
             if backdrop == BackdropPref::Glass {
                 self.start_glass(p.dark, window, cx);
             }
@@ -8864,7 +8864,7 @@ impl Render for Workspace {
         self.preview.update(cx, |pv, _| pv.set_occluded(covered));
         // the window the shell engine's questions belong to (issue 187: they opened behind it)
         if window.is_window_active() {
-            rf_win::fileops::set_dialog_owner(crate::look::window::hwnd_of(window));
+            rf_win::fileops::set_dialog_owner(crate::win_hwnd::hwnd_of(window));
         }
         // an open QuickLook preview follows the focused item too (`quicklook::selection_is` sends only what changed)
         if cx.global::<crate::settings::Settings>().space_quicklook

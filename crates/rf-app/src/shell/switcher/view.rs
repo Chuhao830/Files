@@ -176,7 +176,7 @@ impl SwitcherView {
         let icon_px = layout.large_icon().max(32) as u32;
         let window_handle = window.window_handle();
         SwitcherView {
-            hwnd: crate::look::window::hwnd_of(window),
+            hwnd: crate::win_hwnd::hwnd_of(window),
             wid: window_handle.window_id(),
             window_handle,
             session,

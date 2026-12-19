@@ -292,7 +292,7 @@ pub fn lens_stand_in(dark: bool, height: f32) -> impl IntoElement {
 /// the row scrolls in). Only while this window shows glass, and only when something changed since the last call. While the row moves
 /// the lens is off (see [`LensPhase`]) and a frame is asked for, so the phase is looked at again when nothing else redraws.
 pub fn report_lens(window: &mut Window, slot: u8, key: u64, shape: LensShape, rect: Bounds<Pixels>, clip: Bounds<Pixels>) {
-    let hwnd = crate::look::window::hwnd_of(window);
+    let hwnd = crate::win_hwnd::hwnd_of(window);
     if hwnd == 0 || !shown(hwnd) {
         return;
     }
@@ -350,7 +350,7 @@ pub fn lens_probe_shaped(slot: u8, key: u64, shape: LensShape) -> impl IntoEleme
                 // A tab that is still growing to its width clips its own content, so the mask here is the tab's own box and not the
                 // strip: a lens sliding over from another tab would be cut to that box and seem to appear inside the new tab instead
                 // of travelling to it. The strip's mask is remembered from the frames where the tab does not clip itself.
-                let hwnd = crate::look::window::hwnd_of(window);
+                let hwnd = crate::win_hwnd::hwnd_of(window);
                 let (use_clip, remember) = strip_clip(rect_of(clip), rect_of(bounds), strips().get(&hwnd).copied());
                 if remember {
                     strips().insert(hwnd, use_clip);

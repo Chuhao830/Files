@@ -2953,7 +2953,7 @@ pub fn update(cx: &mut App, f: impl FnOnce(&mut Settings)) {
     if s.square_corners != old.square_corners {
         // (the frame is Windows' own: every window that is open now asks for its corners again, one opened later asks when it is made)
         for handle in cx.windows() {
-            let _ = handle.update(cx, |_, window, _| rf_win::window::reapply_corners(crate::look::window::hwnd_of(window)));
+            let _ = handle.update(cx, |_, window, _| rf_win::window::reapply_corners(crate::win_hwnd::hwnd_of(window)));
         }
     }
     let icon_pack_changed = s.icon_theme != old.icon_theme || s.icon_theme_pack != old.icon_theme_pack;

@@ -406,7 +406,7 @@ fn open_window(pipe: File, req: Request, cx: &mut App) {
     let sh = shown_hwnd.clone();
     let opened = gpui_kit::open_window(options, cx, move |window, cx| {
         window.set_window_title(&title);
-        let hwnd = crate::look::window::hwnd_of(window);
+        let hwnd = crate::win_hwnd::hwnd_of(window);
         sh.set(hwnd);
         if owner != 0 {
             // stays above the app that asked, like its own dialog would
@@ -520,7 +520,7 @@ fn open_window(pipe: File, req: Request, cx: &mut App) {
                             let Some(b) = ok_at.get() else { return };
                             let k = window.scale_factor();
                             let c = b.center();
-                            rf_win::sysparams::put_pointer_in(crate::look::window::hwnd_of(window), (f32::from(c.x) * k).round() as i32, (f32::from(c.y) * k).round() as i32);
+                            rf_win::sysparams::put_pointer_in(crate::win_hwnd::hwnd_of(window), (f32::from(c.x) * k).round() as i32, (f32::from(c.y) * k).round() as i32);
                         });
                     })
                     .detach();

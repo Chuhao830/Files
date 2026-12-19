@@ -34,7 +34,7 @@ pub struct ToolbarView {
 impl ToolbarView {
     pub fn new(state: Entity<State>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let sub = cx.observe(&state, |_, _, cx| cx.notify());
-        ToolbarView { state, hwnd: crate::look::window::hwnd_of(window), dark: rf_win::accent::system_is_dark(), popup: None, _watch: None, _sub: sub }
+        ToolbarView { state, hwnd: crate::win_hwnd::hwnd_of(window), dark: rf_win::accent::system_is_dark(), popup: None, _watch: None, _sub: sub }
     }
 
     /// The window has its place and is shown: the glass goes behind it. A window that cannot get glass keeps the plain fill.

@@ -5653,7 +5653,7 @@ impl FolderView {
             match self.visible.get(vi).map(|&ei| (self.path_of(ei), self.entries[ei as usize].name.to_string())) {
                 Some((path, name)) => {
                     let key_name = path.as_ref().map(|p| p.to_string_lossy().into_owned()).unwrap_or(name);
-                    crate::hover_tip::hover_leave((crate::look::window::hwnd_of(window), key_name), cx);
+                    crate::hover_tip::hover_leave((crate::win_hwnd::hwnd_of(window), key_name), cx);
                 }
                 None => crate::hover_tip::hover(None, cx),
             }
@@ -5679,7 +5679,7 @@ impl FolderView {
                 .map(|m| (*m).clone())
                 .unwrap_or_default();
             let git = self.git_state_of(ei);
-            let owner_hwnd = crate::look::window::hwnd_of(window);
+            let owner_hwnd = crate::win_hwnd::hwnd_of(window);
             let scale = window.scale_factor();
             let display = window.display(cx).map(|d| d.id());
             let work = window

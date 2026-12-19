@@ -42,7 +42,7 @@ pub fn open(cx: &mut App) {
     };
     let r = gpui_kit::open_window(opts, cx, |window, cx| {
         window.set_window_title("Files bar (preview)");
-        let own = crate::look::window::hwnd_of(window);
+        let own = crate::win_hwnd::hwnd_of(window);
         cx.new(|cx| {
             let (tx, mut rx) = futures::channel::mpsc::unbounded::<()>();
             let watch = rf_win::tasklist::watch(move |_| {

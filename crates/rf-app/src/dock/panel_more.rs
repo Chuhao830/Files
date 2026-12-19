@@ -150,7 +150,7 @@ fn create(id: PanelId, cx: &mut App) -> bool {
 }
 
 fn hwnd_of<V: Render + 'static>(handle: &WindowHandle<V>, cx: &mut App) -> isize {
-    handle.update(cx, |_, window, _| crate::look::window::hwnd_of(window)).unwrap_or(0)
+    handle.update(cx, |_, window, _| crate::win_hwnd::hwnd_of(window)).unwrap_or(0)
 }
 
 fn register(id: PanelId, island: Rc<RefCell<IslandGlass>>, window: WindowId, hwnd: isize, hooks: Rc<dyn Hooks>, cx: &mut App) -> bool {

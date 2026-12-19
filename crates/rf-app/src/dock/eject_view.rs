@@ -115,7 +115,7 @@ impl EjectView {
         });
         EjectView {
             island,
-            hwnd: crate::look::window::hwnd_of(window),
+            hwnd: crate::win_hwnd::hwnd_of(window),
             popup: None,
             _watch: None,
             shown: false,

@@ -277,7 +277,7 @@ fn create_start(cx: &mut App) -> bool {
     let display = cx.primary_display().map(|d| d.id());
     let isl = island.clone();
     let Some(handle) = open_hidden(START_SIZE, display, near, scale, move |window, cx| StartView::new(isl, window, cx), cx) else { return false };
-    let Ok(hwnd) = handle.update(cx, |_, window, _| crate::look::window::hwnd_of(window)) else { return false };
+    let Ok(hwnd) = handle.update(cx, |_, window, _| crate::win_hwnd::hwnd_of(window)) else { return false };
     let Ok(view) = handle.entity(cx) else { return false };
     let window = handle.window_id();
     let p = host_global(cx);
@@ -340,7 +340,7 @@ fn create_control_centre(cx: &mut App) -> bool {
     let display = cx.primary_display().map(|d| d.id());
     let isl = island.clone();
     let Some(handle) = open_hidden((super::cc_model::WIDTH, 300.0), display, near, scale, move |window, cx| CcView::new(isl, window, cx), cx) else { return false };
-    let Ok(hwnd) = handle.update(cx, |_, window, _| crate::look::window::hwnd_of(window)) else { return false };
+    let Ok(hwnd) = handle.update(cx, |_, window, _| crate::win_hwnd::hwnd_of(window)) else { return false };
     let Ok(view) = handle.entity(cx) else { return false };
     let window = handle.window_id();
     let p = host_global(cx);

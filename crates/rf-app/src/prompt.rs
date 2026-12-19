@@ -233,7 +233,7 @@ fn show_inner(
     // the desktop's cover window is below every one of them, so a delete asked there would sink under whatever
     // was opened over the desktop (issue 1026); and a card over a window that is itself always-on-top would go
     // under a normal window brought forward. Both ask as a window of their own, topmost while it is up.
-    let owner_hwnd = crate::look::window::hwnd_of(window);
+    let owner_hwnd = crate::win_hwnd::hwnd_of(window);
     let buried = rf_win::desktop::cover::is_cover(owner_hwnd) || rf_win::window::is_topmost(owner_hwnd);
     if (crate::settings::glass_available() && crate::glass::shown(owner_hwnd)) || buried {
         show_windowed(parts, restore, owner_hwnd, buried, window, cx);
@@ -286,7 +286,7 @@ fn show_windowed(parts: Parts, restore: Option<FocusHandle>, owner_hwnd: isize, 
     let made: Rc<std::cell::RefCell<Option<Entity<DialogView>>>> = Rc::default();
     let got = made.clone();
     let opened = cx.open_window(opts, move |w, cx| {
-        let hwnd = crate::look::window::hwnd_of(w);
+        let hwnd = crate::win_hwnd::hwnd_of(w);
         rf_win::window::set_dark_mode(hwnd, dark);
         rf_win::window::set_owner(hwnd, owner_hwnd);
         crate::glass::keep_out_of_capture(hwnd);
@@ -750,7 +750,7 @@ const LOCK_AMBER: Hsla = Hsla { h: 38. / 360., s: 0.95, l: 0.52, a: 1. };
 /// A dialog in a window of its own: the window is made as tall as the dialog, keeping its middle where it was. After this paint
 /// (moving a window delivers its new size at once, which must not happen inside the paint).
 fn fit_window(card: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
-    let hwnd = crate::look::window::hwnd_of(window);
+    let hwnd = crate::win_hwnd::hwnd_of(window);
     let k = window.scale_factor();
     let want = (f32::from(card.size.height) * k).round() as i32;
     let Some((r, _)) = rf_win::window::rect(hwnd) else { return };

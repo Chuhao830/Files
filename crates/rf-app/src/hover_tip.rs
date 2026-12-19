@@ -395,7 +395,7 @@ fn ensure_window(data: &ItemTipData, cx: &mut App) -> Option<(WindowHandle<Hover
     };
     let handle = cx.open_window(opts, move |_, cx| cx.new(|_| HoverTipView::new())).ok()?;
     let hwnd = handle
-        .update(cx, |_, window, _| crate::look::window::hwnd_of(window))
+        .update(cx, |_, window, _| crate::win_hwnd::hwnd_of(window))
         .ok()
         .filter(|h| *h != 0)?;
     if let Err(e) = island::make_popup(hwnd) {

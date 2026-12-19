@@ -70,11 +70,11 @@ pub fn toggle(key: &'static str, pos: Point<Pixels>, width: f32, body: Body, exp
     }
     let dark = Palette::for_window(owner).dark;
     // opened from a window that shows glass (or from a popup that does): on real glass, not Windows' acrylic
-    let liquid = !explorer_style && crate::glass::liquid(crate::look::window::hwnd_of(owner));
+    let liquid = !explorer_style && crate::glass::liquid(crate::win_hwnd::hwnd_of(owner));
     // Settings › Appearance › the popup menus' material, when it is not Automatic: this flyout follows it as the menus do (issue
     // 380); an opaque one is drawn as the Explorer look's card
     let material = cx.global::<crate::settings::Settings>().menu_material;
-    let chosen = material.for_panel(crate::glass::liquid(crate::look::window::hwnd_of(owner)), explorer_style, crate::settings::materials_available(), crate::settings::glass_available());
+    let chosen = material.for_panel(crate::glass::liquid(crate::win_hwnd::hwnd_of(owner)), explorer_style, crate::settings::materials_available(), crate::settings::glass_available());
     let (liquid, explorer_style, backdrop) = match chosen {
         Some((liquid, bg, opaque)) => (liquid, opaque, bg),
         None => (liquid, explorer_style, if explorer_style { WindowBackgroundAppearance::Opaque } else { crate::theme::popup_material(liquid) }),
@@ -155,7 +155,7 @@ impl FlyoutView {
         })];
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
-        let glass = liquid.map(|dark| PopupGlass::start(crate::look::window::hwnd_of(window), dark));
+        let glass = liquid.map(|dark| PopupGlass::start(crate::win_hwnd::hwnd_of(window), dark));
         let watch = glass.is_some().then(|| glass_watch::watch(cx, |this: &mut Self| this.glass.as_mut()));
         Self { key, width, body, explorer_style, focus, glass, _watch: watch, _subs: subs }
     }

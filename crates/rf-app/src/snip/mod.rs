@@ -260,7 +260,7 @@ fn begin(captured: Captured, cx: &mut App) {
         let (st, image) = (state.clone(), sources[i].image.clone());
         match cx.open_window(opts, move |_, cx| cx.new(|cx| OverlayView::new(i, st, image, cx))) {
             Ok(h) => {
-                if let Ok(hwnd) = h.update(cx, |_, window, _| crate::look::window::hwnd_of(window)) {
+                if let Ok(hwnd) = h.update(cx, |_, window, _| crate::win_hwnd::hwnd_of(window)) {
                     placed.push((hwnd, m.rect));
                     overlays.push(h);
                 }
@@ -280,7 +280,7 @@ fn begin(captured: Captured, cx: &mut App) {
         let opts = hidden_popup(bx, by, bw, bh, display_of(&monitors[on], &infos, cx), WindowBackgroundAppearance::Transparent);
         let st = state.clone();
         match cx.open_window(opts, move |window, cx| cx.new(|cx| ToolbarView::new(st, window, cx))) {
-            Ok(h) => h.update(cx, |_, window, _| crate::look::window::hwnd_of(window)).ok().map(|hwnd| (hwnd, h)),
+            Ok(h) => h.update(cx, |_, window, _| crate::win_hwnd::hwnd_of(window)).ok().map(|hwnd| (hwnd, h)),
             Err(e) => {
                 log::warn!("snip: the toolbar could not be made: {e:#}");
                 None
@@ -443,7 +443,7 @@ fn open_notice(made: finish::Made, on: usize, monitors: &[Monitor], cx: &mut App
             return ended(cx);
         }
     };
-    let Ok(hwnd) = handle.update(cx, |_, window, _| crate::look::window::hwnd_of(window)) else { return ended(cx) };
+    let Ok(hwnd) = handle.update(cx, |_, window, _| crate::win_hwnd::hwnd_of(window)) else { return ended(cx) };
     cx.set_global(NoticeHost { handle });
     cx.spawn(async move |cx| {
         rf_win::snip::place::prepare_small(hwnd);

@@ -869,7 +869,7 @@ fn create(infos: &[MonitorInfo], index: usize, cx: &mut App) {
         }
     };
     REOPEN_TRIES.store(0, std::sync::atomic::Ordering::Relaxed);
-    let Ok(hwnd) = handle.update(cx, |_, window, _| crate::look::window::hwnd_of(window)) else { return };
+    let Ok(hwnd) = handle.update(cx, |_, window, _| crate::win_hwnd::hwnd_of(window)) else { return };
     let Ok(view) = handle.entity(cx) else { return };
     let seen = Have { key: m.device_key.clone(), rect: m.rect, scale_percent: m.scale_percent, work: m.work };
     cx.global_mut::<CoverHost>().windows.push(CoverWindow { key: m.device_key.clone(), handle, view: view.clone(), hwnd, seen, live_active });

@@ -83,7 +83,7 @@ impl NoticeView {
         NoticeView {
             outcome: made.outcome,
             png: made.png,
-            hwnd: crate::look::window::hwnd_of(window),
+            hwnd: crate::win_hwnd::hwnd_of(window),
             dark: rf_win::accent::system_is_dark(),
             popup: None,
             _watch: None,
