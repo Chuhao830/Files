@@ -59,6 +59,8 @@ pub enum GridStyle {
     List,
     /// Pictures in justified rows at their own shapes, a header per month (`photos.rs`).
     Photos,
+    /// Explorer's Tiles: medium icon left, name and type/size lines right, wide horizontal tiles.
+    ExplorerTiles,
 }
 
 /// What the Photos layout was made for: the view's generation, the width and the target row height in px, the known shapes.
@@ -3654,6 +3656,7 @@ impl FolderView {
                     GridStyle::Cards => 3,
                     GridStyle::List => 4,
                     GridStyle::Photos => 5,
+                    GridStyle::ExplorerTiles => 6,
                 },
                 ViewMode::Columns => 2,
             },
@@ -3843,6 +3846,7 @@ impl FolderView {
             3 => GridStyle::Cards,
             4 => GridStyle::List,
             5 => GridStyle::Photos,
+            6 => GridStyle::ExplorerTiles,
             _ => GridStyle::Tiles,
         };
         self.sort = SortSpec { key: l.sort, dir: if l.desc { SortDir::Desc } else { SortDir::Asc }, dirs_first: l.dirs_first, files_first: l.files_first };
@@ -4351,6 +4355,7 @@ impl FolderView {
         match self.grid_style {
             GridStyle::Tiles => px(GRID_SIZES[self.grid_size as usize].0),
             GridStyle::Cards => px(CARD_W * self.card_scale()),
+            GridStyle::ExplorerTiles => px(CARD_W),
             GridStyle::List => px(self.list_tile_w),
             // (what is not a picture is drawn as the Grid's smallest tile)
             GridStyle::Photos => px(photos::OTHER_W),
@@ -4363,6 +4368,7 @@ impl FolderView {
                 + extra_name_lines() as f32 * TILE_NAME_LINE
                 + if crate::settings::tile_size_line() { TILE_NAME_LINE } else { 0. }),
             GridStyle::Cards => px(CARD_ROW_H * self.card_scale().max(1.)),
+            GridStyle::ExplorerTiles => px(CARD_ROW_H),
             // (Settings › Compact spacing: lower lines, as Details' rows are; it did not touch the List, a Discord report)
             GridStyle::List => px(if crate::settings::compact_items() { LIST_ROW_COMPACT } else { LIST_ROW }),
         }
@@ -4371,6 +4377,7 @@ impl FolderView {
         match self.grid_style {
             GridStyle::Tiles => GRID_SIZES[self.grid_size as usize].2,
             GridStyle::Cards => (CARD_THUMB as f32 * self.card_scale()) as u32,
+            GridStyle::ExplorerTiles => CARD_THUMB,
             GridStyle::List => 32,
             // (a picture's own thumbnail is asked for at its row's size, `photo_cell`; this is for the tiles of the others)
             GridStyle::Photos => GRID_SIZES[0].2,
@@ -4418,10 +4425,11 @@ impl FolderView {
 
     /// The layouts Ctrl+wheel steps through with Settings › "Ctrl+wheel changes the layout" (issue 333), in this order.
     /// (Photos sits after the grid's tiles: it was missing, so Ctrl+wheel never reached it, issue 1710.)
-    const WHEEL_LAYOUTS: [(ViewMode, GridStyle); 6] = [
+    const WHEEL_LAYOUTS: [(ViewMode, GridStyle); 7] = [
         (ViewMode::Details, GridStyle::Tiles),
         (ViewMode::Grid, GridStyle::List),
         (ViewMode::Grid, GridStyle::Cards),
+        (ViewMode::Grid, GridStyle::ExplorerTiles),
         (ViewMode::Grid, GridStyle::Tiles),
         (ViewMode::Grid, GridStyle::Photos),
         (ViewMode::Columns, GridStyle::Tiles),
@@ -4902,6 +4910,7 @@ impl FolderView {
         let visual_px = match style {
             GridStyle::Tiles | GridStyle::Photos => px(thumb_px as f32 * TILE_VISUAL),
             GridStyle::Cards => px(CARD_VISUAL * self.card_scale()),
+            GridStyle::ExplorerTiles => px(CARD_VISUAL),
             GridStyle::List => px(20.),
         };
         // the picture is asked for at the screen's pixels: at 150 % and more the tile shows more pixels than the size step's own,
@@ -4969,7 +4978,7 @@ impl FolderView {
         // a folder's size on its card, as the Size column has it (issue 568): measured with Settings › "Calculate folder sizes",
         // otherwise only one measured already
         // (a folder's size for a card, and for a tile with the size line on)
-        let card_dir_size: Option<String> = ((style == GridStyle::Cards || (style == GridStyle::Tiles && crate::settings::tile_size_line()))
+        let card_dir_size: Option<String> = ((style == GridStyle::Cards || style == GridStyle::ExplorerTiles || (style == GridStyle::Tiles && crate::settings::tile_size_line()))
             && self.entries[ei as usize].is_dir()
             && !self.location().path().is_some_and(crate::archive_view::is_browsable_path))
         .then(|| self.path_of(ei))
@@ -5193,7 +5202,7 @@ impl FolderView {
                 .child(crate::rtl::display_text(&self.row_label(e, ext_display, renamed.as_ref())))
                 .into_any_element(),
         };
-        let facts = (style == GridStyle::Cards && cx.global::<crate::settings::Settings>().card_facts).then(|| {
+        let facts = ((style == GridStyle::Cards || style == GridStyle::ExplorerTiles) && cx.global::<crate::settings::Settings>().card_facts).then(|| {
             let mut f = vec![icons::type_label(e).to_string()];
             if !e.is_dir() {
                 f.push(format::size(e.size));
@@ -5230,10 +5239,10 @@ impl FolderView {
         let base = if style != GridStyle::Tiles && renaming_here {
             // the rename box replaces the name line
             let inp = self.renaming.as_ref().map(|(_, i)| i.clone()).unwrap();
-            let icon_box = if style == GridStyle::Cards { visual_px + px(4.) } else { visual_px };
+            let icon_box = if style == GridStyle::Cards || style == GridStyle::ExplorerTiles { visual_px + px(4.) } else { visual_px };
             h_flex()
                 .px_2()
-                .map(|d| if style == GridStyle::Cards { d.gap_3() } else { d.gap_2() })
+                .map(|d| if style == GridStyle::Cards || style == GridStyle::ExplorerTiles { d.gap_3() } else { d.gap_2() })
                 .items_center()
                 .children(list_check)
                 .child(div().size(icon_box).flex_shrink_0().relative().flex().items_center().justify_center().child(visual).when_some(tag_dot, |d, c| d.child(crate::tags::corner_dot(c, p.card_bg))))
@@ -5284,7 +5293,7 @@ impl FolderView {
                 .child(div().size(visual_px + px(4.)).relative().flex().items_center().justify_center().child(visual).when_some(tag_dot, |d, c| d.child(crate::tags::corner_dot(c, p.card_bg))))
                 .child(beside_name(label, mark))
                 .children(size_line),
-            GridStyle::Cards => h_flex()
+            GridStyle::Cards | GridStyle::ExplorerTiles => h_flex()
                 .px_2()
                 .gap_3()
                 .items_center()

@@ -19269,5 +19269,11 @@
     "key": "Kart görünümünde adın altında küçük yazılan tür, boyut ve değiştirme tarihi; kapatınca yalnız ad kalır.",
     "tr": "Kart görünümünde adın altında küçük yazılan tür, boyut ve değiştirme tarihi; kapatınca yalnız ad kalır.",
     "en": "The small kind, size and modified-date lines under the card name; off leaves only the name."
+  },
+  {
+    "id": "c49627fe",
+    "key": "Döşemeler",
+    "tr": "Döşemeler",
+    "en": "Tiles"
   }
 ]
