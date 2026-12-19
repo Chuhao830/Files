@@ -3381,6 +3381,7 @@ impl Workspace {
             .border_color(p.border)
             .shadow_lg();
         let mut fav_header = true;
+        let mut recent_header = true;
         for (i, entry) in self.addr_suggest.iter().enumerate() {
             let sel = self.addr_sel == Some(i);
             let target = entry.path().clone();
@@ -3453,6 +3454,18 @@ impl Workspace {
                         ),
                 );
             } else {
+                if recent_header {
+                    recent_header = false;
+                    list = list.child(
+                        div()
+                            .px_2()
+                            .pt_1()
+                            .pb_0p5()
+                            .text_xs()
+                            .text_color(p.text_tertiary)
+                            .child(t!("Son kullanılanlar")),
+                    );
+                }
                 list = list.child(
                     h_flex()
                         .id(("addr-sug", i))
@@ -3488,28 +3501,36 @@ impl Workspace {
             let here = here_path.clone().unwrap();
             let here_text = here.to_string_lossy().into_owned();
             list = list.child(
-                h_flex()
-                    .id("addr-add-fav")
-                    .mx_1()
-                    .px_2()
-                    .h(px(28.))
-                    .gap_2()
-                    .items_center()
-                    .rounded(crate::theme::radius_sm())
-                    .text_sm()
-                    .hover(|s| s.bg(p.hover))
-                    .cursor_pointer()
-                    .child(Icon::new(L::Pin).size(px(14.)).text_color(p.accent))
-                    .child(div().flex_shrink_0().font_weight(FontWeight::SEMIBOLD).child(t!("Şu anki konumu favorilere ekle")))
-                    .child(div().overflow_hidden().text_ellipsis().whitespace_nowrap().text_color(p.text_secondary).child(here_text))
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(move |this, _, window, cx| {
-                            let _ = window;
-                            crate::bookmarks::update(cx, |list| list.push(crate::bookmarks::Bookmark::for_path(&here)));
-                            this.update_suggestions(String::new(), cx);
-                            cx.notify();
-                        }),
+                v_flex()
+                    .border_t_1()
+                    .border_color(p.border)
+                    .mt_1()
+                    .pt_1()
+                    .px_1()
+                    .child(
+                        h_flex()
+                            .id("addr-add-fav")
+                            .px_2()
+                            .h(px(26.))
+                            .gap_2()
+                            .items_center()
+                            .rounded(crate::theme::radius_sm())
+                            .text_xs()
+                            .text_color(p.text_secondary)
+                            .hover(|s| s.bg(p.hover))
+                            .cursor_pointer()
+                            .child(Icon::new(L::Pin).size(px(13.)).text_color(p.accent))
+                            .child(div().flex_shrink_0().child(t!("Şu anki konumu favorilere ekle")))
+                            .child(div().overflow_hidden().text_ellipsis().whitespace_nowrap().text_color(p.text_tertiary).child(here_text))
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(move |this, _, window, cx| {
+                                    let _ = window;
+                                    crate::bookmarks::update(cx, |list| list.push(crate::bookmarks::Bookmark::for_path(&here)));
+                                    this.update_suggestions(String::new(), cx);
+                                    cx.notify();
+                                }),
+                            ),
                     ),
             );
         }
