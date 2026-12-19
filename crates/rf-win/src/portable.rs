@@ -17,15 +17,16 @@
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-/// The data folder of a portable copy started from `exe`: `<root>\data` when `exe` is in `<root>\current` and `<root>\.portable`
-/// exists (`is_file` says whether a path is a file).
+/// The data folder of a portable copy started from `exe`: `<root>\data` when `exe` is in `<root>\current` and the marker
+/// `<root>\current\.portable` exists (`is_file` says whether a path is a file). The marker lives inside `current\` so the
+/// portable folder's root only shows `current\`, `data\` and the launcher.
 pub fn data_dir_for(exe: &Path, is_file: &dyn Fn(&Path) -> bool) -> Option<PathBuf> {
     let current = exe.parent()?;
     if !current.file_name()?.to_string_lossy().eq_ignore_ascii_case("current") {
         return None;
     }
     let root = current.parent()?;
-    is_file(&root.join(".portable")).then(|| root.join("data"))
+    is_file(&current.join(".portable")).then(|| root.join("data"))
 }
 
 /// A file bigger than this is not copied from AppData (none of the settings files comes near it).
@@ -53,7 +54,7 @@ fn newest_sibling_data(root: &Path) -> Option<PathBuf> {
     let mut best: Option<(std::time::SystemTime, PathBuf)> = None;
     for e in std::fs::read_dir(parent).ok()?.flatten() {
         let data = e.path().join("data");
-        if e.path() == root || !e.path().join(".portable").is_file() {
+        if e.path() == root || !e.path().join("current").join(".portable").is_file() {
             continue;
         }
         if own.is_some() && std::fs::canonicalize(&data).ok() == own {
@@ -162,10 +163,10 @@ mod tests {
 
     #[test]
     fn only_a_copy_in_a_portable_folder_has_a_data_folder_of_its_own() {
-        let marker = |root: &'static str| move |p: &Path| p == Path::new(root).join(".portable");
+        let marker = |root: &'static str| move |p: &Path| p == Path::new(root).join("current").join(".portable");
         let exe = Path::new(r"E:\Tools\files\current\files.exe");
         assert_eq!(data_dir_for(exe, &marker(r"E:\Tools\files")), Some(PathBuf::from(r"E:\Tools\files\data")));
-        assert_eq!(data_dir_for(exe, &|_| false), None, "an installed copy has no .portable beside current");
+        assert_eq!(data_dir_for(exe, &|_| false), None, "an installed copy has no .portable inside current");
         assert_eq!(data_dir_for(Path::new(r"E:\build\files.exe"), &|_| true), None, "a build is not in current");
     }
 
@@ -206,7 +207,7 @@ mod tests {
         let version = |v: &str, settings: Option<&str>| {
             let root = apps.join(v);
             std::fs::create_dir_all(root.join("current")).unwrap();
-            std::fs::write(root.join(".portable"), b"").unwrap();
+            std::fs::write(root.join("current").join(".portable"), b"").unwrap();
             if let Some(t) = settings {
                 std::fs::create_dir_all(root.join("data")).unwrap();
                 std::fs::write(root.join("data").join("settings.toml"), t).unwrap();
