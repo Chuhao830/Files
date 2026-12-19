@@ -1346,7 +1346,7 @@ impl FolderView {
             view_mode: match prefs.default_view {
                 // Adaptive starts in details and switches once the listing shows a media folder
                 crate::settings::DefaultView::Details | crate::settings::DefaultView::Adaptive => ViewMode::Details,
-                crate::settings::DefaultView::Grid | crate::settings::DefaultView::List | crate::settings::DefaultView::Cards => ViewMode::Grid,
+                crate::settings::DefaultView::Grid | crate::settings::DefaultView::List | crate::settings::DefaultView::Cards | crate::settings::DefaultView::Tiles => ViewMode::Grid,
                 crate::settings::DefaultView::Columns => ViewMode::Columns,
             },
             grid_cols: 1,
@@ -3681,6 +3681,7 @@ impl FolderView {
             s.default_view = match l.view {
                 1 => DefaultView::Grid,
                 3 => DefaultView::Cards,
+                6 => DefaultView::Tiles,
                 4 => DefaultView::List,
                 2 => DefaultView::Columns,
                 _ => DefaultView::Details,
@@ -3905,6 +3906,7 @@ fn folder_layout_for(p: &Path, s: &crate::settings::Settings, cx: &mut App) -> (
                         crate::settings::DefaultView::Columns => 2,
                         crate::settings::DefaultView::List => 4,
                         crate::settings::DefaultView::Cards => 3,
+                        crate::settings::DefaultView::Tiles => 6,
                         _ => 0,
                     },
                     sort: s.default_sort,

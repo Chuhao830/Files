@@ -79,6 +79,8 @@ pub enum DefaultView {
     List,
     /// The Cards view (wide tiles with type and size beside the picture; issue 893).
     Cards,
+    /// The Explorer Tiles view: medium icon left, name and type/size lines right.
+    Tiles,
     /// Picks per folder, like Explorer's folder types: mostly pictures/videos → grid, Pictures
     /// and Videos → grid, Downloads → newest first in date groups, otherwise details.
     #[default]
