@@ -3839,7 +3839,7 @@ impl FolderView {
     fn apply_layout_values(&mut self, l: crate::layouts::FolderLayout, adaptive: bool, cx: &mut Context<Self>) {
 
         self.view_mode = match l.view {
-            1 | 3 | 4 | 5 => ViewMode::Grid,
+            1 | 3 | 4 | 5 | 6 => ViewMode::Grid,
             2 => ViewMode::Columns,
             _ => ViewMode::Details,
         };
