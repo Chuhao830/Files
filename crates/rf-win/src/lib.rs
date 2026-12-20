@@ -150,7 +150,6 @@ pub mod weather;
 // the weather from Windows' location service instead of a typed city (see the module)
 pub mod weather_location;
 pub mod window;
-pub mod winkey;
 pub mod volume;
 pub mod tasklist;
 // (not called `notify`: that is the name of a crate this one uses)
