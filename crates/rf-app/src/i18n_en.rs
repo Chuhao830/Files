@@ -3206,4 +3206,6 @@ pub const EN: &[(&str, &str)] = &[
     ("Kart altında tür / boyut / tarih", "Kind / size / date under the card"),
     ("Kart görünümünde adın altında küçük yazılan tür, boyut ve değiştirme tarihi; kapatınca yalnız ad kalır.", "The small kind, size and modified-date lines under the card name; off leaves only the name."),
     ("Döşemeler", "Tiles"),
+    ("Bütünleşme", "Integration"),
+    ("Anahtarlarınız (Başlangıç sayfalarında) bu modlardan birine uymuyor. Bir mod seçmek onları birlikte değiştirir.", "Your switches (on the start page) match neither mode; choosing a mode changes them together."),
 ];

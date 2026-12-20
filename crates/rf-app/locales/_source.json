@@ -19275,5 +19275,17 @@
     "key": "Döşemeler",
     "tr": "Döşemeler",
     "en": "Tiles"
+  },
+  {
+    "id": "0b77d718",
+    "key": "Bütünleşme",
+    "tr": "Bütünleşme",
+    "en": "Integration"
+  },
+  {
+    "id": "d4e046e5",
+    "key": "Anahtarlarınız (Başlangıç sayfalarında) bu modlardan birine uymuyor. Bir mod seçmek onları birlikte değiştirir.",
+    "tr": "Anahtarlarınız (Başlangıç sayfalarında) bu modlardan birine uymuyor. Bir mod seçmek onları birlikte değiştirir.",
+    "en": "Your switches (on the start page) match neither mode; choosing a mode changes them together."
   }
 ]
