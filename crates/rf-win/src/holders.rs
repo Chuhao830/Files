@@ -49,7 +49,7 @@ struct Entry {
 }
 
 /// The programs that are files' own (their image names, lower case).
-const OURS: [&str; 3] = ["files.exe", "files-shellguard.exe", "hyperdownload.exe"];
+const OURS: [&str; 2] = ["files.exe", "hyperdownload.exe"];
 
 /// Access masks seen only on pipes and on handles that give nothing (duplicating some of them can wait on the other end).
 fn skipped(access: u32) -> bool {

@@ -106,7 +106,7 @@ pub fn delete_elevated(paths: &[PathBuf]) -> Outcome {
 /// and refuses the rest. 0 when every path was deleted, 2 when any was refused or left.
 #[cfg(windows)]
 pub fn helper_main(args: &[String]) -> i32 {
-    let Some(public) = super::items::public_desktop_dir() else { return 2 };
+    let Some(public) = super::dirs::public_desktop_dir() else { return 2 };
     let mut failed = 0;
     for a in args {
         let p = PathBuf::from(a);

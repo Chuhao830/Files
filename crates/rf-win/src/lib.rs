@@ -81,8 +81,6 @@ pub mod neighbours;
 pub mod openrules;
 pub mod ownfolder;
 pub mod picker_uia;
-pub mod taskbar_autohide;
-pub mod taskbar_hide;
 pub mod taskbar_progress;
 pub mod usn;
 pub mod ethernet;
@@ -115,7 +113,6 @@ pub mod runfind;
 pub mod settingscat;
 pub mod shell;
 pub mod shellfolder;
-pub mod sysstatus;
 pub mod shortcut;
 pub mod internet_shortcut;
 pub mod app_icon;
@@ -126,14 +123,12 @@ pub mod convert_documents;
 pub mod device_eject;
 pub mod scrollbars;
 pub mod sendto;
-pub mod startup;
 pub mod single_instance;
 pub mod snip;
 // the text in a picture, read by Windows' own OCR engine (the snip's Copy text)
 pub mod ocr;
 pub mod handover;
 pub mod shell_window;
-pub mod shellhost;
 pub mod sta;
 pub mod stayup;
 pub mod switcher;
@@ -144,11 +139,7 @@ pub mod rotate;
 pub mod thumb_disk;
 pub mod thumbs;
 pub mod tray;
-pub mod tray_wire;
 pub mod watch;
-pub mod weather;
-// the weather from Windows' location service instead of a typed city (see the module)
-pub mod weather_location;
 pub mod window;
 pub mod volume;
 pub mod tasklist;
@@ -158,7 +149,6 @@ pub mod toast_post;
 pub mod tree_watch;
 pub mod ui_watch;
 pub mod wide;
-pub mod workfit;
 
 /// Held by tests that measure short times and by tests that load every core (the glass tests, now in rf-glass's own test binary,
 /// drew with the software renderer, which uses them all), so the two kinds never run at the same moment: with both in one parallel run the keyboard hook's "under one
@@ -169,17 +159,6 @@ pub(crate) static TEST_QUIET: std::sync::Mutex<()> = std::sync::Mutex::new(());
 pub use drives::{Drive, DriveKind, list_drives};
 pub use known::{KnownFolder, known_folders};
 pub use listing::{ListError, has_subfolder, list_dir, stat_entry};
-
-/// Milliseconds since Explorer's process was created (the one whose taskbar it is). `None` without an Explorer taskbar. For the
-/// start-up timing at sign-in: Explorer is the first thing of the desktop Windows starts, so this is "how long after the sign-in".
-pub fn explorer_age_ms() -> Option<u64> {
-    use windows::Win32::System::SystemInformation::GetSystemTimePreciseAsFileTime;
-    let live = rf_shellguard::win::tbwin::list_taskbar_windows().ok()?;
-    let start = live.iter().find(|w| w.class == rf_shellguard::tbmodel::PRIMARY && w.explorer && w.start != 0)?.start;
-    let now = unsafe { GetSystemTimePreciseAsFileTime() };
-    let now = ((now.dwHighDateTime as u64) << 32) | now.dwLowDateTime as u64;
-    Some(now.saturating_sub(start) / 10_000)
-}
 
 /// Milliseconds since this process was created (start-up timing).
 pub fn process_age_ms() -> u64 {

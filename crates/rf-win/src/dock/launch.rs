@@ -194,8 +194,8 @@ pub fn activate(hwnd: isize) {
             return;
         }
         let minimized = IsIconic(h).as_bool();
-        // Issue 2086: no animation for the restore, and only with no Explorer (beside it the animation works)
-        let disabled = minimized && crate::shellhost::mode::detect() == crate::shellhost::ShellMode::Shell && disable_transitions(h, true);
+        // The shell-mode transition disable is dropped with the shell host; keep the normal restore animation.
+        let disabled = false;
         (minimized, minimized && ShowWindowAsync(h, SW_RESTORE).as_bool(), disabled)
     };
     if taken {

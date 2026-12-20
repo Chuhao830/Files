@@ -912,43 +912,6 @@ mod tests {
         assert!(!m.inputs.near);
     }
 
-    #[test]
-    fn the_work_area_follows_the_band_in_both_directions_at_every_size_and_scale_the_thin_band_included() {
-        // The host-owned work area (taskbar hidden by us) judges what is there by the taskbar's strip: a band thinner than the strip
-        // alone would not be recognised as a band, and the thin band (56 units) IS thinner than the 48 px strip at the small dock
-        // sizes. The host therefore remembers the work area it set itself (`plan_edge_held`): with that, a full -> thin and a
-        // thin -> full change are both "Set" at every size and every Windows scale, and without it the thin -> full one is not.
-        use rf_shellguard::tbmodel::MonitorGeom;
-        use rf_shellguard::tbwork::{Verdict, monitor_less_band, plan_edge, plan_edge_held};
-        let mut seen_thinner = false;
-        for scale in [1.0f32, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0] {
-            let (w, h) = ((2560.0 * scale.max(1.0)) as i32, (1440.0 * scale.max(1.0)) as i32);
-            let monitor = [0, 0, w, h];
-            let strip = (48.0 * scale).round() as i32;
-            let bar = [0, h - strip, w, h];
-            for factor in [0.75f32, 0.85, 1.0, 1.4, 1.5] {
-                let unit = super::super::size::unit(scale, factor);
-                let (full, thin) = (reserved_thickness(unit, false), reserved_thickness(unit, true));
-                for (from, to) in [(full, thin), (thin, full)] {
-                    let m = MonitorGeom { id: "A".into(), rect: monitor, work: monitor_less_band(monitor, from), primary: true };
-                    let held = monitor_less_band(monitor, from);
-                    let plan = plan_edge_held(&[m], &[bar], Some(to), &[held]);
-                    assert_eq!(plan.monitors[0].verdict, Verdict::Set, "scale {scale}, size {factor}: band {from} -> {to} px, strip {strip} px");
-                    assert_eq!(plan.monitors[0].target, monitor_less_band(monitor, to));
-                    assert_eq!(plan.monitors[0].user_work, [0, 0, w, h - strip], "the user's own rectangle is the monitor less the strip, whatever band was held");
-                }
-                // what the memory is for: a thin band no thicker than the strip is nobody's without it
-                // (a band exactly as thick as the strip looks like the strip alone, which is the user's own and may be set)
-                if thin < strip - 1 {
-                    let m = MonitorGeom { id: "A".into(), rect: monitor, work: monitor_less_band(monitor, thin), primary: true };
-                    assert_eq!(plan_edge(&[m], &[bar], Some(full)).monitors[0].verdict, Verdict::Foreign, "scale {scale}, size {factor}");
-                    seen_thinner = true;
-                }
-            }
-        }
-        assert!(seen_thinner, "the smallest sizes have a thin band below the strip: the case the memory is for");
-    }
-
     // ---- the thin layout
 
     #[test]

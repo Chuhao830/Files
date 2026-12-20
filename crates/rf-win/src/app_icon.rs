@@ -19,7 +19,7 @@ pub fn candidates() -> Vec<PathBuf> {
         out.push(appdata.join(r"Microsoft\Windows\Start Menu\Programs").join(LINK));
         out.push(appdata.join(r"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar").join(LINK));
     }
-    if let Some(desktop) = crate::desktop::items::user_desktop_dir() {
+    if let Some(desktop) = crate::desktop::dirs::user_desktop_dir() {
         out.push(desktop.join(LINK));
     }
     out

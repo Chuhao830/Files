@@ -74,11 +74,7 @@
 //!
 //! Everything that blocks (COM, the shell, the disk, other programs' windows) is documented as such and meant for a worker thread.
 
-pub mod band;
-pub mod covered;
-pub mod fullscreen;
 pub mod grow;
-pub mod hit;
 pub mod hover;
 pub mod iconload;
 pub mod iconpick;
@@ -100,16 +96,13 @@ pub mod size;
 pub mod spring;
 pub mod startapps;
 pub mod startlist;
-pub mod startpage;
 pub mod startrecent;
 pub mod startuser;
-pub mod system;
 pub mod thin;
 pub mod winops;
 
 pub use layout::{Islands, Rect, Widths};
 pub use model::{ClickAction, DockApp, DockItem, HiddenPlaces, IconSource, Launch, PinnedApp, Place};
-pub use system::{DockSystem, MonitorInfo, SystemEvent, primary_monitor};
 
 /// The window in front for the click decision: its root owner (a dialog of an app counts as that app being in front), 0 when none.
 ///

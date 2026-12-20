@@ -112,6 +112,22 @@ pub fn set_raised(on: bool) {
     *RAISED_AT.lock().unwrap_or_else(|p| p.into_inner()) = on.then(std::time::Instant::now);
 }
 
+/// Whether the window class is a Windows shell / desktop surface.
+fn is_shell_class(class: &str) -> bool {
+    const SHELL_CLASSES: [&str; 9] = [
+        "Shell_LightDismissOverlay",
+        "Progman",
+        "WorkerW",
+        "Shell_TrayWnd",
+        "Shell_SecondaryTrayWnd",
+        "Windows.UI.Core.CoreWindow",
+        "XamlExplorerHostIslandWindow",
+        "MultitaskingViewFrame",
+        "TaskListThumbnailWnd",
+    ];
+    SHELL_CLASSES.iter().any(|c| c.eq_ignore_ascii_case(class))
+}
+
 /// The window in front, read-only.
 fn foreground() -> Option<Foreground> {
     let h = unsafe { GetForegroundWindow() };
@@ -122,7 +138,7 @@ fn foreground() -> Option<Foreground> {
     let mut class = [0u16; 128];
     let n = unsafe { GetClassNameW(h, &mut class) };
     let class = String::from_utf16_lossy(&class[..n.max(0) as usize]);
-    Some(Foreground { ours: is_ours(key) || is_cover(key), shell: crate::dock::fullscreen::is_shell_class(&class), minimized: unsafe { IsIconic(h) }.as_bool() })
+    Some(Foreground { ours: is_ours(key) || is_cover(key), shell: is_shell_class(&class), minimized: unsafe { IsIconic(h) }.as_bool() })
 }
 
 /// Tells the window where its icons are (client pixels), so that a press on one activates the window and a press on empty space does
@@ -151,19 +167,14 @@ fn is_topmost(h: HWND) -> bool {
     unsafe { GetWindowLongPtrW(h, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST.0 != 0 }
 }
 
-/// The desktop window our cover windows sit directly above: our opt-in shell-mode wallpaper host
-/// (`wallhost::anchor_hwnd()`, which runs only when no desktop shell owns `Progman`), or Explorer's
-/// desktop (`GetShellWindow()`, or the `WorkerW` carrying its `SHELLDLL_DefView` when Explorer split
-/// it for a live wallpaper on Windows 10 / 11 <= 23H2). Read-only.
+/// The desktop window our cover windows sit directly above: Explorer's desktop (`GetShellWindow()`). Read-only.
 fn desktop_anchor() -> Option<isize> {
-    if let Some(host) = super::wallhost::anchor_hwnd() {
-        return Some(host);
-    }
     let shell = unsafe { GetShellWindow() };
     if !shell.0.is_null() {
-        return Some(super::wallhost::explorer_desktop_anchor(shell.0 as isize));
+        Some(shell.0 as isize)
+    } else {
+        None
     }
-    None
 }
 
 /// The shell's desktop window and the window directly above it. Read-only.
@@ -413,8 +424,7 @@ pub fn reinsert_if_needed() -> bool {
         return false;
     }
     let d = desktop_anchor();
-    // (a corner patch stands directly above its own cover window, so between two covers: it is not "something that came between")
-    let order: Vec<isize> = visible_order().into_iter().filter(|h| !super::cornerpatch::is_patch(*h)).collect();
+    let order = visible_order();
     if zorder::is_in_place(&order, &mine, d) {
         return false;
     }
@@ -424,23 +434,11 @@ pub fn reinsert_if_needed() -> bool {
 
 /// Asks every cover window to go to the top; the procedure puts it where it belongs (or, while Show Desktop is on, at the top).
 pub fn reinsert_all() {
-    let raised = RAISED.load(Ordering::Relaxed);
-    if !raised {
-        // Lower our shell-mode wallpaper host first so covers re-anchor directly above it at HWND_BOTTOM.
-        super::wallhost::sync_zorder(false, None);
-    }
     let mine = all();
     for &h in &mine {
         unsafe {
             let _ = SetWindowPos(hwnd_of(h), Some(HWND_TOP), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
         }
-    }
-    if raised && !mine.is_empty() {
-        // During Show Desktop keep the shell-mode wallpaper host directly behind the lowest cover window
-        // so live wallpapers stay visible under the icons above any non-minimizable app window.
-        let order = visible_order();
-        let lowest = order.iter().rev().copied().find(|h| mine.contains(h)).or_else(|| mine.first().copied());
-        super::wallhost::sync_zorder(true, lowest);
     }
 }
 
