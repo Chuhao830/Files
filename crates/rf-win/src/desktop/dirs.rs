@@ -1,7 +1,7 @@
 //! The on-disk Desktop folders, found by asking the system for the known folders (a OneDrive-redirected or renamed Desktop is whatever
 //! Windows says; no path is ever built by hand).
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::UI::Shell::{FOLDERID_Desktop, FOLDERID_PublicDesktop, KF_FLAG_DEFAULT, SHGetKnownFolderPath};
