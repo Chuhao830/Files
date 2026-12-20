@@ -288,8 +288,7 @@ fn file_description(p: &std::path::Path) -> Option<String> {
     }
 }
 
-/// What the shell can say about an app's name, the two sources the app menu prefers over the bare file name (see
-/// [`super::appmenu::menu_name`]).
+/// What the shell can say about an app's name, the two sources the app menu prefers over the bare file name.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct KnownNames {
     /// The name "All apps" (and so the Start panel) shows for a packaged app.

@@ -55,7 +55,7 @@ mod tests {
     use super::*;
     use crate::dock::hover::{Slot, slot_spans};
     use crate::dock::layout::{self, ICON_GAP, ICON_REST, MIDDLE_HEIGHT, MIN_GAP, Rect, SIDE_HEIGHT, Widths, px};
-    use crate::dock::{magnify, tray_strip};
+    use crate::dock::magnify;
 
     const SIZES: [(DockSize, f32); 4] = [(DockSize::Small, 0.85), (DockSize::Medium, 1.0), (DockSize::Large, 1.2), (DockSize::XLarge, 1.4)];
     const W: Widths = Widths { left: 330.0, middle: 600.0, right: 280.0 };
@@ -217,7 +217,7 @@ mod tests {
     #[test]
     fn nothing_overlaps_on_a_1366_screen_at_any_size() {
         let work = Rect::new(0, 0, 1366, 720);
-        let widest_right = 280.0 + tray_strip::MAX_STRIP_W.min(1366.0 * 0.25) + 2.0 * tray_strip::SEP_GAP + tray_strip::SEP_W;
+        let widest_right = 280.0 + 340.0;
         for (size, factor) in SIZES {
             let u = unit(1.0, factor);
             for middle in [layout::middle_width(&[44.0; 4], 1), layout::middle_width(&[44.0; 14], 1)] {
@@ -238,18 +238,5 @@ mod tests {
         let u = unit(1.0, DockSize::Small.factor());
         let i = layout::islands(work, u, Widths { left: 388.0, middle: layout::middle_width(&[44.0; 14], 1), right: widest_right });
         assert!(i.middle.width() > 0, "{i:?}");
-    }
-
-    #[test]
-    fn the_tray_strip_cells_are_the_size_too() {
-        let glass = Rect::new(1000, 900, 1300, 1000);
-        for (size, factor) in SIZES {
-            let u = unit(1.0, factor);
-            let cell = tray_strip::cell_rect(glass, u, 2);
-            assert_eq!(cell.width(), px(tray_strip::CELL, u), "{size:?}");
-            assert_eq!(cell.left, glass.left + px(tray_strip::SIDE_PAD, u) + 2 * px(tray_strip::CELL, u));
-            // centred in the glass's height
-            assert_eq!(cell.top, glass.top + (glass.height() - cell.height()) / 2);
-        }
     }
 }

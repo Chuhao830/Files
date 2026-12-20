@@ -11,7 +11,33 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use crate::toasts::{self, Ago};
+/// How long ago an entry was opened, for the second line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ago {
+    /// Less than a minute.
+    Now,
+    Minutes(u32),
+    Hours(u32),
+    /// A day older than 24 hours whose date is the day before today.
+    Yesterday,
+    /// Older: the panel writes the date.
+    Date,
+}
+
+/// `age_secs` is now minus the entry's time; `today` and `then` are the local calendar days (any consistent day count).
+fn ago(age_secs: i64, today: i64, then: i64) -> Ago {
+    if age_secs < 60 {
+        Ago::Now
+    } else if age_secs < 3_600 {
+        Ago::Minutes((age_secs / 60) as u32)
+    } else if age_secs < 86_400 {
+        Ago::Hours((age_secs / 3_600) as u32)
+    } else if today - then == 1 {
+        Ago::Yesterday
+    } else {
+        Ago::Date
+    }
+}
 
 /// How many entries the section shows at most.
 pub const LIMIT: usize = 6;
@@ -83,7 +109,7 @@ pub fn choose(mut candidates: Vec<Candidate>, now_ms: i64, limit: usize, day_of:
         }
         let when = match c.source {
             Source::App(_) => When::Added,
-            Source::File(_) => When::Ago(toasts::ago((now_ms - c.at_ms) / 1000, today, day_of(c.at_ms))),
+            Source::File(_) => When::Ago(ago((now_ms - c.at_ms) / 1000, today, day_of(c.at_ms))),
         };
         out.push(Pick { name: c.name, source: c.source, at_ms: c.at_ms, when });
     }
