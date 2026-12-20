@@ -1519,68 +1519,29 @@ fn quick_search_cards(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement
     ]
 }
 
-/// The shell switch off: Explorer is the shell again from the next sign-in.
-fn shell_off(guard: &std::path::Path) {
-    if let Err(e) = rf_win::shell_switch::set(guard, false) {
-        log::warn!("shell switch off: {e}");
-    }
-    // the user's own bare-desktop colour back in the registry (see rf-win's `desktop_colour`)
-    if let Some(dir) = crate::settings::app_dir() {
-        std::thread::spawn(move || rf_win::desktop_colour::give_back(&dir));
-    }
-}
-
-/// The shell switch on, asked once more first (it changes what Windows starts at the next sign-in); `then` runs after a "yes".
-fn ask_shell_on(guard: std::path::PathBuf, window: &mut Window, cx: &mut App, then: impl FnOnce(&mut App) + 'static) {
-    let rx = crate::prompt::pick_rich(
-        t!("files Windows kabuğu olsun mu?"),
-        t!("Bir sonraki oturum açışında Explorer başlamaz; masaüstü, görev çubuğu ve Başlat files'tan gelir. Deneysel: bazı Windows parçaları (bildirimler, bazı uygulamaların açılışı) eksik kalabilir. Geri dönmek için bu anahtarı kapatıp oturumu yeniden açın; oturum açarken Shift basılı tutmak da o seferlik Explorer'ı açar.").to_string(),
-        None,
-        vec![(t!("Evet, aç").into(), crate::prompt::Kind::Primary), (t!("İptal").into(), crate::prompt::Kind::Normal)],
-        window,
-        cx,
-    );
-    cx.spawn(async move |cx| {
-        if rx.await == Ok(0) {
-            if let Err(e) = rf_win::shell_switch::set(&guard, true) {
-                log::warn!("shell switch on: {e}");
-            }
-            cx.update(|cx| {
-                then(cx);
-                cx.refresh_windows()
-            });
-        }
-    })
-    .detach();
-}
-
 /// The name of a mode of [`run_mode_card`].
 fn run_mode_name(m: crate::run_mode::Mode) -> &'static str {
     use crate::run_mode::Mode;
     match m {
         Mode::Beside => t!("Explorer'ın yanında"),
         Mode::Instead => t!("Explorer'ın yerine"),
-        Mode::Shell => t!("Windows kabuğu (deneysel)"),
     }
 }
 
-/// "How files runs" (`run_mode`): the four set-ups people use as one choice at the top of General. Picking one sets the
+/// "How files runs" (`run_mode`): the two set-ups people use as one choice at the top of General. Picking one sets the
 /// switches below together; they stay for fine control, and the card says "Custom" when they make no mode.
 fn run_mode_card(p: &Palette, s: &Settings) -> AnyElement {
     use crate::run_mode::{Facts, Mode};
-    let guard = std::env::current_exe().ok().and_then(|e| rf_win::shell_switch::guard_next_to(&e)).filter(|_| !rf_win::package::is_packaged());
     let facts: Facts = crate::run_mode::facts(
         s,
         crate::DEFAULT_FM.load(std::sync::atomic::Ordering::Relaxed),
         rf_win::dialogs::starts_with_windows(),
-        guard.as_ref().map(|g| rf_win::shell_switch::is_on(g)),
     );
     let now = crate::run_mode::mode_of(&facts);
     let desc = match now {
         Some(Mode::Beside) => t!("files bir uygulama gibi açılır; klasörler, Win+E ve Windows'un görev çubuğu Explorer'da kalır."),
         Some(Mode::Instead) => t!("Klasörler ve Win+E files'ta açılır; Windows'un görev çubuğu ve masaüstü kalır. files Windows'la başlar ve arka planda bekler."),
-        Some(Mode::Shell) => t!("Oturum açınca Explorer hiç başlamaz; masaüstü ve klasörler files'tan gelir."),
-        None => t!("Anahtarlarınız (Başlangıç ve kabuk sayfalarında) bu modlardan birine uymuyor. Bir mod seçmek onları birlikte değiştirir."),
+        None => t!("Anahtarlarınız (Başlangıç sayfalarında) bu modlardan birine uymuyor. Bir mod seçmek onları birlikte değiştirir."),
     };
     // one box per mode, side by side (wrapping on a narrow window); "Custom" is a box of its own, shown only while the switches make
     // no mode: it says where the window stands and is not something to pick
@@ -1608,20 +1569,18 @@ fn run_mode_card(p: &Palette, s: &Settings) -> AnyElement {
             )
     };
     let mut tiles: Vec<AnyElement> = Vec::new();
-    for m in Mode::ALL.into_iter().filter(|m| *m != Mode::Shell || guard.is_some()) {
+    for m in Mode::ALL.into_iter() {
         let (id, icon, line) = match m {
             Mode::Beside => ("run-mode-beside", L::AppWindow, t!("Yalnızca uygulama")),
             Mode::Instead => ("run-mode-instead", L::FolderOpen, t!("Klasörler ve Win+E files'ta")),
-            Mode::Shell => ("run-mode-shell", L::Monitor, t!("Explorer hiç başlamaz")),
         };
         let selected = now == Some(m);
-        let guard = guard.clone();
         tiles.push(
             tile(id, icon, run_mode_name(m), line, selected)
                 .when(!selected, |d| d.cursor_pointer().hover(move |st| st.bg(pp.accent.opacity(0.06))))
                 .on_click(move |_, window, cx| {
                     if !selected {
-                        choose_run_mode(m, facts, guard.clone(), window, cx);
+                        choose_run_mode(m, facts, window, cx);
                     }
                 })
                 .into_any_element(),
@@ -1632,15 +1591,13 @@ fn run_mode_card(p: &Palette, s: &Settings) -> AnyElement {
     }
     shell(p)
         .child(card_body(p, L::AppWindow, t!("files nasıl çalışsın").into(), Some(desc.into()), None))
-        // (equal columns, so the boxes line up: two of them a row for the four modes, three when "Custom" is a fifth)
         .child(div().grid().grid_cols(if tiles.len() > 4 { 3 } else { 2 }).gap_2().px_4().pb_4().children(tiles))
         .into_any_element()
 }
 
-/// Sets what a mode of [`run_mode_card`] changes: the plain settings at once, what lives in Windows' registry off this thread, the
-/// shell switch through its own question.
-fn choose_run_mode(to: crate::run_mode::Mode, now: crate::run_mode::Facts, guard: Option<std::path::PathBuf>, window: &mut Window, cx: &mut App) {
-    let plan = crate::run_mode::plan(to, &now, false);
+/// Sets what a mode of [`run_mode_card`] changes: the plain settings at once, what lives in Windows' registry off this thread.
+fn choose_run_mode(to: crate::run_mode::Mode, now: crate::run_mode::Facts, window: &mut Window, cx: &mut App) {
+    let plan = crate::run_mode::plan(to, &now);
     let apply = move |cx: &mut App| {
         settings::update(cx, |s| crate::run_mode::apply_settings(s, &plan));
         let (fm, start) = (plan.default_fm, plan.start_with_windows);
@@ -1663,14 +1620,7 @@ fn choose_run_mode(to: crate::run_mode::Mode, now: crate::run_mode::Facts, guard
         }
         cx.refresh_windows();
     };
-    match (plan.shell, guard) {
-        (Some(true), Some(g)) => ask_shell_on(g, window, cx, apply),
-        (Some(false), Some(g)) => {
-            shell_off(&g);
-            apply(cx);
-        }
-        _ => apply(cx),
-    }
+    apply(cx);
 }
 
 fn general(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
@@ -5289,29 +5239,9 @@ fn advanced(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         }
         out.push(row.into_any_element());
     }
-    // files as the Windows shell from the next sign-in (experimental): the per-user Winlogon Shell value names the guard, which
-    // gives Explorer back on its own when the shell cannot run (rf_win::shell_switch). Only an installed copy has the guard.
+    // Integration: the default file manager takeover cards below (the experimental "files as the Windows shell" and its guard
+    // were removed together in the lightweight cut).
     part_at(out.len(), Sub::Integration);
-    // (not in the Store edition: Winlogon would have to start the guard from the package's folder, which changes with every Store
-    // update, and a sign-in whose shell is gone falls back to Explorer only through that same guard)
-    if let Some(guard) = std::env::current_exe().ok().and_then(|e| rf_win::shell_switch::guard_next_to(&e)).filter(|_| !rf_win::package::is_packaged()) {
-        let on = rf_win::shell_switch::is_on(&guard);
-        out.push(card(
-            p,
-            L::Monitor,
-            t!("Windows kabuğu olarak files (deneysel)"),
-            Some(t!("Bir sonraki oturum açışından itibaren Explorer yerine files'ın masaüstü, dock'u ve Başlat'ı açılır. Kapatıp oturumu yeniden açınca Explorer geri gelir. Bir sorun olursa ya da oturum açarken Shift basılı tutulursa Explorer kendiliğinden açılır.")),
-            switch("shell-switch", p, on, move |window, cx| {
-                let guard = guard.clone();
-                if on {
-                    shell_off(&guard);
-                    window.refresh();
-                    return;
-                }
-                ask_shell_on(guard, window, cx, |_| {});
-            }),
-        ));
-    }
     // another program is the folder handler for this user (Discord, 2026-11-29: File Pilot's leftover entry, its program gone, made
     // every folder answer "Application not found", and it also wins over the switch above): said, with a way to take its place
     if let Some(other) = rf_win::default_fm::other_folder_handler(rf_win::default_fm::CLASSES) {

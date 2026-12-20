@@ -95,18 +95,8 @@ fn before_uninstall() {
         let _ = rf_win::default_fm::disable(classes);
     }
     let _ = rf_win::dialog_reg::disable(rf_win::dialog_reg::CLASSES);
-    // "files as the Windows shell": the next sign-in starts Explorer again, and so does this session when we were its shell
-    // (issue 1086: the value stayed and named a file the uninstall had deleted)
-    if rf_win::shell_switch::undo_for_uninstall() {
-        log::info!("uninstall: the Windows shell was given back to Explorer");
-    }
     let none = Path::new("");
-    let _ = rf_win::dialogs::set_start_with_windows_as("DirectLook", none, &[], false);
     let _ = rf_win::dialogs::set_start_with_windows(none, false);
-    // Explorer's auto-hide, if the Dock turned it on, back to the user's own value
-    if let Some(dir) = crate::settings::path().and_then(|p| p.parent().map(Path::to_path_buf)) {
-        rf_win::taskbar_autohide::release(&dir);
-    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
