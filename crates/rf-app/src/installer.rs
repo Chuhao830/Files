@@ -107,8 +107,6 @@ fn before_uninstall() {
     if let Some(dir) = crate::settings::path().and_then(|p| p.parent().map(Path::to_path_buf)) {
         rf_win::taskbar_autohide::release(&dir);
     }
-    // a running dock (a process of its own that outlives files' window)
-    crate::dock::control::stop_for_update();
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -528,8 +526,6 @@ pub fn restart_to_update() {
     }
     let Some(um) = manager() else { return };
     let pending = PENDING.lock().unwrap().clone();
-    // the dock is its own process and holds the exe open too; the new version's start brings it back
-    crate::dock::control::stop_for_update();
     let asset = match pending {
         Some(info) => info.TargetFullRelease.clone(),
         None => match um.get_update_pending_restart() {

@@ -135,9 +135,6 @@ fn on_tray(e: rf_win::tray::TrayEvent, cx: &mut App) {
 /// Explorer: it is the taskbar then, and quitting the file manager must not take the taskbar away.
 pub fn quit_all(cx: &mut App) {
     QUITTING.store(true, Ordering::Relaxed);
-    if rf_win::engine_guard::shell_present() {
-        crate::dock::control::stop_now();
-    }
     crate::workspace::save_all_sessions(cx);
     let windows = cx.windows();
     if !crate::workspace::any_main_window(cx) {

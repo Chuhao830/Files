@@ -26,8 +26,6 @@ use crate::theme::{self, Palette};
 pub enum Page {
     General,
     Appearance,
-    Dock,
-    Desktop,
     Layout,
     Files,
     FileTypes,
@@ -42,11 +40,9 @@ pub enum Page {
     About,
 }
 
-const PAGES: [(Page, L, &str); 16] = [
+const PAGES: [(Page, L, &str); 14] = [
     (Page::General, L::Settings, "Genel"),
     (Page::Appearance, L::Palette, "Görünüm"),
-    (Page::Dock, L::PanelBottom, "Dock"),
-    (Page::Desktop, L::Monitor, "Masaüstü"),
     (Page::Layout, L::LayoutGrid, "Sayfa düzeni"),
     (Page::Files, L::Folder, "Dosyalar ve klasörler"),
     (Page::FileTypes, L::FileType, "Dosya türleri"),
@@ -399,7 +395,6 @@ const SOURCES: &[(Page, &[Sub])] = &[
     (Page::Files, &[Sub::FilesView, Sub::FilesBehaviour, Sub::FilesDelete, Sub::FilesArchives, Sub::FilesCopy, Sub::FileSearch, Sub::GeneralLanguage, Sub::FilesSizes, Sub::AppearanceSidebar, Sub::Aliases]),
     (Page::Appearance, &[Sub::AppearanceTheme, Sub::AppearanceWindow, Sub::Tabs, Sub::AppearanceBars, Sub::AppearanceSidebar, Sub::FilesView, Sub::FilesPreview, Sub::AppearanceHome]),
     (Page::Advanced, &[Sub::FilesArchives, Sub::GeneralBackup, Sub::GeneralStartup, Sub::GeneralOps, Sub::FilesCopy, Sub::FilesDelete, Sub::Performance, Sub::Integration, Sub::Admin, Sub::ContextMenu, Sub::Diagnostics, Sub::Developer]),
-    (Page::Dock, &[Sub::DockGeneral, Sub::DockLeft, Sub::DockMiddle, Sub::DockRight]),
 ];
 
 /// The subs an old page gives rows to.
@@ -450,17 +445,6 @@ fn build_page(page: Page, p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyEle
     match page {
         Page::General => general(p, s, cx),
         Page::Appearance => appearance(p, s, cx),
-        Page::Dock => {
-            let size = crate::dock::size_slider::control(p, s, cx);
-            let side = crate::dock::side_card::card(p, s, cx);
-            // a part of the dock that could not start tells the page so (a look in the background; not while the search builds pages)
-            if !collecting() {
-                crate::dock::parts_status::poll(cx);
-            }
-            // (the weather-from-position card is part of the page, directly under the weather city's row: `dock_page::page`)
-            crate::dock_page::page(p, s, Some(size), Some(side))
-        }
-        Page::Desktop => crate::desktop_page::page(p, s),
         Page::Layout => layout(p, s, cx),
         Page::Files => files(p, s, cx),
         Page::FileTypes => crate::open_rules_page::page(p, s),
@@ -492,7 +476,6 @@ pub fn page_from_arg(name: &str) -> Page {
         "speed" => Page::Speed,
         "general" => Page::General,
         "appearance" => Page::Appearance,
-        "dock" => Page::Dock,
         "filetypes" => Page::FileTypes,
         "hypersearch" => Page::Search,
         "advanced" => Page::Advanced,
@@ -1563,8 +1546,6 @@ fn ask_shell_on(guard: std::path::PathBuf, window: &mut Window, cx: &mut App, th
                 log::warn!("shell switch on: {e}");
             }
             cx.update(|cx| {
-                // the Dock is the shell then: its switch goes on with this one (issue 1085)
-                crate::dock_page::switch_on_for_shell(cx);
                 then(cx);
                 cx.refresh_windows()
             });
@@ -1579,7 +1560,6 @@ fn run_mode_name(m: crate::run_mode::Mode) -> &'static str {
     match m {
         Mode::Beside => t!("Explorer'ın yanında"),
         Mode::Instead => t!("Explorer'ın yerine"),
-        Mode::WithDock => t!("Explorer'ın yerine, Dock'la"),
         Mode::Shell => t!("Windows kabuğu (deneysel)"),
     }
 }
@@ -1599,9 +1579,8 @@ fn run_mode_card(p: &Palette, s: &Settings) -> AnyElement {
     let desc = match now {
         Some(Mode::Beside) => t!("files bir uygulama gibi açılır; klasörler, Win+E ve Windows'un görev çubuğu Explorer'da kalır."),
         Some(Mode::Instead) => t!("Klasörler ve Win+E files'ta açılır; Windows'un görev çubuğu ve masaüstü kalır. files Windows'la başlar ve arka planda bekler."),
-        Some(Mode::WithDock) => t!("Klasörler ve Win+E files'ta açılır; Windows'un görev çubuğu yerine files'ın Dock'u, Başlat'ı ve masaüstü gelir. Explorer arkada çalışmaya devam eder."),
-        Some(Mode::Shell) => t!("Oturum açınca Explorer hiç başlamaz; masaüstü, Dock, Başlat ve klasörler files'tan gelir."),
-        None => t!("Anahtarlarınız (Başlangıç ve Dock ve kabuk sayfalarında) bu modlardan birine uymuyor. Bir mod seçmek onları birlikte değiştirir."),
+        Some(Mode::Shell) => t!("Oturum açınca Explorer hiç başlamaz; masaüstü ve klasörler files'tan gelir."),
+        None => t!("Anahtarlarınız (Başlangıç ve kabuk sayfalarında) bu modlardan birine uymuyor. Bir mod seçmek onları birlikte değiştirir."),
     };
     // one box per mode, side by side (wrapping on a narrow window); "Custom" is a box of its own, shown only while the switches make
     // no mode: it says where the window stands and is not something to pick
@@ -1633,7 +1612,6 @@ fn run_mode_card(p: &Palette, s: &Settings) -> AnyElement {
         let (id, icon, line) = match m {
             Mode::Beside => ("run-mode-beside", L::AppWindow, t!("Yalnızca uygulama")),
             Mode::Instead => ("run-mode-instead", L::FolderOpen, t!("Klasörler ve Win+E files'ta")),
-            Mode::WithDock => ("run-mode-dock", L::PanelBottom, t!("Ayrıca Dock, Başlat ve masaüstü")),
             Mode::Shell => ("run-mode-shell", L::Monitor, t!("Explorer hiç başlamaz")),
         };
         let selected = now == Some(m);
@@ -1662,8 +1640,7 @@ fn run_mode_card(p: &Palette, s: &Settings) -> AnyElement {
 /// Sets what a mode of [`run_mode_card`] changes: the plain settings at once, what lives in Windows' registry off this thread, the
 /// shell switch through its own question.
 fn choose_run_mode(to: crate::run_mode::Mode, now: crate::run_mode::Facts, guard: Option<std::path::PathBuf>, window: &mut Window, cx: &mut App) {
-    let running_as_shell = rf_win::shellhost::mode::detect() == rf_win::shellhost::ShellMode::Shell;
-    let plan = crate::run_mode::plan(to, &now, running_as_shell);
+    let plan = crate::run_mode::plan(to, &now, false);
     let apply = move |cx: &mut App| {
         settings::update(cx, |s| crate::run_mode::apply_settings(s, &plan));
         let (fm, start) = (plan.default_fm, plan.start_with_windows);
@@ -1693,14 +1670,6 @@ fn choose_run_mode(to: crate::run_mode::Mode, now: crate::run_mode::Facts, guard
             apply(cx);
         }
         _ => apply(cx),
-    }
-    if plan.dock_kept_for_now {
-        crate::prompt::notice(
-            t!("files nasıl çalışsın"),
-            t!("Bir sonraki oturum açışında Explorer geri gelir. O zamana kadar Dock açık kalır, çünkü şu an Explorer çalışmıyor ve Dock olmadan görev çubuğu olmazdı; sonra Dock ve kabuk sayfasından kapatabilirsiniz.").to_string(),
-            window,
-            cx,
-        );
     }
 }
 
@@ -5046,7 +5015,6 @@ mod ext_tests {
 
     #[test]
     fn a_settings_page_is_known_by_its_argument() {
-        assert_eq!(super::page_from_arg("dock"), super::Page::Dock);
         assert_eq!(super::page_from_arg("addons"), super::Page::Addons);
         assert_eq!(super::page_from_arg(""), super::Page::General);
     }
@@ -6273,98 +6241,15 @@ mod search_tests {
         }
         crate::i18n::set(crate::i18n::Lang::Tr);
     }
-
-    /// Builds the Dock page the way the search does (the builders note their texts) and returns what was noted.
-    fn noted_on_the_dock_page(s: &Settings, p: &Palette) -> Vec<Found> {
-        COLLECT.with(|c| *c.borrow_mut() = Some(Vec::new()));
-        COLLECT_AT.with(|a| a.set((Sub::DockGeneral, None)));
-        let _ = crate::dock_page::page(p, s, None, None);
-        COLLECT.with(|c| c.borrow_mut().take()).unwrap_or_default()
-    }
-
-    #[test]
-    fn the_weather_from_position_card_stands_directly_after_the_weather_city_row() {
-        crate::dock_page::while_turkish(|| {
-            let p = Palette::light();
-            let s = Settings { dock_enabled: true, ..Default::default() };
-            let titles: Vec<String> = noted_on_the_dock_page(&s, &p).into_iter().map(|f| f.title).collect();
-            let city = titles.iter().position(|t| t == "Hava durumu şehri").expect("the city row");
-            assert_eq!(titles.get(city + 1).map(String::as_str), Some("Konumumu kullan"), "{titles:?}");
-            // and it is in the left island's section, not after the last one: the next row after it is the middle island's first
-            assert!(city + 2 < titles.len(), "the page goes on after the card: {titles:?}");
-            assert_eq!(titles.iter().filter(|t| *t == "Konumumu kullan").count(), 1);
-        });
-    }
-
-    #[test]
-    fn the_dock_page_follows_the_look_page_and_the_search_finds_every_dock_setting_on_it() {
-        crate::dock_page::while_turkish(|| {
-            assert_eq!(crate::settings_nav::cat_of(Sub::DockGeneral), Cat::Shell, "the Dock is in Dock and shell");
-            for p in [Palette::light(), Palette::dark()] {
-                // dock off (the dimmed rows) and on (the live ones): the same texts are noted either way
-                for dock_enabled in [false, true] {
-                    let s = Settings { dock_enabled, ..Default::default() };
-                    let noted = noted_on_the_dock_page(&s, &p);
-                    let entries = crate::dock_page::entries();
-                    // (the weather-from-position card stands right after the weather city's row, inside the page, and notes its texts too)
-                    // (and the card of the right island's own buttons, at the end of the right island's section: one more)
-                    // (and the card of what our control centre shows, right under that switch: one more)
-                    let extra = crate::dock::weather_card::cards(&p, &s).len() + 2;
-                    assert_eq!(noted.len(), entries.len() + extra, "one card per entry, none dropped and none twice");
-                    assert_eq!(noted.last().map(|f| f.title.as_str()), Some("Durum simgeleri"), "the buttons' card closes the page");
-                    for e in &entries {
-                        // searched by its own title, and by a word of its description, it is found and opens the Dock page
-                        let hits = matching(noted.clone(), e.title);
-                        // (on its island's own sub-page: the Dock's settings are split by island)
-                        assert!(hits.iter().any(|f| f.title == e.title && f.sub == e.section.sub()), "{} is not found by its title on its island's page", e.field);
-                        if let Some(d) = e.desc {
-                            let word = d.split_whitespace().find(|w| w.chars().count() > 6).unwrap_or(d);
-                            assert!(matching(noted.clone(), word).iter().any(|f| f.title == e.title), "{} is not found by `{word}`", e.field);
-                        }
-                    }
-                    assert!(noted.iter().all(|f| matches!(f.sub, Sub::DockGeneral | Sub::DockLeft | Sub::DockMiddle | Sub::DockRight)));
-                }
-            }
-        });
-    }
 }
 
 #[cfg(test)]
 mod desktop_page_tests {
-    use super::{COLLECT, COLLECT_AT, Found, PAGES, Page, experimental, matching, page_title};
-    use crate::settings_nav::{Cat, Sub};
-    use crate::settings::Settings;
-    use crate::theme::Palette;
-
-    fn noted_on_the_desktop_page(s: &Settings, p: &Palette) -> Vec<Found> {
-        COLLECT.with(|c| *c.borrow_mut() = Some(Vec::new()));
-        COLLECT_AT.with(|a| a.set((Sub::Desktop, None)));
-        let _ = crate::desktop_page::page(p, s);
-        COLLECT.with(|c| c.borrow_mut().take()).unwrap_or_default()
-    }
-
-    #[test]
-    fn the_desktop_page_follows_the_dock_page_and_the_search_finds_every_desktop_setting_on_it() {
-        crate::dock_page::while_turkish(|| {
-            assert_eq!(crate::settings_nav::cat_of(Sub::Desktop), Cat::Shell, "the desktop is in Dock and shell, beside the Dock");
-            for p in [Palette::light(), Palette::dark()] {
-                for dock_enabled in [false, true] {
-                    let s = Settings { dock_enabled, ..Default::default() };
-                    let noted = noted_on_the_desktop_page(&s, &p);
-                    let entries = crate::desktop_page::entries();
-                    assert_eq!(noted.len(), entries.len(), "one card per entry, none dropped and none twice");
-                    for e in &entries {
-                        let hits = matching(noted.clone(), e.title);
-                        assert!(hits.iter().any(|f| f.title == e.title && f.sub == Sub::Desktop), "{} is not found by its title", e.field);
-                    }
-                }
-            }
-        });
-    }
+    use super::{PAGES, Page, experimental, page_title};
 
     #[test]
     fn the_experimental_pages_are_marked_and_the_mark_is_not_part_of_their_names() {
-        crate::dock_page::while_turkish(|| {
+        crate::testkit::while_turkish(|| {
             let exp: Vec<Page> = PAGES.iter().map(|x| x.0).filter(|p| experimental(*p)).collect();
             assert_eq!(exp, [Page::Ferry], "exactly these (the Dock and the desktop are no longer experimental)");
             for (page, _, name) in PAGES {
@@ -6714,7 +6599,6 @@ mod placement_tests {
         use super::{PAGES, Page, sources_of};
         use crate::settings_nav::SUBS;
         let view = include_str!("settings_view.rs");
-        let dock = include_str!("dock_page.rs");
         let name = |sub: crate::settings_nav::Sub| format!("{sub:?}");
         for (func, src, page) in [
             ("general", view, Page::General),
@@ -6727,10 +6611,6 @@ mod placement_tests {
                 assert!(fed.contains(&sub), "fn {func} marks rows for {sub}, which {page:?} does not give rows to: they would never show");
             }
         }
-        for sec in crate::dock_page::Section::ALL {
-            assert!(sources_of(Page::Dock).contains(&sec.sub()), "{sec:?}");
-        }
-        let _ = dock;
         let fed: std::collections::HashSet<_> = PAGES.iter().flat_map(|x| sources_of(x.0)).collect();
         for info in &SUBS {
             assert!(fed.contains(&info.sub), "{:?} gets rows from no page: an empty page in the list", info.sub);

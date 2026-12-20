@@ -57,11 +57,6 @@ pub enum Sub {
     Scrolling,
     HyperSearch,
     FileSearch,
-    DockGeneral,
-    DockLeft,
-    DockMiddle,
-    DockRight,
-    Desktop,
     Integration,
     Addons,
     Ferry,
@@ -83,7 +78,7 @@ pub const CATS: [(Cat, L, &str); 11] = [
     (Cat::ContextMenu, L::Menu, "Sağ tık menüsü"),
     (Cat::Input, L::Keyboard, "Klavye ve fare"),
     (Cat::Search, L::Search, "Arama"),
-    (Cat::Shell, L::PanelBottom, "Dock ve kabuk"),
+    (Cat::Shell, L::AppWindow, "Bütünleşme"),
     (Cat::Addons, L::Package, "Eklentiler"),
     (Cat::Advanced, L::Wrench, "Gelişmiş"),
     (Cat::About, L::Info, "Hakkında"),
@@ -102,14 +97,9 @@ pub struct SubInfo {
 }
 
 impl SubInfo {
-    /// The page's name as shown: the Dock's island pages are "top" and "bottom" with the Dock on the right edge of the screen
-    /// (discussion 1594: "Dock: left island" named the island at the top). Turkish source text, translated where it is drawn.
+    /// The page's name as shown. Turkish source text, translated where it is drawn.
     pub fn shown_name(&self) -> &'static str {
-        match (self.sub, crate::settings::dock_on_right()) {
-            (Sub::DockLeft, true) => "Dock: üst ada",
-            (Sub::DockRight, true) => "Dock: alt ada",
-            _ => self.name,
-        }
+        self.name
     }
 }
 
@@ -118,7 +108,7 @@ const fn s(sub: Sub, cat: Cat, icon: L, name: &'static str, blurb: &'static str,
 }
 
 /// Every sub-page, in the order of its category's cards.
-pub static SUBS: [SubInfo; 42] = [
+pub static SUBS: [SubInfo; 37] = [
     s(Sub::GeneralLanguage, Cat::General, L::Languages, "Dil ve bölge", "Arayüzün dili, tarih ve boyut biçimi", true),
     s(Sub::GeneralStartup, Cat::General, L::Power, "Başlangıç", "Açılışta ne açılır, Windows ile başlatma, arka planda çalışma", true),
     s(Sub::GeneralOps, Cat::General, L::ListChecks, "İşlemler ve bildirimler", "Kopyalama ilerlemesi, bitince bildirim ve ses", true),
@@ -146,11 +136,6 @@ pub static SUBS: [SubInfo; 42] = [
     s(Sub::Scrolling, Cat::Input, L::Mouse, "Kaydırma ve fare", "Akıcı kaydırma", true),
     s(Sub::HyperSearch, Cat::Search, L::Search, "HyperSearch", "Her yerden arama: kısayolu, web araması, yer imleri", true),
     s(Sub::FileSearch, Cat::Search, L::FileSearch, "Dosya arama ve dizin", "Klasörlerde arama, hızlı arama dizini", true),
-    s(Sub::DockGeneral, Cat::Shell, L::PanelBottom, "Dock", "Dock'u açma, boyutu, konumu, gizlenmesi, görünüşü", true),
-    s(Sub::DockLeft, Cat::Shell, L::PanelLeft, "Dock: sol ada", "Başlat, arama, hava durumu", true),
-    s(Sub::DockMiddle, Cat::Shell, L::LayoutGrid, "Dock: orta ada", "Uygulamalar, önizlemeler, simgeler", true),
-    s(Sub::DockRight, Cat::Shell, L::PanelRight, "Dock: sağ ada", "Tepsi, saat, takvim, bildirimler", true),
-    s(Sub::Desktop, Cat::Shell, L::Monitor, "Masaüstü", "files masaüstü ve simgeleri", true),
     s(Sub::Integration, Cat::Shell, L::AppWindow, "Windows ile bütünleşme", "Varsayılan dosya yöneticisi, Windows kabuğu, Aç / Kaydet", true),
     s(Sub::Addons, Cat::Addons, L::Package, "Eklentiler", "Eklentileri kurma ve kaldırma", true),
     s(Sub::Ferry, Cat::Addons, L::Send, "Ferry", "Yakındaki cihazlara dosya gönderme", true),
@@ -204,8 +189,6 @@ pub fn from_old(page: Page) -> Place {
     Place::sub(match page {
         Page::General => Sub::GeneralLanguage,
         Page::Appearance => Sub::AppearanceTheme,
-        Page::Dock => Sub::DockGeneral,
-        Page::Desktop => Sub::Desktop,
         Page::Layout => Sub::FilesLayout,
         Page::Files => Sub::FilesView,
         Page::FileTypes => Sub::FileTypes,
@@ -234,7 +217,6 @@ pub fn place_from_arg(name: &str) -> Place {
         "speed" => Place::sub(Sub::Speed),
         "general" => Place::cat(Cat::General),
         "appearance" => Place::cat(Cat::Appearance),
-        "dock" => Place::sub(Sub::DockGeneral),
         "filetypes" => Place::sub(Sub::FileTypes),
         "hypersearch" => Place::sub(Sub::HyperSearch),
         "advanced" => Place::cat(Cat::Advanced),
@@ -293,11 +275,6 @@ pub fn arg_of(sub: Sub) -> &'static str {
         Sub::Scrolling => "scrolling",
         Sub::HyperSearch => "hypersearch",
         Sub::FileSearch => "files",
-        Sub::DockGeneral => "dock",
-        Sub::DockLeft => "dockleft",
-        Sub::DockMiddle => "dockmiddle",
-        Sub::DockRight => "dockright",
-        Sub::Desktop => "desktop",
         Sub::Integration => "integration",
         Sub::Addons => "addons",
         Sub::Ferry => "ferry",
@@ -344,7 +321,6 @@ mod tests {
         // the names `--settings=` took before the categories, and the page each opened then
         for (arg, page) in [
             ("speed", Page::Speed),
-            ("dock", Page::Dock),
             ("filetypes", Page::FileTypes),
             ("hypersearch", Page::Search),
             ("addons", Page::Addons),

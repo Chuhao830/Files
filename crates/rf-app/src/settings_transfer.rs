@@ -25,7 +25,6 @@ pub const PRIVATE_KEYS: &[&str] = &[
     "session_active",
     "saved_sessions",
     "dialog_folders",
-    "dock_weather_city",
     "ferry_name",
     "ferry_inbox",
     "recent_cleared_ms",
@@ -130,7 +129,6 @@ pub fn apply_import(text: String, dialogs: Option<bool>, take_programs: bool, cx
             s.saved_sessions = old.saved_sessions.clone();
             s.search_history = old.search_history.clone();
             s.dialog_folders = old.dialog_folders.clone();
-            s.dock_weather_city = old.dock_weather_city.clone();
             s.ferry_name = old.ferry_name.clone();
             s.ferry_inbox = old.ferry_inbox.clone();
             s.recent_cleared_ms = old.recent_cleared_ms;

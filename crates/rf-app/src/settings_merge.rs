@@ -369,22 +369,22 @@ mod tests {
     }
 
     #[test]
-    fn the_real_settings_a_desktop_switch_from_one_writer_and_a_session_from_another() {
+    fn the_real_settings_keeps_a_switch_from_one_writer_and_a_session_from_another() {
         use crate::settings::Settings;
-        // the old process holds the defaults; another writer turned the desktop cover on (and a newer build added a key)
+        // the old process holds the defaults; another writer turned a switch on (and a newer build added a key)
         let old_base = Table::try_from(Settings::default()).unwrap();
         let mut file = old_base.clone();
-        file.insert("shell_desktop_cover".into(), Value::Boolean(true));
+        file.insert("catch_explorer_windows".into(), Value::Boolean(true));
         file.insert("a_key_from_the_future".into(), Value::String("kept".into()));
         // the old process, on exit, has only its session
         let old = Settings { session_tabs: vec!["C:\\x".into()], session_active: 0, ..Default::default() };
         let mine = Table::try_from(&old).unwrap();
         let merged = written(plan(&old_base, &mine, FileState::Table(file)));
-        assert_eq!(merged.get("shell_desktop_cover"), Some(&Value::Boolean(true)), "the other writer's switch is still on");
+        assert_eq!(merged.get("catch_explorer_windows"), Some(&Value::Boolean(true)), "the other writer's switch is still on");
         assert_eq!(merged.get("a_key_from_the_future"), Some(&Value::String("kept".into())));
         let text = toml::to_string_pretty(&merged).unwrap();
         let back = Settings::parse_lenient_pub(&text).unwrap();
-        assert!(back.shell_desktop_cover);
+        assert!(back.catch_explorer_windows);
         assert_eq!(back.session_tabs, vec!["C:\\x".to_string()]);
     }
 

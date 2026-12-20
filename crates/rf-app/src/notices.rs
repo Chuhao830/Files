@@ -25,8 +25,6 @@ pub enum Notice {
     Seasonal,
     /// An update turned running in the background on (`Settings::migrate`).
     Background,
-    /// Live wallpaper support was turned on by itself because Wallpaper Engine or Lively runs (`shell::cover`).
-    LiveWallpaper,
     /// The administrator helper set up for this user is older than this build and must be set up again (`admin_helper::OUTDATED`).
     /// Asked at every start until it is done or the switch is turned off: an old helper answers any program of the user.
     HelperUpdate,
@@ -41,9 +39,6 @@ fn season_stamp() -> Option<String> {
 pub fn due(s: &Settings, helper_outdated: bool) -> Option<Notice> {
     if helper_outdated {
         return Some(Notice::HelperUpdate);
-    }
-    if s.live_wallpaper_notice_due {
-        return Some(Notice::LiveWallpaper);
     }
     if s.background_notice_due {
         return Some(Notice::Background);
@@ -67,11 +62,6 @@ impl Notice {
                 t!("files artık pencere kapanınca arka planda hazır bekliyor, böylece klasörler birkaç kat hızlı açılıyor. Bildirim alanında simgesi durur."),
                 t!("Arka planı kapat"),
             ),
-            Notice::LiveWallpaper => (
-                L::Layers,
-                t!("Canlı duvar kâğıdı programı çalıştığı için canlı duvar kâğıdı desteği açıldı: duvar kâğıdı simgelerin arkasında görünür."),
-                t!("Desteği kapat"),
-            ),
         }
     }
 
@@ -80,7 +70,6 @@ impl Notice {
         Place::sub(match self {
             Notice::Seasonal => Sub::GeneralSeasonal,
             Notice::Background => Sub::GeneralStartup,
-            Notice::LiveWallpaper => Sub::Desktop,
             Notice::HelperUpdate => Sub::Admin,
         })
     }
@@ -105,12 +94,6 @@ impl Notice {
                     if !s.tips_done.iter().any(|t| t == "background") {
                         s.tips_done.push("background".into());
                     }
-                }
-            }
-            Notice::LiveWallpaper => {
-                s.live_wallpaper_notice_due = false;
-                if off {
-                    s.desktop_live_wallpaper = false;
                 }
             }
             // (not a setting: the helper's state is the task's; see `act`)
@@ -198,16 +181,12 @@ mod tests {
     use crate::settings::Settings;
 
     #[test]
-    fn a_notice_waits_until_it_is_answered_and_the_live_wallpaper_one_comes_first() {
+    fn a_notice_waits_until_it_is_answered() {
         let mut s = Settings::default();
         // (the seasonal offer answered, whatever today is)
         s.seasonal_strip_seen = super::season_stamp().unwrap_or_default();
         assert_eq!(due(&s, false), None);
         s.background_notice_due = true;
-        s.live_wallpaper_notice_due = true;
-        assert_eq!(due(&s, false), Some(Notice::LiveWallpaper));
-        Notice::LiveWallpaper.answer(true, &mut s);
-        assert!(!s.desktop_live_wallpaper, "its off button turns the support off");
         assert_eq!(due(&s, false), Some(Notice::Background));
         Notice::Background.answer(false, &mut s);
         assert_eq!(due(&s, false), None);
@@ -245,8 +224,6 @@ mod tests {
     #[test]
     fn an_outdated_helper_comes_before_every_other_notice() {
         let mut s = Settings::default();
-        s.live_wallpaper_notice_due = true;
         assert_eq!(due(&s, true), Some(Notice::HelperUpdate));
-        assert_eq!(due(&s, false), Some(Notice::LiveWallpaper));
     }
 }
