@@ -398,7 +398,7 @@ pub fn frame_insets(hwnd: isize) -> [i32; 4] {
 }
 
 /// Where the client area starts inside the window's own rectangle (left, top; device px): the first two of [`frame_insets`]. What a
-/// DWM thumbnail's destination is measured from (see `rf_win::switcher::thumbs::ThumbSet::with_origin`).
+/// DWM thumbnail's destination is measured from this origin.
 pub fn client_origin_in_window(hwnd: isize) -> (i32, i32) {
     let i = frame_insets(hwnd);
     (i[0], i[1])

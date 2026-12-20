@@ -22,15 +22,8 @@
 //! numbers measured for the listing are printed by the `switcher_probe` example.
 
 pub mod activate;
-pub mod chord;
-pub mod hook;
-pub mod layout;
 pub mod rules;
-pub mod select;
-pub mod session;
 pub mod source;
-pub mod thumbs;
-pub mod watch;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -239,14 +232,7 @@ mod tests {
         let files = [
             ("activate.rs", include_str!("activate.rs")),
             ("source.rs", include_str!("source.rs")),
-            ("thumbs.rs", include_str!("thumbs.rs")),
             ("rules.rs", include_str!("rules.rs")),
-            ("session.rs", include_str!("session.rs")),
-            ("layout.rs", include_str!("layout.rs")),
-            ("select.rs", include_str!("select.rs")),
-            ("chord.rs", include_str!("chord.rs")),
-            ("hook.rs", include_str!("hook.rs")),
-            ("watch.rs", include_str!("watch.rs")),
             ("mod.rs", include_str!("mod.rs")),
         ];
         for (name, text) in files {
