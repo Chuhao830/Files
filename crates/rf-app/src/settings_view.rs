@@ -1462,7 +1462,7 @@ fn quick_search_cards(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement
         card(
             p,
             L::Search,
-            "HyperSearch",
+            t!("HyperSearch"),
             Some(if s.run_in_background {
                 t!("Her yerden kısayolla: uygulamalar, dosyalar, klasörler, yer imleri ve web")
             } else {
@@ -3093,6 +3093,11 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                                         SharedString::from(t!("Kart görünümünde adın altında küçük yazılan tür, boyut ve değiştirme tarihi; kapatınca yalnız ad kalır.")),
                                     )),
                             ),
+                    )
+                    .child(
+                        h_flex().w_full().items_center().gap_3().py_1().pl_4()
+                            .child(div().flex_1().min_w_0().text_sm().child(t!("Klasör")))
+                            .child(beside(sw("card-fact-folder", p, s.card_fact_folder, |s, v| s.card_fact_folder = v))),
                     )
                     .child(
                         h_flex().w_full().items_center().gap_3().py_1().pl_4()

@@ -38,9 +38,9 @@ fn divider(p: &Palette) -> Div {
 }
 
 fn render(v: &Entity<FolderView>, owner: AnyWindowHandle, dual: Rc<Cell<bool>>, shelf: Rc<Cell<bool>>, p: &Palette, _window: &mut Window, cx: &mut App) -> AnyElement {
-    let (mode, style, size, hidden, compared) = {
+    let (mode, style, size, hidden, compared, spacing) = {
         let r = v.read(cx);
-        (r.view_mode, r.grid_style, r.layout_size(), r.filter.show_hidden, r.is_compared())
+        (r.view_mode, r.grid_style, r.layout_size(), r.filter.show_hidden, r.is_compared(), r.spacing)
     };
     let s = cx.global::<crate::settings::Settings>().clone();
     let weak = v.downgrade();
@@ -148,6 +148,55 @@ fn render(v: &Entity<FolderView>, owner: AnyWindowHandle, dual: Rc<Cell<bool>>, 
                 )
         }));
 
+    // ---- spacing slider (gaps / padding between entries; the icon and tile sizes stay with the Size slider)
+    let spacing_stops = crate::folder_view::SPACING_STEPS.len();
+    let spacing_max = spacing_stops - 1;
+    let spacing_cur = spacing.min(spacing_max as u8) as usize;
+    let spacing_frac = spacing_cur as f32 / spacing_max as f32;
+    let mut spacing_stop_row = h_flex().absolute().inset_0();
+    for i in 0..spacing_stops {
+        let w = weak.clone();
+        spacing_stop_row = spacing_stop_row.child(
+            div()
+                .id(("lt-gap", i))
+                .flex_1()
+                .h_full()
+                .cursor_pointer()
+                .on_click(move |_, window, cx| {
+                    let _ = w.update(cx, |v, cx| v.set_spacing(i as u8, cx));
+                    window.refresh();
+                }),
+        );
+    }
+    let spacing_slider = div()
+        .relative()
+        .mx_4()
+        .h(px(24.))
+        .child(
+            div()
+                .absolute()
+                .left(px(KNOB_R))
+                .right(px(KNOB_R))
+                .top(px(10.))
+                .h(px(4.))
+                .rounded(theme::radius_full())
+                .bg(p.pressed)
+                .child(div().h_full().rounded(theme::radius_full()).bg(p.accent).w(relative(spacing_frac))),
+        )
+        .child(
+            div()
+                .absolute()
+                .top(px(3.))
+                .left(px(knob_left(spacing_frac)))
+                .size(px(KNOB_D))
+                .rounded(theme::radius_full())
+                .bg(p.card_bg)
+                .border_1()
+                .border_color(p.border)
+                .child(div().m(px(4.)).size(px(8.)).rounded(theme::radius_full()).bg(p.accent)),
+        )
+        .child(spacing_stop_row);
+
     // ---- switches
     let row = |label: &str, control: AnyElement| {
         h_flex().px_4().h(px(44.)).items_center().child(div().flex_1().text_sm().child(label.to_string())).child(control)
@@ -172,6 +221,9 @@ fn render(v: &Entity<FolderView>, owner: AnyWindowHandle, dual: Rc<Cell<bool>>, 
         .child(section(p, t!("Boyut")).when(!enabled, |d| d.text_color(p.text_tertiary)))
         .child(slider)
         .child(size_icons)
+        .child(divider(p))
+        .child(section(p, t!("Boşluk")))
+        .child(spacing_slider)
         .child(divider(p))
         .child(row(
             t!("Gizli öğeler"),

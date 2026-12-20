@@ -691,6 +691,9 @@ pub struct Settings {
     /// of the grid, as indexes of their size steps (0 the smallest, 4 the largest).
     pub default_row_size: u8,
     pub default_grid_size: u8,
+    /// The spacing (padding / gaps between entries) a folder without its own layout opens at, as an index of the spacing steps
+    /// (0 tightest, 4 loosest). The icon and tile sizes stay on the Size slider; this one spreads the entries' room out.
+    pub default_spacing: u8,
     pub show_hidden: bool,
     pub preview_open: bool,
     /// The preview pane of the Open/Save dialogs, kept apart from the main windows' (shown until it is closed once: issue 87).
@@ -1055,6 +1058,9 @@ pub struct Settings {
     pub card_fact_size: bool,
     /// Cards layout: under the name, the modified-date line is shown on its own (on).
     pub card_fact_date: bool,
+    /// Cards layout: a folder also gets its kind / size / date lines under the name (off, as Explorer: folders keep the name
+    /// only). The three switches above govern the files; this one separately lets folders show the same facts.
+    pub card_fact_folder: bool,
     /// A small play mark on a video's thumbnail in the grid, so that it is told from a picture (issue 452).
     pub video_badge: bool,
     /// The play mark small, in the bottom-left corner of the video's picture instead of large in its middle (off). Discussion 928:
@@ -1445,6 +1451,7 @@ impl Default for Settings {
             default_view: DefaultView::Adaptive,
             default_row_size: 1,
             default_grid_size: 2,
+            default_spacing: 2,
             show_hidden: false,
             preview_open: true,
             picker_preview_open: true,
@@ -1587,6 +1594,7 @@ impl Default for Settings {
             card_fact_type: true,
             card_fact_size: true,
             card_fact_date: true,
+            card_fact_folder: false,
             video_badge: true,
             video_badge_corner: false,
             thumb_app_badge: false,

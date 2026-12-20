@@ -973,6 +973,8 @@ pub struct FolderView {
     grid_size: u8,
     /// Index into ROW_SIZES (Details row height), the "Size" slider in Details.
     row_size: u8,
+    /// Index into SPACING_STEPS (gaps / padding between entries), the "Spacing" slider; per-folder, defaults to Settings' default.
+    spacing: u8,
     /// Column resize in progress: (column, mouse x at start, width at start), live widths.
     col_drag: Option<(usize, f32, f32)>,
     col_live: Option<[f32; 11]>,
@@ -1353,6 +1355,7 @@ impl FolderView {
             list_fit: None,
             grid_size: DEFAULT_GRID_SIZE,
             row_size: DEFAULT_ROW_SIZE,
+            spacing: prefs.default_spacing.clamp(0, SPACING_STEPS.len() as u8 - 1),
             col_drag: None,
             grid_units: Default::default(),
             grid_units_for: (0, 0, 0, 0),
@@ -3658,6 +3661,7 @@ impl FolderView {
             files_first: self.sort.files_first,
             row_size: self.row_size,
             grid_size: self.grid_size,
+            spacing: self.spacing,
             group: self.group.index(),
             then: self.sort_then,
         }
@@ -3848,6 +3852,7 @@ impl FolderView {
         self.sorted_cache = None;
         self.row_size = l.row_size.min(ROW_SIZES.len() as u8 - 1);
         self.grid_size = l.grid_size.min(GRID_SIZES.len() as u8 - 1);
+        self.spacing = l.spacing.min(SPACING_STEPS.len() as u8 - 1);
         self.group = GroupBy::from_index(l.group);
         self.photo_group = false;
         self.collapsed.clear();
@@ -3885,6 +3890,7 @@ fn folder_layout_for(p: &Path, s: &crate::settings::Settings, cx: &mut App) -> (
                         files_first: !s.folders_first && s.files_first,
                         row_size: s.default_row_size.min(ROW_SIZES.len() as u8 - 1),
                         grid_size: s.default_grid_size.min(GRID_SIZES.len() as u8 - 1),
+                        spacing: s.default_spacing.min(SPACING_STEPS.len() as u8 - 1),
                         group: if grid { crate::settings_view::group_ix(&s.default_group) as u8 } else { 3 },
                         then: SortThen::NONE,
                     },
@@ -3907,6 +3913,7 @@ fn folder_layout_for(p: &Path, s: &crate::settings::Settings, cx: &mut App) -> (
                     files_first: !s.folders_first && s.files_first,
                     row_size: s.default_row_size.min(ROW_SIZES.len() as u8 - 1),
                     grid_size: s.default_grid_size.min(GRID_SIZES.len() as u8 - 1),
+                    spacing: s.default_spacing.min(SPACING_STEPS.len() as u8 - 1),
                     group: crate::settings_view::group_ix(&s.default_group) as u8,
                     then: SortThen::NONE,
                 },
@@ -4412,6 +4419,16 @@ impl FolderView {
         }
     }
 
+    /// The spacing step for this folder (gaps / padding between entries), independent of the Size slider.
+    pub fn spacing_step(&self) -> Spacing {
+        SPACING_STEPS[self.spacing.clamp(0, SPACING_STEPS.len() as u8 - 1) as usize]
+    }
+
+    /// The gaps between entries at this folder's spacing step.
+    pub fn spacing_gap(&self) -> Pixels {
+        self.spacing_step().gap
+    }
+
     /// The layouts Ctrl+wheel steps through with Settings › "Ctrl+wheel changes the layout" (issue 333), in this order.
     /// (Photos sits after the grid's tiles: it was missing, so Ctrl+wheel never reached it, issue 1710.)
     const WHEEL_LAYOUTS: [(ViewMode, GridStyle); 7] = [
@@ -4468,6 +4485,13 @@ impl FolderView {
             }
             _ => return,
         }
+        self.remember_layout(cx);
+        cx.notify();
+    }
+
+    /// Set the spacing step (gaps / padding between entries) for this folder, remembering it like the Size slider does.
+    pub fn set_spacing(&mut self, n: u8, cx: &mut Context<Self>) {
+        self.spacing = n.min(SPACING_STEPS.len() as u8 - 1);
         self.remember_layout(cx);
         cx.notify();
     }
@@ -4569,7 +4593,7 @@ impl FolderView {
             .iter()
             .map(|&w| {
                 let c = (x, w);
-                x += w + f32::from(GRID_GAP);
+                x += w + f32::from(self.spacing_gap());
                 c
             })
             .collect();
@@ -4748,7 +4772,7 @@ impl FolderView {
         let base = self.scroll.0.borrow().base_handle.clone();
         let width = f32::from(base.bounds().size.width);
         let Some(&(left, cw)) = self.list_cols.get(vi / rows) else { return };
-        let right = left + cw + f32::from(GRID_GAP) + LIST_PAD_LEFT;
+        let right = left + cw + f32::from(self.spacing_gap()) + LIST_PAD_LEFT;
         let mut o = base.offset();
         let off = -f32::from(o.x);
         if left - LIST_PAD_LEFT < off {
@@ -4943,7 +4967,7 @@ impl FolderView {
                 .relative()
                 .w_full()
                 .h(self.grid_row_h())
-                .gap(GRID_GAP)
+                .gap(self.spacing_gap())
                 .items_start()
                 .when(striped, |d| d.child(list_stripe(&p, row_h).top_0().left_0().right_0()));
             for c in 0..len {
@@ -5192,7 +5216,10 @@ impl FolderView {
                 .into_any_element(),
         };
         let st = cx.global::<crate::settings::Settings>();
+        // Folders keep the name only (Explorer) unless the folder facts switch is on; files follow the type/size/date switches.
+        let folder_hidden = e.is_dir() && !st.card_fact_folder;
         let facts = ((style == GridStyle::Cards || style == GridStyle::ExplorerTiles)
+            && !folder_hidden
             && (st.card_fact_type || st.card_fact_size || st.card_fact_date))
         .then(|| {
             let mut f = Vec::new();
@@ -5211,8 +5238,9 @@ impl FolderView {
             }
             f
         });
-        // Settings › "Size under the name" (discussion 529): a file's size, a folder's when it is known
-        let size_line = (style == GridStyle::Tiles && crate::settings::tile_size_line())
+        // Settings › "Size under the name" (discussion 529): a file's size, a folder's when it is known; a folder shows it only
+        // while the folder facts switch is on.
+        let size_line = (style == GridStyle::Tiles && crate::settings::tile_size_line() && (!e.is_dir() || st.card_fact_folder))
             .then(|| if e.is_dir() { card_dir_size.clone() } else { Some(format::size(e.size)) })
             .flatten()
             .map(|s| div().w_full().text_xs().line_height(px(TILE_NAME_LINE)).text_center().text_color(p.text_tertiary).whitespace_nowrap().child(s));
@@ -5301,7 +5329,7 @@ impl FolderView {
                     v_flex()
                         .flex_1()
                         .min_w_0()
-                        .gap(px(CARD_LINE_GAP))
+                        .gap(self.spacing_step().line_gap)
                         // (with Explorer's measures the name is in the list's 12 px and not heavier, as Explorer's Content and Tiles views write it)
                         .child(div().map(|d| { let d = if crate::settings::explorer_metrics() { d.text_size(px(12.)) } else { d.text_sm() }; match crate::settings::card_name_weight() { 0 => d.font_weight(FontWeight::NORMAL), 1 => d.font_weight(FontWeight::MEDIUM), _ => d.font_weight(FontWeight::BOLD) } }).line_height(px(CARD_NAME_LINE)).whitespace_nowrap().overflow_hidden().text_ellipsis().when(dim, |d| d.opacity(0.6)).on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, _| this.name_hit = true)).child(name_text.clone()))
                         .children(facts.unwrap_or_default().into_iter().map(|t| div().text_xs().line_height(px(CARD_FACT_LINE)).text_color(p.text_secondary).whitespace_nowrap().overflow_hidden().text_ellipsis().child(t))),
@@ -6117,7 +6145,7 @@ impl FolderView {
                 }
                 ViewMode::Grid => {
                     let (pt, pl) = (8.0, 6.0);
-                    let cw = f32::from(self.grid_tile_w() + GRID_GAP);
+                    let cw = f32::from(self.grid_tile_w() + self.spacing_gap());
                     let rh = f32::from(self.grid_row_h());
                     let cols = self.grid_cols.max(1);
                     if self.list_rows > 0 {
@@ -8341,7 +8369,7 @@ impl FolderView {
                 self.list_size = size;
                 self.list_tile_w = self.list_cell_width(f32::from(avail), ext, window);
             }
-            let cols = ((avail / (self.grid_tile_w() + GRID_GAP)).floor() as usize).max(1);
+            let cols = ((avail / (self.grid_tile_w() + self.spacing_gap())).floor() as usize).max(1);
             self.grid_cols = cols;
             list_body = true;
             if self.photos() {
@@ -9889,6 +9917,22 @@ fn static_column(
 }
 
 const GRID_GAP: Pixels = px(4.);
+/// Spacing steps for the "Spacing" slider: the gaps and padding between entries, independent of the icon / tile size (the Size
+/// slider). Index 0 tightest, 4 loosest; index 2 keeps the original look. `gap` is the space between entries in a row / column.
+pub(crate) const SPACING_STEPS: [Spacing; 5] = [
+    Spacing { gap: px(2.), pad: px(4.), line_gap: px(1.) },
+    Spacing { gap: px(3.), pad: px(6.), line_gap: px(2.) },
+    Spacing { gap: px(4.), pad: px(8.), line_gap: px(2.) },
+    Spacing { gap: px(6.), pad: px(10.), line_gap: px(3.) },
+    Spacing { gap: px(8.), pad: px(12.), line_gap: px(4.) },
+];
+/// One spacing step: gaps and padding between entries, leaving the icon and tile sizes to the Size slider.
+#[derive(Clone, Copy)]
+pub(crate) struct Spacing {
+    pub gap: Pixels,
+    pub pad: Pixels,
+    pub line_gap: Pixels,
+}
 /// The List filled column by column: room above its rows and left of its first column.
 const LIST_PAD_TOP: f32 = 8.;
 const LIST_PAD_LEFT: f32 = 6.;

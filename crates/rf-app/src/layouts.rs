@@ -28,6 +28,9 @@ pub struct FolderLayout {
     pub row_size: u8,
     #[serde(default = "default_grid")]
     pub grid_size: u8,
+    /// "Spacing" slider: gaps / padding between entries (index of the spacing steps).
+    #[serde(default = "default_spacing")]
+    pub spacing: u8,
     /// 0 none, 1 name, 2 type, 3 modified, 4 size
     pub group: u8,
     /// The keys after `sort` when the list is sorted by several columns (Shift+click on headers).
@@ -49,6 +52,8 @@ struct FolderLayoutFile {
     row_size: u8,
     #[serde(default = "default_grid")]
     grid_size: u8,
+    #[serde(default = "default_spacing")]
+    spacing: u8,
     group: u8,
     /// The keys after `sort` (Details sorted by several columns). An older build does not know
     /// the field and sorts by the first key alone; a file without it reads as no further keys.
@@ -68,6 +73,7 @@ impl From<FolderLayout> for FolderLayoutFile {
             files_first: l.files_first,
             row_size: l.row_size,
             grid_size: l.grid_size,
+            spacing: l.spacing,
             group: l.group,
             then: l.then.to_list(),
         }
@@ -86,6 +92,7 @@ impl From<FolderLayoutFile> for FolderLayout {
             files_first: f.files_first,
             row_size: f.row_size,
             grid_size: f.grid_size,
+            spacing: f.spacing,
             group: f.group,
         }
     }
@@ -95,6 +102,9 @@ fn default_row() -> u8 {
     1
 }
 fn default_grid() -> u8 {
+    2
+}
+fn default_spacing() -> u8 {
     2
 }
 
