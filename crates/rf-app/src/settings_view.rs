@@ -3078,13 +3078,39 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             Some(t!("Her öğenin altında boyutu yazar; klasörlerinki, boyutu biliniyorsa")),
             sw("tile-size-line", p, s.tile_size_line, |s, v| s.tile_size_line = v),
         )),
-        (ag(AppearanceGroup::Files), card(
-            p,
-            L::FileText,
-            t!("Kart altında tür / boyut / tarih"),
-            Some(t!("Kart görünümünde adın altında küçük yazılan tür, boyut ve değiştirme tarihi; kapatınca yalnız ad kalır.")),
-            sw("card-facts", p, s.card_facts, |s, v| s.card_facts = v),
-        )),
+        (ag(AppearanceGroup::Files), shell(p)
+            .child(
+                v_flex().px_4().py_3().gap_2()
+                    .child(
+                        h_flex().gap_4().items_center()
+                            .child(Icon::new(L::FileText).size(px(18.)).flex_shrink_0().text_color(p.text))
+                            .child(
+                                v_flex().flex_1().min_w_0().gap_0p5()
+                                    .child(div().text_sm().child(t!("Kart altında tür / boyut / tarih")))
+                                    .child(desc_view(
+                                        p,
+                                        "Kart altında tür / boyut / tarih",
+                                        SharedString::from(t!("Kart görünümünde adın altında küçük yazılan tür, boyut ve değiştirme tarihi; kapatınca yalnız ad kalır.")),
+                                    )),
+                            ),
+                    )
+                    .child(
+                        h_flex().w_full().items_center().gap_3().py_1().pl_4()
+                            .child(div().flex_1().min_w_0().text_sm().child(t!("Tür")))
+                            .child(beside(sw("card-fact-type", p, s.card_fact_type, |s, v| s.card_fact_type = v))),
+                    )
+                    .child(
+                        h_flex().w_full().items_center().gap_3().py_1().pl_4()
+                            .child(div().flex_1().min_w_0().text_sm().child(t!("Boyut")))
+                            .child(beside(sw("card-fact-size", p, s.card_fact_size, |s, v| s.card_fact_size = v))),
+                    )
+                    .child(
+                        h_flex().w_full().items_center().gap_3().py_1().pl_4()
+                            .child(div().flex_1().min_w_0().text_sm().child(t!("Değiştirme tarihi")))
+                            .child(beside(sw("card-fact-date", p, s.card_fact_date, |s, v| s.card_fact_date = v))),
+                    ),
+            )
+            .into_any_element()),
         (ag(AppearanceGroup::Files), card(
             p,
             L::Play,

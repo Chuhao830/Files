@@ -1049,8 +1049,12 @@ pub struct Settings {
     /// A line with the size under each tile's name in the grid (off; discussion 529: Cards show it, the grid did not). A folder's
     /// size when it is known (Calculate folder sizes, or measured by hand).
     pub tile_size_line: bool,
-    /// Cards layout: under the name, the small kind / size / modified-date lines are shown (on). Off leaves only the name under the picture.
-    pub card_facts: bool,
+    /// Cards layout: under the name, the file kind line is shown on its own (on).
+    pub card_fact_type: bool,
+    /// Cards layout: under the name, the size line (file size, folder size when known) is shown on its own (on).
+    pub card_fact_size: bool,
+    /// Cards layout: under the name, the modified-date line is shown on its own (on).
+    pub card_fact_date: bool,
     /// A small play mark on a video's thumbnail in the grid, so that it is told from a picture (issue 452).
     pub video_badge: bool,
     /// The play mark small, in the bottom-left corner of the video's picture instead of large in its middle (off). Discussion 928:
@@ -1580,7 +1584,9 @@ impl Default for Settings {
             heatmap: false,
             tile_name_lines: 2,
             tile_size_line: false,
-            card_facts: true,
+            card_fact_type: true,
+            card_fact_size: true,
+            card_fact_date: true,
             video_badge: true,
             video_badge_corner: false,
             thumb_app_badge: false,

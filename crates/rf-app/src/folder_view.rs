@@ -5191,14 +5191,24 @@ impl FolderView {
                 .child(crate::rtl::display_text(&self.row_label(e, ext_display, renamed.as_ref())))
                 .into_any_element(),
         };
-        let facts = ((style == GridStyle::Cards || style == GridStyle::ExplorerTiles) && cx.global::<crate::settings::Settings>().card_facts).then(|| {
-            let mut f = vec![icons::type_label(e).to_string()];
-            if !e.is_dir() {
-                f.push(format::size(e.size));
-            } else if let Some(size) = card_dir_size.clone() {
-                f.push(size);
+        let st = cx.global::<crate::settings::Settings>();
+        let facts = ((style == GridStyle::Cards || style == GridStyle::ExplorerTiles)
+            && (st.card_fact_type || st.card_fact_size || st.card_fact_date))
+        .then(|| {
+            let mut f = Vec::new();
+            if st.card_fact_type {
+                f.push(icons::type_label(e).to_string());
             }
-            f.push(format::datetime(e.modified_ms));
+            if st.card_fact_size {
+                if !e.is_dir() {
+                    f.push(format::size(e.size));
+                } else if let Some(size) = card_dir_size.clone() {
+                    f.push(size);
+                }
+            }
+            if st.card_fact_date {
+                f.push(format::datetime(e.modified_ms));
+            }
             f
         });
         // Settings › "Size under the name" (discussion 529): a file's size, a folder's when it is known
