@@ -47,11 +47,10 @@ jobs:
           shared-key: release-${{ matrix.arch }}
           save-if: false
       - name: Build
-        # (rf-shellguard: the small program that puts Explorer's taskbar back if the dock dies; without it the dock leaves the taskbar alone)
         # (rf-elevate: the helper behind the switch for the jobs that need administrator rights; without it the switch says so)
         # (--locked: the release is built from Cargo.lock as committed, the way CI builds ARM64, and stops if the lock is out of date)
         # (rf-launcher: our own launcher, put in place of Velopack's stub while packing; see scripts/vpk-sign.ps1)
-        run: cargo build --release --locked ${{ matrix.target-args }} -p rf-app -p rf-dialog -p rf-shellguard -p rf-elevate -p rf-launcher
+        run: cargo build --release --locked ${{ matrix.target-args }} -p rf-app -p rf-dialog -p rf-elevate -p rf-launcher
       - name: Icon shot
         # (before anything ships: the same shell request the tiles make, the old way and the new one side by side, so the icons can
         # be looked at — and their line darkness printed — instead of guessed at)
@@ -70,7 +69,7 @@ jobs:
         run: |
           New-Item -ItemType Directory ${{ matrix.dir }} | Out-Null
           $a = '${{ matrix.out }}'
-          Copy-Item "$a/files.exe", "$a/files-shellguard.exe", "$a/files-elevated.exe", "$a/files-launcher.exe", "$a/files_dialog.dll", LICENSE ${{ matrix.dir }}
+          Copy-Item "$a/files.exe", "$a/files-elevated.exe", "$a/files-launcher.exe", "$a/files_dialog.dll", LICENSE ${{ matrix.dir }}
       - name: Upload
         # v7.0.2, pinned to its commit
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

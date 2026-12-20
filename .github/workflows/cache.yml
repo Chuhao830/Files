@@ -40,7 +40,7 @@ jobs:
             build: cargo test --workspace --locked --no-run
           - key: release-x64
             rust-target: x86_64-pc-windows-msvc
-            build: cargo build --release --locked -p rf-app -p rf-dialog -p rf-shellguard -p rf-elevate
+            build: cargo build --release --locked -p rf-app -p rf-dialog -p rf-elevate
     steps:
       - uses: actions/checkout@v4
       - name: Rust

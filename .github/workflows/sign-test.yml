@@ -31,9 +31,9 @@ jobs:
           targets: aarch64-pc-windows-msvc
       - uses: Swatinem/rust-cache@v2
       - name: Build
-        run: cargo build --release -p rf-app -p rf-dialog -p rf-shellguard -p rf-elevate -p rf-launcher
+        run: cargo build --release -p rf-app -p rf-dialog -p rf-elevate -p rf-launcher
       - name: Build (ARM64)
-        run: cargo build --release --target aarch64-pc-windows-msvc -p rf-app -p rf-dialog -p rf-shellguard -p rf-elevate -p rf-launcher
+        run: cargo build --release --target aarch64-pc-windows-msvc -p rf-app -p rf-dialog -p rf-elevate -p rf-launcher
       - name: Version
         id: v
         shell: pwsh
@@ -46,8 +46,8 @@ jobs:
         run: |
           New-Item -ItemType Directory unsigned-binaries/x64, unsigned-binaries/arm64 -Force | Out-Null
           $a = 'target/aarch64-pc-windows-msvc/release'
-          Copy-Item target/release/files.exe, target/release/files-shellguard.exe, target/release/files-elevated.exe, target/release/files-launcher.exe, target/release/files_dialog.dll unsigned-binaries/x64
-          Copy-Item "$a/files.exe", "$a/files-shellguard.exe", "$a/files-elevated.exe", "$a/files-launcher.exe", "$a/files_dialog.dll" unsigned-binaries/arm64
+          Copy-Item target/release/files.exe, target/release/files-elevated.exe, target/release/files-launcher.exe, target/release/files_dialog.dll unsigned-binaries/x64
+          Copy-Item "$a/files.exe", "$a/files-elevated.exe", "$a/files-launcher.exe", "$a/files_dialog.dll" unsigned-binaries/arm64
       - name: Upload binaries for signing
         id: unsigned-binaries
         # v7.0.2, pinned to its commit
