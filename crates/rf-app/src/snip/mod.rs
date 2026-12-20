@@ -211,7 +211,7 @@ fn display_of(m: &Monitor, infos: &[MonitorInfo], cx: &App) -> Option<DisplayId>
         .into_iter()
         .find(|d| {
             let b = d.bounds();
-            crate::shell::cover::is_same_display((f32::from(b.origin.x), f32::from(b.origin.y), f32::from(b.size.width), f32::from(b.size.height)), info)
+            crate::monitor_rect::is_same_display((f32::from(b.origin.x), f32::from(b.origin.y), f32::from(b.size.width), f32::from(b.size.height)), info)
         })
         .map(|d| d.id())
 }
@@ -255,7 +255,7 @@ fn begin(captured: Captured, cx: &mut App) {
     let mut overlays = Vec::new();
     let mut placed: Vec<(isize, Rect)> = Vec::new();
     for (i, m) in monitors.iter().enumerate() {
-        let (x, y, w, h) = crate::shell::cover::logical_bounds(m.rect, m.scale);
+        let (x, y, w, h) = crate::monitor_rect::logical_bounds(m.rect, m.scale);
         let opts = hidden_popup(x, y, w, h, display_of(m, &infos, cx), WindowBackgroundAppearance::Opaque);
         let (st, image) = (state.clone(), sources[i].image.clone());
         match cx.open_window(opts, move |_, cx| cx.new(|cx| OverlayView::new(i, st, image, cx))) {
@@ -275,7 +275,7 @@ fn begin(captured: Captured, cx: &mut App) {
     drop(sources);
 
     let bar = plan::toolbar_rect(&monitors[on]);
-    let (bx, by, bw, bh) = crate::shell::cover::logical_bounds(bar, monitors[on].scale);
+    let (bx, by, bw, bh) = crate::monitor_rect::logical_bounds(bar, monitors[on].scale);
     let toolbar_hwnd_and_handle = {
         let opts = hidden_popup(bx, by, bw, bh, display_of(&monitors[on], &infos, cx), WindowBackgroundAppearance::Transparent);
         let st = state.clone();
@@ -434,7 +434,7 @@ fn open_notice(made: finish::Made, on: usize, monitors: &[Monitor], cx: &mut App
     let infos = rf_win::desktop::monitors::list();
     let work = infos.iter().find(|i| i.rect == m.rect).map_or(m.rect, |i| i.work);
     let rect = plan::notice_rect(m, &work);
-    let (x, y, w, h) = crate::shell::cover::logical_bounds(rect, m.scale);
+    let (x, y, w, h) = crate::monitor_rect::logical_bounds(rect, m.scale);
     let opts = hidden_popup(x, y, w, h, display_of(m, &infos, cx), WindowBackgroundAppearance::Transparent);
     let handle = match cx.open_window(opts, move |window, cx| cx.new(|cx| NoticeView::new(made, window, cx))) {
         Ok(h) => h,

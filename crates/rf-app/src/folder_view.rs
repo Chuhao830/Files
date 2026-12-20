@@ -6709,8 +6709,14 @@ impl FolderView {
                 self.navigate(loc, cx);
             }
             LocationWay::NewTab => cx.emit(FolderEvent::OpenInNewTabSelecting(loc, name)),
-            // (a window of its own with the file selected: what a second launch with Explorer's `/select,` gives)
-            LocationWay::NewWindow => crate::dock::actions::run_files(crate::dock::actions::show_in_folder_args(target)),
+            // (a window of its own with the file selected: a second launch takes `/select,<path>` over the single-instance pipe)
+            LocationWay::NewWindow => {
+                let target = target.to_path_buf();
+                std::thread::spawn(move || {
+                    let Ok(exe) = std::env::current_exe() else { return };
+                    let _ = std::process::Command::new(exe).arg(format!("/select,{}", target.display())).spawn();
+                });
+            }
         }
     }
 

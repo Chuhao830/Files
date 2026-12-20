@@ -201,7 +201,7 @@ pub struct SidebarTree {
     followed: Option<(Option<PathBuf>, bool)>,
     watchers: HashMap<String, DirWatch>,
     /// Typing a folder's first letters moves the keyboard to it, as in Explorer's tree and our file list (Discord, 2026-12-09).
-    typed: crate::shell::desktop::typeahead::TypeSelect,
+    typed: crate::typeahead::TypeSelect,
     pending_watch: HashSet<String>,
     wanted: HashSet<String>,
     tx: mpsc::UnboundedSender<Msg>,

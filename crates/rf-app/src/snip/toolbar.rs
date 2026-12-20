@@ -12,8 +12,7 @@ use gpui_kit::*;
 use rf_win::snip::model::Mode;
 
 use super::State;
-use crate::dock::look::Palette;
-use crate::dock::panel_parts::Look;
+use crate::snip_palette::{Look, Palette};
 use crate::glass_watch::{self, PopupGlass};
 use crate::t;
 

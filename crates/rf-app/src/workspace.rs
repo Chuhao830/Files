@@ -931,7 +931,7 @@ pub fn route_ipc_shown(msg: String, cx: &mut App) -> bool {
         crate::hyperdownload::follow(gid.to_string(), cx);
         return true;
     }
-    crate::shell::desktop::open::mark("main: the line to open a place arrived");
+    crate::open_trace::mark("main: the line to open a place arrived");
     let (msg, ours) = match msg.strip_prefix(SELECT_TAB_PREFIX) {
         Some(file) => (format!("{SELECT_PREFIX}{file}"), true),
         None => (msg, false),
@@ -968,7 +968,7 @@ pub fn route_ipc_shown(msg: String, cx: &mut App) -> bool {
             })
             .is_ok();
         if ok {
-            crate::shell::desktop::open::mark("main: the place is open in a new tab and the window asked to come forward");
+            crate::open_trace::mark("main: the place is open in a new tab and the window asked to come forward");
             return true;
         }
     }
@@ -976,7 +976,7 @@ pub fn route_ipc_shown(msg: String, cx: &mut App) -> bool {
     let start = launch_window_start(&msg, has_browser_window(cx), loc, cx.global::<crate::settings::Settings>());
     // (a new window comes to the front the same way: issue 379)
     let made = crate::open_main_window_in_front_with_start(start, None, cx).is_some();
-    crate::shell::desktop::open::mark("main: a new window was made for the place");
+    crate::open_trace::mark("main: a new window was made for the place");
     made
 }
 

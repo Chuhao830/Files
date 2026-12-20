@@ -118,7 +118,11 @@ pub(crate) mod toolbar_layout;
 mod theme;
 mod themes;
 mod thumb_cache;
+mod monitor_rect;
+mod open_trace;
 mod preview_kits;
+mod snip_palette;
+mod typeahead;
 mod win_hwnd;
 mod workspace;
 
