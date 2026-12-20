@@ -178,7 +178,7 @@ pub fn desktops(hwnds: Vec<isize>, route: ComRoute) -> HashMap<isize, Desktop> {
 
 /// The monitor the pointer is on (the nearest one when it is between monitors), as the dock describes a monitor: its rectangle, its
 /// work area and its DPI, all in device px. The switcher opens on this monitor.
-pub fn monitor_at_cursor() -> Option<crate::dock::system::MonitorInfo> {
+pub fn monitor_at_cursor() -> Option<crate::dock::monitors::MonitorInfo> {
     use crate::dock::layout::Rect;
     use windows::Win32::Foundation::POINT;
     use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint};
@@ -200,7 +200,7 @@ pub fn monitor_at_cursor() -> Option<crate::dock::system::MonitorInfo> {
         let (mut dx, mut dy) = (0u32, 0u32);
         let dpi = if unsafe { GetDpiForMonitor(mon, MDT_EFFECTIVE_DPI, &mut dx, &mut dy) }.is_ok() && dx > 0 { dx } else { 96 };
         let r = |r: RECT| Rect::new(r.left, r.top, r.right, r.bottom);
-        Some(crate::dock::system::MonitorInfo { handle: mon.0 as isize, rect: r(mi.rcMonitor), work: r(mi.rcWork), dpi })
+        Some(crate::dock::monitors::MonitorInfo { handle: mon.0 as isize, rect: r(mi.rcMonitor), work: r(mi.rcWork), dpi })
     })();
     unsafe { SetThreadDpiAwarenessContext(before) };
     found

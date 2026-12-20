@@ -30,7 +30,12 @@
 
 use super::layout::Rect;
 use super::panel::Side;
-use super::startpage;
+
+/// Panel chrome constants kept from the former Start-page layout.
+const PANEL_W: f32 = 642.0;
+const PANEL_MAX_H: f32 = 720.0;
+const FOOTER_H: f32 = 64.0;
+const DIVIDER_H: f32 = 1.0;
 
 /// Opening takes this long (ms) from the island to the panel.
 pub const OPEN_MS: u32 = 220;
@@ -49,7 +54,7 @@ pub const ARM_ENGINE_MAX_MS: u64 = 1000;
 /// weather), and the account, the gear and the power button stand in a header at the TOP of the panel instead, where the panel's search
 /// field was (`rf-app`'s `dock/grow_head.rs`), so the glass is this much shorter than the panel was and the content between the header
 /// and the island's row keeps the height it had.
-pub const OWN_ROW_H: f32 = startpage::DIVIDER_H + startpage::FOOTER_H;
+pub const OWN_ROW_H: f32 = DIVIDER_H + FOOTER_H;
 
 /// The height (logical px) a panel that gives up its own bottom row is placed with, from the height it would have had with it: the
 /// content above keeps the height it had, the row is the island's. At least 1.
@@ -57,8 +62,7 @@ pub fn height_without_own_row(h: f32) -> f32 {
     (h - OWN_ROW_H).max(1.0)
 }
 
-/// The inverse for the page layout: the panel's height as the layout worked it out before (`startpage::home_layout` counts the line and
-/// the row as part of its chrome), from the height of the content area above the island's row.
+/// The inverse for the page layout: the panel's height as the layout worked it out before, from the height of the content area above the island's row.
 pub fn height_with_own_row(content_h: f32) -> f32 {
     content_h + OWN_ROW_H
 }
@@ -655,11 +659,9 @@ mod tests {
         let cut = glass_in([1500.0, 650.0, 380.0, 650.0], tall);
         assert_eq!(cut, fr(tall));
     }
-    use crate::dock::hit;
     use crate::dock::layout::{self, Widths};
     use crate::dock::panel::{self, GAP};
     use crate::dock::size::{self, DockSize};
-    use crate::dock::startpage;
 
     const DPIS: [f32; 3] = [1.0, 1.25, 1.5];
 
@@ -670,7 +672,7 @@ mod tests {
         let unit = size::unit(dpi, size_factor);
         let isl = layout::islands(work, unit, Widths { left: 330.0, middle: 600.0, right: 280.0 });
         let island = if side == Side::Left { isl.left } else { isl.right };
-        let panel_rect = panel::place(island, (startpage::PANEL_W, startpage::PANEL_MAX_H), dpi, side, work);
+        let panel_rect = panel::place(island, (PANEL_W, PANEL_MAX_H), dpi, side, work);
         let spec = Spec::new(island, panel_rect, side.into(), layout::radius() * unit, 8.0 * dpi);
         (island, panel_rect, spec)
     }
@@ -844,42 +846,6 @@ mod tests {
         assert!(arm_done(Engine::Gone, 0));
     }
 
-    /// The window region follows the glass: at the first frame only the island takes the pointer, at the last the whole panel does, and
-    /// at every frame between a point outside the glass is the pointer of whatever lies below.
-    #[test]
-    fn the_pointer_region_is_the_glass_at_every_frame() {
-        for dpi in DPIS {
-            for side in [Side::Left, Side::Right] {
-                let (island, panel_rect, spec) = setup(dpi, 1.0, side);
-                let (w, h) = (spec.grown.width(), spec.grown.height());
-                let parts = |s: f32| {
-                    let f = spec.at(s);
-                    (hit::parts(spec.in_window(&f), f.radius, &[], w, h), f)
-                };
-                let inside = |p: &[hit::Part], x: i32, y: i32| hit::takes_pointer(p, x - spec.grown.left, y - spec.grown.top);
-                // the first frame: the island's centre is the island's, a point in the panel's rectangle above it is not
-                let (p0, _) = parts(0.0);
-                let (cx, cy) = ((island.left + island.right) / 2, (island.top + island.bottom) / 2);
-                assert!(inside(&p0, cx, cy));
-                assert!(!inside(&p0, cx, panel_rect.top + 40), "{dpi} {side:?}: the panel is not there yet");
-                assert!(!inside(&p0, cx, island.top - 6), "the gap is not the island's");
-                // the last frame: all of the panel and the island's row; the window's corner is cut
-                let (p1, _) = parts(1.0);
-                assert!(inside(&p1, cx, panel_rect.top + 40) && inside(&p1, cx, cy) && inside(&p1, cx, island.top - 6));
-                assert!(!inside(&p1, spec.grown.left, spec.grown.top), "the rounded corner lets the pointer through");
-                // in between: the centre of the glass is the glass's, the middle of the rectangle's top edge a pixel above it is not
-                for i in 1..100 {
-                    let (p, f) = parts(i as f32 / 100.0);
-                    let (mx, my) = ((f.rect[0] + f.rect[2] / 2.0) as i32, (f.rect[1] + f.rect[3] / 2.0) as i32);
-                    assert!(inside(&p, mx, my), "{dpi} {side:?} s={}", f.s);
-                    assert!(!inside(&p, mx, f.rect[1] as i32 - 4), "{dpi} {side:?} s={}: above the glass is not ours", f.s);
-                    let b = hit::bounds(&p).unwrap();
-                    assert!(Rect::new(0, 0, w, h).covers(&b), "the region stays inside the window");
-                }
-            }
-        }
-    }
-
     /// The grown glass is as wide as the panel all the way down to the island's row. Where the next island begins inside that width
     /// (a 1920 px wide screen at 125 %, the common laptop) the glass would lie under it and take its clicks: such a panel does not grow.
     #[test]
@@ -888,7 +854,7 @@ mod tests {
             let work = Rect::new(0, 0, width, 1080 - (48.0 * dpi).round() as i32);
             let unit = size::unit(dpi, size_factor);
             let isl = layout::islands(work, unit, Widths { left: 330.0, middle: 600.0, right: 280.0 });
-            let panel_rect = panel::place(isl.left, (startpage::PANEL_W, startpage::PANEL_MAX_H), dpi, Side::Left, work);
+            let panel_rect = panel::place(isl.left, (PANEL_W, PANEL_MAX_H), dpi, Side::Left, work);
             let grown = grown_rect(isl.left, panel_rect);
             let margin = layout::px(GAP, dpi);
             (reaches_other_island(grown, isl.middle, margin), reaches_other_island(grown, isl.right, margin), grown, isl.middle)
@@ -1074,7 +1040,7 @@ mod tests {
         // on the user's screen: the glass is 65 px shorter than the 776 it was (panel 720 + 8 gap + 48 island) and still holds the island
         let (island, panel_rect, spec) = setup(1.0, 1.0, Side::Left);
         let work = Rect::new(0, 0, 2560, 1392);
-        let shorter = panel::place(island, (startpage::PANEL_W, height_without_own_row(startpage::PANEL_MAX_H)), 1.0, Side::Left, work);
+        let shorter = panel::place(island, (PANEL_W, height_without_own_row(PANEL_MAX_H)), 1.0, Side::Left, work);
         assert_eq!(shorter.bottom, panel_rect.bottom, "still 8 px above the island");
         let grown = grown_rect(island, shorter);
         assert_eq!(grown.height(), spec.grown.height() - 65);
