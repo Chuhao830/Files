@@ -4429,6 +4429,11 @@ impl FolderView {
         self.spacing_step().gap
     }
 
+    /// The spacing step index (read for the layout flyout's slider).
+    pub fn spacing_index(&self) -> u8 {
+        self.spacing
+    }
+
     /// The layouts Ctrl+wheel steps through with Settings › "Ctrl+wheel changes the layout" (issue 333), in this order.
     /// (Photos sits after the grid's tiles: it was missing, so Ctrl+wheel never reached it, issue 1710.)
     const WHEEL_LAYOUTS: [(ViewMode, GridStyle); 7] = [

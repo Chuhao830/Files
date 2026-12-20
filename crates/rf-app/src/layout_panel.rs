@@ -40,7 +40,7 @@ fn divider(p: &Palette) -> Div {
 fn render(v: &Entity<FolderView>, owner: AnyWindowHandle, dual: Rc<Cell<bool>>, shelf: Rc<Cell<bool>>, p: &Palette, _window: &mut Window, cx: &mut App) -> AnyElement {
     let (mode, style, size, hidden, compared, spacing) = {
         let r = v.read(cx);
-        (r.view_mode, r.grid_style, r.layout_size(), r.filter.show_hidden, r.is_compared(), r.spacing)
+        (r.view_mode, r.grid_style, r.layout_size(), r.filter.show_hidden, r.is_compared(), r.spacing_index())
     };
     let s = cx.global::<crate::settings::Settings>().clone();
     let weak = v.downgrade();
