@@ -3229,7 +3229,9 @@ impl Workspace {
             .collect();
         let already_fav = here_path.as_ref().is_some_and(|h| fav_targets.iter().any(|u| same(u, h)));
         let show_add = here_path.is_some() && !already_fav;
-        if self.addr_suggest.is_empty() && !show_add {
+        // The dropdown only opens while the address field is being edited: the "add current location" row belongs to the open
+        // dropdown, not to a permanent reminder under the bar.
+        if !self.editing_address || (self.addr_suggest.is_empty() && !show_add) {
             return None;
         }
         let alias_mode = self.address.read(cx).value().trim_start().starts_with(crate::aliases::PREFIX);
