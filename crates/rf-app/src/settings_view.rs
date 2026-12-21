@@ -134,9 +134,6 @@ thread_local! {
     static FIND: std::cell::RefCell<Option<FindTarget>> = const { std::cell::RefCell::new(None) };
     /// The settings page's scroll, for that one scroll (set by every [`render`]).
     static PAGE_SCROLL: std::cell::RefCell<Option<ScrollHandle>> = const { std::cell::RefCell::new(None) };
-    /// Each category's heading y-offset inside the scrolling content, recorded as it is laid out, so the left rail can
-    /// scroll to it and the in-view category can be highlighted as the page scrolls.
-    static CAT_TOP: std::cell::RefCell<HashMap<Cat, f32>> = std::cell::RefCell::new(HashMap::new());
 }
 
 struct FindTarget {
@@ -1112,18 +1109,22 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
     let at = ui(cx).at;
     let page = at.sub.and_then(old_page_of);
     PAGE_SCROLL.with(|h| *h.borrow_mut() = Some(scroll.clone()));
-    // The category whose heading is nearest the top of the view: the left rail highlights it as the page scrolls.
+    let cats: Vec<(Cat, L, &str)> = nav::CATS.iter().copied().filter(|c| !nav::subs(c.0).is_empty()).collect();
+    // The category whose block is nearest the top of the view: the left rail highlights it as the page scrolls.
     let current_cat = {
-        let offset_y = PAGE_SCROLL.with(|s| s.borrow().as_ref().map(|sc| f32::from(sc.offset().y))).unwrap_or_default();
-        CAT_TOP.with(|c| {
-            let mut best = at.cat;
-            for (cat, &y) in c.borrow().iter() {
-                if y <= offset_y + 24. {
-                    best = *cat;
+        let mut best = at.cat;
+        if let Some(handle) = PAGE_SCROLL.with(|s| s.borrow().clone()) {
+            let view = handle.bounds();
+            let offset_y = handle.offset().y;
+            for ix in 0..cats.len() {
+                if let Some(b) = handle.bounds_for_item(ix + 1) {
+                    if b.top() + offset_y - view.top() <= px(24.) {
+                        best = cats[ix].0;
+                    }
                 }
             }
-            best
-        })
+        }
+        best
     };
     let s = cx.global::<Settings>().clone();
     let search = match ui(cx).search.clone() {
@@ -1199,10 +1200,13 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
                 .on_click({
                     let search = search.clone();
                     move |_, window, cx| {
-                        // Scroll to the category's heading instead of switching pages; the rail highlights the in-view one.
-                        if let Some(scroll) = PAGE_SCROLL.with(|s| s.borrow().clone()) {
-                            if let Some(y) = CAT_TOP.with(|c| c.borrow().get(&cat).copied()) {
-                                scroll.set_offset(point(px(0.), px((y - 20.).max(0.))));
+                        // Scroll to the category's block instead of switching pages; the rail highlights the in-view one.
+                        if let Some(handle) = PAGE_SCROLL.with(|s| s.borrow().clone()) {
+                            let view = handle.bounds();
+                            if let Some(child) = handle.bounds_for_item(i + 1) {
+                                let y = view.top() - child.top() + px(20.);
+                                let y = y.max(handle.max_offset().y).min(px(0.));
+                                handle.set_offset(point(px(0.), y));
                             }
                         }
                         ui(cx).at = Place::cat(cat);
@@ -1230,32 +1234,27 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
         // one after another, so the mouse wheel browses through all of them without opening a sub-page.
         let mut parts = all_parts(p, &s, cx);
         let mut body: Vec<AnyElement> = Vec::new();
-        let cats: Vec<(Cat, L, &str)> = nav::CATS.iter().copied().filter(|c| !nav::subs(c.0).is_empty()).collect();
-        for (idx, &(cat, _, label)) in cats.iter().enumerate() {
-            let heading = section(p, crate::i18n::t(label));
-            let measured = div()
-                .on_children_prepainted(move |children: Vec<Bounds<Pixels>>, _window: &mut Window, _cx: &mut App| {
-                    if let Some(scroll) = PAGE_SCROLL.with(|s| s.borrow().clone()) {
-                        if let Some(b) = children.first() {
-                            let view = scroll.bounds();
-                            let offset = scroll.offset();
-                            let y = f32::from(b.top() - view.top() + offset.y);
-                            CAT_TOP.with(|c| c.borrow_mut().insert(cat, y));
-                        }
-                    }
-                })
-                .id(("settings-cat", idx))
-                .child(heading);
-            body.push(measured.into_any_element());
+        for &(cat, _, label) in cats.iter() {
+            let mut block: Vec<AnyElement> = Vec::new();
+            block.push(section(p, crate::i18n::t(label)));
             // "How files runs" stands above General's settings: the choice people ask about most (`run_mode`)
             if cat == nav::Cat::General {
-                body.push(run_mode_card(p, &s));
+                block.push(run_mode_card(p, &s));
             }
             for info in nav::subs(cat) {
                 if let Some(rows) = parts.remove(&info.sub) {
-                    body.extend(rows);
+                    block.extend(rows);
                 }
             }
+            body.push(
+                div()
+                    .w_full()
+                    .flex()
+                    .flex_col()
+                    .gap(px(8.))
+                    .children(block)
+                    .into_any_element(),
+            );
         }
         (t!("Ayarlar").to_string(), body)
     } else {
