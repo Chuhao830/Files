@@ -463,6 +463,7 @@ impl FolderView {
             Some(true) => {
                 let link = items[0].clone();
                 basic.push(("pin", Item::action(t!("Kenar çubuğuna sabitle"), icon(L::Pin), act(me, move |v, _, cx| v.pin_shortcut(link.clone(), cx)))));
+            }
             None => {}
         }
         for item in order_basic(&mp.context_order, basic) {
