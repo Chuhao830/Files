@@ -1238,10 +1238,6 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
         for &(cat, _, label) in cats.iter() {
             let mut block: Vec<AnyElement> = Vec::new();
             block.push(section(p, crate::i18n::t(label)));
-            // "How files runs" stands above General's settings: the choice people ask about most (`run_mode`)
-            if cat == nav::Cat::General {
-                block.push(run_mode_card(p, &s));
-            }
             for info in nav::subs(cat) {
                 if let Some(rows) = parts.remove(&info.sub) {
                     block.extend(rows);
