@@ -508,7 +508,7 @@ impl Default for MenuPrefs {
             open_in_new_window: true,
             copy_path: true,
             create_shortcut: true,
-            paste_shortcut: true,
+            paste_shortcut: false,
             pin: true,
             compress: true,
             convert: true,
@@ -852,6 +852,9 @@ pub struct Settings {
     /// The one-time hiding of the Home's recent-visited section (`migrate`) has been made: it starts off, and the switch in
     /// Settings › Home sections can turn it back on.
     pub recent_default_offered: bool,
+    /// The one-time hiding of the "Paste shortcut" background-menu item (`migrate`) has been made: it starts off, and the switch in
+    /// Settings › Menu can turn it back on.
+    pub paste_shortcut_offered: bool,
     /// The user's own programs for kinds of files (Settings > File types; `rf_core::openrules`): the first program of a list opens
     /// such a file on a double click, all of them stand first under "Open with". Only files follows them.
     pub open_rules: Vec<rf_core::openrules::OpenRule>,
@@ -1513,6 +1516,7 @@ impl Default for Settings {
             du_folder_colors: true,
             du_folder_colors_offered: false,
             recent_default_offered: false,
+            paste_shortcut_offered: false,
             open_rules: Vec::new(),
             open_packaged_alone: false,
             run_in_background: true,
@@ -2153,6 +2157,12 @@ impl Settings {
                 self.home_hidden.push("recent".to_string());
             }
             self.recent_default_offered = true;
+        }
+        // The background menu's "Paste shortcut" starts hidden this build: an earlier file turns it off once here, the Menu switch can
+        // turn it back on.
+        if !self.paste_shortcut_offered {
+            self.menu.paste_shortcut = false;
+            self.paste_shortcut_offered = true;
         }
         // Running in the background became a new install's default in 1.2.0, but a file from before keeps the `false` the old default
         // wrote into it, so nearly nobody who updated got the fast start, and the speed tests people shared showed the slow one. The file
