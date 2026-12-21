@@ -9941,12 +9941,12 @@ const GRID_GAP: Pixels = px(4.);
 /// to the row height (the icon / tile size itself stays with the Size slider).
 pub(crate) const SPACING_STEPS: [Spacing; 7] = [
     Spacing { gap: px(2.), pad: px(4.), line_gap: px(1.), row_extra: px(-4.) },
-    Spacing { gap: px(3.), pad: px(5.), line_gap: px(2.), row_extra: px(-2.) },
-    Spacing { gap: px(4.), pad: px(6.), line_gap: px(2.), row_extra: px(0.) },
-    Spacing { gap: px(5.), pad: px(8.), line_gap: px(2.), row_extra: px(0.) },
-    Spacing { gap: px(6.), pad: px(10.), line_gap: px(3.), row_extra: px(3.) },
-    Spacing { gap: px(7.), pad: px(11.), line_gap: px(3.), row_extra: px(5.) },
-    Spacing { gap: px(8.), pad: px(12.), line_gap: px(4.), row_extra: px(7.) },
+    Spacing { gap: px(4.), pad: px(6.), line_gap: px(2.), row_extra: px(-1.) },
+    Spacing { gap: px(6.), pad: px(8.), line_gap: px(2.), row_extra: px(2.) },
+    Spacing { gap: px(8.), pad: px(10.), line_gap: px(2.), row_extra: px(5.) },
+    Spacing { gap: px(10.), pad: px(13.), line_gap: px(3.), row_extra: px(8.) },
+    Spacing { gap: px(12.), pad: px(16.), line_gap: px(3.), row_extra: px(11.) },
+    Spacing { gap: px(14.), pad: px(19.), line_gap: px(4.), row_extra: px(14.) },
 ];
 /// One spacing step: gaps and padding between entries, leaving the icon and tile sizes to the Size slider.
 #[derive(Clone, Copy)]
