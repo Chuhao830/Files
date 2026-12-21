@@ -1114,11 +1114,11 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
     PAGE_SCROLL.with(|h| *h.borrow_mut() = Some(scroll.clone()));
     // The category whose heading is nearest the top of the view: the left rail highlights it as the page scrolls.
     let current_cat = {
-        let offset_y = PAGE_SCROLL.with(|s| s.borrow().as_ref().map(|sc| sc.offset().y)).unwrap_or_default();
+        let offset_y = PAGE_SCROLL.with(|s| s.borrow().as_ref().map(|sc| f32::from(sc.offset().y))).unwrap_or_default();
         CAT_TOP.with(|c| {
             let mut best = at.cat;
             for (cat, &y) in c.borrow().iter() {
-                if y <= offset_y + px(24.) {
+                if y <= offset_y + 24. {
                     best = *cat;
                 }
             }
@@ -1201,8 +1201,8 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
                     move |_, window, cx| {
                         // Scroll to the category's heading instead of switching pages; the rail highlights the in-view one.
                         if let Some(scroll) = PAGE_SCROLL.with(|s| s.borrow().clone()) {
-                            if let Some(&y) = CAT_TOP.with(|c| c.borrow().get(&cat).copied()) {
-                                scroll.set_offset(point(px(0.), (y - px(20.)).max(px(0.))));
+                            if let Some(y) = CAT_TOP.with(|c| c.borrow().get(&cat).copied()) {
+                                scroll.set_offset(point(px(0.), px((y - 20.).max(0.))));
                             }
                         }
                         ui(cx).at = Place::cat(cat);
@@ -1234,17 +1234,17 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
         for (idx, &(cat, _, label)) in cats.iter().enumerate() {
             let heading = section(p, crate::i18n::t(label));
             let measured = div()
-                .id(("settings-cat", idx))
                 .on_children_prepainted(move |children: Vec<Bounds<Pixels>>, _window: &mut Window, _cx: &mut App| {
                     if let Some(scroll) = PAGE_SCROLL.with(|s| s.borrow().clone()) {
                         if let Some(b) = children.first() {
                             let view = scroll.bounds();
                             let offset = scroll.offset();
-                            let y = b.top() - view.top() + offset.y;
+                            let y = f32::from(b.top() - view.top() + offset.y);
                             CAT_TOP.with(|c| c.borrow_mut().insert(cat, y));
                         }
                     }
                 })
+                .id(("settings-cat", idx))
                 .child(heading);
             body.push(measured.into_any_element());
             // "How files runs" stands above General's settings: the choice people ask about most (`run_mode`)
