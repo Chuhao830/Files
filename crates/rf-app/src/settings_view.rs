@@ -1117,7 +1117,7 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
             let view = handle.bounds();
             let offset_y = handle.offset().y;
             for ix in 0..cats.len() {
-                if let Some(b) = handle.bounds_for_item(ix + 1) {
+                if let Some(b) = handle.bounds_for_item(ix) {
                     if b.top() + offset_y - view.top() <= px(24.) {
                         best = cats[ix].0;
                     }
@@ -1203,9 +1203,11 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
                         // Scroll to the category's block instead of switching pages; the rail highlights the in-view one.
                         if let Some(handle) = PAGE_SCROLL.with(|s| s.borrow().clone()) {
                             let view = handle.bounds();
-                            if let Some(child) = handle.bounds_for_item(i + 1) {
-                                let y = view.top() - child.top() + px(20.);
-                                let y = y.max(handle.max_offset().y).min(px(0.));
+                            if let Some(child) = handle.bounds_for_item(i) {
+                                // Top alignment: the block's top meets the viewport top, clamped to the scroll range (engine's own formula).
+                                let y = (view.top() - child.top())
+                                    .max(-handle.max_offset().y)
+                                    .min(px(0.));
                                 handle.set_offset(point(px(0.), y));
                             }
                         }
@@ -1228,7 +1230,6 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
     if page_shown && page == Some(Page::Ferry) {
         crate::ferry::page_seen(window.window_handle(), cx);
     }
-    let mut path: Option<AnyElement> = None;
     let (title, body): (String, Vec<AnyElement>) = if page_shown {
         // One scrolling page: every category's sections are laid out in order, its sub-pages' rows follow
         // one after another, so the mouse wheel browses through all of them without opening a sub-page.
@@ -1338,21 +1339,35 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
                 .min_w_0()
                 .h_full()
                 .child(
-                    // Category blocks are direct children of the scroll container so the rail can anchor to their bounds.
                     v_flex()
-                        .id("settings-page")
                         .size_full()
-                        .overflow_y_scroll()
-                        .track_scroll(scroll)
-                        .w_full()
-                        .max_w(px(980.))
-                        .px_6()
-                        .pt_5()
-                        .pb_8()
-                        .gap_2()
-                        .children(path)
-                        .child(div().pb_2().text_xl().font_weight(FontWeight::SEMIBOLD).child(title))
-                        .children(body),
+                        .flex_col()
+                        .min_w_0()
+                        // The pane title stays fixed; the category blocks below are the scroll container's
+                        // direct children so the rail can anchor to their bounds by index.
+                        .child(
+                            div()
+                                .pb_2()
+                                .pt_5()
+                                .px_6()
+                                .text_xl()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(title),
+                        )
+                        .child(
+                            v_flex()
+                                .id("settings-page")
+                                .flex_1()
+                                .min_h_0()
+                                .w_full()
+                                .max_w(px(980.))
+                                .overflow_y_scroll()
+                                .track_scroll(scroll)
+                                .px_6()
+                                .pb_8()
+                                .gap_2()
+                                .children(body),
+                        ),
                 )
                 .child(
                     gpui_kit::component::scroll::Scrollbar::vertical(scroll)
