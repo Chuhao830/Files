@@ -16,15 +16,13 @@ use crate::settings_view::Page;
 pub enum Cat {
     General,
     Appearance,
-    Tabs,
     Files,
-    ContextMenu,
-    Input,
+    Tabs,
+    /// Input devices and the right-click menu (shortcuts, scrolling, context menu).
+    InputMenu,
     Search,
-    Shell,
-    Addons,
-    Advanced,
-    About,
+    /// Shell integration, add-ons, performance, admin, developer, diagnostics, speed test and about.
+    ShellAdvanced,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -70,18 +68,14 @@ pub enum Sub {
 }
 
 /// The categories, in the order of the list: icon and name.
-pub const CATS: [(Cat, L, &str); 11] = [
+pub const CATS: [(Cat, L, &str); 7] = [
     (Cat::General, L::Settings, "Genel"),
     (Cat::Appearance, L::Palette, "Görünüm"),
-    (Cat::Tabs, L::PanelTop, "Sekmeler"),
     (Cat::Files, L::Folder, "Dosyalar"),
-    (Cat::ContextMenu, L::Menu, "Sağ tık menüsü"),
-    (Cat::Input, L::Keyboard, "Klavye ve fare"),
+    (Cat::Tabs, L::PanelTop, "Sekmeler"),
+    (Cat::InputMenu, L::Keyboard, "Girdi ve menü"),
     (Cat::Search, L::Search, "Arama"),
-    (Cat::Shell, L::AppWindow, "Bütünleşme"),
-    (Cat::Addons, L::Package, "Eklentiler"),
-    (Cat::Advanced, L::Wrench, "Gelişmiş"),
-    (Cat::About, L::Info, "Hakkında"),
+    (Cat::ShellAdvanced, L::Wrench, "Bütünleşme ve gelişmiş"),
 ];
 
 /// A sub-page: its card in the category (icon, name, one line on what is in it). `ready`: it has its settings already (the pages
@@ -131,21 +125,21 @@ pub static SUBS: [SubInfo; 37] = [
     s(Sub::Tags, Cat::Files, L::Tag, "Etiketler", "Etiketlerin adları ve renkleri", true),
     s(Sub::Aliases, Cat::Files, L::Bookmark, "Takma adlar", "Klasörlere kısa adlar", true),
     s(Sub::FileTypes, Cat::Files, L::FileType, "Dosya türleri", "Hangi dosyanın hangi programla açılacağı", true),
-    s(Sub::ContextMenu, Cat::ContextMenu, L::Menu, "Sağ tık menüsü", "Menüdeki komutlar ve menünün davranışı", true),
-    s(Sub::Shortcuts, Cat::Input, L::Keyboard, "Kısayollar", "Klavye kısayolları, komut paleti", true),
-    s(Sub::Scrolling, Cat::Input, L::Mouse, "Kaydırma ve fare", "Akıcı kaydırma", true),
+    s(Sub::ContextMenu, Cat::InputMenu, L::Menu, "Sağ tık menüsü", "Menüdeki komutlar ve menünün davranışı", true),
+    s(Sub::Shortcuts, Cat::InputMenu, L::Keyboard, "Kısayollar", "Klavye kısayolları, komut paleti", true),
+    s(Sub::Scrolling, Cat::InputMenu, L::Mouse, "Kaydırma ve fare", "Akıcı kaydırma", true),
     s(Sub::HyperSearch, Cat::Search, L::Search, "HyperSearch", "Her yerden arama: kısayolu, web araması, yer imleri", true),
     s(Sub::FileSearch, Cat::Search, L::FileSearch, "Dosya arama ve dizin", "Klasörlerde arama, hızlı arama dizini", true),
-    s(Sub::Integration, Cat::Shell, L::AppWindow, "Windows ile bütünleşme", "Varsayılan dosya yöneticisi, Windows kabuğu, Aç / Kaydet", true),
-    s(Sub::Addons, Cat::Addons, L::Package, "Eklentiler", "Eklentileri kurma ve kaldırma", true),
-    s(Sub::Ferry, Cat::Addons, L::Send, "Ferry", "Yakındaki cihazlara dosya gönderme", true),
-    s(Sub::Organizer, Cat::Addons, L::WandSparkles, "Dosya düzenleyici", "Klasörleri kurallarla düzenleme", true),
-    s(Sub::Performance, Cat::Advanced, L::Gauge, "Performans", "Çizim yöntemi, performans bilgisi", true),
-    s(Sub::Admin, Cat::Advanced, L::ShieldCheck, "Yönetici izinleri", "Yönetici izni gereken özellikler", true),
-    s(Sub::Developer, Cat::Advanced, L::Code, "Geliştirici", "Düzenleyici, Git durumu", true),
-    s(Sub::Diagnostics, Cat::Advanced, L::FileText, "Tanılama", "Günlük dosyası, önbellek, betikler", true),
-    s(Sub::Speed, Cat::Advanced, L::Gauge, "Hız testi", "files'ın hızını bu bilgisayarda ölçme", true),
-    s(Sub::About, Cat::About, L::Info, "Hakkında", "Sürüm, güncellemeler, lisanslar", true),
+    s(Sub::Integration, Cat::ShellAdvanced, L::AppWindow, "Windows ile bütünleşme", "Varsayılan dosya yöneticisi, Windows kabuğu, Aç / Kaydet", true),
+    s(Sub::Addons, Cat::ShellAdvanced, L::Package, "Eklentiler", "Eklentileri kurma ve kaldırma", true),
+    s(Sub::Ferry, Cat::ShellAdvanced, L::Send, "Ferry", "Yakındaki cihazlara dosya gönderme", true),
+    s(Sub::Organizer, Cat::ShellAdvanced, L::WandSparkles, "Dosya düzenleyici", "Klasörleri kurallarla düzenleme", true),
+    s(Sub::Performance, Cat::ShellAdvanced, L::Gauge, "Performans", "Çizim yöntemi, performans bilgisi", true),
+    s(Sub::Admin, Cat::ShellAdvanced, L::ShieldCheck, "Yönetici izinleri", "Yönetici izni gereken özellikler", true),
+    s(Sub::Developer, Cat::ShellAdvanced, L::Code, "Geliştirici", "Düzenleyici, Git durumu", true),
+    s(Sub::Diagnostics, Cat::ShellAdvanced, L::FileText, "Tanılama", "Günlük dosyası, önbellek, betikler", true),
+    s(Sub::Speed, Cat::ShellAdvanced, L::Gauge, "Hız testi", "files'ın hızını bu bilgisayarda ölçme", true),
+    s(Sub::About, Cat::ShellAdvanced, L::Info, "Hakkında", "Sürüm, güncellemeler, lisanslar", true),
 ];
 
 pub fn info(sub: Sub) -> &'static SubInfo {
@@ -219,9 +213,8 @@ pub fn place_from_arg(name: &str) -> Place {
         "appearance" => Place::cat(Cat::Appearance),
         "filetypes" => Place::sub(Sub::FileTypes),
         "hypersearch" => Place::sub(Sub::HyperSearch),
-        "advanced" => Place::cat(Cat::Advanced),
-        "addons" => Place::sub(Sub::Addons),
-        "about" => Place::sub(Sub::About),
+        "advanced" | "shell" | "addons" | "about" => Place::cat(Cat::ShellAdvanced),
+        "contextmenu" | "input" => Place::cat(Cat::InputMenu),
         // a category's own name: its list of cards; anything else opens the General category
         other => CATS.iter().find(|c| arg_of_cat(c.0) == other).map_or(Place::cat(Cat::General), |c| Place::cat(c.0)),
     }
@@ -232,15 +225,11 @@ pub fn arg_of_cat(cat: Cat) -> &'static str {
     match cat {
         Cat::General => "general",
         Cat::Appearance => "appearance",
-        Cat::Tabs => "tabs",
         Cat::Files => "files",
-        Cat::ContextMenu => "contextmenu",
-        Cat::Input => "input",
+        Cat::Tabs => "tabs",
+        Cat::InputMenu => "inputmenu",
         Cat::Search => "search",
-        Cat::Shell => "shell",
-        Cat::Addons => "addons",
-        Cat::Advanced => "advanced",
-        Cat::About => "about",
+        Cat::ShellAdvanced => "advanced",
     }
 }
 
@@ -323,19 +312,20 @@ mod tests {
             ("speed", Page::Speed),
             ("filetypes", Page::FileTypes),
             ("hypersearch", Page::Search),
-            ("addons", Page::Addons),
-            ("about", Page::About),
             ("", Page::General),
         ] {
             assert_eq!(place_from_arg(arg), from_old(page), "--settings={arg}");
         }
+        // add-ons and about now fold into the Shell & advanced category
+        assert_eq!(place_from_arg("addons"), Place::cat(Cat::ShellAdvanced));
+        assert_eq!(place_from_arg("about"), Place::cat(Cat::ShellAdvanced));
         // the three that named a whole page of many parts open the category now
         assert_eq!(place_from_arg("general"), Place::cat(Cat::General));
         assert_eq!(place_from_arg("appearance"), Place::cat(Cat::Appearance));
-        assert_eq!(place_from_arg("advanced"), Place::cat(Cat::Advanced));
+        assert_eq!(place_from_arg("advanced"), Place::cat(Cat::ShellAdvanced));
         // a category's own name opens it (its list of cards)
         assert_eq!(place_from_arg("files"), Place::cat(Cat::Files));
-        assert_eq!(place_from_arg("shell"), Place::cat(Cat::Shell));
+        assert_eq!(place_from_arg("shell"), Place::cat(Cat::ShellAdvanced));
         // a sub-page of the old page's category holds what the old page had
         for page in [Page::General, Page::Appearance, Page::Advanced] {
             let old = from_old(page);
