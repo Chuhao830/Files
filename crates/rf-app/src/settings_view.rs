@@ -3875,7 +3875,6 @@ fn layout(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                     (DefaultView::Columns, t!("Sütunlar").into()),
                     (DefaultView::List, t!("Liste").into()),
                     (DefaultView::Cards, t!("Kartlar").into()),
-                    (DefaultView::Tiles, t!("Döşemeler").into()),
                     (DefaultView::Adaptive, t!("Uyarlanabilir").into()),
                 ],
                 |s, v| s.default_view = v,

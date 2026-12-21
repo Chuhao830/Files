@@ -849,6 +849,9 @@ pub struct Settings {
     pub du_folder_colors: bool,
     /// The one-time turn of the folder colours on (`migrate`) has been made.
     pub du_folder_colors_offered: bool,
+    /// The one-time hiding of the Home's recent-visited section (`migrate`) has been made: it starts off, and the switch in
+    /// Settings › Home sections can turn it back on.
+    pub recent_default_offered: bool,
     /// The user's own programs for kinds of files (Settings > File types; `rf_core::openrules`): the first program of a list opens
     /// such a file on a double click, all of them stand first under "Open with". Only files follows them.
     pub open_rules: Vec<rf_core::openrules::OpenRule>,
@@ -1470,7 +1473,7 @@ impl Default for Settings {
             sidebar_folded: Vec::new(),
             drive_places: Vec::new(),
             drive_place_icons: Vec::new(),
-            home_hidden: Vec::new(),
+            home_hidden: vec!["recent".to_string()],
             home_split_drives: false,
             recent_cleared_ms: 0,
             search_history: Vec::new(),
@@ -1509,6 +1512,7 @@ impl Default for Settings {
             // on: the disk usage map reads as a map of folders, not of one grey field
             du_folder_colors: true,
             du_folder_colors_offered: false,
+            recent_default_offered: false,
             open_rules: Vec::new(),
             open_packaged_alone: false,
             run_in_background: true,
@@ -2141,6 +2145,14 @@ impl Settings {
                 self.default_view = DefaultView::Adaptive;
             }
             self.adaptive_offered = true;
+        }
+        // Home's recent-visited section starts hidden this build: an earlier file turns it off once here, the Home sections
+        // switch can turn it back on.
+        if !self.recent_default_offered {
+            if !self.home_hidden.iter().any(|h| h == "recent") {
+                self.home_hidden.push("recent".to_string());
+            }
+            self.recent_default_offered = true;
         }
         // Running in the background became a new install's default in 1.2.0, but a file from before keeps the `false` the old default
         // wrote into it, so nearly nobody who updated got the fast start, and the speed tests people shared showed the slow one. The file

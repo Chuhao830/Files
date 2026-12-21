@@ -9936,15 +9936,17 @@ fn static_column(
 
 const GRID_GAP: Pixels = px(4.);
 /// Spacing steps for the "Spacing" slider: the gaps and padding between entries, independent of the icon / tile size (the Size
-/// slider). Index 0 tightest, 4 loosest; index 2 keeps the original look. `gap` is the space between entries in a row / column,
+/// slider). Index 0 tightest, 6 loosest; the middle index keeps the original look. `gap` is the space between entries in a row / column,
 /// `pad` the cell's inner padding, `line_gap` the gap between lines inside a cell, and `row_extra` the extra vertical space added
 /// to the row height (the icon / tile size itself stays with the Size slider).
-pub(crate) const SPACING_STEPS: [Spacing; 5] = [
+pub(crate) const SPACING_STEPS: [Spacing; 7] = [
     Spacing { gap: px(2.), pad: px(4.), line_gap: px(1.), row_extra: px(-4.) },
-    Spacing { gap: px(3.), pad: px(6.), line_gap: px(2.), row_extra: px(-2.) },
-    Spacing { gap: px(4.), pad: px(8.), line_gap: px(2.), row_extra: px(0.) },
+    Spacing { gap: px(3.), pad: px(5.), line_gap: px(2.), row_extra: px(-2.) },
+    Spacing { gap: px(4.), pad: px(6.), line_gap: px(2.), row_extra: px(0.) },
+    Spacing { gap: px(5.), pad: px(8.), line_gap: px(2.), row_extra: px(0.) },
     Spacing { gap: px(6.), pad: px(10.), line_gap: px(3.), row_extra: px(3.) },
-    Spacing { gap: px(8.), pad: px(12.), line_gap: px(4.), row_extra: px(6.) },
+    Spacing { gap: px(7.), pad: px(11.), line_gap: px(3.), row_extra: px(5.) },
+    Spacing { gap: px(8.), pad: px(12.), line_gap: px(4.), row_extra: px(7.) },
 ];
 /// One spacing step: gaps and padding between entries, leaving the icon and tile sizes to the Size slider.
 #[derive(Clone, Copy)]
@@ -9965,7 +9967,7 @@ const LIST_CELL_CHROME: f32 = 8. + 20. + 8. + 8. + 12.;
 const LIST_MEASURE_MOST: usize = 4000;
 /// The List's item widths at the Size slider's stops (the second, 240, is the width it always had); the stop after the last is "as
 /// wide as the longest name" (issue 797).
-const LIST_WIDTHS: [f32; 4] = [180., 240., 320., 420.];
+const LIST_WIDTHS: [f32; 6] = [160., 210., 260., 320., 380., 440.];
 /// Grid sizes (Ctrl+= / Ctrl+-): tile width, row height, thumbnail pixels. A row is high enough for the picture and two whole lines
 /// of the name (see `tile_name_room`).
 pub(crate) const GRID_SIZES: [(f32, f32, u32); 8] = [(76., 102., 64), (92., 114., 80), (124., 150., 128), (172., 204., 192), (236., 276., 272), (412., 456., 512), (604., 648., 768), (796., 848., 1024)];
@@ -10004,7 +10006,7 @@ const CARD_VISUAL: f32 = 60.;
 /// The Card layout's size steps, as a factor of that middle card: the Size slider's stops for Cards (issue: the slider was dead
 /// there). A row of cards is as tall as it always was or taller, since its text keeps its lines; a narrower card only takes less
 /// room.
-const CARD_SCALES: [f32; 5] = [0.78, 0.9, 1.0, 1.25, 1.6];
+const CARD_SCALES: [f32; 7] = [0.72, 0.85, 1.0, 1.15, 1.32, 1.5, 1.7];
 
 /// The room a card leaves above and below its text when it has all four lines (a file's): what keeps one card's text apart from
 /// the next card's.
@@ -10028,11 +10030,11 @@ fn tile_name_room(size: usize, compact: bool) -> f32 {
 }
 const DEFAULT_GRID_SIZE: u8 = 2;
 /// Details row heights for the "Size" slider (30 = the classic one; 22 = as tight as File Explorer's compact rows, asked for on Threads).
-pub(crate) const ROW_SIZES: [f32; 5] = [22., 30., 36., 44., 52.];
+pub(crate) const ROW_SIZES: [f32; 7] = [20., 25., 30., 36., 42., 48., 54.];
 /// The same with "Compact items" on (Explorer's compact view: its rows are 22 px at the default size).
-const COMPACT_ROW_SIZES: [f32; 5] = [20., 22., 28., 34., 42.];
+const COMPACT_ROW_SIZES: [f32; 7] = [18., 21., 25., 29., 34., 39., 44.];
 /// The same with File Explorer's measures (`explorer_metrics`): its Details rows are 28 px apart at 100 % (Windows 11, classic look).
-const EXPLORER_ROW_SIZES: [f32; 5] = [22., 28., 34., 42., 50.];
+const EXPLORER_ROW_SIZES: [f32; 7] = [20., 24., 28., 34., 40., 46., 52.];
 /// What "Compact items" takes off a tile's height: the picture's 4 px frame, the 4 px gap under it and 4 of the cell's 8 px padding.
 const COMPACT_TILE_SAVE: f32 = 12.;
 /// A line of the List layout, and the same with compact spacing (8 px less, as a Details row of the middle size).
