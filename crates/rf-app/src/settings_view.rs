@@ -1338,18 +1338,21 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
                 .min_w_0()
                 .h_full()
                 .child(
-                    div().id("settings-page").size_full().overflow_y_scroll().track_scroll(scroll).child(
-                        v_flex()
-                            .w_full()
-                            .max_w(px(980.))
-                            .px_6()
-                            .pt_5()
-                            .pb_8()
-                            .gap_2()
-                            .children(path)
-                            .child(div().pb_2().text_xl().font_weight(FontWeight::SEMIBOLD).child(title))
-                            .children(body),
-                    ),
+                    // Category blocks are direct children of the scroll container so the rail can anchor to their bounds.
+                    v_flex()
+                        .id("settings-page")
+                        .size_full()
+                        .overflow_y_scroll()
+                        .track_scroll(scroll)
+                        .w_full()
+                        .max_w(px(980.))
+                        .px_6()
+                        .pt_5()
+                        .pb_8()
+                        .gap_2()
+                        .children(path)
+                        .child(div().pb_2().text_xl().font_weight(FontWeight::SEMIBOLD).child(title))
+                        .children(body),
                 )
                 .child(
                     gpui_kit::component::scroll::Scrollbar::vertical(scroll)
