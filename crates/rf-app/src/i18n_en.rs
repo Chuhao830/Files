@@ -986,6 +986,8 @@ pub const EN: &[(&str, &str)] = &[
     ("Menü öğelerinin üstündeki kes/kopyala/yapıştır… kısayol düğmeleri. Kapalıyken çubuk üst alanı kaplamaz, menü öğeleri eksik olmaz.", "The cut/copy/paste… shortcut buttons above the menu items. Off, the bar takes no top space and the menu items stay all present."),
     ("Menü öğesi simgeleri", "Menu item icons"),
     ("Her menü öğesinin başındaki simge. Kapalıyken yazı sola hizalanır, simge boşluğu bırakılmaz.", "The leading icon of each menu item. Off, the label aligns to the left with no icon slot left behind."),
+    ("Arşivleri dış programla aç", "Open archives with an external program"),
+    ("Arşive çift tıklayınca Files içindeki arşiv görünümü yerine sistemle ilişkili dış programa gönderilir; dosya türü kurallarını tek tek düzenlemeye gerek kalmaz.", "On a double-click an archive is handed to its system-associated external program instead of the built-in archive view; no need to configure file-type rules one by one."),
     ("Çift bölme", "Dual pane"),
     ("Yeni sekmeleri çift bölmeyle aç", "Open new tabs in dual pane"),
     ("Çift bölme yönü", "Dual pane orientation"),

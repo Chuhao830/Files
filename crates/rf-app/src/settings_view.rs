@@ -4283,6 +4283,13 @@ fn files(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         Some(t!("ZIP, 7z ve tar dosyalarının içine çift tıklayarak girilir; içindeki dosyalar açılınca geçici bir klasöre çıkarılır")),
         sw("browse-arc", p, s.browse_archives, |s, v| s.browse_archives = v),
     ));
+    v.push(card(
+        p,
+        L::ExternalLink,
+        t!("Arşivleri dış programla aç"),
+        Some(t!("Arşive çift tıklayınca Files içindeki arşiv görünümü yerine sistemle ilişkili dış programa gönderilir; dosya türü kurallarını tek tek düzenlemeye gerek kalmaz")),
+        sw("archives-external", p, s.archives_external, |s, v| s.archives_external = v),
+    ));
     if s.browse_archives {
         use crate::settings::ArchiveOpen as A;
         v.push(card(
