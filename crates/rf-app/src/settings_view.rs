@@ -3749,6 +3749,7 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         crate::toolbar_layout::order(&s.toolbar_order, explorer).iter().any(|o| o == key)
             || crate::toolbar_layout::right_order(&s.toolbar_right_order, explorer).iter().any(|r| r == key)
     };
+    let address_buttons = s.address_buttons.clone();
     if !in_toolbar("settings") {
         let settings_shown = s.toolbar_extra.iter().any(|k| k == "settings");
         let pp = p.clone();
@@ -3760,7 +3761,67 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             None,
             None,
             move || {
-                vec![sub(
+                // (key, word): the same command bar buttons the user may copy beside the address bar, in their saved order
+                const ABUTTONS: [(&str, &str); 30] = [
+                    ("new", "Yeni"),
+                    ("newfolder", "Yeni klasör"),
+                    ("cut", "Kes"),
+                    ("copy", "Kopyala"),
+                    ("paste", "Yapıştır"),
+                    ("rename", "Yeniden adlandır"),
+                    ("share", "Paylaş"),
+                    ("delete", "Sil"),
+                    ("props", "Özellikler"),
+                    ("edit", "Metin düzenleyicide düzenle"),
+                    ("terminal", "Terminalde aç"),
+                    ("terminaladmin", "Terminalde yönetici olarak aç"),
+                    ("hidden", "Gizli öğeleri göster/gizle"),
+                    ("extensions", "Dosya uzantıları"),
+                    ("dual", "Çift panel"),
+                    ("shelf", "Raf"),
+                    ("refresh", "Yenile"),
+                    ("undo", "Geri al"),
+                    ("redo", "Yinele"),
+                    ("selectall", "Tümünü seç"),
+                    ("selectnone", "Hiçbirini seçme"),
+                    ("invertsel", "Seçimi tersine çevir"),
+                    ("selectsame", "Aynı türdekileri seç"),
+                    ("compress", "Sıkıştır"),
+                    ("extract", "Çıkar"),
+                    ("more", "Diğer"),
+                    ("filter", "Filtrele"),
+                    ("sort", "Sırala ve gruplandır"),
+                    ("view", "Görünüm"),
+                    ("preview", "Önizleme paneli"),
+                ];
+                let mut rows: Vec<AnyElement> = Vec::new();
+                // already beside the address bar: up/down to change their order
+                for (i, key) in address_buttons.iter().enumerate() {
+                    let Some((_, label)) = ABUTTONS.iter().find(|(k, _)| *k == key).copied() else { continue };
+                    let (up, down) = (address_buttons.clone(), address_buttons.clone());
+                    let controls = h_flex()
+                        .gap_2()
+                        .items_center()
+                        .child(icon_button(("ab-up", i), &pp, L::ChevronUp, t!("Yukarı taşı"), move |_, cx| settings::update(cx, |s| s.address_buttons = crate::toolbar_layout::moved(&up, i, true))))
+                        .child(icon_button(("ab-down", i), &pp, L::ChevronDown, t!("Aşağı taşı"), move |_, cx| settings::update(cx, |s| s.address_buttons = crate::toolbar_layout::moved(&down, i, false))))
+                        .child(switch(("ab-on", i), &pp, true, move |_, cx| {
+                            settings::update(cx, |s| s.address_buttons.retain(|k| k != key));
+                        }));
+                    rows.push(sub_icon(&pp, toolbar_icon_of(key), t(label), None, controls.into_any_element()));
+                }
+                // not yet added: a switch that appends it to the end of the address bar row
+                for (key, label) in ABUTTONS {
+                    if address_buttons.iter().any(|k| k == key) { continue; }
+                    let controls = switch(("ab-add", key), &pp, false, move |_, cx| {
+                        settings::update(cx, |s| {
+                            s.address_buttons.retain(|k| k != key);
+                            s.address_buttons.push(key.to_string());
+                        });
+                    });
+                    rows.push(sub_icon(&pp, toolbar_icon_of(key), t(label), None, controls.into_any_element()));
+                }
+                // the Settings button keeps its own switch here: beside the address bar, opening Settings
+                rows.push(sub(
                     &pp,
                     t!("Ayarlar"),
                     Some(t!("Adres çubuğunun sağında, Ayarlar'ı açan düğme")),
@@ -3772,7 +3833,8 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                             }
                         })
                     }),
-                )]
+                ));
+                rows
             },
             cx,
         )));

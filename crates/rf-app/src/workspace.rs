@@ -4890,6 +4890,12 @@ impl Workspace {
             .child(self.nav_button("refresh", L::RotateCw, true, p, cx, |this, _, cx| this.with_tab(cx, |v, cx| v.refresh(cx))))
             .child(omnibar)
             .child(crate::status_center::render_button(&self.ops, p, cx))
+            // The copied command bar buttons the user put beside the address bar, in their saved order
+            // (Settings › Appearance › Address bar buttons). The command bar keeps its own buttons.
+            .children({
+                let address_buttons = cx.global::<crate::settings::Settings>().address_buttons.clone();
+                address_buttons.into_iter().filter_map(|k| self.render_address_button(&k, p, window, cx)).collect::<Vec<_>>()
+            })
             // Settings as a button of its own (in place of the sidebar's row, when asked for): beside the Status Center, in the row
             // that every page has. On the command bar it was gone wherever the bar is not drawn (Home, the Recycle Bin, Settings
             // itself) and with the bar switched off, and the sidebar's row was gone too (issue 399).
@@ -4935,6 +4941,200 @@ impl Workspace {
         }
         self.focus_active(window, cx);
         cx.notify();
+    }
+
+    /// A copy of a command bar button for the address row (Settings › Appearance › Address bar buttons). The command bar
+    /// keeps its own buttons; this renders the same action on its own, with the same enabled state and highlight.
+    fn render_address_button(&mut self, key: &str, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let tab = self.active_tab().read(cx);
+        let in_folder = tab.location().path().is_some();
+        let (sel, _, _) = tab.selection_summary();
+        let has_sel = sel > 0;
+        let st = cx.global::<crate::settings::Settings>();
+        let archives_sel = has_sel
+            && sel <= 200
+            && st.toolbar_extra.iter().any(|k| k == "extract")
+            && tab.selection_paths().iter().all(|p| rf_archive::is_supported(p));
+        let in_shell = matches!(tab.location(), Location::Shell { .. });
+        let can_organize = can_sort_or_filter(tab.location());
+        let writable_sel = has_sel;
+        let renamable_sel = has_sel && !in_shell;
+        let preview_open = self.preview_open && !self.preview_no_room;
+        let windows_theme = st.windows_file_explorer_theme;
+        let command_width = if windows_theme && self.viewport_w >= 1200. { px(46.) } else { px(36.) };
+        let sort_label = (windows_theme && self.viewport_w >= 1200.).then(|| crate::i18n::tx("Sırala", "Sort"));
+        let view_label = (windows_theme && self.viewport_w >= 1200.).then(|| crate::i18n::tx("Görünüm", "View"));
+        let filter_on = self.filter_bar;
+        let can_filter = filter_button_enabled(filter_on, tab.location());
+        let paste_ok = (in_folder || in_shell) && rf_win::clipboard::can_paste();
+        let icon_px = px(crate::toolbar_layout::icon_px(st.toolbar_icon_size));
+        let windows_icons = windows_theme || st.toolbar_windows_icons;
+        let toolbar_icon = |icon: L| {
+            #[cfg(target_os = "windows")]
+            if windows_icons {
+                if let Some(glyph) = crate::icons::windows_theme_icon_glyph(icon) {
+                    return crate::icons::windows_theme_glyph(glyph, icon_px);
+                }
+            }
+            Icon::new(icon).size(icon_px).into_any_element()
+        };
+        let looks = st.toolbar_look.clone();
+        let look = |name: &str| crate::toolbar_layout::look_of(&looks, name);
+        let accent_icons = st.toolbar_accent_icons;
+        let hidden_shown = tab.filter.show_hidden;
+        let (can_undo, can_redo) = {
+            let (u, r) = crate::undo::next_labels();
+            (u.is_some(), r.is_some())
+        };
+        let (ext_shown, dual_on, shelf_on) = (st.show_extensions, self.tabs[self.active].right.is_some(), self.shelf_open);
+        let popups_open = self.popups_open(cx);
+
+        let cmd = |id: &'static str, icon: L, tip: &'static str, enabled: bool, look: crate::toolbar_layout::Look, cx: &mut Context<Self>, run: fn(&mut Self, &mut Window, &mut Context<Self>)| {
+            let word = look.word_shown(false).then(|| crate::i18n::t_tip(tip).split("  ").next().unwrap_or_default().to_string());
+            div()
+                .id(id)
+                .role(Role::Button)
+                .aria_label(accessible_name(&crate::i18n::t_tip(tip)))
+                .h(px(theme::command_button_px()))
+                .when(word.is_none(), |d| d.w(command_width).justify_center())
+                .when(word.is_some(), |d| d.px_2().gap_1p5().text_sm())
+                .flex_shrink_0()
+                .flex()
+                .items_center()
+                .rounded(crate::theme::radius_sm())
+                .text_color(if enabled { p.text } else { p.text_tertiary })
+                .tooltip(move |w, cx| crate::preview::clear_of_preview(gpui_kit::component::tooltip::Tooltip::new(crate::i18n::t_tip(tip)).build(w, cx), cx))
+                .when(enabled, |d| {
+                    d.hover(|s| s.bg(p.hover))
+                        .active(|s| s.bg(p.pressed))
+                        .on_click(cx.listener(move |this, _, window, cx| run(this, window, cx)))
+                })
+                .when(look.icon(), |d| d.child(div().flex().when(accent_icons && enabled, |d| d.text_color(p.accent)).child(toolbar_icon(icon))))
+                .children(word.map(|w| div().whitespace_nowrap().child(w)))
+        };
+        let drop = |id: &'static str, icon: L, label: Option<&'static str>, tip: &'static str, enabled: bool, look: crate::toolbar_layout::Look, cx: &mut Context<Self>, which: fn(&Self, &App) -> crate::ctx_menu::BarMenu| {
+            let label: Option<SharedString> = look.word_shown(label.is_some()).then(|| label.map(SharedString::from).unwrap_or_else(|| crate::i18n::t(tip).into()));
+            let spot = std::rc::Rc::new(std::cell::Cell::new(Bounds::<Pixels>::default()));
+            let reported = spot.clone();
+            h_flex()
+                .id(id)
+                .relative()
+                .role(Role::Button)
+                .aria_label(accessible_name(crate::i18n::t(tip)))
+                .h(px(theme::command_button_px()))
+                .px_2()
+                .gap_1()
+                .flex_shrink_0()
+                .items_center()
+                .rounded(crate::theme::radius_sm())
+                .text_sm()
+                .text_color(if enabled { p.text } else { p.text_tertiary })
+                .when(!popups_open, |d| d.tooltip(move |w, cx| crate::preview::clear_of_preview(gpui_kit::component::tooltip::Tooltip::new(crate::i18n::t(tip)).build(w, cx), cx)))
+                .when(look.icon(), |d| d.child(div().flex().when(accent_icons && enabled, |d| d.text_color(p.accent)).child(toolbar_icon(icon))))
+                .children(label.map(|l| div().whitespace_nowrap().child(l)))
+                .when(!(windows_icons && id == "cb-more"), |d| d.child(div().text_color(p.text_secondary).child(toolbar_icon(L::ChevronDown))))
+                .when(enabled, |d| {
+                    d.hover(|s| s.bg(p.hover)).active(|s| s.bg(p.pressed)).on_click(cx.listener(move |this, _ev: &ClickEvent, window, cx| {
+                        let menu = which(this, cx);
+                        let pos = bar_menu_pos(spot.get(), windows_theme);
+                        this.active_tab().clone().update(cx, |v, cx| v.show_bar_menu(menu, pos, window, cx));
+                    }))
+                })
+                .child(canvas(move |b, _, _| reported.set(b), |_, _, _, _| ()).absolute().top_0().left_0().size_full())
+        };
+
+        let el: Option<AnyElement> = match key {
+            "new" => Some(drop("ab-new", L::CirclePlus, None, "Yeni öğe", in_folder, look("new"), cx, |_, _| crate::ctx_menu::BarMenu::New).into_any_element()),
+            "newfolder" => Some(cmd("ab-newfolder", L::FolderPlus, "Yeni klasör  (Ctrl+Shift+N)", in_folder, look("newfolder"), cx, |_, w, cx| w.dispatch_action(Box::new(NewFolder), cx)).into_any_element()),
+            "cut" => Some(cmd("ab-cut", L::Scissors, "Kes  (Ctrl+X)", writable_sel, look("cut"), cx, |this, w, cx| {
+                this.with_tab(cx, |v, cx| v.copy_to_clipboard(rf_win::fileops::Transfer::Move, w, cx))
+            }).into_any_element()),
+            "copy" => Some(cmd("ab-copy", L::Copy, "Kopyala  (Ctrl+C)", has_sel, look("copy"), cx, |this, w, cx| {
+                this.with_tab(cx, |v, cx| v.copy_to_clipboard(rf_win::fileops::Transfer::Copy, w, cx))
+            }).into_any_element()),
+            "paste" => Some(cmd("ab-paste", L::ClipboardPaste, "Yapıştır  (Ctrl+V)", paste_ok, look("paste"), cx, |this, w, cx| this.with_tab(cx, |v, cx| v.paste(w, cx))).into_any_element()),
+            "rename" => Some(cmd("ab-rename", L::TextCursorInput, "Yeniden adlandır  (F2)", renamable_sel, look("rename"), cx, |this, w, cx| this.with_tab(cx, |v, cx| v.rename_selection(w, cx))).into_any_element()),
+            "share" => Some(cmd("ab-share", L::Share2, "Paylaş", writable_sel, look("share"), cx, |this, w, cx| this.with_tab(cx, |v, cx| v.share(w, cx))).into_any_element()),
+            "delete" => Some(cmd("ab-delete", L::Trash, "Sil  (Del)", writable_sel, look("delete"), cx, |this, w, cx| this.with_tab(cx, |v, cx| v.delete_selected(false, w, cx))).into_any_element()),
+            "props" => Some(cmd("ab-props", L::Wrench, "Özellikler  (Alt+Enter)", in_folder, look("props"), cx, |this, _, cx| {
+                this.with_tab(cx, |v, cx| if v.selection_paths().is_empty() { v.folder_properties(cx) } else { v.properties(cx) })
+            }).into_any_element()),
+            "edit" => Some(cmd("ab-edit", L::FilePen, "Metin düzenleyicide düzenle  (F4)", has_sel, look("edit"), cx, |_, w, cx| w.dispatch_action(Box::new(EditFiles), cx)).into_any_element()),
+            "terminal" => Some(cmd("ab-terminal", L::SquareTerminal, "Terminalde aç  (Ctrl+Shift+`)", in_folder, look("terminal"), cx, |_, w, cx| w.dispatch_action(Box::new(OpenTerminal), cx)).into_any_element()),
+            "terminaladmin" => Some(cmd("ab-terminaladmin", L::ShieldCheck, "Terminalde yönetici olarak aç", in_folder, look("terminaladmin"), cx, |_, w, cx| w.dispatch_action(Box::new(OpenTerminalAdmin), cx)).into_any_element()),
+            "hidden" => Some(cmd("ab-hidden", if hidden_shown { L::Eye } else { L::EyeOff }, "Gizli öğeleri göster/gizle  (Ctrl+H)", in_folder, look("hidden"), cx, |_, w, cx| {
+                w.dispatch_action(Box::new(ToggleHidden), cx)
+            }).when(hidden_shown && in_folder, |d| d.bg(p.selection)).into_any_element()),
+            "extensions" => Some(cmd("ab-extensions", if ext_shown { L::FileType } else { L::File }, "Dosya uzantıları", true, look("extensions"), cx, |_, w, cx| {
+                let v = !cx.global::<crate::settings::Settings>().show_extensions;
+                crate::settings::update(cx, |s| s.show_extensions = v);
+                w.refresh();
+            }).when(ext_shown, |d| d.bg(p.selection)).into_any_element()),
+            "dual" => Some(cmd("ab-dual", L::Columns2, "Çift panel  (Ctrl+Shift+D)", true, look("dual"), cx, |_, w, cx| w.dispatch_action(Box::new(ToggleDualPane), cx))
+                .when(dual_on, |d| d.bg(p.selection)).into_any_element()),
+            "shelf" => Some(cmd("ab-shelf", L::Inbox, "Raf", true, look("shelf"), cx, |_, w, cx| w.dispatch_action(Box::new(ToggleShelf), cx))
+                .when(shelf_on, |d| d.bg(p.selection)).into_any_element()),
+            "refresh" => Some(cmd("ab-refresh", L::RotateCw, "Yenile  (F5)", true, look("refresh"), cx, |_, w, cx| w.dispatch_action(Box::new(Refresh), cx)).into_any_element()),
+            "undo" => Some(cmd("ab-undo", L::Undo2, "Geri al  (Ctrl+Z)", can_undo, look("undo"), cx, |_, w, cx| w.dispatch_action(Box::new(Undo), cx)).into_any_element()),
+            "redo" => Some(cmd("ab-redo", L::Redo2, "Yinele  (Ctrl+Y)", can_redo, look("redo"), cx, |_, w, cx| w.dispatch_action(Box::new(Redo), cx)).into_any_element()),
+            "selectall" => Some(cmd("ab-selectall", L::SquareCheck, "Tümünü seç", in_folder, look("selectall"), cx, |this, _, cx| {
+                this.active_tab().clone().update(cx, |v, cx| v.select_all_items(cx))
+            }).into_any_element()),
+            "selectnone" => Some(cmd("ab-selectnone", L::Square, "Hiçbirini seçme", in_folder && has_sel, look("selectnone"), cx, |this, _, cx| {
+                this.active_tab().clone().update(cx, |v, cx| v.select_no_items(cx))
+            }).into_any_element()),
+            "invertsel" => Some(cmd("ab-invertsel", L::ArrowLeftRight, "Seçimi tersine çevir", in_folder, look("invertsel"), cx, |this, _, cx| {
+                this.active_tab().clone().update(cx, |v, cx| v.invert_selected_items(cx))
+            }).into_any_element()),
+            "selectsame" => Some(cmd("ab-selectsame", L::Files, "Aynı türdekileri seç", in_folder && has_sel, look("selectsame"), cx, |this, _, cx| {
+                this.active_tab().clone().update(cx, |v, cx| v.select_same_type(cx))
+            }).into_any_element()),
+            "compress" => Some(drop("ab-compress", L::Archive, None, "Sıkıştır", has_sel && in_folder, look("compress"), cx, |_, _| crate::ctx_menu::BarMenu::Compress).into_any_element()),
+            "extract" => Some(drop("ab-extract", L::FolderOutput, None, "Çıkar", archives_sel, look("extract"), cx, |_, _| crate::ctx_menu::BarMenu::Extract).into_any_element()),
+            "more" => Some(drop("ab-more", L::Ellipsis, None, "Diğer", in_folder, look("more"), cx, |_, _| crate::ctx_menu::BarMenu::More).into_any_element()),
+            "sort" => Some(drop("ab-sort", L::ArrowUpDown, sort_label, "Sırala ve gruplandır", can_organize, look("sort"), cx, |_, _| crate::ctx_menu::BarMenu::Sort).into_any_element()),
+            "view" => Some(drop("ab-view", L::LayoutGrid, view_label, "Görünüm", true, look("view"), cx, move |this, _| crate::ctx_menu::BarMenu::View { dual: this.tabs[this.active].right.is_some(), shelf: this.shelf_open }).into_any_element()),
+            "filter" => Some(div()
+                .id("ab-filter")
+                .role(Role::Button)
+                .aria_label(t!("Filtrele"))
+                .aria_toggled(if filter_on { Toggled::True } else { Toggled::False })
+                .h(px(theme::command_button_px()))
+                .w(command_width)
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(crate::theme::radius_sm())
+                .tooltip(|w, cx| crate::preview::clear_of_preview(gpui_kit::component::tooltip::Tooltip::new(t!("Filtrele")).build(w, cx), cx))
+                .when(filter_on, |d| d.bg(p.selection).text_color(p.accent))
+                .when(!filter_on, |d| d.hover(|s| s.bg(p.hover)))
+                .when(can_filter, |d| d.on_click(cx.listener(|this, _, window, cx| this.toggle_filter_bar(window, cx))))
+                .when(!can_filter, |d| d.text_color(p.text_tertiary))
+                .child(div().flex().when(accent_icons, |d| d.text_color(p.accent)).child(toolbar_icon(L::ListFilter)))
+                .into_any_element()),
+            "preview" => Some(div()
+                .id("ab-preview")
+                .role(Role::Button)
+                .aria_label(accessible_name(t!("Önizleme bölmesi  (Alt+P)")))
+                .aria_toggled(if preview_open { Toggled::True } else { Toggled::False })
+                .h(px(theme::command_button_px()))
+                .w(command_width)
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(crate::theme::radius_sm())
+                .tooltip(|w, cx| crate::preview::clear_of_preview(gpui_kit::component::tooltip::Tooltip::new(t!("Önizleme bölmesi  (Alt+P)")).build(w, cx), cx))
+                .when(preview_open, |d| d.bg(p.selection).text_color(p.accent))
+                .when(!preview_open, |d| d.hover(|s| s.bg(p.hover)))
+                .child(div().flex().when(accent_icons, |d| d.text_color(p.accent)).child(toolbar_icon(L::PanelRight)))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.toggle_preview(cx);
+                }))
+                .into_any_element()),
+            // "settings" keeps its own middle-click-in-a-tab button in the address row (rendered beside the bar)
+            _ => None,
+        };
+        el
     }
 
     /// Command bar above the file list (Files' toolbar): create, clipboard and item commands on

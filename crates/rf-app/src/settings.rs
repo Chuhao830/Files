@@ -811,6 +811,10 @@ pub struct Settings {
     pub menu_windows_icons: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub toolbar_commands: Vec<crate::quick_commands::QuickCommand>,
+    /// Buttons copied to the address bar, in this saved order. Empty: none there. The command bar keeps
+    /// its own buttons; this is a separate copy the user can reorder and turn on or off.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub address_buttons: Vec<String>,
     pub preview_width: f32,
     /// Where the preview pane sits: at the right of the list (the default) or under it. The key is written only for "bottom".
     #[serde(skip_serializing_if = "rf_core::previewpane::PreviewPos::is_right")]
@@ -1525,6 +1529,7 @@ impl Default for Settings {
             menu_windows_icons: false,
             toolbar_extra: Vec::new(),
             toolbar_commands: Vec::new(),
+            address_buttons: Vec::new(),
             preview_width: 300.,
             preview_position: rf_core::previewpane::PreviewPos::Right,
             preview_height: rf_core::previewpane::BOTTOM_DEFAULT_H,
