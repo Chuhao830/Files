@@ -4358,16 +4358,19 @@ impl FolderView {
         }
     }
     fn grid_row_h(&self) -> Pixels {
-        match self.grid_style {
-            GridStyle::Photos => px(photos::OTHER_PITCH),
-            GridStyle::Tiles => px(GRID_SIZES[self.grid_size as usize].1 - if crate::settings::compact_items() { COMPACT_TILE_SAVE } else { 0. }
+        // Photos' row height is the picture itself: the spacing slider does not stretch it.
+        let base = match self.grid_style {
+            GridStyle::Photos => return px(photos::OTHER_PITCH),
+            GridStyle::Tiles => GRID_SIZES[self.grid_size as usize].1
+                - if crate::settings::compact_items() { COMPACT_TILE_SAVE } else { 0. }
                 + extra_name_lines() as f32 * TILE_NAME_LINE
-                + if crate::settings::tile_size_line() { TILE_NAME_LINE } else { 0. }),
-            GridStyle::Cards => px(CARD_ROW_H * self.card_scale().max(1.)),
-            GridStyle::ExplorerTiles => px(CARD_ROW_H),
+                + if crate::settings::tile_size_line() { TILE_NAME_LINE } else { 0. },
+            GridStyle::Cards => CARD_ROW_H * self.card_scale().max(1.),
+            GridStyle::ExplorerTiles => CARD_ROW_H,
             // (Settings › Compact spacing: lower lines, as Details' rows are; it did not touch the List, a Discord report)
-            GridStyle::List => px(if crate::settings::compact_items() { LIST_ROW_COMPACT } else { LIST_ROW }),
-        }
+            GridStyle::List => if crate::settings::compact_items() { LIST_ROW_COMPACT } else { LIST_ROW },
+        };
+        px(base + self.spacing_row_extra())
     }
     fn grid_thumb_px(&self) -> u32 {
         match self.grid_style {
@@ -4393,7 +4396,7 @@ impl FolderView {
         } else {
             &ROW_SIZES
         };
-        px(sizes[(self.row_size as usize).min(sizes.len() - 1)])
+        px(sizes[(self.row_size as usize).min(sizes.len() - 1)] + self.spacing_row_extra())
     }
 
     /// How many stops the layout panel's size slider shows for the layout on screen: one per size it has
@@ -4427,6 +4430,16 @@ impl FolderView {
     /// The gaps between entries at this folder's spacing step.
     pub fn spacing_gap(&self) -> Pixels {
         self.spacing_step().gap
+    }
+
+    /// The cell's inner padding at this folder's spacing step.
+    pub fn spacing_pad(&self) -> Pixels {
+        self.spacing_step().pad
+    }
+
+    /// The extra vertical space added to the row height at this folder's spacing step.
+    pub fn spacing_row_extra(&self) -> f32 {
+        f32::from(self.spacing_step().row_extra)
     }
 
     /// The spacing step index (read for the layout flyout's slider).
@@ -5319,14 +5332,14 @@ impl FolderView {
             }
             // (Photos has no tile of this kind: its pictures are `photo_cell`s, what is not a picture is drawn as Tiles)
             GridStyle::Tiles | GridStyle::Photos => v_flex()
-                .p_1()
+                .p(self.spacing_pad())
                 .gap_1()
                 .items_center()
                 .child(div().size(visual_px + px(4.)).relative().flex().items_center().justify_center().child(visual).when_some(tag_dot, |d, c| d.child(crate::tags::corner_dot(c, p.card_bg))))
                 .child(beside_name(label, mark))
                 .children(size_line),
             GridStyle::Cards | GridStyle::ExplorerTiles => h_flex()
-                .px_2()
+                .px(self.spacing_pad())
                 .gap_3()
                 .items_center()
                 .child(div().size(visual_px + px(4.)).flex_shrink_0().relative().flex().items_center().justify_center().child(visual).when_some(tag_dot, |d, c| d.child(crate::tags::corner_dot(c, p.card_bg))))
@@ -5341,7 +5354,7 @@ impl FolderView {
                 )
                 .children(mark),
             GridStyle::List => h_flex()
-                .px_2()
+                .px(self.spacing_pad())
                 .gap_2()
                 .items_center()
                 .children(list_check)
@@ -9923,13 +9936,15 @@ fn static_column(
 
 const GRID_GAP: Pixels = px(4.);
 /// Spacing steps for the "Spacing" slider: the gaps and padding between entries, independent of the icon / tile size (the Size
-/// slider). Index 0 tightest, 4 loosest; index 2 keeps the original look. `gap` is the space between entries in a row / column.
+/// slider). Index 0 tightest, 4 loosest; index 2 keeps the original look. `gap` is the space between entries in a row / column,
+/// `pad` the cell's inner padding, `line_gap` the gap between lines inside a cell, and `row_extra` the extra vertical space added
+/// to the row height (the icon / tile size itself stays with the Size slider).
 pub(crate) const SPACING_STEPS: [Spacing; 5] = [
-    Spacing { gap: px(2.), pad: px(4.), line_gap: px(1.) },
-    Spacing { gap: px(3.), pad: px(6.), line_gap: px(2.) },
-    Spacing { gap: px(4.), pad: px(8.), line_gap: px(2.) },
-    Spacing { gap: px(6.), pad: px(10.), line_gap: px(3.) },
-    Spacing { gap: px(8.), pad: px(12.), line_gap: px(4.) },
+    Spacing { gap: px(2.), pad: px(4.), line_gap: px(1.), row_extra: px(-4.) },
+    Spacing { gap: px(3.), pad: px(6.), line_gap: px(2.), row_extra: px(-2.) },
+    Spacing { gap: px(4.), pad: px(8.), line_gap: px(2.), row_extra: px(0.) },
+    Spacing { gap: px(6.), pad: px(10.), line_gap: px(3.), row_extra: px(3.) },
+    Spacing { gap: px(8.), pad: px(12.), line_gap: px(4.), row_extra: px(6.) },
 ];
 /// One spacing step: gaps and padding between entries, leaving the icon and tile sizes to the Size slider.
 #[derive(Clone, Copy)]
@@ -9937,6 +9952,7 @@ pub(crate) struct Spacing {
     pub gap: Pixels,
     pub pad: Pixels,
     pub line_gap: Pixels,
+    pub row_extra: Pixels,
 }
 /// The List filled column by column: room above its rows and left of its first column.
 const LIST_PAD_TOP: f32 = 8.;
