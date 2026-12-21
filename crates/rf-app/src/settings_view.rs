@@ -3799,13 +3799,14 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                 for (i, key) in address_buttons.iter().enumerate() {
                     let Some((_, label)) = ABUTTONS.iter().find(|(k, _)| *k == key.as_str()).copied() else { continue };
                     let (up, down) = (address_buttons.clone(), address_buttons.clone());
+                    let owned_key = key.clone();
                     let controls = h_flex()
                         .gap_2()
                         .items_center()
                         .child(icon_button(("ab-up", i), &pp, L::ChevronUp, t!("Yukarı taşı"), move |_, cx| settings::update(cx, |s| s.address_buttons = crate::toolbar_layout::moved(&up, i, true))))
                         .child(icon_button(("ab-down", i), &pp, L::ChevronDown, t!("Aşağı taşı"), move |_, cx| settings::update(cx, |s| s.address_buttons = crate::toolbar_layout::moved(&down, i, false))))
                         .child(switch(("ab-on", i), &pp, true, move |_, cx| {
-                            settings::update(cx, |s| s.address_buttons.retain(|k| k != key.as_str()));
+                            settings::update(cx, |s| s.address_buttons.retain(|k| k != owned_key.as_str()));
                         }));
                     rows.push(sub_icon(&pp, toolbar_icon_of(key), crate::i18n::t(label), None, controls.into_any_element()));
                 }
