@@ -515,6 +515,10 @@ pub struct MenuPrefs {
     pub context_rename: bool,
     /// The "Delete" item in the context menu. On by default, as it always was.
     pub context_delete: bool,
+    /// The order of the basic context-menu commands (cut, copy, paste, rename, delete, sendto, pin), by key. Empty: the
+    /// default order.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub context_order: Vec<String>,
 }
 
 impl Default for MenuPrefs {
@@ -558,6 +562,7 @@ impl Default for MenuPrefs {
             context_paste: true,
             context_rename: true,
             context_delete: true,
+            context_order: Vec::new(),
         }
     }
 }

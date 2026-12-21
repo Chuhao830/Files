@@ -432,33 +432,42 @@ impl FolderView {
         // Windows' own rows for the clipboard and deleting, in the menu's body as Explorer writes them: the icon strip at the top
         // of the menu had them, and a request came for the named rows too (Cut, Copy, Paste, Delete, with their keys beside).
         // (a folder alone gets them too: Explorer cuts, copies and deletes folders from here; archive members have no file to cut)
+        // the basic commands the user may reorder (Settings › Menu › Context order): cut/copy/paste/rename/delete, Send to, Pin.
+        let mut basic: Vec<(&str, Item)> = Vec::new();
         if !in_archive {
             if mp.context_cut {
-                v.push(Item::action(t!("Kes"), icon(L::Scissors), act(me, |v, w, cx| v.copy_to_clipboard(Transfer::Move, w, cx))).hint(crate::keymap_editor::menu_keys("Ctrl+X", cx)));
+                basic.push(("cut", Item::action(t!("Kes"), icon(L::Scissors), act(me, |v, w, cx| v.copy_to_clipboard(Transfer::Move, w, cx))).hint(crate::keymap_editor::menu_keys("Ctrl+X", cx))));
             }
             if mp.context_copy {
-                v.push(Item::action(t!("Kopyala"), icon(L::Copy), act(me, |v, w, cx| v.copy_to_clipboard(Transfer::Copy, w, cx))).hint(crate::keymap_editor::menu_keys("Ctrl+C", cx)));
+                basic.push(("copy", Item::action(t!("Kopyala"), icon(L::Copy), act(me, |v, w, cx| v.copy_to_clipboard(Transfer::Copy, w, cx))).hint(crate::keymap_editor::menu_keys("Ctrl+C", cx))));
             }
         }
         if rf_win::clipboard::can_paste() && mp.context_paste {
-            v.push(
-                Item::action(
-                    t!("Yapıştır"),
-                    icon(L::ClipboardPaste),
-                    act(me, |v, w, cx| if v.selected_is_single_dir() { v.paste_into_selected(w, cx) } else { v.paste(w, cx) }),
-                )
-                .hint(crate::keymap_editor::menu_keys("Ctrl+V", cx)),
-            );
+            basic.push(("paste", Item::action(t!("Yapıştır"), icon(L::ClipboardPaste), act(me, |v, w, cx| if v.selected_is_single_dir() { v.paste_into_selected(w, cx) } else { v.paste(w, cx) })).hint(crate::keymap_editor::menu_keys("Ctrl+V", cx))));
         }
         if mp.context_rename {
-            v.push(Item::action(t!("Yeniden adlandır"), icon(L::TextCursorInput), act(me, |v, w, cx| v.rename_selection(w, cx))).hint(crate::keymap_editor::menu_keys("F2", cx)));
+            basic.push(("rename", Item::action(t!("Yeniden adlandır"), icon(L::TextCursorInput), act(me, |v, w, cx| v.rename_selection(w, cx))).hint(crate::keymap_editor::menu_keys("F2", cx))));
         }
         if mp.context_delete {
-            v.push(Item::action(t!("Sil"), icon(L::Trash), act(me, |v, w, cx| v.delete_selected(false, w, cx))).hint(crate::keymap_editor::menu_keys("Del", cx)));
+            basic.push(("delete", Item::action(t!("Sil"), icon(L::Trash), act(me, |v, w, cx| v.delete_selected(false, w, cx))).hint(crate::keymap_editor::menu_keys("Del", cx))));
         }
         // Explorer's "Send to" in the first menu (issue 117): its entries come with the shell's items (see `show_context_menu`)
         if send_to_fits(items, cx) {
-            v.push(Item::Sub { hint: None, mnemonic: None, label: t!("Gönder").into(), icon: icon(L::Send), items: Sub::Pending { key: "sendto", fallback: None }, click: None });
+            basic.push(("sendto", Item::Sub { hint: None, mnemonic: None, label: t!("Gönder").into(), icon: icon(L::Send), items: Sub::Pending { key: "sendto", fallback: None }, click: None }));
+        }
+        match pin_kind(items, single_dir).filter(|_| mp.pin) {
+            Some(false) => {
+                let d = target_dir.clone();
+                basic.push(("pin", Item::action(t!("Kenar çubuğuna sabitle"), icon(L::Pin), act(me, move |v, _, cx| v.pin(d.clone(), cx))));
+            }
+            Some(true) => {
+                let link = items[0].clone();
+                basic.push(("pin", Item::action(t!("Kenar çubuğuna sabitle"), icon(L::Pin), act(me, move |v, _, cx| v.pin_shortcut(link.clone(), cx))));
+            }
+            None => {}
+        }
+        for item in order_basic(&mp.context_order, basic) {
+            v.push(item);
         }
         if self.is_search() && items.len() == 1 {
             let p = items[0].clone();
@@ -500,18 +509,6 @@ impl FolderView {
             v.push(Item::action(t!("Disk kullanımını göster"), icon(L::ChartPie), act(me, move |_, _, cx| {
                 cx.emit(FolderEvent::OpenInNewTab(Location::DiskUsage(d.clone())))
             })));
-        }
-        match pin_kind(items, single_dir).filter(|_| mp.pin) {
-            Some(false) => {
-                let d = target_dir.clone();
-                v.push(Item::action(t!("Kenar çubuğuna sabitle"), icon(L::Pin), act(me, move |v, _, cx| v.pin(d.clone(), cx))));
-            }
-            // a shortcut: the folder it points at, read when pressed (issue 1325)
-            Some(true) => {
-                let link = items[0].clone();
-                v.push(Item::action(t!("Kenar çubuğuna sabitle"), icon(L::Pin), act(me, move |v, _, cx| v.pin_shortcut(link.clone(), cx))));
-            }
-            None => {}
         }
         // a folder of the user's own in the sidebar's Drives section (issue 408)
         if full && single_dir && crate::archive_view::split(&target_dir).is_none() && target_dir.parent().is_some() {
@@ -2439,6 +2436,27 @@ fn group_twins(children: &[Vec<Option<String>>], classic: &[Option<String>], pre
 /// A title as [`twins`] compares it: without access keys, case, and a trailing ellipsis.
 fn plain_title(s: &str) -> String {
     strip_bracket_key(&s.replace('&', "")).trim().trim_end_matches("...").trim_end_matches('…').trim().to_lowercase()
+}
+
+/// Order the basic context-menu commands: the keys listed in `order` come first, in the saved order; the rest follow in their
+/// default order.
+fn order_basic(order: &[String], items: Vec<(&str, crate::fluent_menu::Item)>) -> Vec<crate::fluent_menu::Item> {
+    let mut used = vec![false; items.len()];
+    let mut out: Vec<crate::fluent_menu::Item> = Vec::with_capacity(items.len());
+    for key in order {
+        if let Some(pos) = items.iter().position(|(k, _)| k == key) {
+            if !used[pos] {
+                used[pos] = true;
+                out.push(items[pos].1.clone());
+            }
+        }
+    }
+    for (pos, (_, item)) in items.iter().enumerate() {
+        if !used[pos] {
+            out.push(item.clone());
+        }
+    }
+    out
 }
 
 /// Whether "Pin to sidebar" is offered for `items`, and how: `Some(false)` for one folder, `Some(true)` for one `.lnk` shortcut (its

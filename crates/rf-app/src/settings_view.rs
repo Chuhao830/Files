@@ -1975,6 +1975,7 @@ fn general(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
     part_at(v.len(), Sub::ContextMenu);
     v.push(section(p, t!("Sağ tık menüsü")));
     let m = s.menu.clone();
+    let context_order = s.menu.context_order.clone();
     let pp = *p;
     v.push(expander(
         "ctx",
@@ -1985,21 +1986,19 @@ fn general(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         None,
         move || {
             type Set = fn(&mut Settings, bool);
-            let rows: [(&str, bool, Set); 27] = [
+            let rows: [(&str, bool, Set); 20] = [
                 (t!("Yeni sekmede aç"), m.open_in_new_tab, |s, v| s.menu.open_in_new_tab = v),
                 (t!("Yeni sekmede arka planda aç"), m.open_in_background_tab, |s, v| s.menu.open_in_background_tab = v),
                 (t!("Yeni pencerede aç"), m.open_in_new_window, |s, v| s.menu.open_in_new_window = v),
                 (t!("Öğe yolunu kopyala"), m.copy_path, |s, v| s.menu.copy_path = v),
                 (t!("Kısayol oluştur"), m.create_shortcut, |s, v| s.menu.create_shortcut = v),
                 (t!("Kısayol yapıştır"), m.paste_shortcut, |s, v| s.menu.paste_shortcut = v),
-                (t!("Kenar çubuğuna sabitle"), m.pin, |s, v| s.menu.pin = v),
                 (t!("Sıkıştır / Çıkar"), m.compress, |s, v| s.menu.compress = v),
                 (t!("Dönüştür"), m.convert, |s, v| s.menu.convert = v),
                 (t!("Etiketler"), m.tags, |s, v| s.menu.tags = v),
                 (t!("Seç"), m.select, |s, v| s.menu.select = v),
                 (t!("Rafa ekle"), m.shelf, |s, v| s.menu.shelf = v),
                 (t!("Terminalde aç"), m.terminal, |s, v| s.menu.terminal = v),
-                (t!("Gönder"), m.send_to, |s, v| s.menu.send_to = v),
                 (t!("Yazdır"), m.print, |s, v| s.menu.print = v),
                 (t!("Klasöre taşı"), m.move_to, |s, v| s.menu.move_to = v),
                 (t!("Git alt menüsü (depo başlat, klonla)"), m.git_menu, |s, v| s.menu.git_menu = v),
@@ -2008,21 +2007,47 @@ fn general(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                 (t!("Yenile"), m.refresh, |s, v| s.menu.refresh = v),
                 (t!("Gizli öğeleri göster"), m.show_hidden, |s, v| s.menu.show_hidden = v),
                 (t!("Disk kullanımını göster"), m.disk_usage, |s, v| s.menu.disk_usage = v),
-                (t!("Kes"), m.context_cut, |s, v| s.menu.context_cut = v),
-                (t!("Kopyala"), m.context_copy, |s, v| s.menu.context_copy = v),
-                (t!("Yapıştır"), m.context_paste, |s, v| s.menu.context_paste = v),
-                (t!("Yeniden adlandır"), m.context_rename, |s, v| s.menu.context_rename = v),
-                (t!("Sil"), m.context_delete, |s, v| s.menu.context_delete = v),
             ];
-            rows.into_iter()
-                .enumerate()
-                .map(|(i, (label, on, set))| {
-                    // (Create shortcut is one of the seldom-used commands, which come with Shift+F10 (Shift+right-click is Windows' classic menu, issue 833): said here, where its switch is, since
-                    // a Discord report took the switch for broken)
-                    let hint = (label == t!("Kısayol oluştur")).then(|| t!("Shift+sağ tık ya da Shift+F10 ile gelir, ya da \"Sağ tık menüsünde her zaman tüm komutlar\" açıkken"));
-                    sub(&pp, label, hint, switch(("ctx-sw", i), &pp, on, move |_, cx| settings::update(cx, |s| set(s, !on))))
-                })
-                .collect()
+            let mut out: Vec<AnyElement> = rows.into_iter().enumerate().map(|(i, (label, on, set))| {
+                // (Create shortcut is one of the seldom-used commands, which come with Shift+F10 (Shift+right-click is Windows' classic menu, issue 833): said here, where its switch is, since
+                // a Discord report took the switch for broken)
+                let hint = (label == t!("Kısayol oluştur")).then(|| t!("Shift+sağ tık ya da Shift+F10 ile gelir, ya da \"Sağ tık menüsünde her zaman tüm komutlar\" açıkken"));
+                sub(&pp, label, hint, switch(("ctx-sw", i), &pp, on, move |_, cx| settings::update(cx, |s| set(s, !on))))
+            }).collect();
+            // the basic commands the user may reorder: cut/copy/paste/rename/delete, Send to, Pin (saved order first, default order after)
+            let basic_keys = ["cut", "copy", "paste", "rename", "delete", "sendto", "pin"];
+            let mut ordered: Vec<&str> = Vec::new();
+            for k in &context_order {
+                if basic_keys.contains(&k.as_str()) {
+                    ordered.push(k.as_str());
+                }
+            }
+            for k in basic_keys {
+                if !ordered.contains(&k) {
+                    ordered.push(k);
+                }
+            }
+            for (i, key) in ordered.iter().enumerate() {
+                let (label, on, set): (&str, bool, Set) = match *key {
+                    "cut" => ("Kes", m.context_cut, |s, v| s.menu.context_cut = v),
+                    "copy" => ("Kopyala", m.context_copy, |s, v| s.menu.context_copy = v),
+                    "paste" => ("Yapıştır", m.context_paste, |s, v| s.menu.context_paste = v),
+                    "rename" => ("Yeniden adlandır", m.context_rename, |s, v| s.menu.context_rename = v),
+                    "delete" => ("Sil", m.context_delete, |s, v| s.menu.context_delete = v),
+                    "sendto" => ("Gönder", m.send_to, |s, v| s.menu.send_to = v),
+                    "pin" => ("Kenar çubuğuna sabitle", m.pin, |s, v| s.menu.pin = v),
+                    _ => continue,
+                };
+                let (up, down) = (context_order.clone(), context_order.clone());
+                let controls = h_flex()
+                    .gap_2()
+                    .items_center()
+                    .child(icon_button(("bo-up", i), &pp, L::ChevronUp, t!("Yukarı taşı"), move |_, cx| settings::update(cx, |s| s.menu.context_order = crate::toolbar_layout::moved(&up, i, true))))
+                    .child(icon_button(("bo-down", i), &pp, L::ChevronDown, t!("Aşağı taşı"), move |_, cx| settings::update(cx, |s| s.menu.context_order = crate::toolbar_layout::moved(&down, i, false))))
+                    .child(switch(("bo-on", i), &pp, on, move |_, cx| settings::update(cx, |s| set(s, !on))));
+                out.push(sub(&pp, crate::i18n::t(label), None, controls.into_any_element()));
+            }
+            out
         },
         cx,
     ));
