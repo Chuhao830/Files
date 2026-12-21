@@ -1838,6 +1838,9 @@ fn general(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         ),
     ));
     v.push(card(p, L::SquarePlus, t!("Her zaman yeni açılan sekmeye geç"), None, sw("focus-tab", p, s.focus_new_tab, |s, v| s.focus_new_tab = v)));
+    v.push(card(p, L::Copy, t!("Aynı klasörü başka sekmede açma"), Some(t!("Zaten açık olan bir sekme varsa, ona geçilir; ikinci bir sekme açılmaz.")), sw("reuse-tab", p, s.reuse_existing_tab, |s, v| s.reuse_existing_tab = v)));
+    v.push(card(p, L::House, t!("Ana sayfa sekmesini yeniden kullan"), Some(t!("Ana sayfa zaten açıkken, ikinci bir ana sayfa sekmesi açılmaz; mevcut sekmeye geçilir.")), sw("reuse-home", p, s.reuse_home_tab, |s, v| s.reuse_home_tab = v)));
+    v.push(card(p, L::Mouse, t!("Orta tıkla klasörü yeni sekmede aç"), Some(t!("Kapalıyken orta tık klasörü şu anki sekmede açar; açıkken yeni sekmede açar.")), sw("middle-newtab", p, s.middle_click_new_tab, |s, v| s.middle_click_new_tab = v)));
     part_at(v.len(), Sub::ContextMenu);
     v.push(card(
         p,
@@ -1982,7 +1985,7 @@ fn general(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         None,
         move || {
             type Set = fn(&mut Settings, bool);
-            let rows: [(&str, bool, Set); 21] = [
+            let rows: [(&str, bool, Set); 27] = [
                 (t!("Yeni sekmede aç"), m.open_in_new_tab, |s, v| s.menu.open_in_new_tab = v),
                 (t!("Yeni sekmede arka planda aç"), m.open_in_background_tab, |s, v| s.menu.open_in_background_tab = v),
                 (t!("Yeni pencerede aç"), m.open_in_new_window, |s, v| s.menu.open_in_new_window = v),
@@ -2004,6 +2007,12 @@ fn general(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                 (t!("Özellikler"), m.properties, |s, v| s.menu.properties = v),
                 (t!("Yenile"), m.refresh, |s, v| s.menu.refresh = v),
                 (t!("Gizli öğeleri göster"), m.show_hidden, |s, v| s.menu.show_hidden = v),
+                (t!("Disk kullanımını göster"), m.disk_usage, |s, v| s.menu.disk_usage = v),
+                (t!("Kes"), m.context_cut, |s, v| s.menu.context_cut = v),
+                (t!("Kopyala"), m.context_copy, |s, v| s.menu.context_copy = v),
+                (t!("Yapıştır"), m.context_paste, |s, v| s.menu.context_paste = v),
+                (t!("Yeniden adlandır"), m.context_rename, |s, v| s.menu.context_rename = v),
+                (t!("Sil"), m.context_delete, |s, v| s.menu.context_delete = v),
             ];
             rows.into_iter()
                 .enumerate()
@@ -2023,6 +2032,20 @@ fn general(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         t!("Dönüştürme halkası"),
         Some(t!("Bir dosyaya orta tıklayınca ya da dosyaları sürüklerken geldikleri klasörde bir an durunca biçimler imlecin çevresinde açılır. Bir biçimde uzun durunca dönüştürme ayarları açılır.")),
         sw("convert-ring", p, s.menu.convert_ring, |s, v| s.menu.convert_ring = v),
+    ));
+    v.push(card(
+        p,
+        L::Scissors,
+        t!("Hızlı işlem çubuğu"),
+        Some(t!("Menü öğelerinin üstündeki kes/kopyala/yapıştır… kısayol düğmeleri. Kapalıyken çubuk üst alanı kaplamaz, menü öğeleri eksik olmaz.")),
+        sw("context-quick", p, s.menu.context_quick, |s, v| s.menu.context_quick = v),
+    ));
+    v.push(card(
+        p,
+        L::List,
+        t!("Menü öğesi simgeleri"),
+        Some(t!("Her menü öğesinin başındaki simge. Kapalıyken yazı sola hizalanır, simge boşluğu bırakılmaz.")),
+        sw("context-icons", p, s.menu.context_icons, |s, v| s.menu.context_icons = v),
     ));
     v.push(card(
         p,

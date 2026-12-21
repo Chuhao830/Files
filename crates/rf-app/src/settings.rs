@@ -498,6 +498,23 @@ pub struct MenuPrefs {
     pub refresh: bool,
     /// Show the "Show hidden items" item in the context menu.
     pub show_hidden: bool,
+    /// The top quick-action row (cut, copy, paste…) above the menu items. Off by default: hidden, the row takes no top space and the
+    /// menu items stay all present.
+    pub context_quick: bool,
+    /// The leading icon of each menu item. Off by default: hidden, the label aligns to the left with no icon slot left behind.
+    pub context_icons: bool,
+    /// The "Show disk usage" item in the context menu. On by default, as it always was.
+    pub disk_usage: bool,
+    /// The "Cut" item in the context menu. On by default, as it always was.
+    pub context_cut: bool,
+    /// The "Copy" item in the context menu. On by default, as it always was.
+    pub context_copy: bool,
+    /// The "Paste" item in the context menu. On by default, as it always was.
+    pub context_paste: bool,
+    /// The "Rename" item in the context menu. On by default, as it always was.
+    pub context_rename: bool,
+    /// The "Delete" item in the context menu. On by default, as it always was.
+    pub context_delete: bool,
 }
 
 impl Default for MenuPrefs {
@@ -533,6 +550,14 @@ impl Default for MenuPrefs {
             properties: true,
             refresh: true,
             show_hidden: true,
+            context_quick: false,
+            context_icons: false,
+            disk_usage: true,
+            context_cut: true,
+            context_copy: true,
+            context_paste: true,
+            context_rename: true,
+            context_delete: true,
         }
     }
 }
@@ -934,6 +959,12 @@ pub struct Settings {
     pub startup_pages: Vec<String>,
     /// Switch to tabs opened with Ctrl+click / middle click / "Open in new tab".
     pub focus_new_tab: bool,
+    /// Reuse an existing tab that already shows the same folder/path instead of opening a duplicate tab. Off by default.
+    pub reuse_existing_tab: bool,
+    /// Reuse an existing Home tab instead of opening a second Home tab. On by default.
+    pub reuse_home_tab: bool,
+    /// Middle click / Ctrl+click on a folder opens it in a new tab. Off by default: it opens in the current tab instead.
+    pub middle_click_new_tab: bool,
     /// What a new tab opens (Ctrl+T, the "+" button, the tab menu): Home (the default) or the folder of the tab in front (a Reddit
     /// suggestion, 2026-11-18). Duplicating a tab keeps its folder either way.
     pub new_tab_opens: NewTabOpens,
@@ -1552,6 +1583,9 @@ impl Default for Settings {
             startup: StartupPref::Continue,
             startup_pages: Vec::new(),
             focus_new_tab: false,
+            reuse_existing_tab: false,
+            reuse_home_tab: true,
+            middle_click_new_tab: false,
             new_tab_opens: NewTabOpens::Home,
             new_tab_folder: String::new(),
             last_tab_close: LastTabClose::Window,

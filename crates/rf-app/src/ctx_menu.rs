@@ -433,10 +433,14 @@ impl FolderView {
         // of the menu had them, and a request came for the named rows too (Cut, Copy, Paste, Delete, with their keys beside).
         // (a folder alone gets them too: Explorer cuts, copies and deletes folders from here; archive members have no file to cut)
         if !in_archive {
-            v.push(Item::action(t!("Kes"), icon(L::Scissors), act(me, |v, w, cx| v.copy_to_clipboard(Transfer::Move, w, cx))).hint(crate::keymap_editor::menu_keys("Ctrl+X", cx)));
-            v.push(Item::action(t!("Kopyala"), icon(L::Copy), act(me, |v, w, cx| v.copy_to_clipboard(Transfer::Copy, w, cx))).hint(crate::keymap_editor::menu_keys("Ctrl+C", cx)));
+            if mp.context_cut {
+                v.push(Item::action(t!("Kes"), icon(L::Scissors), act(me, |v, w, cx| v.copy_to_clipboard(Transfer::Move, w, cx))).hint(crate::keymap_editor::menu_keys("Ctrl+X", cx)));
+            }
+            if mp.context_copy {
+                v.push(Item::action(t!("Kopyala"), icon(L::Copy), act(me, |v, w, cx| v.copy_to_clipboard(Transfer::Copy, w, cx))).hint(crate::keymap_editor::menu_keys("Ctrl+C", cx)));
+            }
         }
-        if rf_win::clipboard::can_paste() {
+        if rf_win::clipboard::can_paste() && mp.context_paste {
             v.push(
                 Item::action(
                     t!("Yapıştır"),
@@ -446,8 +450,12 @@ impl FolderView {
                 .hint(crate::keymap_editor::menu_keys("Ctrl+V", cx)),
             );
         }
-        v.push(Item::action(t!("Yeniden adlandır"), icon(L::TextCursorInput), act(me, |v, w, cx| v.rename_selection(w, cx))).hint(crate::keymap_editor::menu_keys("F2", cx)));
-        v.push(Item::action(t!("Sil"), icon(L::Trash), act(me, |v, w, cx| v.delete_selected(false, w, cx))).hint(crate::keymap_editor::menu_keys("Del", cx)));
+        if mp.context_rename {
+            v.push(Item::action(t!("Yeniden adlandır"), icon(L::TextCursorInput), act(me, |v, w, cx| v.rename_selection(w, cx))).hint(crate::keymap_editor::menu_keys("F2", cx)));
+        }
+        if mp.context_delete {
+            v.push(Item::action(t!("Sil"), icon(L::Trash), act(me, |v, w, cx| v.delete_selected(false, w, cx))).hint(crate::keymap_editor::menu_keys("Del", cx)));
+        }
         // Explorer's "Send to" in the first menu (issue 117): its entries come with the shell's items (see `show_context_menu`)
         if send_to_fits(items, cx) {
             v.push(Item::Sub { hint: None, mnemonic: None, label: t!("Gönder").into(), icon: icon(L::Send), items: Sub::Pending { key: "sendto", fallback: None }, click: None });
@@ -487,7 +495,7 @@ impl FolderView {
             let sel = items.to_vec();
             v.push(Item::action(t!("Seçimle klasör oluştur"), icon(L::FolderInput), act(me, move |v, _, cx| v.folder_with_selection(sel.clone(), cx))));
         }
-        if full && single_dir && crate::archive_view::split(&target_dir).is_none() && !rf_win::ftp::is_remote(&target_dir) {
+        if full && single_dir && mp.disk_usage && crate::archive_view::split(&target_dir).is_none() && !rf_win::ftp::is_remote(&target_dir) {
             let d = target_dir.clone();
             v.push(Item::action(t!("Disk kullanımını göster"), icon(L::ChartPie), act(me, move |_, _, cx| {
                 cx.emit(FolderEvent::OpenInNewTab(Location::DiskUsage(d.clone())))
@@ -777,7 +785,11 @@ impl FolderView {
             quick.retain(|q| q.icon != L::Share2);
         }
         own_access_keys(&mut v);
-        Menu { quick, items: v }
+        let mut menu = Menu { quick, items: v };
+        if !cx.global::<crate::settings::Settings>().menu.context_quick {
+            menu.quick.clear();
+        }
+        menu
     }
 
     /// The rows of "Klasöre taşı": a new folder for the selection (made, filled and then named in the list, as "Seçimle klasör
@@ -831,7 +843,7 @@ impl FolderView {
         let in_archive = crate::archive_view::split(dir).is_some() && !dir.is_dir();
         // (Explorer's folder menu has Paste first, and Paste shortcut under it: Paste was only in the icon strip, and only while the
         // Windows look was on)
-        if !in_archive && rf_win::clipboard::can_paste() {
+        if !in_archive && mp.context_paste && rf_win::clipboard::can_paste() {
             v.push(Item::action(t!("Yapıştır"), icon(L::ClipboardPaste), act(me, |v, w, cx| v.paste(w, cx))).hint(crate::keymap_editor::menu_keys("Ctrl+V", cx)));
         }
         if !in_archive && mp.paste_shortcut {
@@ -844,7 +856,7 @@ impl FolderView {
         let d = dir.to_path_buf();
         v.push(Item::action(t!("Kenar çubuğuna sabitle"), icon(L::Pin), act(me, move |v, _, cx| v.pin(d.clone(), cx))));
         v.push(Item::action(t!("Yolu kopyala"), icon(L::ClipboardCopy), act(me, |v, _, cx| v.copy_path(cx))));
-        if !self.is_search() && !crate::archive_view::is_browsable_path(dir) && !rf_win::ftp::is_remote(dir) {
+        if mp.disk_usage && !self.is_search() && !crate::archive_view::is_browsable_path(dir) && !rf_win::ftp::is_remote(dir) {
             let d = dir.to_path_buf();
             v.push(Item::action(t!("Disk kullanımını göster"), icon(L::ChartPie), act(me, move |_, _, cx| {
                 cx.emit(FolderEvent::OpenInNewTab(Location::DiskUsage(d.clone())))
@@ -888,7 +900,11 @@ impl FolderView {
         v.push(Item::Separator);
         v.push(Item::Sub { hint: None, mnemonic: None, label: t!("Diğer seçenekleri göster").into(), icon: icon(L::Ellipsis), items: Sub::Pending { key: "more", fallback: None }, click: None });
         own_access_keys(&mut v);
-        Menu { quick: self.quick_clipboard(me, false), items: v }
+        let mut menu = Menu { quick: self.quick_clipboard(me, false), items: v };
+        if !cx.global::<crate::settings::Settings>().menu.context_quick {
+            menu.quick.clear();
+        }
+        menu
     }
 
     /// F2 from the menu: bulk rename for several items, inline for one.

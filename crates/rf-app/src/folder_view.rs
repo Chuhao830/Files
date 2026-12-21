@@ -466,6 +466,9 @@ struct Marquee {
 
 pub enum FolderEvent {
     OpenInNewTab(Location),
+    /// Open from the file list (a plain navigation): reuse a tab that already shows the location when the reuse setting is on;
+    /// explicit new-tab actions (middle/Ctrl click, the menu) go through [`OpenInNewTab`] and bypass reuse.
+    OpenInReuseableTab(Location),
     /// A new tab for the folder, with the item of that name selected once it is listed ("Open file location" with Ctrl).
     OpenInNewTabSelecting(Location, String),
     /// Open a folder in a new tab without switching to it, whatever the "switch to new tabs" setting says.
@@ -7117,18 +7120,30 @@ impl FolderView {
     fn middle_open(&mut self, vi: usize, shift: bool, at: Point<Pixels>, cx: &mut Context<Self>) {
         let Some(&ei) = self.visible.get(vi) else { return };
         let Some(p) = self.path_of(ei) else { return };
-        let front = cx.global::<crate::settings::Settings>().focus_new_tab != shift;
+        let s = cx.global::<crate::settings::Settings>();
+        let front = s.focus_new_tab != shift;
+        let middle_new = s.middle_click_new_tab;
         let tab = move |p: PathBuf| if front { FolderEvent::OpenInFrontTab(Location::Path(p)) } else { FolderEvent::OpenInBackgroundTab(Location::Path(p)) };
         if self.entries[ei as usize].is_dir() {
             cx.stop_propagation();
-            cx.emit(tab(p));
+            if middle_new {
+                cx.emit(tab(p));
+            } else {
+                self.navigate(Location::Path(p), cx);
+            }
         } else if is_lnk(&p) {
             // a shortcut to a folder opens that folder in a tab, as the folder itself would (issue 991); the link is read off the UI thread
             cx.stop_propagation();
             cx.spawn(async move |this, cx| {
                 let folder = cx.background_executor().spawn(async move { shortcut_folder(&p) }).await;
                 if let Some(dir) = folder {
-                    let _ = this.update(cx, |_, cx| cx.emit(tab(dir)));
+                    let _ = this.update(cx, |v, cx| {
+                        if middle_new {
+                            cx.emit(tab(dir));
+                        } else {
+                            v.navigate(Location::Path(dir), cx);
+                        }
+                    });
                 }
             })
             .detach();
@@ -7196,7 +7211,7 @@ impl FolderView {
             return true;
         };
         if cx.global::<crate::settings::Settings>().open_folders_in_new_tab {
-            cx.emit(FolderEvent::OpenInNewTab(loc));
+            cx.emit(FolderEvent::OpenInReuseableTab(loc));
         } else {
             self.navigate(loc, cx);
         }
@@ -7264,10 +7279,10 @@ impl FolderView {
         if browse && archive_to == crate::settings::ArchiveOpen::NewWindow {
             cx.emit(FolderEvent::OpenInNewWindow(Location::Path(path)));
         } else if browse && archive_to == crate::settings::ArchiveOpen::NewTab {
-            cx.emit(FolderEvent::OpenInNewTab(Location::Path(path)));
+            cx.emit(FolderEvent::OpenInReuseableTab(Location::Path(path)));
         } else if e.is_dir() || browse {
             if cx.global::<crate::settings::Settings>().open_folders_in_new_tab {
-                cx.emit(FolderEvent::OpenInNewTab(Location::Path(path)));
+                cx.emit(FolderEvent::OpenInReuseableTab(Location::Path(path)));
             } else {
                 self.navigate(Location::Path(path), cx);
             }
@@ -7291,7 +7306,7 @@ impl FolderView {
             let folder = cx.background_executor().spawn(async move { shortcut_folder(&link) }).await;
             let _ = this.update(cx, |this, cx| match folder {
                 Some(dir) if cx.global::<crate::settings::Settings>().open_folders_in_new_tab && !this.picking => {
-                    cx.emit(FolderEvent::OpenInNewTab(Location::Path(dir)))
+                    cx.emit(FolderEvent::OpenInReuseableTab(Location::Path(dir)))
                 }
                 Some(dir) => this.navigate(Location::Path(dir), cx),
                 None if this.picking => cx.emit(FolderEvent::Picked(vec![path])),

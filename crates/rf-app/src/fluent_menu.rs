@@ -1613,6 +1613,7 @@ fn row_content(
     // Compact menus: Windows' 12 px text, the label 36 px from the edge. A row's side button stands at its end, before the shortcut,
     // instead of in the leading column, which is then there only for the ticks of a level that has them.
     let compact = crate::settings::compact_menus();
+    let hide_icons = !cx.global::<crate::settings::Settings>().menu.context_icons;
     let (lead_side, end_side) = if compact { (None, side.flatten()) } else { (side, None) };
     let lead = lead_side.is_some() || tick != liquid::TickSlot::None;
     h_flex()
@@ -1627,7 +1628,9 @@ fn row_content(
                 .then(|| Icon::new(L::Check).size(px(14.)).text_color(if enabled { p.text } else { p.text_tertiary }).into_any_element());
             d.child(div().w(px(liquid::TICK_COL)).ml(px(-6.)).flex_shrink_0().flex().items_center().justify_center().children(lead_side.flatten().or(ticked)))
         })
-        .child(div().w(px(16.)).flex_shrink_0().flex().items_center().justify_center().child(icon_el))
+        .when(!hide_icons, |d| {
+            d.child(div().w(px(16.)).flex_shrink_0().flex().items_center().justify_center().child(icon_el))
+        })
         .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(label))
         .children(end_side.map(|b| div().flex_shrink_0().flex().items_center().justify_center().child(b)))
         .children(hint.map(|h| div().flex_shrink_0().text_xs().text_color(p.text_secondary).child(h)))

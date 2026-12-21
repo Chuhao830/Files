@@ -1733,6 +1733,13 @@ impl Workspace {
                     other.update(cx, |v, cx| v.navigate(loc.clone(), cx));
                 }
             }
+            FolderEvent::OpenInReuseableTab(loc) => {
+                let keep = this.active;
+                this.open_tab_reuse(loc.clone(), window, cx);
+                if !cx.global::<crate::settings::Settings>().focus_new_tab {
+                    this.activate(keep, window, cx);
+                }
+            }
             FolderEvent::OpenInNewTab(loc) => {
                 let keep = this.active;
                 this.open_tab(loc.clone(), window, cx);
@@ -1859,6 +1866,21 @@ impl Workspace {
         if cx.global::<crate::settings::Settings>().focus_new_tab == shift {
             self.activate(keep, window, cx);
         }
+    }
+
+    /// Open `loc`, reusing a tab that already shows it when the reuse setting is on; explicit new-tab actions
+    /// (middle/Ctrl click, the menu) call [`Self::open_tab`] directly and bypass reuse.
+    fn open_tab_reuse(&mut self, loc: Location, window: &mut Window, cx: &mut Context<Self>) {
+        let s = cx.global::<crate::settings::Settings>();
+        let do_reuse = match &loc {
+            Location::Home => s.reuse_home_tab,
+            _ => s.reuse_existing_tab,
+        };
+        if do_reuse && let Some(ix) = self.tab_showing(&loc, cx) {
+            self.activate(ix, window, cx);
+            return;
+        }
+        self.open_tab(loc, window, cx);
     }
 
     pub fn open_tab(&mut self, loc: Location, window: &mut Window, cx: &mut Context<Self>) {
