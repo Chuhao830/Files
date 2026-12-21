@@ -4894,7 +4894,7 @@ impl Workspace {
             // (Settings › Appearance › Address bar buttons). The command bar keeps its own buttons.
             .children({
                 let address_buttons = cx.global::<crate::settings::Settings>().address_buttons.clone();
-                address_buttons.into_iter().filter_map(|k| self.render_address_button(&k, p, window, cx)).collect::<Vec<_>>()
+                address_buttons.into_iter().filter_map(|k| self.render_address_button(&k, p, cx)).collect::<Vec<_>>()
             })
             // Settings as a button of its own (in place of the sidebar's row, when asked for): beside the Status Center, in the row
             // that every page has. On the command bar it was gone wherever the bar is not drawn (Home, the Recycle Bin, Settings
@@ -4945,7 +4945,7 @@ impl Workspace {
 
     /// A copy of a command bar button for the address row (Settings › Appearance › Address bar buttons). The command bar
     /// keeps its own buttons; this renders the same action on its own, with the same enabled state and highlight.
-    fn render_address_button(&mut self, key: &str, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn render_address_button(&mut self, key: &str, p: &Palette, cx: &mut Context<Self>) -> Option<AnyElement> {
         let tab = self.active_tab().read(cx);
         let in_folder = tab.location().path().is_some();
         let (sel, _, _) = tab.selection_summary();

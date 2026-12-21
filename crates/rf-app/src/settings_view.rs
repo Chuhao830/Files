@@ -3797,7 +3797,7 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                 let mut rows: Vec<AnyElement> = Vec::new();
                 // already beside the address bar: up/down to change their order
                 for (i, key) in address_buttons.iter().enumerate() {
-                    let Some((_, label)) = ABUTTONS.iter().find(|(k, _)| *k == key).copied() else { continue };
+                    let Some((_, label)) = ABUTTONS.iter().find(|(k, _)| *k == key.as_str()).copied() else { continue };
                     let (up, down) = (address_buttons.clone(), address_buttons.clone());
                     let controls = h_flex()
                         .gap_2()
@@ -3805,20 +3805,20 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                         .child(icon_button(("ab-up", i), &pp, L::ChevronUp, t!("Yukarı taşı"), move |_, cx| settings::update(cx, |s| s.address_buttons = crate::toolbar_layout::moved(&up, i, true))))
                         .child(icon_button(("ab-down", i), &pp, L::ChevronDown, t!("Aşağı taşı"), move |_, cx| settings::update(cx, |s| s.address_buttons = crate::toolbar_layout::moved(&down, i, false))))
                         .child(switch(("ab-on", i), &pp, true, move |_, cx| {
-                            settings::update(cx, |s| s.address_buttons.retain(|k| k != key));
+                            settings::update(cx, |s| s.address_buttons.retain(|k| k != key.as_str()));
                         }));
-                    rows.push(sub_icon(&pp, toolbar_icon_of(key), t(label), None, controls.into_any_element()));
+                    rows.push(sub_icon(&pp, toolbar_icon_of(key), crate::i18n::t(label), None, controls.into_any_element()));
                 }
                 // not yet added: a switch that appends it to the end of the address bar row
-                for (key, label) in ABUTTONS {
-                    if address_buttons.iter().any(|k| k == key) { continue; }
-                    let controls = switch(("ab-add", key), &pp, false, move |_, cx| {
+                for (j, (key, label)) in ABUTTONS.iter().enumerate() {
+                    if address_buttons.iter().any(|k| k == *key) { continue; }
+                    let controls = switch(("ab-add", j), &pp, false, move |_, cx| {
                         settings::update(cx, |s| {
-                            s.address_buttons.retain(|k| k != key);
-                            s.address_buttons.push(key.to_string());
+                            s.address_buttons.retain(|k| k != *key);
+                            s.address_buttons.push((*key).to_string());
                         });
                     });
-                    rows.push(sub_icon(&pp, toolbar_icon_of(key), t(label), None, controls.into_any_element()));
+                    rows.push(sub_icon(&pp, toolbar_icon_of(key), crate::i18n::t(label), None, controls.into_any_element()));
                 }
                 // the Settings button keeps its own switch here: beside the address bar, opening Settings
                 rows.push(sub(
