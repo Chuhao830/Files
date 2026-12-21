@@ -458,12 +458,11 @@ impl FolderView {
         match pin_kind(items, single_dir).filter(|_| mp.pin) {
             Some(false) => {
                 let d = target_dir.clone();
-                basic.push(("pin", Item::action(t!("Kenar çubuğuna sabitle"), icon(L::Pin), act(me, move |v, _, cx| v.pin(d.clone(), cx))));
+                basic.push(("pin", Item::action(t!("Kenar çubuğuna sabitle"), icon(L::Pin), act(me, move |v, _, cx| v.pin(d.clone(), cx)))));
             }
             Some(true) => {
                 let link = items[0].clone();
-                basic.push(("pin", Item::action(t!("Kenar çubuğuna sabitle"), icon(L::Pin), act(me, move |v, _, cx| v.pin_shortcut(link.clone(), cx))));
-            }
+                basic.push(("pin", Item::action(t!("Kenar çubuğuna sabitle"), icon(L::Pin), act(me, move |v, _, cx| v.pin_shortcut(link.clone(), cx)))));
             None => {}
         }
         for item in order_basic(&mp.context_order, basic) {
