@@ -107,6 +107,9 @@ jobs:
       - name: Filename display + rename probe (UIA)
         shell: powershell
         run: pwsh -NoProfile -File .github/probe/filename.ps1
+      - name: Resource dump (Explorer system files)
+        shell: powershell
+        run: pwsh -NoProfile -File .github/probe/resdump.ps1
       - name: DPI 150
         shell: powershell
         run: pwsh -NoProfile -File .github/probe/dpi.ps1
@@ -118,4 +121,5 @@ jobs:
             explorer_*.png
             probe_icons
             probe_flags
+            resdump
           retention-days: 3
