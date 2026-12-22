@@ -54,7 +54,7 @@ fn render(v: &Entity<FolderView>, owner: AnyWindowHandle, dual: Rc<Cell<bool>>, 
             let on = current == view;
             let w = weak.clone();
             v_flex()
-                .id(("lt", view.label_key()))
+                .id(view.label_key())
                 .w(px(56.))
                 .h(px(64.))
                 .gap_1()
