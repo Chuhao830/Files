@@ -5378,7 +5378,7 @@ impl FolderView {
                                 .when(!crate::settings::explorer_metrics(), |d| d.text_sm())
                                 .font_weight(match crate::settings::card_name_weight() { 0 => FontWeight::NORMAL, 1 => FontWeight::MEDIUM, _ => FontWeight::BOLD })
                                 .line_height(px(CARD_NAME_LINE))
-                                .whitespace_nowrap()
+                                .line_clamp(2)
                                 .overflow_hidden()
                                 .text_ellipsis()
                                 .when(dim, |d| d.opacity(0.6))
@@ -10052,8 +10052,8 @@ fn picture_px(step: u32, visual: Pixels, scale: f32) -> u32 {
 const CARD_NAME_LINE: f32 = 20.;
 const CARD_FACT_LINE: f32 = 16.;
 const CARD_LINE_GAP: f32 = 2.;
-/// The height of a row of cards, with the gap between rows.
-const CARD_ROW_H: f32 = 88.;
+/// The height of a row of cards, with the gap between rows. Room for a two-line name plus the three fact lines.
+const CARD_ROW_H: f32 = 104.;
 /// A card's width at the middle size step (the card the layout always had).
 pub(crate) const CARD_W: f32 = 300.;
 /// A card's picture, in pixels, at the middle size step.
