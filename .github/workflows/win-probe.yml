@@ -104,6 +104,9 @@ jobs:
       - name: Item metrics (UIA, live Explorer)
         shell: powershell
         run: pwsh -NoProfile -File .github/probe/metrics.ps1
+      - name: Font size per view (UIA)
+        shell: powershell
+        run: pwsh -NoProfile -File .github/probe/fontsize.ps1
       - name: Filename display + rename probe (UIA)
         shell: powershell
         run: pwsh -NoProfile -File .github/probe/filename.ps1
