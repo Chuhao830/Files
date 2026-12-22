@@ -5249,6 +5249,13 @@ fn advanced(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             Some(t!("Bildirim alanında bir simge kalır; yeni pencere anında açılır")),
             sw("background", p, s.run_in_background, |s, v| s.run_in_background = v),
         ),
+        card(
+            p,
+            L::PanelBottom,
+            t!("Kapat düğmesiyle görev çubuğuna küçült"),
+            Some(t!("X düğmesi pencereyi kapatmaz; görev çubuğunda bir düğme kalır, tıklayınca pencere geri gelir.")),
+            sw("minimize-on-close", p, s.minimize_on_close, |s, v| s.minimize_on_close = v),
+        ),
     ]);
     part_at(out.len(), Sub::GeneralOps);
     out.extend(vec![

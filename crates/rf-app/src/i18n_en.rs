@@ -1342,6 +1342,8 @@ pub const EN: &[(&str, &str)] = &[
     ("Bu ad başka bir klasörde kullanılıyor", "This name is used by another folder"),
     ("Pencere kapatılınca arka planda çalışmaya devam et", "Keep running in the background when the window is closed"),
     ("Bildirim alanında bir simge kalır; yeni pencere anında açılır", "An icon stays in the notification area; new windows open instantly"),
+    ("Kapat düğmesiyle görev çubuğuna küçült", "Minimize to the taskbar on close"),
+    ("X düğmesi pencereyi kapatmaz; görev çubuğunda bir düğme kalır, tıklayınca pencere geri gelir.", "The X button does not close the window; a button stays on the taskbar and the window comes back when clicked."),
     ("Uzun işlemler bitince bildirim göster", "Notify when long operations finish"),
     ("Kopyalama, taşıma, sıkıştırma 10 saniyeden uzun sürdüyse ve files önde değilse", "When copying, moving or compressing took over 10 seconds and files isn't in front"),
     ("files'ı aç", "Open files"),

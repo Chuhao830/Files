@@ -902,6 +902,9 @@ pub struct Settings {
     /// running in the background"): the next window opens instantly. On for a new install since 2026-12-10 (a folder opened from
     /// scratch took several times as long, and the speed tests people ran showed that start); a settings file keeps its own value.
     pub run_in_background: bool,
+    /// Close button (X, Alt+F4) minimizes the window to the taskbar instead of closing it: a taskbar button stays and the
+    /// window comes back on click. Off: the window closes as before, and [`Self::run_in_background`] decides whether the process stays in the tray.
+    pub minimize_on_close: bool,
     /// Status bar: listing time and the GPU/CPU renderer badge (developer info).
     pub show_perf_info: bool,
     /// A notification when a long operation finishes while files is not in front.
@@ -1564,6 +1567,7 @@ impl Default for Settings {
             open_rules: Vec::new(),
             open_packaged_alone: false,
             run_in_background: true,
+            minimize_on_close: true,
             show_perf_info: false,
             notify_long_ops: true,
             sound_long_ops: false,

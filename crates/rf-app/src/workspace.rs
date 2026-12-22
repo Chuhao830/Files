@@ -948,7 +948,7 @@ pub fn route_ipc_shown(msg: String, cx: &mut App) -> bool {
         let (target, sel) = (loc.clone(), select.clone());
         let ok = handle
             .update(cx, |_, window, cx| {
-                ws.update(cx, |w, cx| w.open_tab_selecting(target, sel, window, cx));
+                ws.update(cx, |w, cx| w.open_tab_reuse_selecting(target, sel, window, cx));
                 // In front, as Explorer's window comes: the request comes from another program (Win+E caught by the dock, the
                 // desktop, a download manager), so this program is not the one in front and a plain request to come forward was
                 // refused (issue 379). The switcher's way to the front tries harder and flashes the button at worst.
@@ -1305,6 +1305,11 @@ impl Workspace {
         window.on_window_should_close(cx, move |window, cx| {
             if let Some(ws) = ws.upgrade() {
                 ws.update(cx, |w, cx| w.save_session(window, cx));
+            }
+            // Close button minimized to the taskbar: a taskbar button stays and the window comes back on click.
+            if cx.global::<crate::settings::Settings>().minimize_on_close {
+                window.minimize_window();
+                return false;
             }
             Self::release_preview_host(window);
             true
@@ -1881,6 +1886,30 @@ impl Workspace {
             return;
         }
         self.open_tab(loc, window, cx);
+    }
+
+    /// A launch from outside (a start-menu shortcut, another program): reuse a tab that already shows `loc` when the reuse
+    /// setting is on, handing the file to select to that tab; otherwise open a new tab as [`Self::open_tab_selecting`] does.
+    pub fn open_tab_reuse_selecting(
+        &mut self,
+        loc: Location,
+        select: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let s = cx.global::<crate::settings::Settings>();
+        let do_reuse = match &loc {
+            Location::Home => s.reuse_home_tab,
+            _ => s.reuse_existing_tab,
+        };
+        if do_reuse && let Some(ix) = self.tab_showing(&loc, cx) {
+            self.activate(ix, window, cx);
+            if let Some(name) = select {
+                self.active_tab().update(cx, |v, _| v.set_reselect(name));
+            }
+            return;
+        }
+        self.open_tab_selecting(loc, select, window, cx);
     }
 
     pub fn open_tab(&mut self, loc: Location, window: &mut Window, cx: &mut Context<Self>) {
