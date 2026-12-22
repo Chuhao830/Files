@@ -1810,6 +1810,7 @@ impl FolderView {
             // the rename box, as in the Details rows (issue 319: the columns drew none, so F2 seemed to do nothing while the keys
             // went to a box that was not on the screen)
             let rename_input = self.renaming.as_ref().filter(|(i, _)| *i == ei).map(|(_, inp)| inp.clone());
+            let label = self.row_label(e, ext, self.renamed.as_ref());
             let name_el: AnyElement = match rename_input {
                 Some(inp) => div()
                     .capture_key_down({
@@ -1846,16 +1847,20 @@ impl FolderView {
                     // grew while it was being renamed)
                     .child(crate::rtl::selection(&inp, list_text, crate::text_menu::input(&inp).appearance(false).small().text_size(list_text).px_0().mt(px(-RENAME_TEXT_LIFT))))
                     .into_any_element(),
-                None => div()
-                    .flex_1()
-                    .min_w_0()
-                    .overflow_hidden()
-                    .text_ellipsis()
-                    .whitespace_nowrap()
-                    .when(dim, |d| d.opacity(0.6))
-                    .on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, _| this.name_hit = true))
-                    .child(crate::rtl::display_text(&self.row_label(e, ext, self.renamed.as_ref())))
-                    .into_any_element(),
+                None => {
+                    let full = label.clone();
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .overflow_hidden()
+                        .text_ellipsis()
+                        .whitespace_nowrap()
+                        .when(dim, |d| d.opacity(0.6))
+                        .on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, _| this.name_hit = true))
+                        .tooltip(move |w, cx| gpui_kit::component::tooltip::Tooltip::new(full.clone()).build(w, cx))
+                        .child(crate::rtl::display_text(&label))
+                        .into_any_element()
+                }
             };
             out.push(
                 h_flex()
@@ -5176,6 +5181,7 @@ impl FolderView {
         let e = &self.entries[ei as usize];
         let visual = download_marked(link_marked(visual, visual_px, e.link, overlay), self.part_frac(ei));
         let rename_input = self.renaming.as_ref().filter(|(i, _)| *i == ei).map(|(_, inp)| inp.clone());
+        let label_text = self.row_label(e, ext_display, renamed.as_ref());
         let label: AnyElement = match rename_input {
             // the text stays where the label was: centered, the label's size
             Some(inp) => div()
@@ -5211,30 +5217,38 @@ impl FolderView {
                 .into_any_element(),
             // a right-to-left name is split into its two lines here (issue 115: wrapped by GPUI, a long Persian name came out one
             // letter per line)
-            None if crate::rtl::has_rtl(&e.name) => div()
-                .w_full()
-                .text_xs()
-                .line_height(px(TILE_NAME_LINE))
-                .text_center()
-                .when(dim, |d| d.opacity(0.6))
-                .on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, _| this.name_hit = true))
-                .children(rtl_grid_lines(&self.row_label(e, ext_display, renamed.as_ref()), tile_w - px(12.), window).into_iter().map(|line| {
-                    div().w_full().whitespace_nowrap().overflow_hidden().text_ellipsis().child(crate::rtl::display_text(&line))
-                }))
-                .into_any_element(),
-            None => div()
-                .w_full()
-                .text_xs()
-                .line_height(px(TILE_NAME_LINE))
-                .text_center()
-                .line_clamp(2 + extra_name_lines())
-                // a name longer than two lines ends in "…": without this the second line holds everything that is left and is
-                // cut at both ends by the tile ("ding Page HTML Tem"), which reads as a broken name
-                .text_ellipsis()
-                .when(dim, |d| d.opacity(0.6))
-                .on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, _| this.name_hit = true))
-                .child(crate::rtl::display_text(&self.row_label(e, ext_display, renamed.as_ref())))
-                .into_any_element(),
+            None if crate::rtl::has_rtl(&e.name) => {
+                let full = label_text.clone();
+                div()
+                    .w_full()
+                    .text_xs()
+                    .line_height(px(TILE_NAME_LINE))
+                    .text_center()
+                    .when(dim, |d| d.opacity(0.6))
+                    .on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, _| this.name_hit = true))
+                    .tooltip(move |w, cx| gpui_kit::component::tooltip::Tooltip::new(full.clone()).build(w, cx))
+                    .children(rtl_grid_lines(&label_text, tile_w - px(12.), window).into_iter().map(|line| {
+                        div().w_full().whitespace_nowrap().overflow_hidden().text_ellipsis().child(crate::rtl::display_text(&line))
+                    }))
+                    .into_any_element()
+            }
+            None => {
+                let full = label_text.clone();
+                div()
+                    .w_full()
+                    .text_xs()
+                    .line_height(px(TILE_NAME_LINE))
+                    .text_center()
+                    .line_clamp(2 + extra_name_lines())
+                    // a name longer than two lines ends in "…": without this the second line holds everything that is left and is
+                    // cut at both ends by the tile ("ding Page HTML Tem"), which reads as a broken name
+                    .text_ellipsis()
+                    .when(dim, |d| d.opacity(0.6))
+                    .on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, _| this.name_hit = true))
+                    .tooltip(move |w, cx| gpui_kit::component::tooltip::Tooltip::new(full.clone()).build(w, cx))
+                    .child(crate::rtl::display_text(&label_text))
+                    .into_any_element()
+            }
         };
         let st = cx.global::<crate::settings::Settings>();
         // Folders keep the name only (Explorer) unless the folder facts switch is on; files follow the type/size/date switches.
@@ -5266,6 +5280,7 @@ impl FolderView {
             .flatten()
             .map(|s| div().w_full().text_xs().line_height(px(TILE_NAME_LINE)).text_center().text_color(p.text_tertiary).whitespace_nowrap().child(s));
         let name_text = crate::rtl::display_text(&self.row_label(e, ext_display, renamed.as_ref()));
+        let name_tip = name_text.clone();
         let renaming_here = self.renaming.as_ref().is_some_and(|(i, _)| *i == ei);
         // the mark of a compared split tab (Shift+F2) in the cell's own space, beside the name: in a corner it covered the name or
         // the picture (issue 1889). Only a Photos picture, which fills its whole cell, keeps it in the corner (see `finish_cell`).
@@ -5352,7 +5367,7 @@ impl FolderView {
                         .min_w_0()
                         .gap(self.spacing_step().line_gap)
                         // (with Explorer's measures the name is in the list's 12 px and not heavier, as Explorer's Content and Tiles views write it)
-                        .child(div().map(|d| { let d = if crate::settings::explorer_metrics() { d.text_size(px(12.)) } else { d.text_sm() }; match crate::settings::card_name_weight() { 0 => d.font_weight(FontWeight::NORMAL), 1 => d.font_weight(FontWeight::MEDIUM), _ => d.font_weight(FontWeight::BOLD) } }).line_height(px(CARD_NAME_LINE)).whitespace_nowrap().overflow_hidden().text_ellipsis().when(dim, |d| d.opacity(0.6)).on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, _| this.name_hit = true)).child(name_text.clone()))
+                        .child(div().map(|d| { let d = if crate::settings::explorer_metrics() { d.text_size(px(12.)) } else { d.text_sm() }; match crate::settings::card_name_weight() { 0 => d.font_weight(FontWeight::NORMAL), 1 => d.font_weight(FontWeight::MEDIUM), _ => d.font_weight(FontWeight::BOLD) } }).line_height(px(CARD_NAME_LINE)).whitespace_nowrap().overflow_hidden().text_ellipsis().when(dim, |d| d.opacity(0.6)).on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, _| this.name_hit = true)).tooltip(move |w, cx| gpui_kit::component::tooltip::Tooltip::new(name_tip.clone()).build(w, cx)).child(name_text.clone()))
                         .children(facts.unwrap_or_default().into_iter().map(|t| div().text_xs().line_height(px(CARD_FACT_LINE)).text_color(p.text_secondary).whitespace_nowrap().overflow_hidden().text_ellipsis().child(t))),
                 )
                 .children(mark),
@@ -5366,6 +5381,7 @@ impl FolderView {
                     // a name too long for the tile is cut before its extension, which stays in view (issue 170: "some names are cut
                     // off before I can see the .safetensors extension")
                     let shown = self.row_label(e, ext_display, renamed.as_ref());
+                    let list_tip = shown.clone();
                     let (stem, ext) = split_for_ellipsis(&shown, e.is_dir());
                     h_flex()
                         .flex_1()
@@ -5374,6 +5390,7 @@ impl FolderView {
                         .whitespace_nowrap()
                         .when(dim, |d| d.opacity(0.6))
                         .on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, _| this.name_hit = true))
+                        .tooltip(move |w, cx| gpui_kit::component::tooltip::Tooltip::new(list_tip.clone()).build(w, cx))
                         .child(div().min_w_0().overflow_hidden().text_ellipsis().child(crate::rtl::display_text(stem)))
                         .when(!ext.is_empty(), |d| d.child(div().flex_shrink_0().child(ext.to_string())))
                 })
@@ -7997,6 +8014,7 @@ impl FolderView {
             // (hidden, a cloud file not on this PC, or cut: issue 201)
             let dim = e.is_hidden() || e.is_cloud_placeholder() || (crate::cut_marks::any() && self.path_of(ei).is_some_and(|p| crate::cut_marks::is_cut(&p)));
             let name: SharedString = crate::rtl::display_text(&self.row_label(e, ext, renamed.as_ref())).into();
+            let name_tip = name.clone();
             let shell_icon = self
                 .parent_of(ei)
                 .map(|d| d.to_path_buf())
@@ -8173,6 +8191,7 @@ impl FolderView {
                         .text_ellipsis()
                         .when(dim, |d| d.opacity(0.6))
                         .on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, _| this.name_hit = true))
+                        .tooltip(move |w, cx| gpui_kit::component::tooltip::Tooltip::new(name_tip.clone()).build(w, cx))
                         .child(name.clone());
                     if arriving.iter().any(|n| n.eq_ignore_ascii_case(&e.name)) {
                         // still being written into: an arrow that breathes beside the name, until the transfer is over
@@ -9867,6 +9886,7 @@ fn static_column(
                         let drop_path = target.clone();
                         let is_dir = e.is_dir();
                         let view = view.clone();
+                        let scol_tip = shown_name(e, ext);
                         let row = h_flex()
                             .id(("scol", i))
                             .w_full()
@@ -9886,7 +9906,7 @@ fn static_column(
                                 Some(im) => img(im.clone()).size(px(16.)).flex_shrink_0().into_any_element(),
                                 None => crate::settings::loading_icon(icons::icon_for(cat), px(16.), theme::kind_color(cat, pal.dark), is_dir),
                             })
-                            .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(crate::rtl::display_text(&shown_name(e, ext))))
+                            .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().tooltip(move |w, cx| gpui_kit::component::tooltip::Tooltip::new(scol_tip.clone()).build(w, cx)).child(crate::rtl::display_text(&shown_name(e, ext))))
                             .when(is_dir, |d| d.child(Icon::new(L::ChevronRight).size(px(12.)).text_color(pal.text_tertiary)))
                             // the press is the row's: the list's background under the columns took it as a click on nothing and
                             // cleared the selection, which took this column away before the button came up, and the click was lost
