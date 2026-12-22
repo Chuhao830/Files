@@ -527,6 +527,8 @@ fn save_and_quit(cx: &mut App) {
     }
     rf_win::handover::trace("quit: leaving, requests are refused from now on");
     cx.global::<settings::Settings>().clone().save();
+    // end the helper processes this process started, so none lingers and keeps the old folder locked
+    crate::video_thumb::shutdown_helpers();
     // the search index keeps its place in the change journal (or its changes): the next start
     // then catches up instead of walking the drives; bounded, quitting must not hang on it
     let (tx, rx) = std::sync::mpsc::channel();

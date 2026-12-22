@@ -325,6 +325,15 @@ impl Pool {
             }
         }
     }
+    /// Kill every helper held in the pool on quit, so a copy's helper process does not linger and keep the old folder locked.
+    fn shutdown(&self) {
+        let mut list = self.free.lock().unwrap_or_else(|e| e.into_inner());
+        for c in list.iter_mut() {
+            if let Some(c) = c {
+                (c.kill)();
+            }
+        }
+    }
 }
 
 impl Drop for Pool {
@@ -393,6 +402,11 @@ fn spawn_helper() -> io::Result<Conn> {
 fn pool() -> &'static Pool {
     static P: OnceLock<Pool> = OnceLock::new();
     P.get_or_init(|| Pool::new(Box::new(spawn_helper), helpers(), LIMIT, RECYCLE_AFTER))
+}
+
+/// Kill every helper this process started, on quit (see `Pool::shutdown`).
+pub fn shutdown_helpers() {
+    pool().shutdown();
 }
 
 /// How many helpers: `PERMITS`, or `RUSTYFILES_VIDEO_HELPERS` (1 to 4) for measuring the choice (see `notes/tools`).

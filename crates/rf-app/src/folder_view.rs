@@ -4389,7 +4389,7 @@ impl FolderView {
             GridStyle::Tiles => GRID_SIZES[self.grid_size as usize].2,
             GridStyle::Cards => (CARD_THUMB as f32 * self.card_scale()) as u32,
             GridStyle::ExplorerTiles => CARD_THUMB,
-            GridStyle::List => 32,
+            GridStyle::List => 28,
             // (a picture's own thumbnail is asked for at its row's size, `photo_cell`; this is for the tiles of the others)
             GridStyle::Photos => GRID_SIZES[0].2,
         }
@@ -10023,7 +10023,7 @@ const GRID_GAP: Pixels = px(4.);
 /// `pad` the cell's inner padding, `line_gap` the gap between lines inside a cell, and `row_extra` the extra vertical space added
 /// to the row height (the icon / tile size itself stays with the Size slider).
 pub(crate) const SPACING_STEPS: [Spacing; 7] = [
-    Spacing { gap: px(2.), pad: px(4.), line_gap: px(1.), row_extra: px(-4.) },
+    Spacing { gap: px(1.), pad: px(3.), line_gap: px(1.), row_extra: px(-4.) },
     Spacing { gap: px(4.), pad: px(6.), line_gap: px(2.), row_extra: px(-1.) },
     Spacing { gap: px(6.), pad: px(8.), line_gap: px(2.), row_extra: px(2.) },
     Spacing { gap: px(8.), pad: px(10.), line_gap: px(2.), row_extra: px(5.) },
@@ -10053,7 +10053,7 @@ const LIST_MEASURE_MOST: usize = 4000;
 const LIST_WIDTHS: [f32; 6] = [160., 210., 260., 320., 380., 440.];
 /// Grid sizes (Ctrl+= / Ctrl+-): tile width, row height, thumbnail pixels. A row is high enough for the picture and two whole lines
 /// of the name (see `tile_name_room`).
-pub(crate) const GRID_SIZES: [(f32, f32, u32); 8] = [(76., 102., 64), (92., 114., 80), (124., 150., 128), (172., 204., 192), (236., 276., 272), (412., 456., 512), (604., 648., 768), (796., 848., 1024)];
+pub(crate) const GRID_SIZES: [(f32, f32, u32); 8] = [(68., 92., 56), (92., 114., 80), (124., 150., 128), (172., 204., 192), (236., 276., 272), (412., 456., 512), (604., 648., 768), (796., 848., 1024)];
 /// The height of one line of a tile's name. It is set on the label instead of left to the toolkit's default (1.618 of the text size,
 /// 19.4 px): two such lines were higher than the room under the picture, and the second one was cut in half at the tile's edge
 /// with "Compact items" on (a Discord report).
@@ -10121,8 +10121,8 @@ const EXPLORER_ROW_SIZES: [f32; 7] = [20., 24., 28., 34., 40., 46., 52.];
 /// What "Compact items" takes off a tile's height: the picture's 4 px frame, the 4 px gap under it and 4 of the cell's 8 px padding.
 const COMPACT_TILE_SAVE: f32 = 12.;
 /// A line of the List layout, and the same with compact spacing (8 px less, as a Details row of the middle size).
-const LIST_ROW: f32 = 32.;
-const LIST_ROW_COMPACT: f32 = 26.;
+const LIST_ROW: f32 = 28.;
+const LIST_ROW_COMPACT: f32 = 24.;
 const DEFAULT_ROW_SIZE: u8 = 1;
 
 const SLOW_LOAD: std::time::Duration = std::time::Duration::from_millis(400);
