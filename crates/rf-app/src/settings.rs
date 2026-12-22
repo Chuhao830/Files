@@ -1600,7 +1600,7 @@ impl Default for Settings {
             startup: StartupPref::Continue,
             startup_pages: Vec::new(),
             focus_new_tab: false,
-            reuse_existing_tab: false,
+            reuse_existing_tab: true,
             reuse_home_tab: true,
             middle_click_new_tab: false,
             new_tab_opens: NewTabOpens::Home,
