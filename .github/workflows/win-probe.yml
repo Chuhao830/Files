@@ -101,6 +101,9 @@ jobs:
       - name: Explorer real views (WinPS)
         shell: powershell
         run: pwsh -NoProfile -File .github/probe/views.ps1
+      - name: Item metrics (UIA, live Explorer)
+        shell: powershell
+        run: pwsh -NoProfile -File .github/probe/metrics.ps1
       - name: DPI 150
         shell: powershell
         run: pwsh -NoProfile -File .github/probe/dpi.ps1
