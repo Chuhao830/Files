@@ -9,7 +9,7 @@ Add-Type -AssemblyName System.Windows.Forms
 
 $AE = [System.Windows.Automation.AutomationElement]
 $CT = [System.Windows.Automation.ControlType]
-$TP = [System.Windows.Automation.Text.TextPattern]
+$TP = [System.Windows.Automation.TextPattern]
 
 function Find-Children($root, $ct) {
     $cond = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, $ct)
