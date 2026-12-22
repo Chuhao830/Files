@@ -1064,6 +1064,9 @@ pub struct Settings {
     /// Address bar: when the field is focused, the dropdown lists folders visited before (the user's pinned Favorites stay
     /// separate and on regardless). Off: only Favorites show, the recent-visited list is hidden.
     pub address_history: bool,
+    /// Whether folders visited are recorded for the address-bar history, command palette and folder search. Off: nothing new
+    /// is remembered; the history already kept can still be hidden from each place separately (`address_history` and the palette).
+    pub record_folder_history: bool,
     /// With the Windows File Explorer look, menus at the size of Windows' own: rows 24 px apart (Windows' classic menu: 22), 12 px
     /// text, narrower (issue 693).
     pub compact_menus: bool,
@@ -1639,6 +1642,7 @@ impl Default for Settings {
             explorer_metrics: false,
             card_name_weight: 1,
             address_history: true,
+            record_folder_history: true,
             compact_menus: false,
             commandbar_over_list: false,
             commandbar_on_home: false,

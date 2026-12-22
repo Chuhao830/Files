@@ -3052,6 +3052,13 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         )),
         (ag(AppearanceGroup::Window), card(
             p,
+            L::Clock,
+            t!("Ziyaret edilen klasörleri kaydet"),
+            Some(t!("Klasör geçmişi adres çubuğu, komut paleti ve klasör aramasında tutulur. Kapalıyken yeni ziyaretler kaydedilmez; geçmiş her yerden ayrıca gizlenebilir.")),
+            sw("record-folder-history", p, s.record_folder_history, |s, v| s.record_folder_history = v),
+        )),
+        (ag(AppearanceGroup::Window), card(
+            p,
             L::Menu,
             t!("Kompakt menüler"),
             Some(t!("Windows Dosya Gezgini görünümünde menüler Windows'un kendi menüsü boyutunda olur: daha sık satırlar ve 12 piksel yazı")),

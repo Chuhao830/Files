@@ -2260,7 +2260,9 @@ impl FolderView {
         // button it stayed on the screen over the other folder (Discord, 2026-12-10)
         crate::hover_tip::dismiss(cx);
         // every folder landed on (navigating, Back/Forward, a refresh) is remembered for the palette's folder search
-        crate::folder_history::record(self.location());
+        if cx.global::<crate::settings::Settings>().record_folder_history {
+            crate::folder_history::record(self.location());
+        }
         self.apply_folder_layout(cx);
         self.images.update(cx, |c, _| c.cancel_pending());
         self.git = None;

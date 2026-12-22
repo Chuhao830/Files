@@ -3214,6 +3214,8 @@ pub const EN: &[(&str, &str)] = &[
     ("Adları hafif kalın göster", "Force slightly bolder names"),
     ("Adres çubuğunda geçmişi göster", "Show address bar history"),
     ("Adres çubuğu odaklanınca açılır listeden önceki ziyaret edilen klasörler gösterilir.", "When the address bar is focused, the dropdown lists folders visited before."),
+    ("Ziyaret edilen klasörleri kaydet", "Remember visited folders"),
+    ("Klasör geçmişi adres çubuğu, komut paleti ve klasör aramasında tutulur. Kapalıyken yeni ziyaretler kaydedilmez; geçmiş her yerden ayrıca gizlenebilir.", "Folder history is kept for the address bar, command palette and folder search. Off, new visits are not recorded; the history can still be hidden from each place separately."),
     ("Favoriler", "Favorites"),
     ("Şu anki konumu favorilere ekle", "Pin current location to Favorites"),
     ("Favorilerden çıkar", "Remove from Favorites"),

@@ -19241,6 +19241,18 @@
     "en": "When the address bar is focused, the dropdown lists folders visited before."
   },
   {
+    "id": "e2ec828a",
+    "key": "Ziyaret edilen klasörleri kaydet",
+    "tr": "Ziyaret edilen klasörleri kaydet",
+    "en": "Remember visited folders"
+  },
+  {
+    "id": "2a8b9d33",
+    "key": "Klasör geçmişi adres çubuğu, komut paleti ve klasör aramasında tutulur. Kapalıyken yeni ziyaretler kaydedilmez; geçmiş her yerden ayrıca gizlenebilir.",
+    "tr": "Klasör geçmişi adres çubuğu, komut paleti ve klasör aramasında tutulur. Kapalıyken yeni ziyaretler kaydedilmez; geçmiş her yerden ayrıca gizlenebilir.",
+    "en": "Folder history is kept for the address bar, command palette and folder search. Off, new visits are not recorded; the history can still be hidden from each place separately."
+  },
+  {
     "id": "364f4da5",
     "key": "Favoriler",
     "tr": "Favoriler",
