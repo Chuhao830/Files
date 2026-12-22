@@ -19305,5 +19305,41 @@
     "key": "Anahtarlarınız (Başlangıç sayfalarında) bu modlardan birine uymuyor. Bir mod seçmek onları birlikte değiştirir.",
     "tr": "Anahtarlarınız (Başlangıç sayfalarında) bu modlardan birine uymuyor. Bir mod seçmek onları birlikte değiştirir.",
     "en": "Your switches (on the start page) match neither mode; choosing a mode changes them together."
+  },
+  {
+    "id": "9df614c1",
+    "key": "Çok Büyük Simgeler",
+    "tr": "Çok Büyük Simgeler",
+    "en": "Extra large icons"
+  },
+  {
+    "id": "212d639f",
+    "key": "Büyük Simgeler",
+    "tr": "Büyük Simgeler",
+    "en": "Large icons"
+  },
+  {
+    "id": "eb3927db",
+    "key": "Orta Simgeler",
+    "tr": "Orta Simgeler",
+    "en": "Medium icons"
+  },
+  {
+    "id": "0cba87c9",
+    "key": "Küçük Simgeler",
+    "tr": "Küçük Simgeler",
+    "en": "Small icons"
+  },
+  {
+    "id": "7e68ceb3",
+    "key": "Döşeme",
+    "tr": "Döşeme",
+    "en": "Tiles"
+  },
+  {
+    "id": "f278a4ee",
+    "key": "İçerik görünümü",
+    "tr": "İçerik görünümü",
+    "en": "Content"
   }
 ]

@@ -15,7 +15,7 @@ use windows::Win32::Foundation::POINT;
 use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
 
 use crate::fluent_menu::{self, Item, Menu, MenuIcon, Pending, Quick, Sub};
-use crate::folder_view::{FolderEvent, FolderView, GroupBy, ViewMode};
+use crate::folder_view::{FolderEvent, FolderView, GroupBy, ViewKind};
 use crate::t;
 
 /// Shell verbs we show as our own commands (or that make no sense here), hidden from
@@ -813,12 +813,11 @@ impl FolderView {
     }
 
     fn background_menu(&self, me: &Me, dir: &std::path::Path, cx: &mut Context<Self>) -> Menu {
-        let mode = self.view_mode;
         let sort = self.sort;
         let group = self.group;
         let mp = cx.global::<crate::settings::Settings>().menu.clone();
         let mut v: Vec<Item> = Vec::new();
-        v.push(Item::sub(t!("Sayfa düzeni"), icon(L::LayoutGrid), layout_items(me, mode, self.grid_style, cx)));
+        v.push(Item::sub(t!("Sayfa düzeni"), icon(L::LayoutGrid), layout_items(me, self.view_kind(), cx)));
         v.push(Item::sub(t!("Sırala"), icon(L::ArrowUpDown), sort_items(me, sort, self.sort_offers(cx), self.property_sort_items(me, cx))));
         let mut group_menu = group_items(me, group, self.items_have_paths());
         group_menu.extend(self.property_group_items(me, cx));
@@ -956,21 +955,20 @@ fn redo_text(what: Option<&str>) -> String {
     }
 }
 
-fn layout_items(me: &Me, mode: ViewMode, style: crate::folder_view::GridStyle, cx: &App) -> Vec<Item> {
-    use crate::folder_view::GridStyle;
-    let layout = |label: &str, l: L, m: ViewMode, st: GridStyle, hint: &'static str| {
-        let on = mode == m && (m != ViewMode::Grid || style == st);
-        Item::action(label.to_string(), icon(l), act(me, move |v, _, cx| v.set_layout(m, st, cx))).checked(on).hint(crate::keymap_editor::menu_keys(hint, cx))
-    };
-    vec![
-        layout(t!("Ayrıntılar"), L::List, ViewMode::Details, GridStyle::Tiles, "Ctrl+Shift+1"),
-        layout(t!("Liste"), L::TextAlignJustify, ViewMode::Grid, GridStyle::List, "Ctrl+Shift+5"),
-        layout(t!("Kartlar"), L::LayoutList, ViewMode::Grid, GridStyle::Cards, "Ctrl+Shift+4"),
-        layout(t!("Izgara"), L::LayoutGrid, ViewMode::Grid, GridStyle::Tiles, "Ctrl+Shift+2"),
-        // (Photos after the grid and Columns last, the order Ctrl+wheel goes through them, issue 1710)
-        layout(t!("Fotoğraflar"), L::Images, ViewMode::Grid, GridStyle::Photos, "Ctrl+Shift+6"),
-        layout(t!("Sütunlar"), L::Columns3, ViewMode::Columns, GridStyle::Tiles, "Ctrl+Shift+3"),
-    ]
+fn layout_items(me: &Me, current: ViewKind, cx: &App) -> Vec<Item> {
+    ViewKind::ALL
+        .iter()
+        .map(|&view| {
+            let on = current == view;
+            Item::action(
+                t!(view.label_key()).to_string(),
+                icon(view.icon()),
+                act(me, move |v, _, cx| v.set_view_kind(view, cx)),
+            )
+            .checked(on)
+            .hint(crate::keymap_editor::menu_keys(view.shortcut(), cx))
+        })
+        .collect()
 }
 
 fn sort_items(me: &Me, sort: rf_core::SortSpec, offers: crate::folder_view::sort_ext::SortOffers, props: (Vec<Item>, bool)) -> Vec<Item> {
@@ -1242,7 +1240,7 @@ impl FolderView {
                 return;
             }
             BarMenu::View { dual, shelf } => {
-                let mut v = layout_items(&me, self.view_mode, self.grid_style, cx);
+                let mut v = layout_items(&me, self.view_kind(), cx);
                 v.push(Item::Separator);
                 v.push(
                     Item::action(t!("Gizli öğeleri göster"), icon(L::Eye), act(&me, |v, _, cx| v.toggle_hidden(cx)))
@@ -2977,7 +2975,7 @@ impl FolderView {
         } else {
             // view, sort and group on the folder background, as in a disk folder (issue 1084: a phone's folder had no way to sort)
             let mp = cx.global::<crate::settings::Settings>().menu.clone();
-            menu.items.push(Item::sub(t!("Sayfa düzeni"), icon(L::LayoutGrid), layout_items(&me, self.view_mode, self.grid_style, cx)));
+            menu.items.push(Item::sub(t!("Sayfa düzeni"), icon(L::LayoutGrid), layout_items(&me, self.view_kind(), cx)));
             menu.items.push(Item::sub(t!("Sırala"), icon(L::ArrowUpDown), sort_items(&me, self.sort, self.sort_offers(cx), self.property_sort_items(&me, cx))));
             let mut group_menu = group_items(&me, self.group, self.items_have_paths());
             group_menu.extend(self.property_group_items(&me, cx));

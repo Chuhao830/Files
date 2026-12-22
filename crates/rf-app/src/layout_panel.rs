@@ -10,7 +10,7 @@ use gpui_kit::component::{Icon, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use crate::folder_view::{FolderView, GridStyle, ViewMode};
+use crate::folder_view::{FolderView, GridStyle, ViewKind, ViewMode};
 use crate::t;
 use crate::theme::{self, Palette};
 
@@ -38,46 +38,39 @@ fn divider(p: &Palette) -> Div {
 }
 
 fn render(v: &Entity<FolderView>, owner: AnyWindowHandle, dual: Rc<Cell<bool>>, shelf: Rc<Cell<bool>>, p: &Palette, _window: &mut Window, cx: &mut App) -> AnyElement {
-    let (mode, style, size, hidden, compared, spacing) = {
+    let (mode, style, current, size, hidden, compared, spacing) = {
         let r = v.read(cx);
-        (r.view_mode, r.grid_style, r.layout_size(), r.filter.show_hidden, r.is_compared(), r.spacing_index())
+        (r.view_mode, r.grid_style, r.view_kind(), r.layout_size(), r.filter.show_hidden, r.is_compared(), r.spacing_index())
     };
     let s = cx.global::<crate::settings::Settings>().clone();
     let weak = v.downgrade();
 
     // ---- layout tiles
-    let tile = |id: &'static str, icon: L, label: &str, m: ViewMode, st: GridStyle| {
-        let on = mode == m && (m != ViewMode::Grid || style == st);
-        let w = weak.clone();
-        v_flex()
-            .id(id)
-            .w(px(56.))
-            .h(px(64.))
-            .gap_1()
-            .items_center()
-            .justify_center()
-            .rounded(crate::theme::radius())
-            .text_xs()
-            .when(on, |d| d.bg(p.accent).text_color(p.accent_text))
-            .when(!on, |d| d.bg(p.hover).hover(|s| s.bg(p.pressed)))
-            .child(Icon::new(icon).size(px(20.)))
-            .child(label.to_string())
-            .on_click(move |_, window, cx| {
-                let _ = w.update(cx, |v, cx| v.set_layout(m, st, cx));
-                window.refresh();
-            })
-    };
     let tiles = h_flex()
         .px_4()
         .gap_2()
-        .justify_between()
-        .child(tile("lt-details", L::List, t!("Ayrıntılar"), ViewMode::Details, GridStyle::Tiles))
-        .child(tile("lt-list", L::TextAlignJustify, t!("Liste"), ViewMode::Grid, GridStyle::List))
-        .child(tile("lt-cards", L::LayoutList, t!("Kartlar"), ViewMode::Grid, GridStyle::Cards))
-        .child(tile("lt-grid", L::LayoutGrid, t!("Izgara"), ViewMode::Grid, GridStyle::Tiles))
-        // (Photos after the grid and Columns last, the order Ctrl+wheel goes through them, issue 1710)
-        .child(tile("lt-photos", L::Images, t!("Fotoğraflar"), ViewMode::Grid, GridStyle::Photos))
-        .child(tile("lt-cols", L::Columns3, t!("Sütunlar"), ViewMode::Columns, GridStyle::Tiles));
+        .flex_wrap()
+        .children(ViewKind::ALL.iter().map(|&view| {
+            let on = current == view;
+            let w = weak.clone();
+            v_flex()
+                .id(("lt", view.label_key()))
+                .w(px(56.))
+                .h(px(64.))
+                .gap_1()
+                .items_center()
+                .justify_center()
+                .rounded(crate::theme::radius())
+                .text_xs()
+                .when(on, |d| d.bg(p.accent).text_color(p.accent_text))
+                .when(!on, |d| d.bg(p.hover).hover(|s| s.bg(p.pressed)))
+                .child(Icon::new(view.icon()).size(px(20.)))
+                .child(t!(view.label_key()).to_string())
+                .on_click(move |_, window, cx| {
+                    let _ = w.update(cx, |v, cx| v.set_view_kind(view, cx));
+                    window.refresh();
+                })
+        }));
 
     // ---- size slider (Details row height / grid tile size)
     let enabled = size.is_some();

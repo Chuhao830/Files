@@ -138,6 +138,49 @@ impl ViewKind {
         ViewKind::Content,
         ViewKind::Photos,
     ];
+
+    /// Icon shown in the layout menu / panel tile.
+    pub fn icon(self) -> L {
+        match self {
+            ViewKind::Details => L::List,
+            ViewKind::List => L::TextAlignJustify,
+            ViewKind::Tiles => L::LayoutGrid,
+            ViewKind::Photos => L::Images,
+            ViewKind::Content => L::Rows3,
+            ViewKind::SmallIcons | ViewKind::MediumIcons | ViewKind::LargeIcons | ViewKind::ExtraLargeIcons => L::Image,
+        }
+    }
+
+    /// i18n source (Turkish) literal for the view's label.
+    pub fn label_key(self) -> &'static str {
+        match self {
+            ViewKind::ExtraLargeIcons => "Çok Büyük Simgeler",
+            ViewKind::LargeIcons => "Büyük Simgeler",
+            ViewKind::MediumIcons => "Orta Simgeler",
+            ViewKind::SmallIcons => "Küçük Simgeler",
+            ViewKind::List => "Liste",
+            ViewKind::Details => "Ayrıntılar",
+            ViewKind::Tiles => "Döşeme",
+            ViewKind::Content => "İçerik görünümü",
+            ViewKind::Photos => "Fotoğraflar",
+        }
+    }
+
+    /// Ctrl+Shift+1..9 shortcut, in the [`ALL`](Self::ALL) order.
+    pub fn shortcut(self) -> &'static str {
+        match Self::ALL.iter().position(|v| *v == self) {
+            Some(0) => "Ctrl+Shift+1",
+            Some(1) => "Ctrl+Shift+2",
+            Some(2) => "Ctrl+Shift+3",
+            Some(3) => "Ctrl+Shift+4",
+            Some(4) => "Ctrl+Shift+5",
+            Some(5) => "Ctrl+Shift+6",
+            Some(6) => "Ctrl+Shift+7",
+            Some(7) => "Ctrl+Shift+8",
+            Some(8) => "Ctrl+Shift+9",
+            _ => "",
+        }
+    }
 }
 
 /// What the Photos layout was made for: the view's generation, the width and the target row height in px, the known shapes.

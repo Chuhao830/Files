@@ -12,7 +12,7 @@ use gpui_kit::*;
 use rf_core::{Location, format};
 
 use crate::actions::*;
-use crate::folder_view::{FolderEvent, FolderView, ViewMode};
+use crate::folder_view::{FolderEvent, FolderView, ViewKind};
 use crate::image_cache::ImageCache;
 use crate::preview::Preview;
 use crate::places::{self, Places};
@@ -9233,17 +9233,17 @@ impl Render for Workspace {
                 this.set_active_pane(r, cx);
                 this.focus_active(window, cx);
             }))
-            .on_action(cx.listener(|this, _: &ViewDetails, _, cx| this.with_tab(cx, |v, cx| v.set_view_mode(ViewMode::Details, cx))))
-            .on_action(cx.listener(|this, _: &ViewGrid, _, cx| this.with_tab(cx, |v, cx| v.set_view_mode(ViewMode::Grid, cx))))
-            .on_action(cx.listener(|this, _: &ViewColumns, _, cx| this.with_tab(cx, |v, cx| v.set_view_mode(ViewMode::Columns, cx))))
+            .on_action(cx.listener(|this, _: &ViewDetails, _, cx| this.with_tab(cx, |v, cx| v.set_view_kind(ViewKind::Details, cx))))
+            .on_action(cx.listener(|this, _: &ViewGrid, _, cx| this.with_tab(cx, |v, cx| v.set_view_kind(ViewKind::Tiles, cx))))
+            .on_action(cx.listener(|this, _: &ViewColumns, _, cx| this.with_tab(cx, |v, cx| v.set_view_kind(ViewKind::Tiles, cx))))
             .on_action(cx.listener(|this, _: &ViewCards, _, cx| {
-                this.with_tab(cx, |v, cx| v.set_layout(ViewMode::Grid, crate::folder_view::GridStyle::Cards, cx))
+                this.with_tab(cx, |v, cx| v.set_view_kind(ViewKind::MediumIcons, cx))
             }))
             .on_action(cx.listener(|this, _: &ViewList, _, cx| {
-                this.with_tab(cx, |v, cx| v.set_layout(ViewMode::Grid, crate::folder_view::GridStyle::List, cx))
+                this.with_tab(cx, |v, cx| v.set_view_kind(ViewKind::List, cx))
             }))
             .on_action(cx.listener(|this, _: &ViewPhotos, _, cx| {
-                this.with_tab(cx, |v, cx| v.set_layout(ViewMode::Grid, crate::folder_view::GridStyle::Photos, cx))
+                this.with_tab(cx, |v, cx| v.set_view_kind(ViewKind::Photos, cx))
             }))
             // a fixed sort for each column and direction (for a shortcut: none of them flips when used again)
             .on_action(cx.listener(|this, _: &SortNameAToZ, _, cx| this.with_tab(cx, |v, cx| v.sort_fixed(rf_core::SortKey::Name, rf_core::SortDir::Asc, cx))))
