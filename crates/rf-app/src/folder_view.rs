@@ -1850,6 +1850,7 @@ impl FolderView {
                 None => {
                     let full = label.clone();
                     div()
+                        .id(("nm", vi))
                         .flex_1()
                         .min_w_0()
                         .overflow_hidden()
@@ -5220,6 +5221,7 @@ impl FolderView {
             None if crate::rtl::has_rtl(&e.name) => {
                 let full = label_text.clone();
                 div()
+                    .id(("nm", vi))
                     .w_full()
                     .text_xs()
                     .line_height(px(TILE_NAME_LINE))
@@ -5235,6 +5237,7 @@ impl FolderView {
             None => {
                 let full = label_text.clone();
                 div()
+                    .id(("nm", vi))
                     .w_full()
                     .text_xs()
                     .line_height(px(TILE_NAME_LINE))
@@ -5367,7 +5370,22 @@ impl FolderView {
                         .min_w_0()
                         .gap(self.spacing_step().line_gap)
                         // (with Explorer's measures the name is in the list's 12 px and not heavier, as Explorer's Content and Tiles views write it)
-                        .child(div().map(|d| { let d = if crate::settings::explorer_metrics() { d.text_size(px(12.)) } else { d.text_sm() }; match crate::settings::card_name_weight() { 0 => d.font_weight(FontWeight::NORMAL), 1 => d.font_weight(FontWeight::MEDIUM), _ => d.font_weight(FontWeight::BOLD) } }).line_height(px(CARD_NAME_LINE)).whitespace_nowrap().overflow_hidden().text_ellipsis().when(dim, |d| d.opacity(0.6)).on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, _| this.name_hit = true)).tooltip(move |w, cx| gpui_kit::component::tooltip::Tooltip::new(name_tip.clone()).build(w, cx)).child(name_text.clone()))
+                        .child({
+                            let card_tip = name_tip.clone();
+                            div()
+                                .id(("nm", vi))
+                                .when(crate::settings::explorer_metrics(), |d| d.text_size(px(12.)))
+                                .when(!crate::settings::explorer_metrics(), |d| d.text_sm())
+                                .font_weight(match crate::settings::card_name_weight() { 0 => FontWeight::NORMAL, 1 => FontWeight::MEDIUM, _ => FontWeight::BOLD })
+                                .line_height(px(CARD_NAME_LINE))
+                                .whitespace_nowrap()
+                                .overflow_hidden()
+                                .text_ellipsis()
+                                .when(dim, |d| d.opacity(0.6))
+                                .on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, _| this.name_hit = true))
+                                .tooltip(move |w, cx| gpui_kit::component::tooltip::Tooltip::new(card_tip.clone()).build(w, cx))
+                                .child(name_text.clone())
+                        })
                         .children(facts.unwrap_or_default().into_iter().map(|t| div().text_xs().line_height(px(CARD_FACT_LINE)).text_color(p.text_secondary).whitespace_nowrap().overflow_hidden().text_ellipsis().child(t))),
                 )
                 .children(mark),
@@ -5384,6 +5402,7 @@ impl FolderView {
                     let list_tip = shown.clone();
                     let (stem, ext) = split_for_ellipsis(&shown, e.is_dir());
                     h_flex()
+                        .id(("nm", vi))
                         .flex_1()
                         .min_w_0()
                         .text_size(list_text)
@@ -8184,6 +8203,7 @@ impl FolderView {
                     .into_any_element(),
                 None => {
                     let plain = div()
+                        .id(("nm", vi))
                         .min_w_0()
                         .flex_shrink(1.)
                         .overflow_hidden()
@@ -9906,7 +9926,7 @@ fn static_column(
                                 Some(im) => img(im.clone()).size(px(16.)).flex_shrink_0().into_any_element(),
                                 None => crate::settings::loading_icon(icons::icon_for(cat), px(16.), theme::kind_color(cat, pal.dark), is_dir),
                             })
-                            .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().tooltip(move |w, cx| gpui_kit::component::tooltip::Tooltip::new(scol_tip.clone()).build(w, cx)).child(crate::rtl::display_text(&shown_name(e, ext))))
+                            .child(div().id(("nm", i)).flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().tooltip(move |w, cx| gpui_kit::component::tooltip::Tooltip::new(scol_tip.clone()).build(w, cx)).child(crate::rtl::display_text(&shown_name(e, ext))))
                             .when(is_dir, |d| d.child(Icon::new(L::ChevronRight).size(px(12.)).text_color(pal.text_tertiary)))
                             // the press is the row's: the list's background under the columns took it as a click on nothing and
                             // cleared the selection, which took this column away before the button came up, and the click was lost
