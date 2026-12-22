@@ -2448,15 +2448,15 @@ fn backdrop_card(p: &Palette, s: &Settings) -> AnyElement {
             (BackdropPref::MicaAlt, "Mica Alt".into()),
             (BackdropPref::Acrylic, t!("Akrilik").into()),
             (BackdropPref::Solid, t!("Düz").into()),
-            // a product name: only the "(experimental)" is translated
-            (BackdropPref::Glass, "HyperGlass".into()),
+            // a product name: translated to "磨砂玻璃" (frosted glass) in the Chinese locales
+            (BackdropPref::Glass, t!("HyperGlass").into()),
         ]
     } else {
         // Windows 10: Acrylic and HyperGlass for the main window only (issue 78); Mica left the window see-through there
         vec![
             (BackdropPref::Solid, t!("Düz").into()),
             (BackdropPref::Acrylic, t!("Akrilik").into()),
-            (BackdropPref::Glass, "HyperGlass".into()),
+            (BackdropPref::Glass, t!("HyperGlass").into()),
         ]
     };
     let control = dropdown("backdrop", p, s.backdrop_in_use(), choices, |s, v| s.backdrop = v);

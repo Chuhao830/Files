@@ -3661,6 +3661,11 @@ impl Workspace {
                     .when(self.tab_lens, |d| d.rounded_t(crate::theme::radius()))
                     .when(!self.tab_lens, |d| d.rounded(crate::theme::radius()).mb(px(2.)))
                     .text_sm()
+                    // A hairline frame around every tab makes the gaps between tabs read as clear dividers; the active tab gets a thick
+                    // accent underline so the current page stands out in either light or dark.
+                    .border_1()
+                    .border_color(p.border)
+                    .when(active, |d| d.border_b_2().border_color(p.accent))
                     // while the tab moves (tabs open or close beside it, the window is resized) the scene paints the fill itself: the
                     // engine's lens would trail the tab (see glass::LensPhase)
                     .when(active && (tab_lens.is_none() || crate::glass::lens_phase(self.glass_hwnd, crate::glass::SLOT_TAB) != crate::glass::LensPhase::Rest), |d| d.bg(p.tab_active))
@@ -3671,7 +3676,7 @@ impl Workspace {
                             crate::glass::LensShape::Tab { radius: f32::from(crate::theme::radius()) },
                         ))
                     })
-                    .when(!active, |d| d.text_color(p.text_secondary).hover(|s| s.bg(p.hover)))
+                    .when(!active, |d| d.bg(p.hover).text_color(p.text_secondary).hover(|s| s.bg(p.tile_hover)))
                     .child(match shell_tab_icon {
                         Some(image) => {
                             img(image).size(px(14.)).flex_shrink_0().into_any_element()

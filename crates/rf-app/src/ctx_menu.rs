@@ -770,12 +770,16 @@ impl FolderView {
             items: Sub::Pending { key: "more", fallback: None },
             click: None,
         });
-        if explorer_theme && mp.properties {
+        if mp.properties {
             v.push(Item::action(t!("Özellikler"), icon(L::Wrench), act(me, |v, _, cx| v.properties(cx))).hint(crate::keymap_editor::menu_keys("Alt+Enter", cx)));
         }
         let mut quick = self.quick_clipboard(me, true);
+        // The properties action already lives in the main menu when its switch is on: keep it out of the quick strip to avoid a duplicate.
+        if mp.properties {
+            quick.retain(|q| q.icon != L::Wrench);
+        }
         if explorer_theme {
-            quick.retain(|q| !matches!(q.icon, L::ClipboardPaste | L::Wrench));
+            quick.retain(|q| q.icon != L::ClipboardPaste);
         }
         if in_archive {
             // (Windows' share sheet needs real files)

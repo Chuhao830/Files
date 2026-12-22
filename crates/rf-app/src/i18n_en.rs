@@ -1794,6 +1794,7 @@ pub const EN: &[(&str, &str)] = &[
     ("Camın kenarlarının arkasındaki görüntüyü ne kadar büktüğü.", "How much the edges of the glass bend the picture behind them."),
     ("Camdan görünen renklerin canlılığı.", "How vivid the colours seen through the glass are."),
     ("HyperGlass ayarları", "HyperGlass settings"),
+    ("HyperGlass", "HyperGlass"),
     ("Cam görünümünü ayarlayın. Değişiklikler açık tüm pencerelerde hemen görünür.", "Adjust how the glass looks. Changes show at once in every open window."),
     ("Varsayılana dön", "Reset to defaults"),
     ("Uygulamanın kendi yüzeylerinin camın üstündeki örtüsü. En solda örtü yoktur; yazılar zor okunabilir.", "How strongly the app's own surfaces cover the glass. At the far left there is no cover and text can be hard to read."),
