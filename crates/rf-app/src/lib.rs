@@ -83,7 +83,6 @@ mod seasonal;
 mod settings_nav;
 mod settings_related;
 mod spring_load;
-mod suggest;
 mod notices;
 mod settings_view;
 mod share;

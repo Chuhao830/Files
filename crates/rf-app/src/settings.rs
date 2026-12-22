@@ -928,16 +928,8 @@ pub struct Settings {
     pub donate_next_ms: i64,
     pub donate_never: bool,
     pub donate_seen: u32,
-    /// Quick setup on Home (`suggest`): closed with its ✕ (it is opened again from Settings › Genel), and the items that cannot
-    /// be read back and were clicked (the archives' default app is Windows' own choice).
-    pub quick_setup_closed: bool,
-    pub quick_setup_clicked: Vec<String>,
-    /// The tips' strip (`suggest`): all off, the tips answered either way, the ones something on screen asked for, and when the last
-    /// was answered (Unix ms; the next waits a day).
-    pub tips_off: bool,
+    /// The one-time background notice already answered (its key lives here, shared with the old tips' record).
     pub tips_done: Vec<String>,
-    pub tips_waiting: Vec<String>,
-    pub tip_answered_ms: i64,
     /// The one-time move from "details" to "adaptive" (0.3.3) has been made.
     pub adaptive_offered: bool,
     /// The one-time turn of "run in the background" to on for a file from before 1.2.0 (`migrate`) has been looked at.
@@ -1582,12 +1574,7 @@ impl Default for Settings {
             donate_next_ms: 0,
             donate_never: false,
             donate_seen: 0,
-            quick_setup_closed: false,
-            quick_setup_clicked: Vec::new(),
-            tips_off: false,
             tips_done: Vec::new(),
-            tips_waiting: Vec::new(),
-            tip_answered_ms: 0,
             adaptive_offered: false,
             background_offered: false,
             background_notice_due: false,

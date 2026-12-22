@@ -19,8 +19,7 @@ pub const OFFERED: bool = true;
 /// Whether the helper's task is there for this user.
 pub static ON: AtomicBool = AtomicBool::new(false);
 
-/// Disk usage walked a hard disk whose file table the helper would have read, the switch being off: the tips' strip offers the
-/// switch once (`suggest::Tip::Admin`).
+/// Disk usage walked a hard disk whose file table the helper would have read, the switch being off.
 pub static WOULD_HELP: AtomicBool = AtomicBool::new(false);
 
 /// What the last turn of the switch came to, shown under it until the app is closed.
