@@ -961,7 +961,7 @@ fn layout_items(me: &Me, current: ViewKind, cx: &App) -> Vec<Item> {
         .map(|&view| {
             let on = current == view;
             Item::action(
-                t!(view.label_key()).to_string(),
+                crate::i18n::td(view.label_key()),
                 icon(view.icon()),
                 act(me, move |v, _, cx| v.set_view_kind(view, cx)),
             )

@@ -65,7 +65,7 @@ fn render(v: &Entity<FolderView>, owner: AnyWindowHandle, dual: Rc<Cell<bool>>, 
                 .when(on, |d| d.bg(p.accent).text_color(p.accent_text))
                 .when(!on, |d| d.bg(p.hover).hover(|s| s.bg(p.pressed)))
                 .child(Icon::new(view.icon()).size(px(20.)))
-                .child(t!(view.label_key()).to_string())
+                .child(crate::i18n::td(view.label_key()))
                 .on_click(move |_, window, cx| {
                     let _ = w.update(cx, |v, cx| v.set_view_kind(view, cx));
                     window.refresh();
