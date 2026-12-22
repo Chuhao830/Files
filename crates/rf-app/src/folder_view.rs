@@ -1810,6 +1810,7 @@ impl FolderView {
             // the rename box, as in the Details rows (issue 319: the columns drew none, so F2 seemed to do nothing while the keys
             // went to a box that was not on the screen)
             let rename_input = self.renaming.as_ref().filter(|(i, _)| *i == ei).map(|(_, inp)| inp.clone());
+            let rename_text = rename_input.as_ref().map(|inp| inp.read(cx).value().to_string());
             let label = self.row_label(e, ext, self.renamed.as_ref());
             let name_el: AnyElement = match rename_input {
                 Some(inp) => div()
@@ -1818,7 +1819,7 @@ impl FolderView {
                         cx.listener(move |_, ev: &KeyDownEvent, _, cx| crate::rtl::handle_key_down(&input, ev, cx))
                     })
                     .flex_1()
-                    .min_w_0()
+                    .min_w(Self::rename_box_width(rename_text.as_deref().unwrap_or(""), list_text, RENAME_INSET - 1., window))
                     .h(px(24.))
                     .ml(px(-RENAME_INSET))
                     .mr(px(-(RENAME_INSET + 2.)))
@@ -5182,6 +5183,7 @@ impl FolderView {
         let e = &self.entries[ei as usize];
         let visual = download_marked(link_marked(visual, visual_px, e.link, overlay), self.part_frac(ei));
         let rename_input = self.renaming.as_ref().filter(|(i, _)| *i == ei).map(|(_, inp)| inp.clone());
+        let rename_text = rename_input.as_ref().map(|inp| inp.read(cx).value().to_string());
         let label_text = self.row_label(e, ext_display, renamed.as_ref());
         let label: AnyElement = match rename_input {
             // the text stays where the label was: centered, the label's size
@@ -5191,6 +5193,12 @@ impl FolderView {
                     cx.listener(move |_, ev: &KeyDownEvent, _, cx| crate::rtl::handle_key_down(&input, ev, cx))
                 })
                 .w_full()
+                .min_w(Self::rename_box_width(
+                    rename_text.as_deref().unwrap_or(""),
+                    rems(0.75).to_pixels(window.rem_size()),
+                    4.,
+                    window,
+                ))
                 .h(px(24.))
                 // the label's line is shorter than the box: center the box on it
                 .mt(px(-4.))
@@ -5305,6 +5313,7 @@ impl FolderView {
         let base = if style != GridStyle::Tiles && renaming_here {
             // the rename box replaces the name line
             let inp = self.renaming.as_ref().map(|(_, i)| i.clone()).unwrap();
+            let rename_text = inp.read(cx).value().to_string();
             let icon_box = if style == GridStyle::Cards || style == GridStyle::ExplorerTiles { visual_px + px(4.) } else { visual_px };
             h_flex()
                 .px_2()
@@ -5317,6 +5326,7 @@ impl FolderView {
                 // (grown only to the left, it was 5 px too narrow and the box scrolled a name that still fitted: issue 1778)
                 div()
                     .flex_1()
+                    .min_w(Self::rename_box_width(&rename_text, list_text, RENAME_INSET - 1., window))
                     .h(px(24.))
                     .ml(px(-RENAME_INSET))
                     .mr(px(-(RENAME_INSET + 2.)))
@@ -6772,6 +6782,20 @@ impl FolderView {
             .and_then(|c| self.visible.get(c).copied())
             .filter(|ei| self.focus_walk || self.selected.contains(ei))
             .or_else(|| (self.selected.len() == 1).then(|| *self.selected.iter().next().unwrap()))
+    }
+
+    /// Minimum width for the in-place rename box so the whole edited name shows without horizontal scrolling:
+    /// Explorer opens the box wide enough for the name; a clipped box forces the user to drag to read it.
+    fn rename_box_width(text: &str, font: Pixels, pad_x: f32, window: &Window) -> Pixels {
+        if text.is_empty() {
+            return px(pad_x * 2. + 2.);
+        }
+        let style = window.text_style();
+        let w = window
+            .text_system()
+            .layout_line(text, font, &[style.to_run(text.len())], None)
+            .width;
+        px(f32::from(w) + pad_x * 2. + 2.)
     }
 
     pub(crate) fn set_renaming(
