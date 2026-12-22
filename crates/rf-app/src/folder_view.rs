@@ -63,6 +63,82 @@ pub enum GridStyle {
     ExplorerTiles,
 }
 
+/// Explorer's eight discrete layouts plus the Photos view: one flat view identifier replacing the
+/// old `(ViewMode, GridStyle)` pair.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum View {
+    /// Explorer's Tiles: medium icon left, name and type/size lines right. The default layout.
+    #[default]
+    Tiles,
+    /// Details: columns of name, date, type, size...
+    Details,
+    /// List: small icon + name, filled top to bottom in columns.
+    List,
+    SmallIcons,
+    MediumIcons,
+    LargeIcons,
+    ExtraLargeIcons,
+    /// Content: name, modified date, type, size rows (implemented in the content stage).
+    Content,
+    /// Pictures in justified rows at their own shapes.
+    Photos,
+}
+
+impl View {
+    /// The old `(ViewMode, GridStyle)` pair this view renders as (the implementation keeps the
+    /// two-way split until the rendering branches are migrated).
+    pub fn to_pair(self) -> (ViewMode, GridStyle) {
+        match self {
+            View::Tiles => (ViewMode::Grid, GridStyle::ExplorerTiles),
+            View::Details => (ViewMode::Details, GridStyle::Tiles),
+            View::List => (ViewMode::Grid, GridStyle::List),
+            View::SmallIcons | View::MediumIcons | View::LargeIcons | View::ExtraLargeIcons => {
+                (ViewMode::Grid, GridStyle::Tiles)
+            }
+            View::Content => (ViewMode::Grid, GridStyle::List),
+            View::Photos => (ViewMode::Grid, GridStyle::Photos),
+        }
+    }
+
+    /// Reverse of [`to_pair`]: recover a view from the stored old pair. Removed styles (Cards,
+    /// Columns) fall back to a safe default.
+    pub fn from_pair(mode: ViewMode, style: GridStyle) -> View {
+        match (mode, style) {
+            (ViewMode::Details, _) => View::Details,
+            (ViewMode::Grid, GridStyle::List) => View::List,
+            (ViewMode::Grid, GridStyle::Photos) => View::Photos,
+            (ViewMode::Grid, GridStyle::ExplorerTiles) => View::Tiles,
+            (ViewMode::Grid, GridStyle::Cards) => View::MediumIcons,
+            (ViewMode::Grid, GridStyle::Tiles) => View::MediumIcons,
+            (ViewMode::Columns, _) => View::Tiles,
+        }
+    }
+
+    /// Default grid-size slider stop (index into GRID_SIZES) for the icon views.
+    pub fn default_grid_stop(self) -> u8 {
+        match self {
+            View::SmallIcons => 1,
+            View::MediumIcons => 2,
+            View::LargeIcons => 3,
+            View::ExtraLargeIcons => 4,
+            _ => 2,
+        }
+    }
+
+    /// All nine views, in the order shown in the layout menu / panel.
+    pub const ALL: [View; 9] = [
+        View::ExtraLargeIcons,
+        View::LargeIcons,
+        View::MediumIcons,
+        View::SmallIcons,
+        View::List,
+        View::Details,
+        View::Tiles,
+        View::Content,
+        View::Photos,
+    ];
+}
+
 /// What the Photos layout was made for: the view's generation, the width and the target row height in px, the known shapes.
 type PhotoKey = (u64, i32, i32, u32);
 
@@ -4403,6 +4479,18 @@ impl FolderView {
             &ROW_SIZES
         };
         px(sizes[(self.row_size as usize).min(sizes.len() - 1)] + self.spacing_row_extra())
+    }
+
+    /// The current flat view, derived from the stored pair. (Becomes a stored `View` field once the
+    /// rendering branches are migrated off the old pair.)
+    pub fn view(&self) -> View {
+        View::from_pair(self.view_mode, self.grid_style)
+    }
+
+    /// Switch to a view through the flat identifier.
+    pub fn set_view(&mut self, view: View, cx: &mut Context<Self>) {
+        let (m, s) = view.to_pair();
+        self.set_layout(m, s, cx);
     }
 
     /// How many stops the layout panel's size slider shows for the layout on screen: one per size it has
