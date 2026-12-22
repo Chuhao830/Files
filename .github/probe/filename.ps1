@@ -77,21 +77,29 @@ foreach ($v in $views) {
 }
 
 # --- 2) Rename inline edit ---
-# Back to medium, focus the first item, open inline rename.
+# Back to medium, focus the first item via UIA, open inline rename with F2.
 [System.Windows.Forms.SendKeys]::SendWait("^+3")
 Start-Sleep -Milliseconds 1200
 [FWin]::SetForegroundWindow($hwnd) | Out-Null
 Start-Sleep -Milliseconds 500
-# First item: Home then F2 opens inline rename on the focused item.
-[System.Windows.Forms.SendKeys]::SendWait("{HOME}")
-Start-Sleep -Milliseconds 300
-[System.Windows.Forms.SendKeys]::SendWait("{F2}")
-Start-Sleep -Milliseconds 1000
+$first = Find-Children $root $CT::ListItem
+if ($first.Count -gt 0) {
+    $first.Item(0).SetFocus()
+    Start-Sleep -Milliseconds 400
+    [System.Windows.Forms.SendKeys]::SendWait("{F2}")
+    Start-Sleep -Milliseconds 1000
+}
 
 $edit = $null
-foreach ($t in @($CT::Edit, $CT::Document, $CT::Text)) {
+# The inline rename box surfaces as an Edit; list every Edit/Document candidate rectangle.
+foreach ($t in @($CT::Edit, $CT::Document)) {
     $cands = Find-Children $root $t
-    if ($cands.Count -gt 0) { $edit = $cands.Item(0); Write-Output "  edit control: $t"; break }
+    Write-Output "  $t candidates: $($cands.Count)"
+    foreach ($c in $cands) {
+        $cr = $c.Current.BoundingRectangle
+        Write-Output ("    cand: x={0} y={1} w={2} h={3}" -f [math]::Round($cr.X,1), [math]::Round($cr.Y,1), [math]::Round($cr.Width,1), [math]::Round($cr.Height,1))
+        if (-not $edit -and $cr.Width -gt 30 -and $cr.Height -gt 10) { $edit = $c }
+    }
 }
 
 if ($edit) {
@@ -118,7 +126,8 @@ if ($edit) {
 
     Shot "explorer_filename_rename.png"
 } else {
-    Write-Output "  rename box: <no Edit/Document/Text element found>"
+    Write-Output "  rename box: <no Edit/Document candidate over 30x10>"
+    Shot "explorer_filename_rename.png"
 }
 
 # Cancel the rename, leave Explorer as-is.
