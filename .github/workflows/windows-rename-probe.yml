@@ -114,7 +114,6 @@ jobs:
                       spacing = 2
                       group = 0
                       then = @()
-                      view_prefs = @{}
                   }
               }
               $json = $layout | ConvertTo-Json -Depth 8 -Compress
@@ -157,6 +156,7 @@ jobs:
               Start-Sleep -Milliseconds 800
               } catch {
                   Write-Host "FAILED $($view.Name): $_"
+                  try { Save-Shot "error_$($view.Name).png" } catch {}
                   Get-Process files -ErrorAction SilentlyContinue | Stop-Process -Force
                   Start-Sleep -Milliseconds 800
               }
@@ -168,6 +168,13 @@ jobs:
           }
           Write-Host "Produced $($screenshots.Count) rename screenshots"
 
+      - name: Collect portable data diagnostics
+        if: always()
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory probe-data -Force | Out-Null
+          Copy-Item C:\shot\files\data\* probe-data -Recurse -Force -ErrorAction SilentlyContinue
+
       - name: Upload screenshots and migration evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -175,6 +182,8 @@ jobs:
           name: windows-rename-probe
           path: |
             rename_*.png
+            error_*.png
             migrated_layout_*.json
+            probe-data/**
           retention-days: 7
           if-no-files-found: warn
