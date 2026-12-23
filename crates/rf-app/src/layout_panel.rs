@@ -56,6 +56,10 @@ fn render(v: &Entity<FolderView>, owner: AnyWindowHandle, dual: Rc<Cell<bool>>, 
     let global_prefs = s.view_prefs.get(kind);
     let folder_scope = scope.get() == 0;
     let effective_prefs = crate::settings::ViewPrefs::resolve(&folder_prefs, &global_prefs);
+    // Global scope edits the global table itself. Its unset fields display the built-in
+    // baseline; folder scope displays the merged effective value so dragging creates an
+    // override from the currently visible number.
+    let display_prefs = if folder_scope { effective_prefs } else { global_prefs };
     let weak = v.downgrade();
 
     // ---- layout tiles
@@ -90,8 +94,8 @@ fn render(v: &Entity<FolderView>, owner: AnyWindowHandle, dual: Rc<Cell<bool>>, 
     let icon_value = effective_prefs
         .icon_px
         .unwrap_or_else(|| current.default_icon_px() as u16);
-    let text_value = u16::from(effective_prefs.text_px.unwrap_or(12));
-    let weight_value = effective_prefs.weight.unwrap_or(0);
+    let text_value = u16::from(display_prefs.text_px.unwrap_or(12));
+    let weight_value = display_prefs.weight.unwrap_or(0);
     let icon_override = if folder_scope { folder_prefs.icon_px.is_some() } else { global_prefs.icon_px.is_some() };
     let text_override = if folder_scope { folder_prefs.text_px.is_some() } else { global_prefs.text_px.is_some() };
     let weight_override = if folder_scope { folder_prefs.weight.is_some() } else { global_prefs.weight.is_some() };
@@ -194,6 +198,8 @@ fn render(v: &Entity<FolderView>, owner: AnyWindowHandle, dual: Rc<Cell<bool>>, 
         }
     };
 
+    let scope_folder = scope.clone();
+    let scope_global = scope.clone();
     let scope_row = h_flex()
         .mx_4()
         .mb_1()
@@ -202,17 +208,17 @@ fn render(v: &Entity<FolderView>, owner: AnyWindowHandle, dual: Rc<Cell<bool>>, 
         .rounded(crate::theme::radius_sm())
         .bg(p.pressed)
         .child(segment_button(p, "view-scope-folder", scope.get() == 0, t!("Bu klasör"), move |window, cx| {
-            scope.set(0);
+            scope_folder.set(0);
             window.refresh();
         }))
         .child(segment_button(p, "view-scope-global", scope.get() == 1, t!("Tüm klasörler"), move |window, cx| {
-            scope.set(1);
+            scope_global.set(1);
             window.refresh();
         }));
 
     let icon_slider = pref_slider(100 + kind as usize * 3, p, icon_value, 16, 256, cx, change_icon);
     let text_slider = pref_slider(101 + kind as usize * 3, p, text_value, 10, 24, cx, change_text);
-    let weight_control = weight_segment(p, weight_value, change_weight);
+    let weight_control = weight_segment(&format!("panel-weight-{kind}"), p, weight_value, change_weight);
     let editor = v_flex()
         .w_full()
         .pt_1()
@@ -504,7 +510,7 @@ where
     )
 }
 
-pub(crate) fn weight_segment<F>(p: &Palette, current: u8, on_pick: F) -> AnyElement
+pub(crate) fn weight_segment<F>(id_prefix: &str, p: &Palette, current: u8, on_pick: F) -> AnyElement
 where
     F: Fn(u8, &mut Window, &mut App) + 'static,
 {
@@ -525,7 +531,7 @@ where
             let pick = pick.clone();
             segment_button(
                 p,
-                format!("view-weight-{i}"),
+                format!("{id_prefix}-{i}"),
                 current as usize == i,
                 label,
                 move |window, cx| {

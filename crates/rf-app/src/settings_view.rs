@@ -4105,7 +4105,7 @@ fn per_view_prefs_card(p: &Palette, s: &Settings, kind: ViewKind, cx: &mut App) 
                             reset_weight,
                         )),
                 )
-                .child(crate::layout_panel::weight_segment(p, weight_value, change_weight)),
+                .child(crate::layout_panel::weight_segment(&format!("settings-weight-{index}"), p, weight_value, change_weight)),
         )
         .into_any_element()
 }
