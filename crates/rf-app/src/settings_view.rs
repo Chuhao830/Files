@@ -2451,6 +2451,34 @@ fn format_color_hex(color: Hsla) -> String {
     }
 }
 
+fn edit_color_hex<F>(
+    title: String,
+    initial: String,
+    set: F,
+    window: &mut Window,
+    cx: &mut App,
+) where
+    F: Fn(&mut Settings, String) + Copy + 'static,
+{
+    crate::prompt::show(
+        title,
+        Some(t!("Rengi #RRGGBB veya #RRGGBBAA biçiminde yazın, örneğin #F7630C veya #F7630CCC.").to_string()),
+        Some((initial, "#E8E8E8".to_string())),
+        vec![
+            crate::prompt::Button::new(t!("Kaydet"), crate::prompt::Kind::Primary, move |text, _, cx| {
+                let color = crate::themes::parse_hex(&text.unwrap_or_default())
+                    .map(format_color_hex)
+                    .ok_or_else(|| t!("Rengi #RRGGBB veya #RRGGBBAA biçiminde yazın, örneğin #F7630C veya #F7630CCC.").to_string())?;
+                settings::update(cx, move |s| set(s, color));
+                Ok(())
+            }),
+            crate::prompt::Button::cancel(),
+        ],
+        window,
+        cx,
+    );
+}
+
 fn fill_color_row<F>(
     p: &Palette,
     id: &'static str,
@@ -2470,6 +2498,8 @@ where
         stored.trim().to_uppercase()
     };
     let shown = stored.trim().to_string();
+    let hex_title = dialog_title.clone();
+    let hex_initial = shown.clone();
     let swatch = div()
         .id((id, 0usize))
         .size(px(28.))
@@ -2479,24 +2509,29 @@ where
         .bg(effective)
         .flex_shrink_0();
     let pick = move |window: &mut Window, cx: &mut App| {
-        crate::prompt::show(
-            dialog_title,
-            Some(t!("Rengi #RRGGBB veya #RRGGBBAA biçiminde yazın, örneğin #F7630C veya #F7630CCC.").to_string()),
-            Some((shown.clone(), "#E8E8E8".to_string())),
-            vec![
-                crate::prompt::Button::new(t!("Kaydet"), crate::prompt::Kind::Primary, move |text, _, cx| {
-                    let color = crate::themes::parse_hex(&text.unwrap_or_default())
-                        .map(format_color_hex)
-                        .ok_or_else(|| t!("Rengi #RRGGBB veya #RRGGBBAA biçiminde yazın, örneğin #F7630C veya #F7630CCC.").to_string())?;
-                    settings::update(cx, move |s| set(s, color));
-                    Ok(())
-                }),
-                crate::prompt::Button::cancel(),
-            ],
-            window,
-            cx,
-        );
+        match crate::color_picker::pick(window, effective) {
+            crate::color_picker::ColorPick::Picked(color) => {
+                settings::update(cx, move |s| set(s, color));
+            }
+            crate::color_picker::ColorPick::Canceled => {}
+            crate::color_picker::ColorPick::Unavailable => edit_color_hex(
+                dialog_title.clone(),
+                shown.clone(),
+                set,
+                window,
+                cx,
+            ),
+        }
     };
+    let hex_button = icon_button(
+        (id, 3usize),
+        p,
+        L::PencilLine,
+        t!("Düzenle"),
+        move |window, cx| {
+            edit_color_hex(hex_title, hex_initial, set, window, cx);
+        },
+    );
     let reset = crate::layout_panel::reset_button(
         p,
         (id, 2usize),
@@ -2527,6 +2562,7 @@ where
                         .child(div().text_size(px(12.)).text_color(p.text_secondary).truncate().child(value_text)),
                 ),
         )
+        .child(hex_button)
         .child(reset)
         .into_any_element()
 }

@@ -34,6 +34,7 @@ mod bulk_rename;
 mod calc;
 mod command_palette;
 mod conflict_dialog;
+mod color_picker;
 mod ctx_menu;
 mod disk_dupes;
 mod disk_usage;

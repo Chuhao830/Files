@@ -18,6 +18,7 @@ pub mod bench;
 pub mod cert;
 pub mod clipboard;
 pub mod collate;
+pub mod color_picker;
 pub mod vfiles;
 pub mod complete;
 pub mod ctxmenu;
