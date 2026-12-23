@@ -84,15 +84,17 @@ jobs:
           # view_kind follows ViewKind's discriminants. The legacy numeric view is also kept to
           # exercise the old-file migration path.
           $views = @(
-              [pscustomobject]@{ Name = 'tiles';    Default = 'tiles';  Kind = 0; Legacy = 6; X = 285; Y = 188 },
-              [pscustomobject]@{ Name = 'content';  Default = 'content'; Kind = 7; Legacy = 7; X = 285; Y = 188 },
-              [pscustomobject]@{ Name = 'details';  Default = 'details'; Kind = 1; Legacy = 0; X = 285; Y = 188 },
-              [pscustomobject]@{ Name = 'list';    Default = 'list';   Kind = 2; Legacy = 4; X = 285; Y = 200 },
-              [pscustomobject]@{ Name = 'small';    Default = 'grid';   Kind = 3; Legacy = 1; X = 285; Y = 188 },
-              [pscustomobject]@{ Name = 'medium';   Default = 'grid';   Kind = 4; Legacy = 1; X = 285; Y = 188 },
-              [pscustomobject]@{ Name = 'photos';   Default = 'photos'; Kind = 8; Legacy = 5; X = 285; Y = 188 }
+              [pscustomobject]@{ Name = 'tiles';    Default = 'tiles';   Kind = 0; Legacy = 6; X = 285; Y = 188 },
+              [pscustomobject]@{ Name = 'details'; Default = 'details'; Kind = 1; Legacy = 0; X = 285; Y = 188 },
+              [pscustomobject]@{ Name = 'list';     Default = 'list';    Kind = 2; Legacy = 4; X = 285; Y = 200 },
+              [pscustomobject]@{ Name = 'small';    Default = 'grid';    Kind = 3; Legacy = 1; X = 285; Y = 188 },
+              [pscustomobject]@{ Name = 'medium';   Default = 'grid';    Kind = 4; Legacy = 1; X = 285; Y = 188 },
+              [pscustomobject]@{ Name = 'large';   Default = 'grid';    Kind = 5; Legacy = 1; X = 285; Y = 188 },
+              [pscustomobject]@{ Name = 'xlarge';  Default = 'grid';    Kind = 6; Legacy = 1; X = 285; Y = 188 },
+              [pscustomobject]@{ Name = 'content'; Default = 'content'; Kind = 7; Legacy = 7; X = 285; Y = 188 }
           )
 
+          $viewErrors = @()
           foreach ($view in $views) {
               Write-Host "== $($view.Name) =="
               try {
@@ -155,6 +157,11 @@ jobs:
               if (-not (Test-Path $newLayout)) {
                   throw "migrated folder-layouts.json was not created for $($view.Name)"
               }
+              $migrated = Get-Content $newLayout -Raw | ConvertFrom-Json
+              $folder = $migrated.'C:\shot\sample'
+              if ($folder.geometry_version -ne 1 -or $folder.row_size -ne 2 -or $folder.spacing -ne 2) {
+                  throw "Explorer geometry migration failed for $($view.Name): version=$($folder.geometry_version), row=$($folder.row_size), spacing=$($folder.spacing)"
+              }
               Copy-Item $newLayout (Join-Path $env:GITHUB_WORKSPACE "migrated_layout_$($view.Name).json") -Force
 
               [RenameWin]::ShowWindow($process.MainWindowHandle, 3) | Out-Null
@@ -181,6 +188,7 @@ jobs:
               Start-Sleep -Milliseconds 800
               } catch {
                   Write-Host "FAILED $($view.Name): $_"
+                  $viewErrors += "$($view.Name): $_"
                   try { Save-Shot "error_$($view.Name).png" } catch {}
                   Get-Process files -ErrorAction SilentlyContinue | Stop-Process -Force
                   Start-Sleep -Milliseconds 800
@@ -190,6 +198,9 @@ jobs:
           $screenshots = @(Get-ChildItem -Path $env:GITHUB_WORKSPACE -Filter 'rename_*.png' -ErrorAction SilentlyContinue)
           if ($screenshots.Count -eq 0) {
               throw 'No rename screenshots were produced'
+          }
+          if ($viewErrors.Count -gt 0) {
+              throw ("{0} view(s) failed:`n{1}" -f $viewErrors.Count, ($viewErrors -join "`n"))
           }
           Write-Host "Produced $($screenshots.Count) rename screenshots"
 

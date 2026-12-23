@@ -2,8 +2,8 @@
 //! folder remembers its view, sort and grouping, like Files. Stored in
 //! `%APPDATA%\files\folder-layouts.json`, written in the background after a change.
 //!
-//! The previous `layouts.json` name is migrated once: after its contents have been copied to
-//! the current file successfully, the legacy file is physically deleted.
+//! The obsolete `layouts.json` name is physically deleted on load. Geometry indexes in the
+//! current per-folder file are reset once when their stored version predates Explorer metrics.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -46,6 +46,10 @@ pub struct FolderLayout {
     /// fields fall back to the global `Settings::view_prefs` (field-by-field merge).
     #[serde(default)]
     pub view_prefs: crate::settings::ViewPrefTable,
+    /// Version of the Explorer metric geometry. Old card/tile row and spacing indexes are reset
+    /// once while sorting, columns, names and per-view appearance remain.
+    #[serde(default = "geometry_version")]
+    pub geometry_version: u8,
 }
 
 /// The shape in the file. `sort` is always a key every build knows; `sort_x` names a newer one.
@@ -74,6 +78,8 @@ struct FolderLayoutFile {
     then: Vec<(rf_core::SortKey, rf_core::SortDir)>,
     #[serde(default)]
     view_prefs: crate::settings::ViewPrefTable,
+    #[serde(default = "geometry_version")]
+    geometry_version: u8,
 }
 
 impl From<FolderLayout> for FolderLayoutFile {
@@ -93,12 +99,22 @@ impl From<FolderLayout> for FolderLayoutFile {
             group: l.group,
             then: l.then.to_list(),
             view_prefs: l.view_prefs,
+            geometry_version: l.geometry_version,
         }
     }
 }
 
 impl From<FolderLayoutFile> for FolderLayout {
-    fn from(f: FolderLayoutFile) -> Self {
+    fn from(mut f: FolderLayoutFile) -> Self {
+        if f.geometry_version < GEOMETRY_VERSION {
+            // The old card model used much larger fixed rows, width and spacing. Re-seed only
+            // those geometry indexes; sorting, grouping, columns, name lines and per-view
+            // appearance are preserved by their own fields.
+            f.row_size = default_row();
+            f.grid_size = default_grid();
+            f.spacing = default_spacing();
+            f.geometry_version = GEOMETRY_VERSION;
+        }
         let sort = rf_core::SortKey::from_stored(f.sort, f.sort_x.as_deref());
         FolderLayout {
             view: f.view,
@@ -113,16 +129,23 @@ impl From<FolderLayoutFile> for FolderLayout {
             spacing: f.spacing,
             group: f.group,
             view_prefs: f.view_prefs,
+            geometry_version: f.geometry_version,
         }
     }
 }
+
+pub(crate) const GEOMETRY_VERSION: u8 = 1;
 
 fn legacy_view_kind() -> u8 {
     u8::MAX
 }
 
+fn geometry_version() -> u8 {
+    GEOMETRY_VERSION
+}
+
 fn default_row() -> u8 {
-    1
+    2
 }
 fn default_grid() -> u8 {
     2
@@ -190,65 +213,41 @@ fn legacy_layout_file() -> Option<std::path::PathBuf> {
     crate::settings::app_dir().map(|d| d.join("layouts.json"))
 }
 
-/// Load the current layout map, migrating and deleting the legacy file exactly once.
+/// Load the current layout map and physically remove the obsolete `layouts.json`.
 ///
-/// A valid current file is authoritative. The legacy file is removed only after its JSON has
-/// been parsed and the migrated map has been atomically written to the new path. Corrupt input
-/// is left in place so a later release or recovery tool can inspect it.
+/// The obsolete monolithic file is never migrated. Current folder geometry is versioned and
+/// reset once when it predates the Explorer metric model.
 fn load_layouts(
     new_path: Option<&Path>,
     legacy_path: Option<&Path>,
 ) -> HashMap<String, FolderLayout> {
+    if let Some(old_path) = legacy_path
+        && old_path.exists()
+        && let Err(e) = std::fs::remove_file(old_path)
+    {
+        log::error!("layout: could not delete obsolete layouts file: {e}");
+    }
+
     let Some(new_path) = new_path else {
         return HashMap::new();
     };
 
-    if new_path.exists() {
-        match std::fs::read_to_string(new_path) {
-            Ok(text) => match serde_json::from_str::<HashMap<String, FolderLayout>>(&text) {
-                Ok(map) => {
-                    if let Some(old_path) = legacy_path
-                        && old_path.exists()
-                        && let Err(e) = std::fs::remove_file(old_path)
-                    {
-                        log::error!("layout: could not delete legacy layouts file: {e}");
-                    }
-                    return map;
-                }
-                Err(e) => log::error!("layout: current layout file is invalid: {e}"),
-            },
-            Err(e) => log::error!("layout: could not read current layout file: {e}"),
-        }
-    }
-
-    let Some(old_path) = legacy_path.filter(|p| p.exists()) else {
-        return HashMap::new();
-    };
-
-    let text = match std::fs::read_to_string(old_path) {
-        Ok(text) => text,
-        Err(e) => {
-            log::error!("layout: could not read legacy layouts file: {e}");
-            return HashMap::new();
-        }
-    };
-    let map = match serde_json::from_str::<HashMap<String, FolderLayout>>(&text) {
-        Ok(map) => map,
-        Err(e) => {
-            log::error!("layout: legacy layouts file is invalid; it was not deleted: {e}");
-            return HashMap::new();
-        }
-    };
-
-    if let Err(e) = write_job(WriteJob::Layouts(new_path.to_path_buf(), map.clone())) {
-        log::error!("layout: could not migrate legacy layouts file: {e}");
+    if !new_path.exists() {
         return HashMap::new();
     }
-
-    if let Err(e) = std::fs::remove_file(old_path) {
-        log::error!("layout: could not delete migrated legacy layouts file: {e}");
+    match std::fs::read_to_string(new_path) {
+        Ok(text) => match serde_json::from_str::<HashMap<String, FolderLayout>>(&text) {
+            Ok(map) => map,
+            Err(e) => {
+                log::error!("layout: current layout file is invalid: {e}");
+                HashMap::new()
+            }
+        },
+        Err(e) => {
+            log::error!("layout: could not read current layout file: {e}");
+            HashMap::new()
+        }
     }
-    map
 }
 
 fn key(p: &Path) -> String {
@@ -384,11 +383,12 @@ mod tests {
 
     // (not `use super::*`: that brings gpui's `test` attribute macro into scope and #[test] then loops)
     use super::{
-        FolderLayout, WriteJob, default_grid, default_row, load_layouts, write_job, write_jobs,
+        FolderLayout, GEOMETRY_VERSION, WriteJob, default_grid, default_row, load_layouts,
+        write_job, write_jobs,
     };
 
     fn layout(sort: SortKey) -> FolderLayout {
-        FolderLayout { view: 0, view_kind: u8::MAX, sort, desc: true, dirs_first: true, files_first: false, row_size: 1, grid_size: 2, group: 0, then: rf_core::SortThen::NONE, view_prefs: Default::default() }
+        FolderLayout { view: 0, view_kind: u8::MAX, sort, desc: true, dirs_first: true, files_first: false, row_size: 2, grid_size: 2, group: 0, then: rf_core::SortThen::NONE, view_prefs: Default::default(), geometry_version: GEOMETRY_VERSION }
     }
 
     #[test]
@@ -411,13 +411,13 @@ mod tests {
     }
 
     #[test]
-    fn legacy_layout_file_is_physically_removed_after_successful_migration() {
+    fn legacy_layout_file_is_physically_removed_without_migration() {
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
         let dir = std::env::temp_dir().join(format!(
-            "files-layout-migrate-{}-{stamp}",
+            "files-layout-delete-valid-{}-{stamp}",
             std::process::id()
         ));
         std::fs::create_dir_all(&dir).unwrap();
@@ -428,24 +428,21 @@ mod tests {
 
         let loaded = load_layouts(Some(&current), Some(&legacy));
 
-        assert_eq!(loaded["c:\\a"].sort, SortKey::Name);
-        assert!(current.exists(), "migrated data is written to the current file");
-        assert!(!legacy.exists(), "the legacy file is physically deleted after migration");
-        let written: HashMap<String, FolderLayout> =
-            serde_json::from_slice(&std::fs::read(&current).unwrap()).unwrap();
-        assert_eq!(written["c:\\a"].sort, SortKey::Name);
+        assert!(loaded.is_empty(), "the obsolete monolithic file is not imported");
+        assert!(!legacy.exists(), "the legacy file is physically deleted");
+        assert!(!current.exists(), "loading does not invent a current layout file");
 
         std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
-    fn an_invalid_legacy_layout_file_is_not_deleted_or_overwritten() {
+    fn invalid_legacy_layout_file_is_also_physically_removed() {
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
         let dir = std::env::temp_dir().join(format!(
-            "files-layout-bad-{}-{stamp}",
+            "files-layout-delete-invalid-{}-{stamp}",
             std::process::id()
         ));
         std::fs::create_dir_all(&dir).unwrap();
@@ -456,8 +453,8 @@ mod tests {
         let loaded = load_layouts(Some(&current), Some(&legacy));
 
         assert!(loaded.is_empty());
-        assert!(legacy.exists(), "corrupt legacy data is retained for recovery");
-        assert!(!current.exists(), "a failed migration must not replace the current file");
+        assert!(!legacy.exists(), "the obsolete file is deleted even if corrupt");
+        assert!(!current.exists(), "a missing/corrupt current file is not replaced");
 
         std::fs::remove_dir_all(dir).unwrap();
     }
@@ -493,9 +490,22 @@ mod tests {
                       "c:\\b":{"view":1,"sort":"Type","desc":false,"dirs_first":false,"files_first":true,"row_size":2,"grid_size":3,"group":0}}"#;
         let map: HashMap<String, FolderLayout> = serde_json::from_str(old).expect("old file parses");
         assert_eq!(map["c:\\a"].sort, SortKey::Size);
-        assert_eq!(map["c:\\a"].row_size, 1, "fields missing in the old file take their defaults");
+        assert_eq!(map["c:\\a"].row_size, default_row(), "old geometry is reset to Explorer's baseline");
+        assert_eq!(map["c:\\a"].geometry_version, GEOMETRY_VERSION);
         assert!(map["c:\\b"].files_first);
         assert_eq!(map["c:\\b"].sort, SortKey::Type);
+        assert_eq!(map["c:\\b"].row_size, default_row());
+        assert_eq!(map["c:\\b"].geometry_version, GEOMETRY_VERSION);
+    }
+
+    #[test]
+    fn current_geometry_version_keeps_explicit_row_index() {
+        let old = r#"{"c:\\a":{"view":1,"view_kind":4,"sort":"Name","desc":true,"dirs_first":true,"row_size":4,"grid_size":3,"spacing":3,"group":0,"geometry_version":1}}"#;
+        let map: HashMap<String, FolderLayout> = serde_json::from_str(old).unwrap();
+        assert_eq!(map["c:\\a"].row_size, 4);
+        assert_eq!(map["c:\\a"].grid_size, 3);
+        assert_eq!(map["c:\\a"].spacing, 3);
+        assert_eq!(map["c:\\a"].geometry_version, GEOMETRY_VERSION);
     }
 
     #[test]

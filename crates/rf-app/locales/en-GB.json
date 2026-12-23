@@ -2893,7 +2893,6 @@
  "353ce3b1": "Open in Microsoft Store",
  "b211004a": "A new version is waiting in Microsoft Store.",
  "e887b6ad": "Folders, Win+E and File Explorer itself (also when started from search or its shortcut) open in files. Applies to this user only and can be reverted at any time.",
- "c200ad4b": "Photos view",
  "dea7b59e": "Photos",
  "16955c05": "Folder windows opened in File Explorer",
  "59b16572": "A new File Explorer window that shows a folder on disk is closed and the same place opens in files, whoever opened it (a program or you). Places that are not on disk, such as This PC and Control Panel, stay in File Explorer. Works while files is running.",

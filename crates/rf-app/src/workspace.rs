@@ -9242,8 +9242,8 @@ impl Render for Workspace {
             .on_action(cx.listener(|this, _: &ViewList, _, cx| {
                 this.with_tab(cx, |v, cx| v.set_view_kind(ViewKind::List, cx))
             }))
-            .on_action(cx.listener(|this, _: &ViewPhotos, _, cx| {
-                this.with_tab(cx, |v, cx| v.set_view_kind(ViewKind::Photos, cx))
+            .on_action(cx.listener(|this, _: &ViewContent, _, cx| {
+                this.with_tab(cx, |v, cx| v.set_view_kind(ViewKind::Content, cx))
             }))
             .on_action(cx.listener(|this, _: &OpenViewAdjustments, window, cx| {
                 let view = this.active_tab().downgrade();

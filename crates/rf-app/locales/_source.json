@@ -17561,12 +17561,6 @@
     "en": "Folders, Win+E and File Explorer itself (also when started from search or its shortcut) open in files. Applies to this user only and can be reverted at any time."
   },
   {
-    "id": "c200ad4b",
-    "key": "Fotoğraf görünümü",
-    "tr": "Fotoğraf görünümü",
-    "en": "Photos view"
-  },
-  {
     "id": "dea7b59e",
     "key": "Fotoğraflar",
     "tr": "Fotoğraflar",

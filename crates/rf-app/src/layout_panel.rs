@@ -14,7 +14,7 @@ use crate::folder_view::{FolderView, GridStyle, ViewKind, ViewMode};
 use crate::t;
 use crate::theme::{self, Palette};
 
-/// (six layout tiles of 68 px since Photos came: the five of 76 px did not leave room for a sixth)
+/// Explorer's flyout uses a four-column grid. Eight views therefore occupy two rows at 476 px.
 const WIDTH: f32 = 476.;
 
 pub fn open(view: WeakEntity<FolderView>, dual: bool, shelf: bool, pos: Point<Pixels>, window: &mut Window, cx: &mut App) {
@@ -190,7 +190,7 @@ fn render(v: &Entity<FolderView>, owner: AnyWindowHandle, dual: Rc<Cell<bool>>, 
             } else {
                 crate::settings::update(app, |settings| {
                     let mut prefs = settings.view_prefs.get(kind);
-                    prefs.weight = None;
+                    prefs.weight = Some(0);
                     settings.view_prefs.set(kind, prefs);
                 });
                 let _ = w.update(app, |v, cx| v.refresh_view_metrics(cx));

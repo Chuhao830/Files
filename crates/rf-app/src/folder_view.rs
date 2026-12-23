@@ -28,8 +28,6 @@ use crate::theme::{self, Palette};
 
 /// Details columns that are as wide as what they show.
 mod auto_cols;
-/// The Photos layout: justified rows of pictures under month headers.
-mod photos;
 /// Columns for any Windows property (the "Diğer sütunlar…" columns).
 pub(crate) mod prop_cols;
 /// Combined duration of selected media files for the status bar.
@@ -57,16 +55,14 @@ pub enum GridStyle {
     Cards,
     /// Small icon + name, many per row.
     List,
-    /// Pictures in justified rows at their own shapes, a header per month (`photos.rs`).
-    Photos,
     /// Explorer's Tiles: medium icon left, name and type/size lines right, wide horizontal tiles.
     ExplorerTiles,
     /// Explorer's Content: full-width rows with a name and one compact metadata line.
     Content,
 }
 
-/// Explorer's eight discrete layouts plus the Photos view: one flat view identifier replacing the
-/// old `(ViewMode, GridStyle)` pair. Named `ViewKind` to avoid clashing with the internal
+/// Explorer's eight discrete layouts: one flat view identifier replacing the old
+/// `(ViewMode, GridStyle)` pair. Named `ViewKind` to avoid clashing with the internal
 /// [`View`] struct that holds the computed listing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum ViewKind {
@@ -83,8 +79,6 @@ pub enum ViewKind {
     ExtraLargeIcons,
     /// Content: name, modified date, type, size rows (implemented in the content stage).
     Content,
-    /// Pictures in justified rows at their own shapes.
-    Photos,
 }
 
 impl crate::settings::DefaultView {
@@ -96,7 +90,6 @@ impl crate::settings::DefaultView {
             Self::List => ViewKind::List,
             Self::Tiles | Self::Adaptive => ViewKind::Tiles,
             Self::Content => ViewKind::Content,
-            Self::Photos => ViewKind::Photos,
         }
     }
 }
@@ -115,7 +108,6 @@ impl ViewKind {
                 crate::settings::DefaultView::Grid
             }
             Self::Content => crate::settings::DefaultView::Content,
-            Self::Photos => crate::settings::DefaultView::Photos,
         }
     }
 
@@ -128,8 +120,7 @@ impl ViewKind {
             4 => Self::MediumIcons,
             5 => Self::LargeIcons,
             6 => Self::ExtraLargeIcons,
-            7 => Self::Content,
-            8 => Self::Photos,
+            7 | 8 => Self::Content,
             _ => return None,
         })
     }
@@ -146,7 +137,6 @@ impl ViewKind {
             | ViewKind::LargeIcons
             | ViewKind::ExtraLargeIcons => (ViewMode::Grid, GridStyle::Tiles),
             ViewKind::Content => (ViewMode::Grid, GridStyle::Content),
-            ViewKind::Photos => (ViewMode::Grid, GridStyle::Photos),
         }
     }
 
@@ -156,7 +146,6 @@ impl ViewKind {
         match (mode, style) {
             (ViewMode::Details, _) => ViewKind::Details,
             (ViewMode::Grid, GridStyle::List) => ViewKind::List,
-            (ViewMode::Grid, GridStyle::Photos) => ViewKind::Photos,
             (ViewMode::Grid, GridStyle::ExplorerTiles) => ViewKind::Tiles,
             (ViewMode::Grid, GridStyle::Content) => ViewKind::Content,
             (ViewMode::Grid, GridStyle::Cards) => ViewKind::MediumIcons,
@@ -166,14 +155,12 @@ impl ViewKind {
     }
 
     /// Built-in CSS-pixel icon size when neither the global nor this folder has an explicit
-    /// per-view slider value. These follow Explorer's common SHIL/visual sizes; Photos uses a
-    /// larger media tile because its rows are image-led.
+    /// per-view slider value. These follow Explorer's common SHIL/visual sizes.
     pub fn default_icon_px(self) -> f32 {
         match self {
             ViewKind::ExtraLargeIcons => 256.,
             ViewKind::LargeIcons => 96.,
             ViewKind::MediumIcons | ViewKind::Tiles => 48.,
-            ViewKind::Photos => 128.,
             ViewKind::SmallIcons | ViewKind::List | ViewKind::Details | ViewKind::Content => 16.,
         }
     }
@@ -189,8 +176,8 @@ impl ViewKind {
         }
     }
 
-    /// All nine views, in the order shown in the layout menu / panel.
-    pub const ALL: [ViewKind; 9] = [
+    /// All eight Explorer views, in the order shown in the layout menu / panel.
+    pub const ALL: [ViewKind; 8] = [
         ViewKind::ExtraLargeIcons,
         ViewKind::LargeIcons,
         ViewKind::MediumIcons,
@@ -199,7 +186,6 @@ impl ViewKind {
         ViewKind::Details,
         ViewKind::Tiles,
         ViewKind::Content,
-        ViewKind::Photos,
     ];
 
     /// Icon shown in the layout menu / panel tile.
@@ -208,7 +194,6 @@ impl ViewKind {
             ViewKind::Details => L::List,
             ViewKind::List => L::TextAlignJustify,
             ViewKind::Tiles => L::LayoutGrid,
-            ViewKind::Photos => L::Images,
             ViewKind::Content => L::Rows3,
             ViewKind::SmallIcons
             | ViewKind::MediumIcons
@@ -228,11 +213,10 @@ impl ViewKind {
             ViewKind::Details => "Ayrıntılar",
             ViewKind::Tiles => "Döşeme",
             ViewKind::Content => "İçerik görünümü",
-            ViewKind::Photos => "Fotoğraflar",
         }
     }
 
-    /// Ctrl+Shift+1..9 shortcut, in the [`ALL`](Self::ALL) order.
+    /// Ctrl+Shift+1..8 shortcut, in the [`ALL`](Self::ALL) order.
     pub fn shortcut(self) -> &'static str {
         match Self::ALL.iter().position(|v| *v == self) {
             Some(0) => "Ctrl+Shift+1",
@@ -250,7 +234,6 @@ impl ViewKind {
 }
 
 /// What the Photos layout was made for: the view's generation, the width and the target row height in px, the known shapes.
-type PhotoKey = (u64, i32, i32, u32, i32, i32);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GroupBy {
@@ -1363,6 +1346,9 @@ pub struct FolderView {
     places: Entity<Places>,
     pub(crate) images: Entity<ImageCache>,
     pub view_mode: ViewMode,
+    /// Explicit discrete layout identity. The legacy `(view_mode, grid_style)` pair cannot
+    /// distinguish the four icon sizes because they share `GridStyle::Tiles`.
+    current_kind: ViewKind,
     grid_cols: usize,
     /// Rows per column of the List filled column by column (issue 170), as drawn last; 0 when the folder is not shown so.
     list_rows: usize,
@@ -1402,17 +1388,8 @@ pub struct FolderView {
     /// visible items, columns, slices per row).
     grid_units: std::rc::Rc<(Vec<GridUnit>, Vec<usize>)>,
     grid_units_for: (usize, usize, usize, usize),
-    /// The Photos layout (`photos.rs`) and what it was made for: the listing's generation, the width and the target height in
-    /// px, and how many picture shapes were known.
-    photo_layout: Option<(PhotoKey, std::rc::Rc<photos::Layout>)>,
-    /// The listing's generation: it changes with every new view (sort, filter, grouping, entries), which the Photos layout follows.
+    /// The listing's generation: it changes with every new view (sort, filter, grouping, entries).
     view_gen: u64,
-    /// The shape (width / height) of each picture whose thumbnail has been seen, by name (a soft reload renumbers the entries); and
-    /// how many changed since the layout was made. A picture not seen yet is laid out as a square.
-    photo_aspects: HashMap<Arc<str>, f32>,
-    photo_aspect_gen: u32,
-    /// The Month grouping was put on by the Photos layout (so leaving it takes it off again; one the user chose stays).
-    photo_group: bool,
     /// The Name column's width while a divider is dragged (`NAME_COL`), before it is saved.
     name_live: Option<f32>,
     /// How far the Details columns after Name are scrolled sideways, px (issues 342, 372: the columns that do not fit the pane are
@@ -1775,6 +1752,7 @@ impl FolderView {
             places,
             images,
             view_mode: initial_mode,
+            current_kind: initial_kind,
             grid_cols: 1,
             list_rows: 0,
             parts_shown: std::cell::Cell::new(false),
@@ -1796,11 +1774,7 @@ impl FolderView {
             col_drag: None,
             grid_units: Default::default(),
             grid_units_for: (0, 0, 0, 0),
-            photo_layout: None,
             view_gen: 0,
-            photo_aspects: HashMap::new(),
-            photo_aspect_gen: 0,
-            photo_group: false,
             name_live: None,
             h_off: 0.,
             hbar_track: std::rc::Rc::new(std::cell::Cell::new((0., 0.))),
@@ -3310,7 +3284,6 @@ impl FolderView {
             self.soft_pending = None;
             self.entries.clear();
             self.entries_gen += 1;
-            self.photo_aspects.clear();
             self.parents.clear();
             self.shell_items.clear();
             self.shell_kept.clear();
@@ -4693,7 +4666,6 @@ impl FolderView {
                     GridStyle::Tiles => 1,
                     GridStyle::Cards => 3,
                     GridStyle::List => 4,
-                    GridStyle::Photos => 5,
                     GridStyle::ExplorerTiles => 6,
                     GridStyle::Content => 7,
                 },
@@ -4708,6 +4680,7 @@ impl FolderView {
             grid_size: self.grid_size,
             spacing: self.spacing,
             view_prefs: self.view_prefs.clone(),
+            geometry_version: crate::layouts::GEOMETRY_VERSION,
             group: self.group.index(),
             then: self.sort_then,
         }
@@ -4893,7 +4866,8 @@ impl FolderView {
         adaptive: bool,
         cx: &mut Context<Self>,
     ) {
-        if let Some(kind) = ViewKind::from_discriminant(l.view_kind) {
+        let loaded_kind = ViewKind::from_discriminant(l.view_kind);
+        if let Some(kind) = loaded_kind {
             let (mode, style) = kind.to_pair();
             self.view_mode = mode;
             self.grid_style = style;
@@ -4906,12 +4880,15 @@ impl FolderView {
             self.grid_style = match l.view {
                 3 => GridStyle::Cards,
                 4 => GridStyle::List,
-                5 => GridStyle::Photos,
+                // Legacy Photos layouts migrate to Content.
+                5 => GridStyle::Content,
                 6 => GridStyle::ExplorerTiles,
                 7 => GridStyle::Content,
                 _ => GridStyle::Tiles,
             };
         }
+        self.current_kind = loaded_kind
+            .unwrap_or_else(|| ViewKind::from_pair(self.view_mode, self.grid_style));
         self.sort = SortSpec {
             key: l.sort,
             dir: if l.desc { SortDir::Desc } else { SortDir::Asc },
@@ -4931,7 +4908,6 @@ impl FolderView {
         self.view_prefs = l.view_prefs;
         self.refresh_view_metrics(cx);
         self.group = GroupBy::from_index(l.group);
-        self.photo_group = false;
         self.collapsed.clear();
         if self.group == GroupBy::Tag {
             self.refresh_tag_snap(cx);
@@ -4989,6 +4965,7 @@ fn folder_layout_for(
                     },
                     then: SortThen::NONE,
                     view_prefs: Default::default(),
+                    geometry_version: crate::layouts::GEOMETRY_VERSION,
                 },
                 false,
             )
@@ -5000,9 +4977,8 @@ fn folder_layout_for(
                     view: match default_kind {
                         ViewKind::Details => 0,
                         ViewKind::List => 4,
-                        ViewKind::Photos => 5,
                         ViewKind::Tiles => 6,
-                        ViewKind::Content => 4,
+                        ViewKind::Content => 7,
                         ViewKind::SmallIcons
                         | ViewKind::MediumIcons
                         | ViewKind::LargeIcons
@@ -5019,6 +4995,7 @@ fn folder_layout_for(
                     group: crate::settings_view::group_ix(&s.default_group) as u8,
                     then: SortThen::NONE,
                     view_prefs: Default::default(),
+                    geometry_version: crate::layouts::GEOMETRY_VERSION,
                 },
                 s.default_view == crate::settings::DefaultView::Adaptive,
             )
@@ -5092,106 +5069,6 @@ impl FolderView {
         self.view_mode == ViewMode::Grid && !self.rows.is_empty()
     }
 
-    /// The Photos layout is on (`photos.rs`).
-    fn photos(&self) -> bool {
-        self.view_mode == ViewMode::Grid && self.grid_style == GridStyle::Photos
-    }
-
-    /// The row height Photos aims for, from the Size slider: 1.4 times the Grid's tile width at that size (124 px tiles: 174 px rows).
-    fn photo_target_h(&self) -> f32 {
-        (self.icon_size * 1.35).round()
-    }
-
-    /// Non-picture entries in Photos keep the same continuous icon/name metrics as Tiles, but their
-    /// old 76×104 box is the baseline at the default 42 px visual icon.
-    fn photo_other_w(&self) -> f32 {
-        (photos::OTHER_W + (self.icon_size - 42.).max(0.)).max(photos::OTHER_W)
-    }
-
-    fn photo_other_base_h(&self) -> f32 {
-        let extra_lines = extra_name_lines();
-        let name_growth = (self.name_line_h - TILE_NAME_LINE).max(0.);
-        let mut height = 104.
-            + (self.icon_size - 42.).max(0.)
-            + name_growth * (2. + extra_lines as f32)
-            + if crate::settings::tile_size_line() {
-                TILE_NAME_LINE
-            } else {
-                0.
-            };
-        if self.renaming.is_some() {
-            height = height.max(self.rename_editor_height());
-        }
-        height
-    }
-
-    fn photo_other_row_h(&self) -> f32 {
-        self.photo_other_base_h() + self.spacing_row_extra()
-    }
-
-    /// The Photos layout for the width the list has now, made again when what it comes from changed (the listing, the width, the size,
-    /// or a picture whose shape became known).
-    fn photo_layout_now(&mut self) -> std::rc::Rc<photos::Layout> {
-        let width = (f32::from(self.content_width) - 12.).max(1.);
-        let target = self.photo_target_h();
-        let other_w = self.photo_other_w();
-        let other_h = self.photo_other_row_h();
-        let key: PhotoKey = (
-            self.view_gen,
-            width as i32,
-            target as i32,
-            self.photo_aspect_gen,
-            other_w as i32,
-            other_h as i32,
-        );
-        if let Some((k, l)) = &self.photo_layout
-            && *k == key
-        {
-            return l.clone();
-        }
-        let sections = photos::sections(&self.rows, self.visible.len());
-        let (entries, visible, aspects) = (&self.entries, &self.visible, &self.photo_aspects);
-        let is_pic = |vi: usize| {
-            let e = &entries[visible[vi] as usize];
-            !e.is_dir()
-                && matches!(
-                    icons::category(e),
-                    icons::Category::Image | icons::Category::Video
-                )
-        };
-        let aspect = |vi: usize| {
-            aspects
-                .get(&entries[visible[vi] as usize].name)
-                .copied()
-                .unwrap_or(1.)
-        };
-        let l = std::rc::Rc::new(photos::layout(
-            &sections,
-            self.visible.len(),
-            is_pic,
-            aspect,
-            width.floor(),
-            target,
-            other_w,
-            other_h,
-        ));
-        self.photo_layout = Some((key, l.clone()));
-        l
-    }
-
-    /// A picture's shape became known (its thumbnail came): the layout is made again when it differs from the one it was made with.
-    fn note_photo_aspect(&mut self, ei: u32, aspect: f32) {
-        let name = self.entries[ei as usize].name.clone();
-        if self
-            .photo_aspects
-            .get(&name)
-            .is_none_or(|a| (a / aspect - 1.).abs() > 0.01)
-        {
-            self.photo_aspects.insert(name, aspect);
-            self.photo_aspect_gen += 1;
-        }
-    }
-
     /// Slices per row of tiles in the grouped Grid, and a slice's height (a group header's).
     fn grid_slices(&self) -> (usize, Pixels) {
         let rh = f32::from(self.grid_row_h());
@@ -5217,19 +5094,6 @@ impl FolderView {
     /// The list line to scroll to for visible index `vi`: in the grouped Grid the first or the last slice of its row of tiles,
     /// whichever brings the whole row into view from where the list stands.
     fn grid_line_of(&mut self, vi: usize) -> usize {
-        if self.photos() {
-            let layout = self.photo_layout_now();
-            let Some(line) = layout.line_of.get(vi).and_then(|&li| layout.lines.get(li)) else {
-                return 0;
-            };
-            let top = (-f32::from(self.scroll.0.borrow().base_handle.offset().y) / photos::UNIT)
-                .max(0.) as usize;
-            return if line.first < top {
-                line.first
-            } else {
-                line.first + line.units - 1
-            };
-        }
         if !self.grid_grouped() {
             return vi / self.grid_cols.max(1);
         }
@@ -5547,21 +5411,6 @@ impl FolderView {
                     last
                 }
             }
-            // Photos: a step down or up goes to the picture under or over, the others by the order the items are drawn in
-            Some(c) if self.photos() && self.photo_layout.is_some() => {
-                let layout = &self.photo_layout.as_ref()?.1;
-                match layout.pos_of.get(c).copied().filter(|&p| p != usize::MAX) {
-                    None => c as isize,
-                    Some(_) if delta.unsigned_abs() == PHOTO_ROW_STEP as usize => {
-                        layout.vertical(c, delta > 0) as isize
-                    }
-                    Some(pos) => {
-                        layout.order[(pos as isize + delta)
-                            .clamp(0, layout.order.len() as isize - 1)
-                            as usize] as isize
-                    }
-                }
-            }
             // (in the grouped Grid a step of a row's width is a step to the row below or above, across group headers)
             Some(c)
                 if self.grid_grouped()
@@ -5616,6 +5465,26 @@ impl FolderView {
 
     fn grid_tile_w(&self) -> Pixels {
         let icon = self.icon_size;
+        let kind = self.view_kind();
+        if kind == ViewKind::Tiles {
+            return px(EXPLORER_TILE_W + (icon - EXPLORER_TILE_ICON_BASE).max(0.));
+        }
+        if matches!(
+            kind,
+            ViewKind::SmallIcons
+                | ViewKind::MediumIcons
+                | ViewKind::LargeIcons
+                | ViewKind::ExtraLargeIcons
+        ) {
+            let base = match kind {
+                ViewKind::SmallIcons => EXPLORER_SMALL_ICON_CELL_W,
+                ViewKind::MediumIcons => EXPLORER_MEDIUM_ICON_CELL_W,
+                ViewKind::LargeIcons => EXPLORER_LARGE_ICON_CELL_W,
+                ViewKind::ExtraLargeIcons => EXPLORER_EXTRA_LARGE_ICON_CELL_W,
+                _ => unreachable!(),
+            };
+            return px(base + (icon - kind.default_icon_px()).max(0.));
+        }
         match self.grid_style {
             GridStyle::Tiles => px((icon + ICON_TILE_CHROME).max(ICON_TILE_MIN_W)),
             GridStyle::Cards => {
@@ -5625,8 +5494,6 @@ impl FolderView {
             GridStyle::ExplorerTiles => px(CARD_W + (icon - CARD_VISUAL).max(0.)),
             GridStyle::Content => px((f32::from(self.content_width) - 12.).max(LIST_COL_MIN)),
             GridStyle::List => px(self.list_tile_w),
-            // (what is not a picture is drawn as the Grid's smallest tile)
-            GridStyle::Photos => px(self.photo_other_w()),
         }
     }
     /// Total height of the multiline editor. The row already reserves its ordinary name, metadata,
@@ -5660,7 +5527,6 @@ impl FolderView {
                         self.icon_size + 40.
                     }
                     GridStyle::List => self.icon_size + 32.,
-                    GridStyle::Photos => 38.,
                     GridStyle::Tiles => 38.,
                 };
                 (tile, chrome)
@@ -5700,13 +5566,77 @@ impl FolderView {
             .clamp(1, RENAME_MAX_LINES);
     }
 
+    /// Number of metadata lines shown under a tile in this folder's uniform row height. Files use
+    /// the enabled type/size/date switches; folders use them only when the separate folder-facts
+    /// switch is on. A folder containing only directories therefore reserves no metadata lines.
+    fn explorer_fact_lines(&self) -> usize {
+        let file_lines = crate::settings::card_fact_lines() as usize;
+        let folder_lines = if crate::settings::card_fact_folder() {
+            file_lines
+        } else {
+            0
+        };
+        let mut has_file = false;
+        let mut has_folder = false;
+        for entry in &self.entries {
+            if entry.is_dir() {
+                has_folder = true;
+            } else {
+                has_file = true;
+            }
+        }
+        if has_file {
+            file_lines
+        } else if has_folder {
+            folder_lines
+        } else {
+            file_lines
+        }
+    }
+
+    /// Height of one label plus its metadata block in Tiles. The name is a single wrapped
+    /// element, while each metadata line is a separate flex child, so the gaps run between the
+    /// name and every fact and between adjacent facts.
+    fn explorer_tile_text_height(&self) -> f32 {
+        let name_lines = crate::settings::tile_name_lines().clamp(1, 4) as f32;
+        let facts = self.explorer_fact_lines() as f32;
+        let gap = f32::from(self.spacing_step().line_gap);
+        let mut height = self.name_line_h * name_lines;
+        if facts > 0. {
+            height += facts * CARD_FACT_LINE + facts * gap;
+        }
+        height
+    }
+
+    fn explorer_icon_grid_height(&self) -> Option<f32> {
+        let kind = self.view_kind();
+        let base = match kind {
+            ViewKind::SmallIcons => EXPLORER_SMALL_ICON_ROW_H,
+            ViewKind::MediumIcons => EXPLORER_MEDIUM_ICON_ROW_H,
+            ViewKind::LargeIcons => EXPLORER_LARGE_ICON_ROW_H,
+            ViewKind::ExtraLargeIcons => EXPLORER_EXTRA_LARGE_ICON_ROW_H,
+            _ => return None,
+        };
+        let icon_growth = (self.icon_size - kind.default_icon_px()).max(0.);
+        // Explorer's default icon cell reserves one label line; longer wrapping names add the
+        // configured extra lines. Font scaling changes the first line as well.
+        let name_growth = (self.name_line_h - TILE_NAME_LINE).max(0.);
+        let wrapped_extra = if kind == ViewKind::SmallIcons {
+            0.
+        } else {
+            (crate::settings::tile_name_lines().saturating_sub(1)) as f32 * self.name_line_h
+        };
+        Some(base + icon_growth + name_growth + wrapped_extra)
+    }
+
     fn grid_row_h(&self) -> Pixels {
-        // Photos' row height is the picture itself: the spacing slider does not stretch it.
         let icon = self.icon_size;
         let name_growth = (self.name_line_h - TILE_NAME_LINE).max(0.);
         let extra_tile_lines = extra_name_lines();
-        let mut base = match self.grid_style {
-            GridStyle::Photos => self.photo_other_row_h(),
+        let mut base = if let Some(height) = self.explorer_icon_grid_height() {
+            height
+        } else {
+            match self.grid_style {
             GridStyle::Tiles => {
                 let old_visual = GRID_SIZES[self.grid_size as usize].2 as f32 * TILE_VISUAL;
                 let extra_lines = extra_tile_lines as f32;
@@ -5732,18 +5662,34 @@ impl FolderView {
                     + (self.name_line_h - CARD_NAME_LINE).max(0.) * 2.
             }
             GridStyle::ExplorerTiles => {
-                CARD_ROW_H
-                    + (icon - CARD_VISUAL).max(0.)
-                    + (self.name_line_h - CARD_NAME_LINE).max(0.) * 2.
+                let text_height = self.explorer_tile_text_height();
+                let icon_height = icon + 4.;
+                let compact_save = if crate::settings::compact_items() {
+                    COMPACT_TILE_SAVE
+                } else {
+                    0.
+                };
+                icon_height
+                    .max(text_height)
+                    .max(EXPLORER_TILE_ICON_BASE + 4.)
+                    - compact_save
             }
             GridStyle::Content => {
-                let metadata = if crate::settings::card_facts_any() {
-                    CARD_FACT_LINE
+                let metadata_lines = self.explorer_fact_lines() as f32;
+                let metadata = if metadata_lines > 0. {
+                    metadata_lines * CARD_FACT_LINE
+                        + (metadata_lines - 1.) * f32::from(self.spacing_step().line_gap)
                 } else {
                     0.
                 };
                 let compact = crate::settings::compact_items();
-                let base = if compact { 32. } else { 38. };
+                let base = if compact {
+                    LIST_ROW_COMPACT
+                } else if metadata > 0. {
+                    EXPLORER_CONTENT_ROW_H - CARD_FACT_LINE - f32::from(self.spacing_step().line_gap)
+                } else {
+                    LIST_ROW
+                };
                 base + metadata + (icon - LIST_ICON_BASE).max(0.) + name_growth
             }
             // (Settings › Compact spacing: lower lines, as Details' rows are; it did not touch the List, a Discord report)
@@ -5754,6 +5700,7 @@ impl FolderView {
                     LIST_ROW
                 };
                 row + (icon - LIST_ICON_BASE).max(0.) + name_growth
+            }
             }
         };
         if self.renaming.is_some() {
@@ -5771,12 +5718,12 @@ impl FolderView {
     }
 
     pub fn row_h(&self) -> Pixels {
+        // The Explorer metric table is the product default. The older classic row table remains
+        // available only as a named legacy scale for old geometry tests/settings compatibility.
         let sizes = if crate::settings::compact_items() {
             &COMPACT_ROW_SIZES
-        } else if crate::settings::explorer_metrics() {
-            &EXPLORER_ROW_SIZES
         } else {
-            &ROW_SIZES
+            &EXPLORER_ROW_SIZES
         };
         let mut height = sizes[(self.row_size as usize).min(sizes.len() - 1)]
             + (self.icon_size - DETAILS_ICON_BASE).max(0.)
@@ -5788,20 +5735,22 @@ impl FolderView {
         px(height)
     }
 
-    /// The current flat view, derived from the stored pair. (Becomes a stored `ViewKind` field once the
-    /// rendering branches are migrated off the old pair.)
+    /// The current discrete view. Explicit icon-size kinds survive the legacy pair because all four
+    /// icon sizes share `GridStyle::Tiles`.
     pub fn view_kind(&self) -> ViewKind {
-        ViewKind::from_pair(self.view_mode, self.grid_style)
+        self.current_kind
     }
 
     /// Switch to a view through the flat identifier.
     pub fn set_view_kind(&mut self, view: ViewKind, cx: &mut Context<Self>) {
         let (m, s) = view.to_pair();
+        self.current_kind = view;
         if matches!(m, ViewMode::Grid) && matches!(s, GridStyle::Tiles) {
             self.grid_size = view.default_grid_stop();
         }
         self.set_layout(m, s, cx);
         self.refresh_view_metrics(cx);
+        self.remember_layout(cx);
     }
 
     /// Resolve the current view's cached geometry values. The folder's per-view overrides
@@ -5907,7 +5856,7 @@ impl FolderView {
     pub(crate) fn size_stops(mode: ViewMode, style: GridStyle) -> usize {
         match (mode, style) {
             (ViewMode::Details, _) => ROW_SIZES.len(),
-            (ViewMode::Grid, GridStyle::Tiles | GridStyle::Photos) => GRID_SIZES.len(),
+            (ViewMode::Grid, GridStyle::Tiles) => GRID_SIZES.len(),
             (ViewMode::Grid, GridStyle::Cards) => CARD_SCALES.len(),
             _ => 5,
         }
@@ -5917,7 +5866,7 @@ impl FolderView {
     pub fn layout_size(&self) -> Option<u8> {
         match (self.view_mode, self.grid_style) {
             (ViewMode::Details, _) => Some(self.row_size),
-            (ViewMode::Grid, GridStyle::Tiles | GridStyle::Photos) => Some(self.grid_size),
+            (ViewMode::Grid, GridStyle::Tiles) => Some(self.grid_size),
             (ViewMode::Grid, GridStyle::Cards) => {
                 Some(self.grid_size.min(CARD_SCALES.len() as u8 - 1))
             }
@@ -5953,14 +5902,12 @@ impl FolderView {
     }
 
     /// The layouts Ctrl+wheel steps through with Settings › "Ctrl+wheel changes the layout" (issue 333), in this order.
-    /// (Photos sits after the grid's tiles: it was missing, so Ctrl+wheel never reached it, issue 1710.)
-    const WHEEL_LAYOUTS: [(ViewMode, GridStyle); 7] = [
+    const WHEEL_LAYOUTS: [(ViewMode, GridStyle); 6] = [
         (ViewMode::Details, GridStyle::Tiles),
         (ViewMode::Grid, GridStyle::List),
         (ViewMode::Grid, GridStyle::Cards),
         (ViewMode::Grid, GridStyle::ExplorerTiles),
         (ViewMode::Grid, GridStyle::Tiles),
-        (ViewMode::Grid, GridStyle::Photos),
         (ViewMode::Columns, GridStyle::Tiles),
     ];
 
@@ -6002,7 +5949,7 @@ impl FolderView {
     pub fn set_layout_size(&mut self, n: u8, cx: &mut Context<Self>) {
         match (self.view_mode, self.grid_style) {
             (ViewMode::Details, _) => self.row_size = n.min(ROW_SIZES.len() as u8 - 1),
-            (ViewMode::Grid, GridStyle::Tiles | GridStyle::Photos) => {
+            (ViewMode::Grid, GridStyle::Tiles) => {
                 self.grid_size = n.min(GRID_SIZES.len() as u8 - 1)
             }
             (ViewMode::Grid, GridStyle::Cards) => {
@@ -6034,16 +5981,6 @@ impl FolderView {
     /// Details.)
     pub fn zoom(&mut self, delta: i32, cx: &mut Context<Self>) {
         let list = self.view_mode == ViewMode::Grid && self.grid_style == GridStyle::List;
-        if self.photos() {
-            // (Photos has the sizes of the Grid's tiles and stays Photos while they change)
-            let n = (self.grid_size as i32 + delta).clamp(0, GRID_SIZES.len() as i32 - 1) as u8;
-            if n != self.grid_size {
-                self.grid_size = n;
-                self.remember_layout(cx);
-                cx.notify();
-            }
-            return;
-        }
         // the Cards' own size steps, as the Grid's tiles have theirs (the slider used to be dead here)
         if self.view_mode == ViewMode::Grid && self.grid_style == GridStyle::Cards {
             let n = (self.grid_size as i32 + delta).clamp(0, CARD_SCALES.len() as i32 - 1) as u8;
@@ -6080,10 +6017,7 @@ impl FolderView {
     }
 
     fn row_step(&self) -> isize {
-        if self.photos() {
-            // (rows of pictures hold any number of them: a step down is told from a step of items by this size, see `next_index`)
-            PHOTO_ROW_STEP
-        } else if self.view_mode == ViewMode::Grid && self.list_rows == 0 {
+        if self.view_mode == ViewMode::Grid && self.list_rows == 0 {
             self.grid_cols.max(1) as isize
         } else {
             1
@@ -6419,22 +6353,8 @@ impl FolderView {
             self.grid_style
         };
         if self.view_mode != m || self.grid_style != style {
-            let was_photos = self.photos();
             self.view_mode = m;
             self.grid_style = style;
-            // Photos groups by month (the headers are its months); what it put on it takes off again on leaving, one the user chose stays
-            if self.photos() && self.group == GroupBy::None {
-                self.group = GroupBy::Month;
-                self.photo_group = true;
-                self.rebuild_visible();
-            } else if was_photos
-                && !self.photos()
-                && std::mem::take(&mut self.photo_group)
-                && self.group == GroupBy::Month
-            {
-                self.group = GroupBy::None;
-                self.rebuild_visible();
-            }
             // (folding is the details list's: every item is back in the other views)
             if !self.collapsed.is_empty() {
                 self.collapsed.clear();
@@ -6486,99 +6406,6 @@ impl FolderView {
             .child(div().text_color(p.text_tertiary).child(format!("{n}")))
             .child(div().flex_1().mb(px(6.)).h(px(1.)).bg(p.divider))
             .into_any_element()
-    }
-
-    /// The Photos layout's list lines (units, see `photos.rs`): the first unit asked for of a header or a row draws it whole, moved up
-    /// by the units above it, and the rest of its units only keep its height (as the grouped Grid's slices do).
-    fn render_photo_units(
-        &mut self,
-        range: std::ops::Range<usize>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Vec<AnyElement> {
-        let layout = self.photo_layout_now();
-        let p = Palette::for_window(window);
-        let hover_select = cx.global::<crate::settings::Settings>().select_on_hover;
-        let scale = window.scale_factor();
-        let step = GRID_SIZES[self.grid_size as usize].2;
-        let unit = px(photos::UNIT);
-        let mut out = Vec::with_capacity(range.len());
-        let mut drawn = None;
-        let mut g = GridCellCtx {
-            hover_select,
-            p,
-            tile_w: px(self.photo_other_w()),
-            row_h: px(self.photo_other_row_h()),
-            thumb_px: picture_px(self.grid_thumb_px(), px(self.icon_size), scale),
-            style: GridStyle::Photos,
-            visual_px: px(self.icon_size),
-            ext: ExtDisplay::from_settings(cx.global::<crate::settings::Settings>()),
-            renamed: self.renamed.clone(),
-            hover: p.hover,
-            compare_marks: self.compare_marks(cx),
-            heat_now: cx
-                .global::<crate::settings::Settings>()
-                .heatmap
-                .then(now_ms),
-        };
-        for u in range {
-            if u >= layout.total {
-                break;
-            }
-            let li = layout.line_at(u);
-            let line = &layout.lines[li];
-            if drawn == Some(li) {
-                out.push(div().w_full().h(unit).into_any_element());
-                continue;
-            }
-            drawn = Some(li);
-            let above = unit * (u - line.first) as f32;
-            let whole: AnyElement = match &line.kind {
-                photos::LineKind::Header(label, n) => {
-                    self.grid_header(label, *n, li, unit * line.units as f32, &p, cx)
-                }
-                photos::LineKind::Pics { items, height } => {
-                    let mut r = div().relative().w_full().h(unit * line.units as f32);
-                    for &(vi, x, w) in items {
-                        // the thumbnail is asked for in steps of 64 px of the cell's long side, so a row that grows or shrinks a little
-                        // as shapes become known does not ask for every picture again
-                        let long = (w.max(*height) / 64.).ceil().max(1.) * 64.;
-                        (g.tile_w, g.row_h, g.style) = (px(w), px(*height + 4.), GridStyle::Photos);
-                        (g.visual_px, g.thumb_px) = (px(long), picture_px(step, px(long), scale));
-                        if let Some(cell) = self.grid_cell(vi, Some(0), &g, window, cx) {
-                            r = r.child(div().absolute().left(px(x)).top_0().child(cell));
-                        }
-                    }
-                    r.into_any_element()
-                }
-                photos::LineKind::Others { items, .. } => {
-                    let mut r = div().relative().w_full().h(unit * line.units as f32);
-                    for &(vi, x) in items {
-                        (g.tile_w, g.row_h, g.style) = (
-                            px(self.photo_other_w()),
-                            px(self.photo_other_row_h()),
-                            GridStyle::Tiles,
-                        );
-                        (g.visual_px, g.thumb_px) = (
-                            px(self.icon_size),
-                            picture_px(self.grid_thumb_px(), px(self.icon_size), scale),
-                        );
-                        if let Some(cell) = self.grid_cell(vi, Some(0), &g, window, cx) {
-                            r = r.child(div().absolute().left(px(x)).top_0().child(cell));
-                        }
-                    }
-                    r.into_any_element()
-                }
-            };
-            out.push(
-                div()
-                    .w_full()
-                    .h(unit)
-                    .child(div().relative().top(-above).w_full().child(whole))
-                    .into_any_element(),
-            );
-        }
-        out
     }
 
     fn render_grid_rows(
@@ -6802,13 +6629,6 @@ impl FolderView {
             thumb
         };
         let is_thumb = icons::has_thumbnail(e) && !placeholder;
-        // The Photos layout draws a picture at its row's own size, not in a square box (`photo_cell`).
-        if style == GridStyle::Photos
-            && !e.is_dir()
-            && matches!(cat, Category::Image | Category::Video)
-        {
-            return Some(self.photo_cell(vi, ei, part, thumb, is_thumb, cat, dim, g, cx));
-        }
         // a tagged item keeps the color of its first tag as a dot on its icon's corner (the sidebar tree and the Details list have
         // it too: issue 1011)
         let tag_dot = self
@@ -7287,8 +7107,7 @@ impl FolderView {
                     )
                     .child(beside_name(label, mark))
                     .children(size_line),
-                // (Photos has no tile of this kind: its pictures are `photo_cell`s, what is not a picture is drawn as Tiles)
-                GridStyle::Tiles | GridStyle::Photos => v_flex()
+                GridStyle::Tiles => v_flex()
                     .p(self.spacing_pad())
                     .gap_1()
                     .items_center()
@@ -7512,171 +7331,6 @@ impl FolderView {
         ))
     }
 
-    /// One picture of the Photos layout: its thumbnail over the whole cell (`g.tile_w` by `g.row_h - 4`, which the layout made the
-    /// picture's own shape, so nothing is cropped but a pixel or two), a play mark on a video, the checkbox and the selection ring.
-    /// `real`: `thumb` is the picture's own thumbnail, whose shape the layout learns (not Windows' icon while it is made).
-    #[allow(clippy::too_many_arguments)]
-    fn photo_cell(
-        &mut self,
-        vi: usize,
-        ei: u32,
-        part: Option<usize>,
-        thumb: Option<Arc<RenderImage>>,
-        real: bool,
-        cat: Category,
-        dim: bool,
-        g: &GridCellCtx,
-        cx: &mut Context<Self>,
-    ) -> Stateful<Div> {
-        let p = g.p;
-        let (w, h) = (g.tile_w, g.row_h - px(4.));
-        let selected = self.selected.contains(&ei);
-        let renaming_here = self.renaming.as_ref().is_some_and(|(i, _)| *i == ei);
-        let centered = |inner: AnyElement| {
-            div()
-                .size_full()
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(crate::theme::corner(px(4.)))
-                .bg(p.tile_bg)
-                .child(inner)
-                .into_any_element()
-        };
-        let visual: AnyElement = match thumb {
-            Some(im) if real => {
-                let size = im.size(0);
-                self.note_photo_aspect(
-                    ei,
-                    (size.width.0 as f32).max(1.) / (size.height.0 as f32).max(1.),
-                );
-                img(im)
-                    .size_full()
-                    .object_fit(ObjectFit::Cover)
-                    .rounded(crate::theme::corner(px(4.)))
-                    .into_any_element()
-            }
-            // (Windows' icon for the type while the picture is made: small and in the middle, not stretched over the cell)
-            Some(im) => centered(
-                img(im)
-                    .size(px(40.))
-                    .object_fit(ObjectFit::Contain)
-                    .into_any_element(),
-            ),
-            None => centered(crate::settings::loading_icon(
-                icons::icon_for(cat),
-                w.min(h) * 0.4,
-                theme::kind_color(cat, p.dark),
-                false,
-            )),
-        };
-        let show_checkboxes = cx.global::<crate::settings::Settings>().show_checkboxes;
-        let corner_check = (show_checkboxes && !renaming_here)
-            .then(|| self.selection_check(vi, selected, "cellgrp", &p, cx));
-        let rename_input = self
-            .renaming
-            .as_ref()
-            .filter(|(i, _)| *i == ei)
-            .map(|(_, inp)| inp.clone());
-        let base = div()
-            .relative()
-            .overflow_hidden()
-            .rounded(crate::theme::corner(px(4.)))
-            .child(
-                div()
-                    .size_full()
-                    .when(dim, |d| d.opacity(0.6))
-                    .child(visual),
-            )
-            .when(cat == Category::Video, |d| {
-                d.child(
-                    div()
-                        .absolute()
-                        .left(px(6.))
-                        .bottom(px(6.))
-                        .size(px(22.))
-                        .rounded(crate::theme::radius_full())
-                        .bg(gpui_kit::black().opacity(0.55))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(
-                            Icon::new(L::Play)
-                                .size(px(12.))
-                                .text_color(gpui_kit::white()),
-                        ),
-                )
-            })
-            // (the picture hides the cell's own fill: the selection is drawn over it)
-            .when(selected && !renaming_here, |d| {
-                d.child(
-                    div()
-                        .absolute()
-                        .inset_0()
-                        .rounded(crate::theme::corner(px(4.)))
-                        .border_2()
-                        .border_color(p.accent)
-                        .bg(p.selection),
-                )
-            })
-            // F2: the name box sits along the picture's bottom edge
-            .when_some(rename_input, |d, inp| {
-                d.child(
-                    div()
-                        .absolute()
-                        .left_0()
-                        .right_0()
-                        .bottom_0()
-                        .min_h(px(24.))
-                        .rounded(crate::theme::corner(px(4.)))
-                        .bg(p.card_bg)
-                        .border_1()
-                        .border_color(p.accent)
-                        .capture_key_down({
-                            let input = inp.clone();
-                            cx.listener(move |_, ev: &KeyDownEvent, _, cx| {
-                                crate::rtl::handle_textarea_key_down(&input, ev, cx)
-                            })
-                        })
-                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                        // a press anywhere else applies the new name, as in Explorer (issue 180)
-                        .on_mouse_down_out(cx.listener(|this, _: &MouseDownEvent, window, cx| {
-                            this.commit_rename_if_open(window, cx)
-                        }))
-                        .child(crate::rtl::selection(
-                            &inp,
-                            rems(0.75),
-                            crate::text_menu::textarea(&inp)
-                                .appearance(false)
-                                .small()
-                                .px_1()
-                                .text_xs(),
-                        )),
-                )
-            });
-        // (a picture reads as any other item: its name, then what it is, its size and date)
-        let a11y = {
-            let e = &self.entries[ei as usize];
-            let ext = ExtDisplay::from_settings(cx.global::<crate::settings::Settings>());
-            (
-                crate::rtl::display_text(&self.row_label(e, ext, self.renamed.as_ref())),
-                a11y_item_description(e, None),
-            )
-        };
-        self.finish_cell(
-            base,
-            vi,
-            ei,
-            part,
-            g,
-            corner_check,
-            true,
-            renaming_here,
-            a11y,
-            cx,
-        )
-        .flex_shrink_0()
-    }
 
     /// What every tile of the grid shares once its inside is made (`base`): its box, selection look, mouse and drag handling.
     #[allow(clippy::too_many_arguments)]
@@ -8672,16 +8326,6 @@ impl FolderView {
                                         sel.insert(ei);
                                     }
                                 }
-                            }
-                        }
-                    } else if self.photos() && y1 >= pt && x1 >= pl {
-                        // the pictures and tiles the band touches, from the Photos layout's own rows
-                        let layout = self.photo_layout_now();
-                        for vi in
-                            layout.hit((y0 - pt).max(0.)..(y1 - pt), (x0 - pl).max(0.)..(x1 - pl))
-                        {
-                            if let Some(&ei) = self.visible.get(vi) {
-                                sel.insert(ei);
                             }
                         }
                     } else if self.grid_grouped() && y1 >= pt && x1 >= pl {
@@ -11631,39 +11275,23 @@ impl FolderView {
                 ((avail / (self.grid_tile_w() + self.spacing_gap())).floor() as usize).max(1);
             self.grid_cols = cols;
             list_body = true;
-            if self.photos() {
-                let total = self.photo_layout_now().total;
-                uniform_list(
-                    "photos",
-                    total,
-                    cx.processor(|this, range, window, cx| {
-                        this.render_photo_units(range, window, cx)
-                    }),
-                )
-                .track_scroll(&self.scroll)
-                .flex_1()
-                .py_2()
-                .px(px(6.))
-                .into_any_element()
+            let rows = if self.grid_grouped() {
+                self.grid_units_now().0.len()
             } else {
-                let rows = if self.grid_grouped() {
-                    self.grid_units_now().0.len()
-                } else {
-                    count.div_ceil(cols)
-                };
-                uniform_list(
-                    "grid",
-                    rows,
-                    cx.processor(|this, range, window, cx| {
-                        this.render_grid_rows(range, window, cx)
-                    }),
-                )
-                .track_scroll(&self.scroll)
-                .flex_1()
-                .py_2()
-                .px(px(6.))
-                .into_any_element()
-            }
+                count.div_ceil(cols)
+            };
+            uniform_list(
+                "grid",
+                rows,
+                cx.processor(|this, range, window, cx| {
+                    this.render_grid_rows(range, window, cx)
+                }),
+            )
+            .track_scroll(&self.scroll)
+            .flex_1()
+            .py_2()
+            .px(px(6.))
+            .into_any_element()
         } else {
             let n_rows = if self.grouped() {
                 self.rows.len()
@@ -11683,37 +11311,6 @@ impl FolderView {
             .pr(px(6. + self.gutter()))
             .into_any_element()
         };
-        // Photos: the month and year of the top of the view float at the top right once the list has moved off its first header (the
-        // years along the scrollbar, as a label that follows the scroll: the scrollbar is the kit's and has no marks to hang them on)
-        let photo_pill = (list_body && self.photos())
-            .then(|| {
-                let off = -f32::from(self.scroll.0.borrow().base_handle.offset().y);
-                let layout = self.photo_layout_now();
-                let label = (off > 8. + photos::UNIT * 9.)
-                    .then(|| {
-                        layout
-                            .header_at(((off - 8.) / photos::UNIT) as usize)
-                            .cloned()
-                    })
-                    .flatten()?;
-                Some(
-                    div()
-                        .absolute()
-                        .top(px(10.))
-                        .right(px(22.))
-                        .px_3()
-                        .py_1()
-                        .rounded(crate::theme::radius_full())
-                        .bg(p.card_bg)
-                        .border_1()
-                        .border_color(p.border)
-                        .text_xs()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(p.text)
-                        .child(crate::i18n::td(&label)),
-                )
-            })
-            .flatten();
         let this = cx.entity();
         let width_probe = canvas(
             move |bounds, window, cx| {
@@ -12062,7 +11659,6 @@ impl FolderView {
                         }
                     }))
                     .child(body)
-                    .children(photo_pill)
                     // the convert ring, over the list: it takes the drop (a folder's row under it must not), see `ring_drag_move`
                     .children(self.ring.open.as_ref().map(|r| {
                         // (the arrow turns, a held slice arms: drawn again every frame while it is open)
@@ -13961,10 +13557,11 @@ pub(crate) const SPACING_STEPS: [Spacing; 7] = [
         row_extra: px(-1.),
     },
     Spacing {
-        gap: px(6.),
+        // Explorer's default tile/list pitch is about 56 px at a 52 px item height.
+        gap: px(4.),
         pad: px(8.),
         line_gap: px(2.),
-        row_extra: px(2.),
+        row_extra: px(0.),
     },
     Spacing {
         gap: px(8.),
@@ -14057,6 +13654,21 @@ const CARD_LINE_GAP: f32 = 2.;
 const CARD_ROW_H: f32 = 104.;
 /// A card's width at the middle size step (the card the layout always had).
 pub(crate) const CARD_W: f32 = 300.;
+/// Explorer's measured default Tiles cell width at 96 DPI.
+pub(crate) const EXPLORER_TILE_W: f32 = 254.;
+/// Explorer's Tiles icon is a 48 px SHIL image inside a 52 px hit box.
+const EXPLORER_TILE_ICON_BASE: f32 = 48.;
+/// Explorer's default Content row with name and one inline metadata line.
+const EXPLORER_CONTENT_ROW_H: f32 = 49.;
+/// Explorer's default icon-grid item heights at 96 DPI (small/medium/large/extra-large).
+const EXPLORER_SMALL_ICON_ROW_H: f32 = 30.;
+const EXPLORER_MEDIUM_ICON_ROW_H: f32 = 75.;
+const EXPLORER_LARGE_ICON_ROW_H: f32 = 118.;
+const EXPLORER_EXTRA_LARGE_ICON_ROW_H: f32 = 278.;
+const EXPLORER_SMALL_ICON_CELL_W: f32 = 96.;
+const EXPLORER_MEDIUM_ICON_CELL_W: f32 = 96.;
+const EXPLORER_LARGE_ICON_CELL_W: f32 = 128.;
+const EXPLORER_EXTRA_LARGE_ICON_CELL_W: f32 = 256.;
 /// A card's picture, in pixels, at the middle size step.
 const CARD_THUMB: u32 = 96;
 /// The box that picture sits in, at the middle size step.
@@ -15974,9 +15586,6 @@ pub(crate) fn drop_effect_over(
 /// The wheel's travel (in pixels; one notch counts as this much) that makes one size step with Ctrl held.
 const ZOOM_STEP: f32 = 40.0;
 
-/// The step the Up and Down keys take in the Photos layout, where a row holds any number of items: no other step (a page is 20 or
-/// so) is as big, so `next_index` knows it for "the picture below / above".
-const PHOTO_ROW_STEP: isize = 1 << 20;
 
 /// How long a Windows Search query may give nothing before the disk is walked instead (issue 67). A query that answers at all is
 /// waited for to its end.

@@ -3024,13 +3024,6 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         )),
         (ag(AppearanceGroup::Window), card(
             p,
-            L::Type,
-            t!("Kart görünümünde ad kalınlığı"),
-            Some(t!("Kart görünümünde dosya adlarının kalınlığı: normal, biraz kalın ya da yarı kalın. (Dosya Gezgini'nin ölçüleri 12 piksel yazı kullandığında aradaki fark küçük kalıyordu.)")),
-            dropdown("card-name-weight", p, s.card_name_weight, vec![(0, t!("Normal").to_string()), (1, t!("Biraz kalın").to_string()), (2, t!("Kalın").to_string())], |s, v| s.card_name_weight = v),
-        )),
-        (ag(AppearanceGroup::Window), card(
-            p,
             L::Clock,
             t!("Adres çubuğunda geçmişi göster"),
             Some(t!("Adres çubuğu odaklanınca açılır listeden önceki ziyaret edilen klasörler gösterilir.")),

@@ -91,7 +91,7 @@ gpui_kit::actions!(
         ViewColumns,
         ViewCards,
         ViewList,
-        ViewPhotos,
+        ViewContent,
         OpenViewAdjustments,
         Undo,
         MapNetworkDrive,
@@ -378,7 +378,7 @@ fn bind(cx: &mut App) {
         KeyBinding::new("ctrl-shift-3", ViewColumns, None),
         KeyBinding::new("ctrl-shift-4", ViewCards, None),
         KeyBinding::new("ctrl-shift-5", ViewList, None),
-        KeyBinding::new("ctrl-shift-6", ViewPhotos, None),
+        KeyBinding::new("ctrl-shift-6", ViewContent, None),
         KeyBinding::new("ctrl-z", Undo, f),
         KeyBinding::new("alt-p", TogglePreview, None),
         KeyBinding::new("ctrl-b", ToggleSidebar, None),
@@ -452,7 +452,7 @@ fn bind_layout_shifted(cx: &mut App) {
         (0x33, Box::new(|| Box::new(ViewColumns))),
         (0x34, Box::new(|| Box::new(ViewCards))),
         (0x35, Box::new(|| Box::new(ViewList))),
-        (0x36, Box::new(|| Box::new(ViewPhotos))),
+        (0x36, Box::new(|| Box::new(ViewContent))),
         (0xC0, Box::new(|| Box::new(OpenTerminal))), // VK_OEM_3 (` on US layouts)
     ];
     let mut bindings = Vec::new();

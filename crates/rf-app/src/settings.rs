@@ -85,10 +85,10 @@ pub enum DefaultView {
     /// Picks per folder, like Explorer's folder types. Kept only to read older settings files;
     /// new folders use Tiles unless a folder has its own remembered view.
     Adaptive,
-    /// Explorer Content: icon plus name/date/type/size metadata.
+    /// Explorer Content: icon plus name/date/type/size metadata. The removed Photos view
+    /// is accepted as a legacy alias and opens Content.
+    #[serde(alias = "photos")]
     Content,
-    /// The Photos media view.
-    Photos,
 }
 
 /// Checking copies after they are written (our engine).
@@ -713,7 +713,7 @@ pub fn system_corners_are_square() -> bool {
     build != 0 && build < 22000
 }
 
-/// Per-view appearance tuning for one discrete Explorer view (and Photos). Every field is
+/// Per-view appearance tuning for one discrete Explorer view. Every field is
 /// optional so a folder can override just one aspect while the rest keep the global default.
 /// Sizes are integer CSS pixels: the icon slider is continuous in the UI but quantized to a
 /// whole pixel when persisted. `weight` is the file-name weight:
@@ -729,18 +729,55 @@ pub struct ViewPrefs {
     pub weight: Option<u8>,
 }
 
-/// One slot per `ViewKind` (discriminant 0..=8, matching `ViewKind::ALL` order). A fixed
-/// array keeps folder layouts `Copy` and serializes as a JSON array of nine objects.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// One slot per `ViewKind` (discriminant 0..=7, matching `ViewKind::ALL` order). A fixed
+/// array keeps folder layouts `Copy` and serializes as a JSON array of eight objects.
+/// Older nine-element arrays (the removed Photos view) are truncated during deserialization.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(transparent)]
-pub struct ViewPrefTable(pub [ViewPrefs; 9]);
+pub struct ViewPrefTable(pub [ViewPrefs; 8]);
+
+impl<'de> Deserialize<'de> for ViewPrefTable {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        struct Visitor;
+
+        impl<'de> serde::de::Visitor<'de> for Visitor {
+            type Value = ViewPrefTable;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("an array of view preferences")
+            }
+
+            fn visit_seq<A>(self, mut seq: A) -> Result<Self::Value, A::Error>
+            where
+                A: serde::de::SeqAccess<'de>,
+            {
+                let mut values = [ViewPrefs::default(); 8];
+                for slot in &mut values {
+                    *slot = seq.next_element()?.unwrap_or_default();
+                }
+                // Consume a legacy ninth Photos slot so malformed/truncated data does not fail.
+                while seq.next_element::<serde::de::IgnoredAny>()?.is_some() {}
+                Ok(ViewPrefTable(values))
+            }
+        }
+
+        deserializer.deserialize_seq(Visitor)
+    }
+}
 
 impl Default for ViewPrefTable {
     fn default() -> Self {
-        // Explorer's file-name baseline is 9 pt / 12 CSS px in every layout. Icon size and
-        // weight keep the view-specific built-in behavior until the user changes them.
-        let prefs = ViewPrefs { text_px: Some(12), ..ViewPrefs::default() };
-        Self([prefs; 9])
+        // Explorer's file-name baseline is 9 pt / 12 CSS px regular in every layout. Icon
+        // size keeps the view-specific built-in value until the user changes it.
+        let prefs = ViewPrefs {
+            text_px: Some(12),
+            weight: Some(0),
+            ..ViewPrefs::default()
+        };
+        Self([prefs; 8])
     }
 }
 
@@ -792,6 +829,9 @@ pub struct Settings {
     /// `ViewKind`. A folder's own `view_prefs` overrides these field by field.
     #[serde(default)]
     pub view_prefs: ViewPrefTable,
+    /// One-time migration marker for Explorer geometry/metadata defaults.
+    #[serde(default)]
+    pub explorer_defaults_version: u8,
     pub show_hidden: bool,
     pub preview_open: bool,
     /// The preview pane of the Open/Save dialogs, kept apart from the main windows' (shown until it is closed once: issue 87).
@@ -1563,10 +1603,12 @@ impl Default for Settings {
             theme: ThemePref::System,
             language: Lang::System,
             default_view: DefaultView::Tiles,
-            default_row_size: 1,
+            // Explorer's default Details pitch is 28 CSS px at 96 DPI.
+            default_row_size: 2,
             default_grid_size: 2,
             default_spacing: 2,
             view_prefs: ViewPrefTable::default(),
+            explorer_defaults_version: 1,
             show_hidden: false,
             preview_open: true,
             picker_preview_open: true,
@@ -1711,7 +1753,8 @@ impl Default for Settings {
             tile_size_line: false,
             card_fact_type: true,
             card_fact_size: true,
-            card_fact_date: true,
+            // Explorer's default Tiles metadata is type + size; date is available as an option.
+            card_fact_date: false,
             card_fact_folder: false,
             video_badge: true,
             video_badge_corner: false,
@@ -2027,8 +2070,20 @@ pub fn card_facts_any() -> bool {
     CARD_FACTS_ANY.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+/// Maximum number of metadata lines a Tiles cell can show for one item kind.
+pub fn card_fact_lines() -> u8 {
+    CARD_FACT_LINES.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Whether folders also show type/size/date metadata. Explorer's default is name-only for folders.
+pub fn card_fact_folder() -> bool {
+    CARD_FACT_FOLDER.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 static TILE_SIZE_LINE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static CARD_FACTS_ANY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+static CARD_FACT_FOLDER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static CARD_FACT_LINES: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(2);
 
 static TILE_NAME_LINES: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(2);
 
@@ -2212,6 +2267,26 @@ impl Settings {
 
     /// Brings settings written by older versions up to date.
     fn migrate(&mut self) {
+        if self.explorer_defaults_version < 1 {
+            // Old card/Tiles defaults showed date and used oversized row geometry. The new
+            // Explorer baseline is type + size, 28 px Details pitch and the middle spacing stop.
+            self.card_fact_date = false;
+            self.card_fact_folder = false;
+            self.default_row_size = 2;
+            self.default_grid_size = 2;
+            self.default_spacing = 2;
+            for kind in 0..8u8 {
+                let mut prefs = self.view_prefs.get(kind);
+                if prefs.text_px.is_none() {
+                    prefs.text_px = Some(12);
+                }
+                if prefs.weight.is_none() {
+                    prefs.weight = Some(0);
+                }
+                self.view_prefs.set(kind, prefs);
+            }
+            self.explorer_defaults_version = 1;
+        }
         // This build opens square by default. A file saved by an earlier build of this fork carries the `false` its rounded default
         // wrote into it, so the look would never change on an update; the switch is turned on once here, and turning it back off in
         // the settings is kept.
@@ -2398,7 +2473,13 @@ impl Settings {
         COMPACT_ITEMS.store(self.compact_items, Ordering::Relaxed);
         TILE_NAME_LINES.store(self.tile_name_lines.clamp(2, 4), Ordering::Relaxed);
         TILE_SIZE_LINE.store(self.tile_size_line, Ordering::Relaxed);
-        CARD_FACTS_ANY.store(self.card_fact_type || self.card_fact_size || self.card_fact_date || self.card_fact_folder, Ordering::Relaxed);
+        let file_fact_lines = u8::from(self.card_fact_type)
+            + u8::from(self.card_fact_size)
+            + u8::from(self.card_fact_date);
+        let folder_fact_lines = self.card_fact_folder.then_some(file_fact_lines).unwrap_or(0);
+        CARD_FACTS_ANY.store(file_fact_lines > 0 || folder_fact_lines > 0, Ordering::Relaxed);
+        CARD_FACT_FOLDER.store(self.card_fact_folder, Ordering::Relaxed);
+        CARD_FACT_LINES.store(file_fact_lines.max(folder_fact_lines), Ordering::Relaxed);
         crate::places::RECENT_ARRIVALS.store(self.recent_arrivals, Ordering::Relaxed);
         rf_win::dnd::set_plain_drag(match self.plain_drag {
             PlainDrag::Auto => 0,
