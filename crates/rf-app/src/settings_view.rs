@@ -1652,7 +1652,7 @@ fn run_mode_card(p: &Palette, s: &Settings) -> AnyElement {
 }
 
 /// Sets what a mode of [`run_mode_card`] changes: the plain settings at once, what lives in Windows' registry off this thread.
-fn choose_run_mode(to: crate::run_mode::Mode, now: crate::run_mode::Facts, window: &mut Window, cx: &mut App) {
+fn choose_run_mode(to: crate::run_mode::Mode, now: crate::run_mode::Facts, _window: &mut Window, cx: &mut App) {
     let plan = crate::run_mode::plan(to, &now);
     let apply = move |cx: &mut App| {
         settings::update(cx, |s| crate::run_mode::apply_settings(s, &plan));

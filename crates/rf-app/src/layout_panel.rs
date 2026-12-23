@@ -55,7 +55,7 @@ fn render(v: &Entity<FolderView>, owner: AnyWindowHandle, dual: Rc<Cell<bool>>, 
     let kind = current as u8;
     let global_prefs = s.view_prefs.get(kind);
     let folder_scope = scope.get() == 0;
-    let effective_prefs = folder_prefs.resolved(&s.view_prefs, kind);
+    let effective_prefs = r.effective_view_prefs(cx);
     let weak = v.downgrade();
 
     // ---- layout tiles
@@ -199,18 +199,18 @@ fn render(v: &Entity<FolderView>, owner: AnyWindowHandle, dual: Rc<Cell<bool>>, 
         .p(px(3.))
         .rounded(crate::theme::radius_sm())
         .bg(p.pressed)
-        .child(segment_button(p, scope.get() == 0, t!("Bu klasör"), move |window, cx| {
+        .child(segment_button(p, "view-scope-folder", scope.get() == 0, t!("Bu klasör"), move |window, cx| {
             scope.set(0);
             window.refresh();
         }))
-        .child(segment_button(p, scope.get() == 1, t!("Tüm klasörler"), move |window, cx| {
+        .child(segment_button(p, "view-scope-global", scope.get() == 1, t!("Tüm klasörler"), move |window, cx| {
             scope.set(1);
             window.refresh();
         }));
 
     let icon_slider = pref_slider(100 + kind as usize * 3, p, icon_value, 16, 256, cx, change_icon);
     let text_slider = pref_slider(101 + kind as usize * 3, p, text_value, 10, 24, cx, change_text);
-    let weight_control = weight_segment(p, weight_value, kind as usize, change_weight);
+    let weight_control = weight_segment(p, weight_value, change_weight);
     let editor = v_flex()
         .w_full()
         .pt_1()
@@ -399,11 +399,13 @@ fn knob_left(frac: f32) -> f32 {
 
 fn segment_button(
     p: &Palette,
+    id: impl Into<gpui::ElementId>,
     active: bool,
     label: impl Into<String>,
     on_click: impl Fn(&mut Window, &mut App) + 'static,
 ) -> AnyElement {
     div()
+        .id(id)
         .flex_1()
         .h(px(26.))
         .flex()
@@ -519,9 +521,15 @@ where
         .bg(p.pressed)
         .children(labels.into_iter().enumerate().map(|(i, label)| {
             let pick = pick.clone();
-            segment_button(p, current as usize == i, label, move |window, cx| {
-                pick(i as u8, window, cx);
-            })
+            segment_button(
+                p,
+                format!("view-weight-{i}"),
+                current as usize == i,
+                label,
+                move |window, cx| {
+                    pick(i as u8, window, cx);
+                },
+            )
         }))
         .into_any_element()
 }
