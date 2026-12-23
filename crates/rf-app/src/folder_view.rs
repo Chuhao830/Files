@@ -1907,6 +1907,7 @@ impl FolderView {
 
     fn render_col_rows(&mut self, range: std::ops::Range<usize>, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let list_text = crate::settings::list_text_px(window);
+        let (name_text_px, name_weight) = self.name_text_style(window, cx, false);
         let hover_select = cx.global::<crate::settings::Settings>().select_on_hover;
         let ext = ExtDisplay::from_settings(cx.global::<crate::settings::Settings>());
         let alternating = cx.global::<crate::settings::Settings>().alternating_rows;
@@ -1937,7 +1938,7 @@ impl FolderView {
                         cx.listener(move |_, ev: &KeyDownEvent, _, cx| crate::rtl::handle_key_down(&input, ev, cx))
                     })
                     .flex_1()
-                    .min_w(Self::rename_box_width(rename_text.as_deref().unwrap_or(""), list_text, RENAME_INSET - 1., window))
+                    .min_w(Self::rename_box_width(rename_text.as_deref().unwrap_or(""), name_text_px, RENAME_INSET - 1., window))
                     .h(px(24.))
                     .ml(px(-RENAME_INSET))
                     .mr(px(-(RENAME_INSET + 2.)))
@@ -1964,7 +1965,7 @@ impl FolderView {
                     .on_mouse_down_out(cx.listener(|this, _: &MouseDownEvent, window, cx| this.commit_rename_if_open(window, cx)))
                     // (the label's size: the kit's small box writes 14 px, and with File Explorer's measures the name is 12, so it
                     // grew while it was being renamed)
-                    .child(crate::rtl::selection(&inp, list_text, crate::text_menu::input(&inp).appearance(false).small().text_size(list_text).px_0().mt(px(-RENAME_TEXT_LIFT))))
+                    .child(crate::rtl::selection(&inp, name_text_px, crate::text_menu::input(&inp).appearance(false).small().text_size(name_text_px).font_weight(name_weight).px_0().mt(px(-RENAME_TEXT_LIFT))))
                     .into_any_element(),
                 None => {
                     let full = label.clone();
@@ -1975,6 +1976,8 @@ impl FolderView {
                         .overflow_hidden()
                         .text_ellipsis()
                         .whitespace_nowrap()
+                        .text_size(name_text_px)
+                        .font_weight(name_weight)
                         .when(dim, |d| d.opacity(0.6))
                         .on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, _| this.name_hit = true))
                         .tooltip(move |w, cx| gpui_kit::component::tooltip::Tooltip::new(full.clone()).build(w, cx))
@@ -5528,7 +5531,7 @@ impl FolderView {
                     .on_mouse_down_out(cx.listener(|this, _: &MouseDownEvent, window, cx| this.commit_rename_if_open(window, cx)))
                     // (the label's size: the kit's small box writes 14 px, and with File Explorer's measures the name is 12, so it
                     // grew while it was being renamed)
-                    .child(crate::rtl::selection(&inp, list_text, crate::text_menu::input(&inp).appearance(false).small().text_size(list_text).px_0().mt(px(-RENAME_TEXT_LIFT)))),
+                    .child(crate::rtl::selection(&inp, list_text, crate::text_menu::input(&inp).appearance(false).small().text_size(list_text).font_weight(name_weight).px_0().mt(px(-RENAME_TEXT_LIFT)))),
             )
         } else {
             match style {
@@ -8136,6 +8139,7 @@ impl FolderView {
         // the items a copy or a move is still writing here (a folder copied in shows up before its files are all in)
         let arriving = self.location().path().map(crate::status_center::arriving_names_in).unwrap_or_default();
         let list_text = crate::settings::list_text_px(window);
+        let (name_text_px, name_weight) = self.name_text_style(window, cx, false);
         let search_mode = self.is_search();
         let prefs = cx.global::<crate::settings::Settings>();
         let ext = ExtDisplay::from_settings(prefs);
@@ -8398,7 +8402,7 @@ impl FolderView {
                     .on_mouse_down_out(cx.listener(|this, _: &MouseDownEvent, window, cx| this.commit_rename_if_open(window, cx)))
                     // (the label's size: the kit's small box writes 14 px, and with File Explorer's measures the name is 12, so it
                     // grew while it was being renamed)
-                    .child(crate::rtl::selection(&inp, list_text, crate::text_menu::input(&inp).appearance(false).small().text_size(list_text).px_0().mt(px(-RENAME_TEXT_LIFT))))
+                    .child(crate::rtl::selection(&inp, name_text_px, crate::text_menu::input(&inp).appearance(false).small().text_size(name_text_px).font_weight(name_weight).px_0().mt(px(-RENAME_TEXT_LIFT))))
                     .into_any_element(),
                 None => {
                     let plain = div()
@@ -8408,6 +8412,8 @@ impl FolderView {
                         .overflow_hidden()
                         .whitespace_nowrap()
                         .text_ellipsis()
+                        .text_size(name_text_px)
+                        .font_weight(name_weight)
                         .when(dim, |d| d.opacity(0.6))
                         .on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, _| this.name_hit = true))
                         .tooltip(move |w, cx| gpui_kit::component::tooltip::Tooltip::new(name_tip.clone()).build(w, cx))
