@@ -78,7 +78,9 @@ struct FolderLayoutFile {
     then: Vec<(rf_core::SortKey, rf_core::SortDir)>,
     #[serde(default)]
     view_prefs: crate::settings::ViewPrefTable,
-    #[serde(default = "geometry_version")]
+    // A missing version is an old layout and must migrate. `serde(default)` yields 0; do not
+    // default this field to the current version, otherwise old explicit geometry indexes survive.
+    #[serde(default)]
     geometry_version: u8,
 }
 
@@ -502,8 +504,8 @@ mod tests {
 
     #[test]
     fn a_layout_file_written_before_the_new_keys_still_loads() {
-        let old = r#"{"c:\\a":{"view":0,"sort":"Size","desc":true,"dirs_first":true,"group":3},
-                      "c:\\b":{"view":1,"sort":"Type","desc":false,"dirs_first":false,"files_first":true,"row_size":2,"grid_size":3,"group":0}}"#;
+        let old = r#"{"c:\\a":{"view":0,"sort":"Size","desc":true,"dirs_first":true,"group":3,"row_size":1},
+                      "c:\\b":{"view":1,"sort":"Type","desc":false,"dirs_first":false,"files_first":true,"row_size":1,"grid_size":3,"group":0}}"#;
         let map: HashMap<String, FolderLayout> = serde_json::from_str(old).expect("old file parses");
         assert_eq!(map["c:\\a"].sort, SortKey::Size);
         assert_eq!(map["c:\\a"].row_size, default_row(), "old geometry is reset to Explorer's baseline");

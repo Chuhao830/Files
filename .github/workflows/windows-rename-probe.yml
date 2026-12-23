@@ -131,7 +131,7 @@ jobs:
               }
               # The obsolete monolithic file is deleted without importing it. The current
               # per-folder file is a real old-version fixture and must be migrated immediately.
-              $layout.geometry_version = 0
+              $layout.'C:\shot\sample'.geometry_version = 0
               $json = $layout | ConvertTo-Json -Depth 8 -Compress
               Set-Content (Join-Path $data 'layouts.json') $json -Encoding UTF8
               $newLayout = Join-Path $data 'folder-layouts.json'
