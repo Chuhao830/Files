@@ -9249,10 +9249,8 @@ impl Render for Workspace {
                 let view = this.active_tab().downgrade();
                 let dual = this.tabs[this.active].right.is_some();
                 let shelf = this.shelf_open;
-                let pos = window.cursor_position();
-                if let Some(view) = view {
-                    crate::layout_panel::open(view, dual, shelf, pos, window, cx);
-                }
+                let pos = window.mouse_position();
+                crate::layout_panel::open(view, dual, shelf, pos, window, cx);
             }))
             // a fixed sort for each column and direction (for a shortcut: none of them flips when used again)
             .on_action(cx.listener(|this, _: &SortNameAToZ, _, cx| this.with_tab(cx, |v, cx| v.sort_fixed(rf_core::SortKey::Name, rf_core::SortDir::Asc, cx))))

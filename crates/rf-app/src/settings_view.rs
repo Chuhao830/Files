@@ -4012,7 +4012,7 @@ fn per_view_prefs_grid(p: &Palette, s: &Settings, cx: &mut App) -> AnyElement {
 fn per_view_prefs_card(p: &Palette, s: &Settings, kind: ViewKind, cx: &mut App) -> AnyElement {
     let index = kind as u8;
     let prefs = s.view_prefs.get(index);
-    let icon_value = u16::from(prefs.icon_px.unwrap_or_else(|| kind.default_icon_px()));
+    let icon_value = u16::from(prefs.icon_px.unwrap_or_else(|| kind.default_icon_px() as u16));
     let text_value = u16::from(prefs.text_px.unwrap_or(12));
     let weight_value = prefs.weight.unwrap_or(0);
     let icon_id = 200 + index as usize * 3;
@@ -4033,7 +4033,7 @@ fn per_view_prefs_card(p: &Palette, s: &Settings, kind: ViewKind, cx: &mut App) 
             settings.view_prefs.set(index, current);
         });
     };
-    let change_weight = move |value: u8, app: &mut App| {
+    let change_weight = move |value: u8, _window: &mut Window, app: &mut App| {
         settings::update(app, |settings| {
             let mut current = settings.view_prefs.get(index);
             current.weight = Some(value);
@@ -4161,7 +4161,8 @@ fn layout(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             .text_xs()
             .text_color(p.text_secondary)
             .pb_2()
-            .child(t!("İkon, ad boyutu ve yazı ağırlığı her görünüm için ayrı kaydedilir. Klasörlerin kendi ayarları sağ tıklama menüsündeki görünüm panelinden düzenlenir.")),
+            .child(t!("İkon, ad boyutu ve yazı ağırlığı her görünüm için ayrı kaydedilir. Klasörlerin kendi ayarları sağ tıklama menüsündeki görünüm panelinden düzenlenir."))
+        .into_any_element(),
         per_view_prefs_grid(p, s, cx),
         section(p, t!("Sıralama ve gruplama")),
         card(

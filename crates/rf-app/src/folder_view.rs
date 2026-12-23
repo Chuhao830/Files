@@ -4602,7 +4602,7 @@ impl FolderView {
 
     /// Resolve the current view's cached geometry values. The folder's per-view overrides
     /// win field by field over the global table; unset text keeps Explorer's 12 px baseline.
-    fn refresh_view_metrics(&mut self, cx: &Context<Self>) {
+    pub(crate) fn refresh_view_metrics(&mut self, cx: &Context<Self>) {
         let global = cx.global::<crate::settings::Settings>();
         let kind = self.view_kind();
         let prefs = self

@@ -48,12 +48,13 @@ fn render(v: &Entity<FolderView>, owner: AnyWindowHandle, dual: Rc<Cell<bool>>, 
             r.filter.show_hidden,
             r.is_compared(),
             r.spacing_index(),
-            r.view_prefs.get(r.view_kind() as u8),
+            r.folder_view_prefs(),
         )
     };
     let s = cx.global::<crate::settings::Settings>().clone();
     let kind = current as u8;
     let global_prefs = s.view_prefs.get(kind);
+    let folder_scope = scope.get() == 0;
     let effective_prefs = folder_prefs.resolved(&s.view_prefs, kind);
     let weak = v.downgrade();
 
@@ -129,7 +130,7 @@ fn render(v: &Entity<FolderView>, owner: AnyWindowHandle, dual: Rc<Cell<bool>>, 
     let change_weight = {
         let w = weak.clone();
         let scope = scope.clone();
-        move |value: u8, app: &mut App| {
+        move |value: u8, _window: &mut Window, app: &mut App| {
             if scope.get() == 0 {
                 let _ = w.update(app, |v, cx| v.set_current_name_weight(Some(value), cx));
             } else {
@@ -399,7 +400,7 @@ fn knob_left(frac: f32) -> f32 {
 fn segment_button(
     p: &Palette,
     active: bool,
-    label: impl Into<gpui::SharedString>,
+    label: impl Into<String>,
     on_click: impl Fn(&mut Window, &mut App) + 'static,
 ) -> AnyElement {
     div()
@@ -413,7 +414,7 @@ fn segment_button(
         .cursor_pointer()
         .when(active, |d| d.bg(p.accent).text_color(p.accent_text))
         .when(!active, |d| d.text_color(p.text_secondary).hover(|d| d.bg(p.hover)))
-        .child(label)
+        .child(label.into())
         .on_click(move |_, window, cx| on_click(window, cx))
         .into_any_element()
 }
