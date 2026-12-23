@@ -76,20 +76,22 @@ jobs:
           # view_kind follows ViewKind's discriminants. The legacy numeric view is also kept to
           # exercise the old-file migration path.
           $views = @(
-              [pscustomobject]@{ Name = 'tiles';    Default = 'tiles';  Kind = 0; Legacy = 6; X = 205; Y = 205 },
-              [pscustomobject]@{ Name = 'content';  Default = 'content'; Kind = 7; Legacy = 7; X = 205; Y = 205 },
-              [pscustomobject]@{ Name = 'details';  Default = 'details'; Kind = 1; Legacy = 0; X = 205; Y = 195 },
-              [pscustomobject]@{ Name = 'list';    Default = 'list';   Kind = 2; Legacy = 4; X = 205; Y = 195 },
-              [pscustomobject]@{ Name = 'small';    Default = 'grid';   Kind = 3; Legacy = 1; X = 205; Y = 205 },
-              [pscustomobject]@{ Name = 'medium';   Default = 'grid';   Kind = 4; Legacy = 1; X = 205; Y = 225 },
-              [pscustomobject]@{ Name = 'photos';   Default = 'photos'; Kind = 8; Legacy = 5; X = 205; Y = 225 }
+              [pscustomobject]@{ Name = 'tiles';    Default = 'tiles';  Kind = 0; Legacy = 6; X = 285; Y = 188 },
+              [pscustomobject]@{ Name = 'content';  Default = 'content'; Kind = 7; Legacy = 7; X = 285; Y = 188 },
+              [pscustomobject]@{ Name = 'details';  Default = 'details'; Kind = 1; Legacy = 0; X = 285; Y = 188 },
+              [pscustomobject]@{ Name = 'list';    Default = 'list';   Kind = 2; Legacy = 4; X = 285; Y = 178 },
+              [pscustomobject]@{ Name = 'small';    Default = 'grid';   Kind = 3; Legacy = 1; X = 285; Y = 188 },
+              [pscustomobject]@{ Name = 'medium';   Default = 'grid';   Kind = 4; Legacy = 1; X = 285; Y = 188 },
+              [pscustomobject]@{ Name = 'photos';   Default = 'photos'; Kind = 8; Legacy = 5; X = 285; Y = 188 }
           )
 
           foreach ($view in $views) {
               Write-Host "== $($view.Name) =="
               try {
               Get-Process files -ErrorAction SilentlyContinue | Stop-Process -Force
-              Start-Sleep -Milliseconds 800
+              for ($i = 0; $i -lt 20 -and (Get-Process files -ErrorAction SilentlyContinue); $i++) {
+                  Start-Sleep -Milliseconds 500
+              }
 
               $data = 'C:\shot\files\data'
               Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
@@ -120,7 +122,21 @@ jobs:
               Set-Content (Join-Path $data 'layouts.json') $json -Encoding UTF8
 
               Start-Process 'C:\shot\files\current\files.exe' -ArgumentList 'C:\shot\sample'
-              Start-Sleep -Seconds 14
+
+              $process = $null
+              for ($i = 0; $i -lt 45; $i++) {
+                  $process = Get-Process files -ErrorAction SilentlyContinue |
+                      Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero } |
+                      Select-Object -First 1
+                  if ($process -and $process.MainWindowTitle -like '*sample*') {
+                      break
+                  }
+                  Start-Sleep -Seconds 1
+              }
+              if (-not $process -or $process.MainWindowTitle -notlike '*sample*') {
+                  throw "sample window did not become ready; title='$($process.MainWindowTitle)'"
+              }
+              Start-Sleep -Seconds 4
 
               $oldLayout = Join-Path $data 'layouts.json'
               $newLayout = Join-Path $data 'folder-layouts.json'
@@ -132,12 +148,10 @@ jobs:
               }
               Copy-Item $newLayout (Join-Path $env:GITHUB_WORKSPACE "migrated_layout_$($view.Name).json") -Force
 
-              $process = Get-Process files -ErrorAction Stop |
-                  Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero } |
-                  Select-Object -First 1
               [RenameWin]::ShowWindow($process.MainWindowHandle, 3) | Out-Null
               [RenameWin]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
               Start-Sleep -Seconds 1
+              Save-Shot "before_$($view.Name).png"
 
               [RenameWin]::SetCursorPos($view.X, $view.Y)
               Start-Sleep -Milliseconds 300
@@ -182,6 +196,7 @@ jobs:
           name: windows-rename-probe
           path: |
             rename_*.png
+            before_*.png
             error_*.png
             migrated_layout_*.json
             probe-data/**
