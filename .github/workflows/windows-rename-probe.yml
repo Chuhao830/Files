@@ -1,0 +1,167 @@
+name: Windows rename probe
+
+# Builds the current branch on a real Windows runner, migrates the old layout file, opens a
+# very long filename in each representative view, and screenshots the inline rename box.
+# Started by hand; the screenshots are an interaction probe, not a published release.
+on:
+  workflow_dispatch:
+
+jobs:
+  rename:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+        with:
+          toolchain: stable
+          targets: x86_64-pc-windows-msvc
+
+      - name: Build cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          shared-key: release-x64
+          save-if: false
+
+      - name: Layout migration tests
+        run: "cargo test --release --locked -p rf-app --lib layouts::"
+
+      - name: Release build
+        run: cargo build --release --locked -p rf-app -p rf-dialog -p rf-elevate -p rf-launcher
+
+      - name: Portable copy
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory C:\shot\files\current -Force | Out-Null
+          $a = 'target\release'
+          Copy-Item "$a\files.exe", "$a\files-elevated.exe", "$a\files_dialog.dll", LICENSE C:\shot\files\current
+          Copy-Item "$a\files-launcher.exe" C:\shot\files\files.exe
+
+      - name: Sample folder with an extremely long name
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory C:\shot\sample -Force | Out-Null
+          $longName = '000_这是用于验证改名框不会向左右撑宽且超长文件名会在当前格子内自动换行的长文件名_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.txt'
+          Set-Content -LiteralPath (Join-Path 'C:\shot\sample' $longName) -Value 'hello' -Encoding UTF8
+          Set-Content C:\shot\sample\普通文件.txt -Value 'hello' -Encoding UTF8
+
+      - name: Rename screenshots
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type @"
+          using System;
+          using System.Runtime.InteropServices;
+          public static class RenameWin {
+              [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+              [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int command);
+              [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+              [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint x, uint y, uint data, IntPtr extra);
+          }
+          "@
+
+          function Save-Shot([string]$Name) {
+              $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+              $bitmap = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+              $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+              $graphics.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+              $bitmap.Save((Join-Path $env:GITHUB_WORKSPACE $Name))
+              $graphics.Dispose()
+              $bitmap.Dispose()
+          }
+
+          # view_kind follows ViewKind's discriminants. The legacy numeric view is also kept to
+          # exercise the old-file migration path.
+          $views = @(
+              [pscustomobject]@{ Name = 'tiles';    Default = 'tiles';  Kind = 0; Legacy = 6; X = 205; Y = 205 },
+              [pscustomobject]@{ Name = 'content';  Default = 'content'; Kind = 7; Legacy = 7; X = 205; Y = 205 },
+              [pscustomobject]@{ Name = 'details';  Default = 'details'; Kind = 1; Legacy = 0; X = 205; Y = 195 },
+              [pscustomobject]@{ Name = 'list';    Default = 'list';   Kind = 2; Legacy = 4; X = 205; Y = 195 },
+              [pscustomobject]@{ Name = 'small';    Default = 'grid';   Kind = 3; Legacy = 1; X = 205; Y = 205 },
+              [pscustomobject]@{ Name = 'medium';   Default = 'grid';   Kind = 4; Legacy = 1; X = 205; Y = 225 },
+              [pscustomobject]@{ Name = 'photos';   Default = 'photos'; Kind = 8; Legacy = 5; X = 205; Y = 225 }
+          )
+
+          foreach ($view in $views) {
+              Write-Host "== $($view.Name) =="
+              Get-Process files -ErrorAction SilentlyContinue | Stop-Process -Force
+              Start-Sleep -Milliseconds 800
+
+              $data = 'C:\shot\files\data'
+              Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
+              New-Item -ItemType Directory $data -Force | Out-Null
+
+              $toml = @"
+          default_view = "$($view.Default)"
+          square_corners = true
+          "@
+              Set-Content (Join-Path $data 'settings.toml') $toml -Encoding UTF8
+
+              $layout = [ordered]@{
+                  'C:\shot\sample' = [ordered]@{
+                      view = $view.Legacy
+                      view_kind = $view.Kind
+                      sort = 'Name'
+                      desc = $false
+                      dirs_first = $true
+                      files_first = $false
+                      row_size = 1
+                      grid_size = 2
+                      spacing = 2
+                      group = 0
+                      then = @()
+                      view_prefs = @{}
+                  }
+              }
+              $json = $layout | ConvertTo-Json -Depth 8 -Compress
+              Set-Content (Join-Path $data 'layouts.json') $json -Encoding UTF8
+
+              Start-Process 'C:\shot\files\current\files.exe' -ArgumentList 'C:\shot\sample'
+              Start-Sleep -Seconds 14
+
+              $oldLayout = Join-Path $data 'layouts.json'
+              $newLayout = Join-Path $data 'folder-layouts.json'
+              if (Test-Path $oldLayout) {
+                  throw "legacy layouts.json was not deleted for $($view.Name)"
+              }
+              if (-not (Test-Path $newLayout)) {
+                  throw "migrated folder-layouts.json was not created for $($view.Name)"
+              }
+              Copy-Item $newLayout (Join-Path $env:GITHUB_WORKSPACE "migrated_layout_$($view.Name).json") -Force
+
+              $process = Get-Process files -ErrorAction Stop |
+                  Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero } |
+                  Select-Object -First 1
+              [RenameWin]::ShowWindow($process.MainWindowHandle, 3) | Out-Null
+              [RenameWin]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
+              Start-Sleep -Seconds 1
+
+              [RenameWin]::SetCursorPos($view.X, $view.Y)
+              Start-Sleep -Milliseconds 300
+              [RenameWin]::mouse_event(0x0002, 0, 0, 0, [IntPtr]::Zero)
+              [RenameWin]::mouse_event(0x0004, 0, 0, 0, [IntPtr]::Zero)
+              Start-Sleep -Milliseconds 600
+
+              [System.Windows.Forms.SendKeys]::SendWait('{F2}')
+              Start-Sleep -Seconds 2
+
+              Save-Shot "rename_$($view.Name).png"
+
+              [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+              Start-Sleep -Milliseconds 500
+              Get-Process files -ErrorAction SilentlyContinue | Stop-Process -Force
+              Start-Sleep -Milliseconds 800
+          }
+
+      - name: Upload screenshots and migration evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-rename-probe
+          path: |
+            rename_*.png
+            migrated_layout_*.json
+          retention-days: 7
+          if-no-files-found: error
