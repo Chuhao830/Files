@@ -1203,7 +1203,10 @@ mod tests {
     }
 
     // (not `super::*`: that brings in GPUI's own `test` attribute, which `#[test]` would then be)
-    use self::{Block, Colors, List, Marks, PDF, RLE, Rich, block_of, block_of_in, cut_rows, md, pieces_x, row_caret, runs, unit_at};
+    use super::{
+        Block, Colors, List, Marks, PDF, RLE, Rich, block_of, block_of_in, cut_rows,
+        is_web_link, md, pieces_x, row_caret, runs, unit_at,
+    };
     use gpui_kit::{FontWeight, Hsla, TextRun, font};
     use std::ops::Range;
 

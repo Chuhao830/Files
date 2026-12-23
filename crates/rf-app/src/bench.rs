@@ -888,6 +888,7 @@ mod live_all {
         std::fs::create_dir_all(&cfg).unwrap();
         std::fs::write(
             cfg.join("settings.toml"),
+            b"",
         )
         .unwrap();
         let warm = App {

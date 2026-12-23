@@ -406,7 +406,7 @@ mod tests {
     };
 
     fn layout(sort: SortKey) -> FolderLayout {
-        FolderLayout { view: 0, view_kind: u8::MAX, sort, desc: true, dirs_first: true, files_first: false, row_size: 2, grid_size: 2, group: 0, then: rf_core::SortThen::NONE, view_prefs: Default::default(), geometry_version: GEOMETRY_VERSION }
+        FolderLayout { view: 0, view_kind: u8::MAX, sort, desc: true, dirs_first: true, files_first: false, row_size: 2, grid_size: 2, spacing: 2, group: 0, then: rf_core::SortThen::NONE, view_prefs: Default::default(), geometry_version: GEOMETRY_VERSION }
     }
 
     #[test]

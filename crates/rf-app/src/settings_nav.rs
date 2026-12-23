@@ -290,9 +290,10 @@ mod tests {
             assert_eq!(cat_of(i.sub), i.cat);
             assert_eq!(place_from_arg(&format!("{}/{}", arg_of_cat(i.cat), arg_of(i.sub))), Place::sub(i.sub), "{:?}", i.sub);
         }
-        // every category has at least one sub-page that is ready (else it would be an empty entry in the list)
+        // Every category has a ready sub-page; categories without one are intentionally
+        // absent from `CATS` rather than retained as an empty navigation entry.
         for (cat, _, _) in CATS {
-            assert!(!subs(cat).is_empty() || matches!(cat, Cat::Tabs | Cat::ContextMenu), "{cat:?} has nothing ready");
+            assert!(!subs(cat).is_empty(), "{cat:?} has no ready sub-page");
         }
     }
 
