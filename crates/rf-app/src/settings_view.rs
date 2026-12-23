@@ -2441,8 +2441,9 @@ fn accent_card(p: &Palette, s: &Settings) -> AnyElement {
 }
 
 fn format_color_hex(color: Hsla) -> String {
+    let rgb = color.to_rgb();
     let byte = |v: f32| (v * 255.0).round().clamp(0.0, 255.0) as u8;
-    let (r, g, b, a) = (byte(color.r), byte(color.g), byte(color.b), byte(color.a));
+    let (r, g, b, a) = (byte(rgb.r), byte(rgb.g), byte(rgb.b), byte(rgb.a));
     if a == 255 {
         format!("#{r:02X}{g:02X}{b:02X}")
     } else {
@@ -2468,7 +2469,7 @@ where
     };
     let shown = stored.trim().to_string();
     let swatch = div()
-        .id((id, "swatch"))
+        .id((id, 0usize))
         .size(px(28.))
         .rounded(crate::theme::radius_sm())
         .border_1()
@@ -2482,7 +2483,7 @@ where
             Some((shown.clone(), "#E8E8E8".to_string())),
             vec![
                 crate::prompt::Button::new(t!("Kaydet"), crate::prompt::Kind::Primary, |text, _, cx| {
-                    let color = crate::themes::parse_hex(text.unwrap_or_default())
+                    let color = crate::themes::parse_hex(&text.unwrap_or_default())
                         .map(format_color_hex)
                         .ok_or_else(|| t!("Rengi #RRGGBB veya #RRGGBBAA biçiminde yazın, örneğin #F7630C veya #F7630CCC.").to_string())?;
                     settings::update(cx, move |s| set(s, color));
@@ -2496,7 +2497,7 @@ where
     };
     let reset = crate::layout_panel::reset_button(
         p,
-        (id, "reset"),
+        (id, 2usize),
         !stored.trim().is_empty(),
         move |_, cx| settings::update(cx, move |s| set(s, String::new())),
     );
@@ -2507,7 +2508,7 @@ where
         .py_1()
         .child(
             div()
-                .id((id, "pick"))
+                .id((id, 1usize))
                 .flex_1()
                 .min_w_0()
                 .flex()

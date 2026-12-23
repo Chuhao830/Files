@@ -2637,20 +2637,10 @@ pub fn apply_component_theme(cx: &mut App) {
         Theme::update(cx, |t| t.font_family = "Segoe UI Variable Text".into());
     }
     // Files uses one 12 px UI text size. The per-folder file-name slider is an explicit
-    // content override; toolkit menus, inputs, tooltips and dialogs still follow this token.
+    // content override; the toolkit's base text and monospace text follow these values.
     Theme::update(cx, |t| {
         t.font_size = px(12.);
         t.mono_font_size = px(12.);
-        for token in [
-            &mut t.tokens.typography.xs,
-            &mut t.tokens.typography.sm,
-            &mut t.tokens.typography.md,
-            &mut t.tokens.typography.lg,
-            &mut t.tokens.typography.xl,
-            &mut t.tokens.typography.mono_md,
-        ] {
-            token.size = px(12.);
-        }
     });
 }
 
