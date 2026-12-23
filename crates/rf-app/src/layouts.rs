@@ -16,8 +16,12 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "FolderLayoutFile", into = "FolderLayoutFile")]
 pub struct FolderLayout {
-    /// 0 details, 1 grid, 2 columns
+    /// Legacy numeric layout code retained for older builds and old files.
     pub view: u8,
+    /// Current flat [`ViewKind`](crate::folder_view::ViewKind) discriminant. `u8::MAX` means
+    /// the file predates the nine-view model and `view` should be used.
+    #[serde(default = "legacy_view_kind")]
+    pub view_kind: u8,
     pub sort: rf_core::SortKey,
     pub desc: bool,
     pub dirs_first: bool,
@@ -45,6 +49,8 @@ pub struct FolderLayout {
 #[derive(Serialize, Deserialize)]
 struct FolderLayoutFile {
     view: u8,
+    #[serde(default = "legacy_view_kind")]
+    view_kind: u8,
     sort: rf_core::SortKey,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     sort_x: Option<String>,
@@ -92,6 +98,7 @@ impl From<FolderLayoutFile> for FolderLayout {
         let sort = rf_core::SortKey::from_stored(f.sort, f.sort_x.as_deref());
         FolderLayout {
             view: f.view,
+            view_kind: f.view_kind,
             sort,
             then: rf_core::SortThen::from_list(sort, &f.then),
             desc: f.desc,
@@ -104,6 +111,10 @@ impl From<FolderLayoutFile> for FolderLayout {
             view_prefs: f.view_prefs,
         }
     }
+}
+
+fn legacy_view_kind() -> u8 {
+    u8::MAX
 }
 
 fn default_row() -> u8 {
@@ -306,7 +317,7 @@ mod tests {
     use super::{FolderLayout, WriteJob, default_grid, default_row, write_job, write_jobs};
 
     fn layout(sort: SortKey) -> FolderLayout {
-        FolderLayout { view: 0, sort, desc: true, dirs_first: true, files_first: false, row_size: 1, grid_size: 2, group: 0, then: rf_core::SortThen::NONE, view_prefs: Default::default() }
+        FolderLayout { view: 0, view_kind: u8::MAX, sort, desc: true, dirs_first: true, files_first: false, row_size: 1, grid_size: 2, group: 0, then: rf_core::SortThen::NONE, view_prefs: Default::default() }
     }
 
     #[test]

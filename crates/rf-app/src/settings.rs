@@ -80,11 +80,15 @@ pub enum DefaultView {
     /// The Cards view (wide tiles with type and size beside the picture; issue 893).
     Cards,
     /// The Explorer Tiles view: medium icon left, name and type/size lines right.
-    Tiles,
-    /// Picks per folder, like Explorer's folder types: mostly pictures/videos → grid, Pictures
-    /// and Videos → grid, Downloads → newest first in date groups, otherwise details.
     #[default]
+    Tiles,
+    /// Picks per folder, like Explorer's folder types. Kept only to read older settings files;
+    /// new folders use Tiles unless a folder has its own remembered view.
     Adaptive,
+    /// Explorer Content: icon plus name/date/type/size metadata.
+    Content,
+    /// The Photos media view.
+    Photos,
 }
 
 /// Checking copies after they are written (our engine).
@@ -1563,7 +1567,7 @@ impl Default for Settings {
         Self {
             theme: ThemePref::System,
             language: Lang::System,
-            default_view: DefaultView::Adaptive,
+            default_view: DefaultView::Tiles,
             default_row_size: 1,
             default_grid_size: 2,
             default_spacing: 2,
@@ -2254,11 +2258,12 @@ impl Settings {
             }
             self.sidebar_bin_in_list = false;
         }
-        // "details" was the default before 0.3.3, so it says nothing about a choice: move it
-        // once to "adaptive" (plain folders still open as details). Grid and columns stay.
+        // Earlier builds migrated the old Details default to Adaptive. The current product
+        // default is Explorer's Tiles layout; explicit later choices are preserved by
+        // adaptive_offered. Grid and columns remain readable for old configs.
         if !self.adaptive_offered {
-            if self.default_view == DefaultView::Details {
-                self.default_view = DefaultView::Adaptive;
+            if matches!(self.default_view, DefaultView::Details | DefaultView::Adaptive) {
+                self.default_view = DefaultView::Tiles;
             }
             self.adaptive_offered = true;
         }
@@ -2715,11 +2720,11 @@ mod tests {
     }
 
     #[test]
-    fn details_moves_to_adaptive_once() {
-        // a file from before the move: details becomes adaptive
+    fn details_moves_to_tiles_once() {
+        // a file from before the move: details becomes the current Tiles default
         let mut s = super::Settings::parse_lenient("default_view = \"details\"\n").unwrap();
         s.migrate();
-        assert_eq!(s.default_view, super::DefaultView::Adaptive);
+        assert_eq!(s.default_view, super::DefaultView::Tiles);
         assert!(s.adaptive_offered);
         // chosen afterwards: stays
         let mut s = super::Settings::parse_lenient("default_view = \"details\"\nadaptive_offered = true\n").unwrap();

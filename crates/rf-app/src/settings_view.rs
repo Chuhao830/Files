@@ -4138,20 +4138,16 @@ fn layout(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             p,
             L::LayoutGrid,
             t!("Varsayılan düzen"),
-            Some(t!("Uyarlanabilir: çoğunlukla resim/video olan klasörler ızgarada açılır.")),
+            None,
             dropdown(
                 "view",
                 p,
-                s.default_view,
-                vec![
-                    (DefaultView::Details, t!("Ayrıntılar").into()),
-                    (DefaultView::Grid, t!("Izgara").into()),
-                    (DefaultView::Columns, t!("Sütunlar").into()),
-                    (DefaultView::List, t!("Liste").into()),
-                    (DefaultView::Cards, t!("Kartlar").into()),
-                    (DefaultView::Adaptive, t!("Uyarlanabilir").into()),
-                ],
-                |s, v| s.default_view = v,
+                ViewKind::from_default(s.default_view),
+                ViewKind::ALL
+                    .iter()
+                    .map(|&kind| (kind, crate::i18n::td(kind.label_key())))
+                    .collect::<Vec<_>>(),
+                |s, kind| s.default_view = kind.to_default(),
             ),
         ),
         // (Discussion 730: Downloads small in one pane, a new archive opened big in the other)
@@ -4808,17 +4804,16 @@ fn actions(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             Some(t!("Yazdıkça daha önce gidilen klasörler komutlarla birlikte listelenir. Ctrl+P her zaman yalnızca geçmiş klasörlerde arar.")),
             sw("palette-folders", p, s.palette_folder_history, |s, v| s.palette_folder_history = v),
         ),
-        shell(p)
-            .child(card_body(
-                p,
-                L::Keyboard,
-                t!("Klavye kısayolları").into(),
-                Some(t!("Değiştirmek için bir komuta tıklayıp yeni tuşlara basın (Esc: vazgeç, Delete: kısayolu kaldırır). ↺ varsayılana döndürür.").into()),
-                None,
-            ))
-            .child(div().h(px(1.)).bg(p.divider))
-            .child(grid)
-            .into_any_element(),
+        expander(
+            "keyboard-shortcuts",
+            p,
+            L::Keyboard,
+            t!("Klavye kısayolları"),
+            Some(t!("Değiştirmek için bir komuta tıklayıp yeni tuşlara basın (Esc: vazgeç, Delete: kısayolu kaldırır). ↺ varsayılana döndürür.")),
+            None,
+            move || vec![grid.into_any_element()],
+            cx,
+        ),
     ]
 }
 

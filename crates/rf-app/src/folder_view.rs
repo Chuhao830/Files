@@ -85,7 +85,54 @@ pub enum ViewKind {
     Photos,
 }
 
+impl crate::settings::DefaultView {
+    pub(crate) fn to_kind(self) -> ViewKind {
+        match self {
+            Self::Details => ViewKind::Details,
+            Self::Grid | Self::Cards => ViewKind::MediumIcons,
+            Self::Columns => ViewKind::Tiles,
+            Self::List => ViewKind::List,
+            Self::Tiles | Self::Adaptive => ViewKind::Tiles,
+            Self::Content => ViewKind::Content,
+            Self::Photos => ViewKind::Photos,
+        }
+    }
+}
+
 impl ViewKind {
+    pub(crate) fn from_default(value: crate::settings::DefaultView) -> Self {
+        value.to_kind()
+    }
+
+    pub(crate) fn to_default(self) -> crate::settings::DefaultView {
+        match self {
+            Self::Tiles => crate::settings::DefaultView::Tiles,
+            Self::Details => crate::settings::DefaultView::Details,
+            Self::List => crate::settings::DefaultView::List,
+            Self::SmallIcons
+            | Self::MediumIcons
+            | Self::LargeIcons
+            | Self::ExtraLargeIcons => crate::settings::DefaultView::Grid,
+            Self::Content => crate::settings::DefaultView::Content,
+            Self::Photos => crate::settings::DefaultView::Photos,
+        }
+    }
+
+    pub(crate) fn from_discriminant(value: u8) -> Option<Self> {
+        Some(match value {
+            0 => Self::Tiles,
+            1 => Self::Details,
+            2 => Self::List,
+            3 => Self::SmallIcons,
+            4 => Self::MediumIcons,
+            5 => Self::LargeIcons,
+            6 => Self::ExtraLargeIcons,
+            7 => Self::Content,
+            8 => Self::Photos,
+            _ => return None,
+        })
+    }
+
     /// The old `(ViewMode, GridStyle)` pair this view renders as (the implementation keeps the
     /// two-way split until the rendering branches are migrated).
     pub fn to_pair(self) -> (ViewMode, GridStyle) {
@@ -1478,6 +1525,8 @@ impl FolderView {
         })
         .detach();
         let prefs = cx.global::<crate::settings::Settings>().clone();
+        let initial_kind = prefs.default_view.to_kind();
+        let (initial_mode, initial_style) = initial_kind.to_pair();
         let mut this = Self {
             history: History::new(location),
             dual: false,
@@ -1486,12 +1535,7 @@ impl FolderView {
             library_save: None,
             places,
             images,
-            view_mode: match prefs.default_view {
-                // Adaptive starts in details and switches once the listing shows a media folder
-                crate::settings::DefaultView::Details | crate::settings::DefaultView::Adaptive => ViewMode::Details,
-                crate::settings::DefaultView::Grid | crate::settings::DefaultView::List | crate::settings::DefaultView::Cards | crate::settings::DefaultView::Tiles => ViewMode::Grid,
-                crate::settings::DefaultView::Columns => ViewMode::Columns,
-            },
+            view_mode: initial_mode,
             grid_cols: 1,
             list_rows: 0,
             parts_shown: std::cell::Cell::new(false),
@@ -1505,7 +1549,7 @@ impl FolderView {
             row_size: DEFAULT_ROW_SIZE,
             spacing: prefs.default_spacing.clamp(0, SPACING_STEPS.len() as u8 - 1),
             view_prefs: crate::settings::ViewPrefTable::default(),
-            icon_size: ViewKind::Tiles.default_icon_px(),
+            icon_size: initial_kind.default_icon_px(),
             name_text_px: 12.,
             name_line_h: 16.,
             col_drag: None,
@@ -1526,7 +1570,7 @@ impl FolderView {
             col_save_gen: 0,
             auto_cols: Default::default(),
             auto_key: None,
-            grid_style: GridStyle::Tiles,
+            grid_style: initial_style,
             // the width last measured: a new tab drawn first at a made-up width laid Home's tiles out in other columns for one frame,
             // and they jumped to their size on the next (issue 607)
             content_width: LAST_CONTENT_WIDTH.with(|w| w.get()),
@@ -3814,6 +3858,7 @@ impl FolderView {
                 },
                 ViewMode::Columns => 2,
             },
+            view_kind: self.view_kind() as u8,
             sort: self.sort.key,
             desc: self.sort.dir == SortDir::Desc,
             dirs_first: self.sort.dirs_first,
@@ -3830,18 +3875,11 @@ impl FolderView {
     /// "Make this the default for all folders": the folder's view, sort and grouping become the
     /// Settings defaults (folders with their own remembered layout keep it).
     pub fn make_layout_default(&mut self, cx: &mut Context<Self>) {
-        use crate::settings::DefaultView;
         let l = self.layout_now();
+        let default_kind = self.view_kind();
         let group = GroupBy::ALL[GroupBy::from_index(l.group).index() as usize].1.to_string();
         crate::settings::update(cx, move |s| {
-            s.default_view = match l.view {
-                1 => DefaultView::Grid,
-                3 => DefaultView::Cards,
-                6 => DefaultView::Tiles,
-                4 => DefaultView::List,
-                2 => DefaultView::Columns,
-                _ => DefaultView::Details,
-            };
+            s.default_view = default_kind.to_default();
             // (the keys added later - tag, path, sync - belong to one folder's layout; the settings file
             // keeps only the keys every build reads, so the default stays as it was)
             if !l.sort.is_extra() {
@@ -3995,18 +4033,24 @@ impl FolderView {
 
     fn apply_layout_values(&mut self, l: crate::layouts::FolderLayout, adaptive: bool, cx: &mut Context<Self>) {
 
-        self.view_mode = match l.view {
-            1 | 3 | 4 | 5 | 6 => ViewMode::Grid,
-            2 => ViewMode::Columns,
-            _ => ViewMode::Details,
-        };
-        self.grid_style = match l.view {
-            3 => GridStyle::Cards,
-            4 => GridStyle::List,
-            5 => GridStyle::Photos,
-            6 => GridStyle::ExplorerTiles,
-            _ => GridStyle::Tiles,
-        };
+        if let Some(kind) = ViewKind::from_discriminant(l.view_kind) {
+            let (mode, style) = kind.to_pair();
+            self.view_mode = mode;
+            self.grid_style = style;
+        } else {
+            self.view_mode = match l.view {
+                1 | 3 | 4 | 5 | 6 => ViewMode::Grid,
+                2 => ViewMode::Columns,
+                _ => ViewMode::Details,
+            };
+            self.grid_style = match l.view {
+                3 => GridStyle::Cards,
+                4 => GridStyle::List,
+                5 => GridStyle::Photos,
+                6 => GridStyle::ExplorerTiles,
+                _ => GridStyle::Tiles,
+            };
+        }
         self.sort = SortSpec { key: l.sort, dir: if l.desc { SortDir::Desc } else { SortDir::Asc }, dirs_first: l.dirs_first, files_first: l.files_first };
         // (a sort by tag or path has no further keys: its order is made from ranks)
         self.sort_then = if l.sort.needs_ranks() { SortThen::NONE } else { l.then };
@@ -4047,6 +4091,11 @@ fn folder_layout_for(p: &Path, s: &crate::settings::Settings, cx: &mut App) -> (
                 (
                     crate::layouts::FolderLayout {
                         view: if grid { 1 } else { 0 },
+                        view_kind: if grid {
+                            ViewKind::MediumIcons as u8
+                        } else {
+                            ViewKind::Details as u8
+                        },
                         sort: if grid { s.default_sort } else { rf_core::SortKey::Modified },
                         desc: if grid { s.default_sort_desc } else { true },
                         dirs_first: s.folders_first,
@@ -4062,15 +4111,20 @@ fn folder_layout_for(p: &Path, s: &crate::settings::Settings, cx: &mut App) -> (
                 )
             }
             None => (
+                let default_kind = s.default_view.to_kind();
                 crate::layouts::FolderLayout {
-                    view: match s.default_view {
-                        crate::settings::DefaultView::Grid => 1,
-                        crate::settings::DefaultView::Columns => 2,
-                        crate::settings::DefaultView::List => 4,
-                        crate::settings::DefaultView::Cards => 3,
-                        crate::settings::DefaultView::Tiles => 6,
-                        _ => 0,
+                    view: match default_kind {
+                        ViewKind::Details => 0,
+                        ViewKind::List => 4,
+                        ViewKind::Photos => 5,
+                        ViewKind::Tiles => 6,
+                        ViewKind::Content => 4,
+                        ViewKind::SmallIcons
+                        | ViewKind::MediumIcons
+                        | ViewKind::LargeIcons
+                        | ViewKind::ExtraLargeIcons => 1,
                     },
+                    view_kind: default_kind as u8,
                     sort: s.default_sort,
                     desc: s.default_sort_desc,
                     dirs_first: s.folders_first,
