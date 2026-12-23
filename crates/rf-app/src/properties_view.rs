@@ -2384,6 +2384,7 @@ impl Render for PropsView {
             .size_full()
             .bg(p.window_bg)
             .text_color(p.text)
+            .text_size(px(12.))
             .track_focus(&self.focus)
             .on_key_down(cx.listener(|v, ev: &KeyDownEvent, window, cx| match ev.keystroke.key.as_str() {
                 "escape" => window.remove_window(),

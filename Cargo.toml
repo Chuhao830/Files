@@ -221,3 +221,5 @@ incremental = true
 velopack = { path = "vendor/velopack" }
 # our fork of GPUI's Windows layer (GPU/CPU hot-swap renderer), see its FORK.md
 gpui-pre-windows = { git = "https://github.com/gelenmedya/gpui-pre-windows", rev = "e377495a0dcb285ee6e13bd3c77616805e3df6c0" }
+# Local UI typography normalization for Files. See vendor/gpui-component/PATCHES.md.
+gpui-component = { path = "vendor/gpui-component" }

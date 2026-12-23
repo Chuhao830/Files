@@ -697,6 +697,7 @@ impl Render for DialogView {
                     })
                     .overflow_hidden()
                     .text_color(p.text)
+                    .text_size(px(12.))
                     .children(self.rich.as_ref().map(|r| rich_body(&self.title, self.message.clone(), r, &p)))
                     .when(self.rich.is_none(), |d| d.child(
                         v_flex()
