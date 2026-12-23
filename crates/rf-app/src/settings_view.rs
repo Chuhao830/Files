@@ -2463,6 +2463,7 @@ where
     F: Fn(&mut Settings, String) + Copy + 'static,
 {
     let label = label.to_string();
+    let dialog_title = label.clone();
     let value_text = if stored.trim().is_empty() {
         format!("{} · {}", t!("Varsayılan"), format_color_hex(effective))
     } else {
@@ -2479,7 +2480,7 @@ where
         .flex_shrink_0();
     let pick = move |window: &mut Window, cx: &mut App| {
         crate::prompt::show(
-            label.to_string(),
+            dialog_title,
             Some(t!("Rengi #RRGGBB veya #RRGGBBAA biçiminde yazın, örneğin #F7630C veya #F7630CCC.").to_string()),
             Some((shown.clone(), "#E8E8E8".to_string())),
             vec![
