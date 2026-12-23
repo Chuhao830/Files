@@ -18,6 +18,7 @@ use crate::settings::{
     self, AnimPref, BackdropPref, ClickPref, CornersPref, DatePref, DefaultView, DeletePref, IconThemePref, IdePref, PlaceholderIconsPref, ProgramCommands, RendererPref,
     Settings, StartupPref, ThemePref,
 };
+use crate::folder_view::ViewKind;
 use crate::settings_nav::{self as nav, Cat, Place, Sub};
 use crate::t;
 use crate::theme::{self, Palette};
@@ -3994,6 +3995,121 @@ fn sort_font_names(names: Vec<String>) -> Vec<String> {
     out
 }
 
+fn per_view_prefs_grid(p: &Palette, s: &Settings, cx: &mut App) -> AnyElement {
+    div()
+        .w_full()
+        .flex_wrap()
+        .gap_3()
+        .children(
+            ViewKind::ALL
+                .iter()
+                .map(|&kind| per_view_prefs_card(p, s, kind, cx))
+                .collect::<Vec<_>>(),
+        )
+        .into_any_element()
+}
+
+fn per_view_prefs_card(p: &Palette, s: &Settings, kind: ViewKind, cx: &mut App) -> AnyElement {
+    let index = kind as u8;
+    let prefs = s.view_prefs.get(index);
+    let icon_value = u16::from(prefs.icon_px.unwrap_or_else(|| kind.default_icon_px()));
+    let text_value = u16::from(prefs.text_px.unwrap_or(12));
+    let weight_value = prefs.weight.unwrap_or(0);
+    let icon_id = 200 + index as usize * 3;
+    let text_id = icon_id + 1;
+
+    let change_icon = move |value: u16, app: &mut App| {
+        settings::update(app, |settings| {
+            let mut current = settings.view_prefs.get(index);
+            current.icon_px = Some(value);
+            settings.view_prefs.set(index, current);
+        });
+    };
+    let change_text = move |value: u16, app: &mut App| {
+        let value = value as u8;
+        settings::update(app, |settings| {
+            let mut current = settings.view_prefs.get(index);
+            current.text_px = Some(value);
+            settings.view_prefs.set(index, current);
+        });
+    };
+    let change_weight = move |value: u8, app: &mut App| {
+        settings::update(app, |settings| {
+            let mut current = settings.view_prefs.get(index);
+            current.weight = Some(value);
+            settings.view_prefs.set(index, current);
+        });
+    };
+    let reset_icon = move |_window: &mut Window, app: &mut App| {
+        settings::update(app, |settings| {
+            let mut current = settings.view_prefs.get(index);
+            current.icon_px = None;
+            settings.view_prefs.set(index, current);
+        });
+    };
+    let reset_text = move |_window: &mut Window, app: &mut App| {
+        settings::update(app, |settings| {
+            let mut current = settings.view_prefs.get(index);
+            current.text_px = None;
+            settings.view_prefs.set(index, current);
+        });
+    };
+    let reset_weight = move |_window: &mut Window, app: &mut App| {
+        settings::update(app, |settings| {
+            let mut current = settings.view_prefs.get(index);
+            current.weight = None;
+            settings.view_prefs.set(index, current);
+        });
+    };
+
+    v_flex()
+        .w(px(356.))
+        .p_3()
+        .gap_2()
+        .rounded(crate::theme::radius())
+        .bg(p.card_bg)
+        .border_1()
+        .border_color(p.border)
+        .child(
+            h_flex()
+                .items_center()
+                .gap_2()
+                .child(Icon::new(kind.icon()).size(px(16.)))
+                .child(div().flex_1().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(p.text).child(crate::i18n::td(kind.label_key()))),
+        )
+        .child(crate::layout_panel::pref_row(
+            p,
+            t!("Simge boyutu").to_string(),
+            format!("{icon_value} px"),
+            crate::layout_panel::reset_button(p, ("settings-reset-icon", index as usize), prefs.icon_px.is_some(), reset_icon),
+            crate::layout_panel::pref_slider(icon_id, p, icon_value, 16, 256, cx, change_icon),
+        ))
+        .child(crate::layout_panel::pref_row(
+            p,
+            t!("Metin boyutu").to_string(),
+            format!("{text_value} px"),
+            crate::layout_panel::reset_button(p, ("settings-reset-text", index as usize), prefs.text_px.is_some(), reset_text),
+            crate::layout_panel::pref_slider(text_id, p, text_value, 10, 24, cx, change_text),
+        ))
+        .child(
+            v_flex()
+                .gap_1()
+                .child(
+                    h_flex()
+                        .items_center()
+                        .child(div().flex_1().text_xs().text_color(p.text_secondary).child(t!("Dosya adı kalınlığı")))
+                        .child(crate::layout_panel::reset_button(
+                            p,
+                            ("settings-reset-weight", index as usize),
+                            prefs.weight.is_some(),
+                            reset_weight,
+                        )),
+                )
+                .child(crate::layout_panel::weight_segment(p, weight_value, change_weight)),
+        )
+        .into_any_element()
+}
+
 fn layout(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
     use rf_core::SortKey;
     let mut v = vec![
@@ -4039,20 +4155,14 @@ fn layout(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             ),
         ),
         // (Discussion 730: Downloads small in one pane, a new archive opened big in the other)
-        card(
-            p,
-            L::Rows3,
-            t!("Varsayılan satır boyutu"),
-            Some(t!("Kendi düzeni olmayan klasörler Ayrıntılar ve Liste'de bu boyutta açılır")),
-            dropdown("default-row-size", p, s.default_row_size, size_steps(crate::folder_view::ROW_SIZES, 1), |s, v| s.default_row_size = v),
-        ),
-        card(
-            p,
-            L::LayoutGrid,
-            t!("Varsayılan simge boyutu"),
-            Some(t!("Kendi düzeni olmayan klasörler ızgarada bu boyutta açılır")),
-            dropdown("default-grid-size", p, s.default_grid_size, size_steps(crate::folder_view::GRID_SIZES.map(|g| g.0), 2), |s, v| s.default_grid_size = v),
-        ),
+        section(p, t!("Her görünüm için ad ve simge")),
+        div()
+            .w_full()
+            .text_xs()
+            .text_color(p.text_secondary)
+            .pb_2()
+            .child(t!("İkon, ad boyutu ve yazı ağırlığı her görünüm için ayrı kaydedilir. Klasörlerin kendi ayarları sağ tıklama menüsündeki görünüm panelinden düzenlenir.")),
+        per_view_prefs_grid(p, s, cx),
         section(p, t!("Sıralama ve gruplama")),
         card(
             p,

@@ -3159,5 +3159,10 @@
  "e68f011d": "Explorer doesn't start",
  "fc0601e9": "The switches match no mode",
  "6c08b48d": "Colour the disk usage map by folder",
- "ae421e95": "Each folder in the disk usage map takes a colour of its own, and what is inside it a lighter shade of the same colour. Off, folders stay grey and files take their kind's colour (the original look)."
+ "ae421e95": "Each folder in the disk usage map takes a colour of its own, and what is inside it a lighter shade of the same colour. Off, folders stay grey and files take their kind's colour (the original look).",
+ "fe4f936d": "Name and icons",
+ "94d11746": "Name and icon settings for each view",
+ "7cb0efe6": "Icon size, file-name text size, and name weight are remembered separately for each view. Per-folder overrides are edited in the view panel from the right-click menu.",
+ "77b22d17": "File-name weight",
+ "61612a3f": "Semibold",
 }

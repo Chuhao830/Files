@@ -19347,5 +19347,29 @@
     "key": "İçerik görünümü",
     "tr": "İçerik görünümü",
     "en": "Content"
+  },
+  {
+    "id": "fe4f936d",
+    "key": "Ad ve simgeler",
+    "tr": "Ad ve simgeler",
+    "en": "Name and icons"
+  },
+  {
+    "id": "94d11746",
+    "key": "Her görünüm için ad ve simge",
+    "tr": "Her görünüm için ad ve simge",
+    "en": "Name and icon settings for each view"
+  },
+  {
+    "id": "7cb0efe6",
+    "key": "İkon, ad boyutu ve yazı ağırlığı her görünüm için ayrı kaydedilir. Klasörlerin kendi ayarları sağ tıklama menüsündeki görünüm panelinden düzenlenir.",
+    "tr": "İkon, ad boyutu ve yazı ağırlığı her görünüm için ayrı kaydedilir. Klasörlerin kendi ayarları sağ tıklama menüsündeki görünüm panelinden düzenlenir.",
+    "en": "Icon size, file-name text size, and name weight are remembered separately for each view. Per-folder overrides are edited in the view panel from the right-click menu."
+  },
+  {
+    "id": "77b22d17",
+    "key": "Dosya adı kalınlığı",
+    "tr": "Dosya adı kalınlığı",
+    "en": "File-name weight"
   }
 ]

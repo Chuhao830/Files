@@ -4616,6 +4616,56 @@ impl FolderView {
         self.name_line_h = (self.name_text_px * 4. / 3.).clamp(13., 24.);
     }
 
+    /// The folder's raw overrides for the current view. An unset field means "use global default".
+    pub(crate) fn folder_view_prefs(&self) -> crate::settings::ViewPrefs {
+        self.view_prefs.get(self.view_kind() as u8)
+    }
+
+    /// The effective per-view settings after folder overrides are merged with the globals.
+    pub(crate) fn effective_view_prefs(&self, cx: &Context<Self>) -> crate::settings::ViewPrefs {
+        let global = cx.global::<crate::settings::Settings>();
+        self.view_prefs
+            .resolved(&global.view_prefs, self.view_kind() as u8)
+    }
+
+    pub(crate) fn set_current_icon_px(&mut self, value: Option<u16>, cx: &mut Context<Self>) {
+        let kind = self.view_kind() as u8;
+        let mut prefs = self.view_prefs.get(kind);
+        prefs.icon_px = value;
+        self.view_prefs.set(kind, prefs);
+        self.remember_layout(cx);
+        self.refresh_view_metrics(cx);
+        cx.notify();
+    }
+
+    pub(crate) fn set_current_text_px(&mut self, value: Option<u8>, cx: &mut Context<Self>) {
+        let kind = self.view_kind() as u8;
+        let mut prefs = self.view_prefs.get(kind);
+        prefs.text_px = value;
+        self.view_prefs.set(kind, prefs);
+        self.remember_layout(cx);
+        self.refresh_view_metrics(cx);
+        cx.notify();
+    }
+
+    pub(crate) fn set_current_name_weight(&mut self, value: Option<u8>, cx: &mut Context<Self>) {
+        let kind = self.view_kind() as u8;
+        let mut prefs = self.view_prefs.get(kind);
+        prefs.weight = value;
+        self.view_prefs.set(kind, prefs);
+        self.remember_layout(cx);
+        self.refresh_view_metrics(cx);
+        cx.notify();
+    }
+
+    pub(crate) fn reset_current_view_prefs(&mut self, cx: &mut Context<Self>) {
+        let kind = self.view_kind() as u8;
+        self.view_prefs.set(kind, crate::settings::ViewPrefs::default());
+        self.remember_layout(cx);
+        self.refresh_view_metrics(cx);
+        cx.notify();
+    }
+
     /// File-name size and weight for the current view. A folder's per-view override wins
     /// field-by-field over the global `Settings::view_prefs`; an unset weight keeps the legacy
     /// card-name setting (and the Explorer-metrics regular weight). Secondary metadata is not

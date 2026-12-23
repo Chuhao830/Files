@@ -92,6 +92,7 @@ gpui_kit::actions!(
         ViewCards,
         ViewList,
         ViewPhotos,
+        OpenViewAdjustments,
         Undo,
         MapNetworkDrive,
         RestartApp,

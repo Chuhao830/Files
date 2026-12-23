@@ -21,9 +21,10 @@ pub fn open(view: WeakEntity<FolderView>, dual: bool, shelf: bool, pos: Point<Pi
     let owner = window.window_handle();
     let dual = Rc::new(Cell::new(dual));
     let shelf = Rc::new(Cell::new(shelf));
+    let scope = Rc::new(Cell::new(0u8));
     let body: crate::flyout::Body = Rc::new(move |p, window, cx| {
         let Some(v) = view.upgrade() else { return div().into_any_element() };
-        render(&v, owner, dual.clone(), shelf.clone(), p, window, cx)
+        render(&v, owner, dual.clone(), shelf.clone(), scope.clone(), p, window, cx)
     });
     let explorer_style = cx.global::<crate::settings::Settings>().windows_file_explorer_theme;
     crate::flyout::toggle("layout", pos, WIDTH, body, explorer_style, window, cx);
@@ -37,12 +38,23 @@ fn divider(p: &Palette) -> Div {
     div().mt_2().h(px(1.)).w_full().bg(p.divider)
 }
 
-fn render(v: &Entity<FolderView>, owner: AnyWindowHandle, dual: Rc<Cell<bool>>, shelf: Rc<Cell<bool>>, p: &Palette, _window: &mut Window, cx: &mut App) -> AnyElement {
-    let (mode, style, current, size, hidden, compared, spacing) = {
+fn render(v: &Entity<FolderView>, owner: AnyWindowHandle, dual: Rc<Cell<bool>>, shelf: Rc<Cell<bool>>, scope: Rc<Cell<u8>>, p: &Palette, window: &mut Window, cx: &mut App) -> AnyElement {
+    let (mode, style, current, hidden, compared, spacing, folder_prefs) = {
         let r = v.read(cx);
-        (r.view_mode, r.grid_style, r.view_kind(), r.layout_size(), r.filter.show_hidden, r.is_compared(), r.spacing_index())
+        (
+            r.view_mode,
+            r.grid_style,
+            r.view_kind(),
+            r.filter.show_hidden,
+            r.is_compared(),
+            r.spacing_index(),
+            r.view_prefs.get(r.view_kind() as u8),
+        )
     };
     let s = cx.global::<crate::settings::Settings>().clone();
+    let kind = current as u8;
+    let global_prefs = s.view_prefs.get(kind);
+    let effective_prefs = folder_prefs.resolved(&s.view_prefs, kind);
     let weak = v.downgrade();
 
     // ---- layout tiles
@@ -72,73 +84,164 @@ fn render(v: &Entity<FolderView>, owner: AnyWindowHandle, dual: Rc<Cell<bool>>, 
                 })
         }));
 
-    // ---- size slider (Details row height / grid tile size)
-    let enabled = size.is_some();
-    let stops_count = FolderView::size_stops(mode, style).max(2);
-    let max_stop = stops_count - 1;
-    let cur = size.unwrap_or(1).min(max_stop as u8) as usize;
-    let frac = cur as f32 / max_stop as f32;
-    let track_color = if enabled { p.accent } else { p.text_tertiary };
-    let mut stop_row = h_flex().absolute().inset_0();
-    for i in 0..stops_count {
+    // ---- per-view icon/text/weight controls. Folder overrides are saved per folder; the
+    // global scope edits the default used by every folder without its own value.
+    let icon_value = u16::from(effective_prefs.icon_px.unwrap_or_else(|| current.default_icon_px()));
+    let text_value = u16::from(effective_prefs.text_px.unwrap_or(12));
+    let weight_value = effective_prefs.weight.unwrap_or(0);
+    let icon_override = if folder_scope { folder_prefs.icon_px.is_some() } else { global_prefs.icon_px.is_some() };
+    let text_override = if folder_scope { folder_prefs.text_px.is_some() } else { global_prefs.text_px.is_some() };
+    let weight_override = if folder_scope { folder_prefs.weight.is_some() } else { global_prefs.weight.is_some() };
+
+    let change_icon = {
         let w = weak.clone();
-        stop_row = stop_row.child(
-            div()
-                .id(("lt-stop", i))
-                .flex_1()
-                .h_full()
-                .when(enabled, |d| d.cursor_pointer())
-                .on_click(move |_, window, cx| {
-                    let _ = w.update(cx, |v, cx| v.set_layout_size(i as u8, cx));
-                    window.refresh();
-                }),
-        );
-    }
-    let slider = div()
-        .relative()
+        let scope = scope.clone();
+        move |value: u16, app: &mut App| {
+            if scope.get() == 0 {
+                let _ = w.update(app, |v, cx| v.set_current_icon_px(Some(value), cx));
+            } else {
+                crate::settings::update(app, |settings| {
+                    let mut prefs = settings.view_prefs.get(kind);
+                    prefs.icon_px = Some(value);
+                    settings.view_prefs.set(kind, prefs);
+                });
+                let _ = w.update(app, |v, cx| v.refresh_view_metrics(cx));
+            }
+        }
+    };
+    let change_text = {
+        let w = weak.clone();
+        let scope = scope.clone();
+        move |value: u16, app: &mut App| {
+            let value = value as u8;
+            if scope.get() == 0 {
+                let _ = w.update(app, |v, cx| v.set_current_text_px(Some(value), cx));
+            } else {
+                crate::settings::update(app, |settings| {
+                    let mut prefs = settings.view_prefs.get(kind);
+                    prefs.text_px = Some(value);
+                    settings.view_prefs.set(kind, prefs);
+                });
+                let _ = w.update(app, |v, cx| v.refresh_view_metrics(cx));
+            }
+        }
+    };
+    let change_weight = {
+        let w = weak.clone();
+        let scope = scope.clone();
+        move |value: u8, app: &mut App| {
+            if scope.get() == 0 {
+                let _ = w.update(app, |v, cx| v.set_current_name_weight(Some(value), cx));
+            } else {
+                crate::settings::update(app, |settings| {
+                    let mut prefs = settings.view_prefs.get(kind);
+                    prefs.weight = Some(value);
+                    settings.view_prefs.set(kind, prefs);
+                });
+                let _ = w.update(app, |v, cx| v.refresh_view_metrics(cx));
+            }
+        }
+    };
+    let reset_icon = {
+        let w = weak.clone();
+        let scope = scope.clone();
+        move |_window: &mut Window, app: &mut App| {
+            if scope.get() == 0 {
+                let _ = w.update(app, |v, cx| v.set_current_icon_px(None, cx));
+            } else {
+                crate::settings::update(app, |settings| {
+                    let mut prefs = settings.view_prefs.get(kind);
+                    prefs.icon_px = None;
+                    settings.view_prefs.set(kind, prefs);
+                });
+                let _ = w.update(app, |v, cx| v.refresh_view_metrics(cx));
+            }
+        }
+    };
+    let reset_text = {
+        let w = weak.clone();
+        let scope = scope.clone();
+        move |_window: &mut Window, app: &mut App| {
+            if scope.get() == 0 {
+                let _ = w.update(app, |v, cx| v.set_current_text_px(None, cx));
+            } else {
+                crate::settings::update(app, |settings| {
+                    let mut prefs = settings.view_prefs.get(kind);
+                    prefs.text_px = None;
+                    settings.view_prefs.set(kind, prefs);
+                });
+                let _ = w.update(app, |v, cx| v.refresh_view_metrics(cx));
+            }
+        }
+    };
+    let reset_weight = {
+        let w = weak.clone();
+        let scope = scope.clone();
+        move |_window: &mut Window, app: &mut App| {
+            if scope.get() == 0 {
+                let _ = w.update(app, |v, cx| v.set_current_name_weight(None, cx));
+            } else {
+                crate::settings::update(app, |settings| {
+                    let mut prefs = settings.view_prefs.get(kind);
+                    prefs.weight = None;
+                    settings.view_prefs.set(kind, prefs);
+                });
+                let _ = w.update(app, |v, cx| v.refresh_view_metrics(cx));
+            }
+        }
+    };
+
+    let scope_row = h_flex()
         .mx_4()
-        .h(px(24.))
-        .child(
-            // track, filled up to the knob
-            div()
-                .absolute()
-                .left(px(KNOB_R))
-                .right(px(KNOB_R))
-                .top(px(10.))
-                .h(px(4.))
-                .rounded(crate::theme::radius_full())
-                .bg(p.pressed)
-                .child(div().h_full().rounded(crate::theme::radius_full()).bg(track_color).w(relative(frac))),
-        )
-        .child(
-            div()
-                .absolute()
-                .top(px(3.))
-                .left(px(knob_left(frac)))
-                .size(px(KNOB_D))
-                .rounded(crate::theme::radius_full())
-                .bg(p.card_bg)
-                .border_1()
-                .border_color(p.border)
-                .child(div().m(px(4.)).size(px(8.)).rounded(crate::theme::radius_full()).bg(track_color)),
-        )
-        .child(stop_row);
-    let size_icons = div()
-        .relative()
-        .mx_4()
-        .mt_1()
-        .h(px(MAX_ICON_SIZE))
-        .text_color(if enabled { p.text_secondary } else { p.text_tertiary })
-        .children(size_stop_specs(stops_count).into_iter().map(|(center_x, icon_size)| {
-            div()
-                .absolute()
-                .left(px(center_x - icon_size / 2.))
-                .top(px((MAX_ICON_SIZE - icon_size) / 2.))
-                .child(
-                    Icon::new(if mode == ViewMode::Details { L::Rows3 } else { L::Image })
-                        .size(px(icon_size)),
-                )
+        .mb_1()
+        .gap_1()
+        .p(px(3.))
+        .rounded(crate::theme::radius_sm())
+        .bg(p.pressed)
+        .child(segment_button(p, scope.get() == 0, t!("Bu klasör"), move |window, cx| {
+            scope.set(0);
+            window.refresh();
+        }))
+        .child(segment_button(p, scope.get() == 1, t!("Tüm klasörler"), move |window, cx| {
+            scope.set(1);
+            window.refresh();
         }));
+
+    let icon_slider = pref_slider(100 + kind as usize * 3, p, icon_value, 16, 256, cx, change_icon);
+    let text_slider = pref_slider(101 + kind as usize * 3, p, text_value, 10, 24, cx, change_text);
+    let weight_control = weight_segment(p, weight_value, kind as usize, change_weight);
+    let editor = v_flex()
+        .w_full()
+        .pt_1()
+        .pb_2()
+        .child(scope_row)
+        .child(pref_row(
+            p,
+            t!("Simge boyutu").to_string(),
+            format!("{icon_value} px"),
+            reset_button(p, ("view-reset-icon", kind as usize), icon_override, reset_icon),
+            icon_slider,
+        ))
+        .child(pref_row(
+            p,
+            t!("Metin boyutu").to_string(),
+            format!("{text_value} px"),
+            reset_button(p, ("view-reset-text", kind as usize), text_override, reset_text),
+            text_slider,
+        ))
+        .child(
+            v_flex()
+                .px_4()
+                .py_1()
+                .gap_1()
+                .child(
+                    h_flex()
+                        .items_center()
+                        .child(div().flex_1().text_sm().text_color(p.text).child(t!("Dosya adı kalınlığı")))
+                        .child(reset_button(p, ("view-reset-weight", kind as usize), weight_override, reset_weight)),
+                )
+                .child(weight_control),
+        );
 
     // ---- spacing slider (gaps / padding between entries; the icon and tile sizes stay with the Size slider)
     let spacing_stops = crate::folder_view::SPACING_STEPS.len();
@@ -210,9 +313,8 @@ fn render(v: &Entity<FolderView>, owner: AnyWindowHandle, dual: Rc<Cell<bool>>, 
         .child(section(p, t!("Sayfa düzeni")))
         .child(tiles)
         .child(divider(p))
-        .child(section(p, t!("Boyut")).when(!enabled, |d| d.text_color(p.text_tertiary)))
-        .child(slider)
-        .child(size_icons)
+        .child(section(p, t!("Ad ve simgeler")))
+        .child(editor)
         .child(divider(p))
         .child(section(p, t!("Boşluk")))
         .child(spacing_slider)
@@ -289,59 +391,136 @@ fn render(v: &Entity<FolderView>, owner: AnyWindowHandle, dual: Rc<Cell<bool>>, 
 const SLIDER_TRACK_W: f32 = WIDTH - 32.;
 const KNOB_D: f32 = 18.;
 const KNOB_R: f32 = KNOB_D / 2.;
-const MIN_ICON_SIZE: f32 = 12.;
-const MAX_ICON_SIZE: f32 = 20.;
-
 fn knob_left(frac: f32) -> f32 {
     frac.clamp(0., 1.) * (SLIDER_TRACK_W - KNOB_D)
 }
 
-/// Returns `(center_x, icon_size)` for each slider stop so every icon sits
-/// centered directly under its corresponding slider knob stop.
-fn size_stop_specs(stops: usize) -> Vec<(f32, f32)> {
-    let stops = stops.max(2);
-    let max_stop = (stops - 1) as f32;
-    (0..stops)
-        .map(|i| {
-            let frac = i as f32 / max_stop;
-            let center_x = knob_left(frac) + KNOB_R;
-            let icon_size = MIN_ICON_SIZE + (MAX_ICON_SIZE - MIN_ICON_SIZE) * frac;
-            (center_x, icon_size)
-        })
-        .collect()
+
+fn segment_button(
+    p: &Palette,
+    active: bool,
+    label: impl Into<gpui::SharedString>,
+    on_click: impl Fn(&mut Window, &mut App) + 'static,
+) -> AnyElement {
+    div()
+        .flex_1()
+        .h(px(26.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(crate::theme::radius_sm())
+        .text_xs()
+        .cursor_pointer()
+        .when(active, |d| d.bg(p.accent).text_color(p.accent_text))
+        .when(!active, |d| d.text_color(p.text_secondary).hover(|d| d.bg(p.hover)))
+        .child(label)
+        .on_click(move |_, window, cx| on_click(window, cx))
+        .into_any_element()
 }
 
-#[cfg(test)]
-mod tests {
-    // Explicit imports: `use super::*` pulls in `gpui`'s own `test` macro and shadows `#[test]`.
-    use super::{KNOB_R, MAX_ICON_SIZE, MIN_ICON_SIZE, knob_left, size_stop_specs};
+pub(crate) fn reset_button(
+    p: &Palette,
+    id: impl Into<gpui::ElementId>,
+    enabled: bool,
+    on_click: impl Fn(&mut Window, &mut App) + 'static,
+) -> AnyElement {
+    div()
+        .id(id)
+        .size(px(24.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(crate::theme::radius_sm())
+        .text_color(if enabled { p.text_secondary } else { p.text_tertiary })
+        .when(enabled, |d| {
+            d.cursor_pointer()
+                .hover(|d| d.bg(p.hover).text_color(p.text))
+                .on_click(move |_, window, cx| on_click(window, cx))
+        })
+        .when(!enabled, |d| d.opacity(0.35))
+        .child(Icon::new(L::RotateCcw).size(px(12.)))
+        .into_any_element()
+}
 
-    #[test]
-    fn stop_icons_match_stop_count_and_align_with_knob_centers() {
-        for stops in [5usize, 8usize] {
-            let specs = size_stop_specs(stops);
-            assert_eq!(specs.len(), stops);
-            assert!((specs[0].1 - MIN_ICON_SIZE).abs() < 1e-4);
-            assert!((specs[stops - 1].1 - MAX_ICON_SIZE).abs() < 1e-4);
+pub(crate) fn pref_row(
+    p: &Palette,
+    label: String,
+    value: String,
+    reset: AnyElement,
+    slider: AnyElement,
+) -> AnyElement {
+    v_flex()
+        .px_4()
+        .py_1()
+        .gap_1()
+        .child(
+            h_flex()
+                .items_center()
+                .child(div().flex_1().text_sm().text_color(p.text).child(label))
+                .child(div().mr_1().text_xs().text_color(p.text_secondary).child(value))
+                .child(reset),
+        )
+        .child(slider)
+        .into_any_element()
+}
 
-            for (i, &(center_x, icon_size)) in specs.iter().enumerate() {
-                let frac = i as f32 / (stops - 1) as f32;
-                let knob_center = knob_left(frac) + KNOB_R;
-                assert!(
-                    (center_x - knob_center).abs() < 1e-4,
-                    "stop {i}/{stops} icon center {center_x} != knob center {knob_center}"
-                );
-                if i > 0 {
-                    assert!(icon_size > specs[i - 1].1);
-                    assert!(center_x > specs[i - 1].0);
-                }
-            }
-        }
-    }
+pub(crate) fn pref_slider<F>(
+    id: usize,
+    p: &Palette,
+    value: u16,
+    min: u16,
+    max: u16,
+    cx: &mut App,
+    apply: F,
+) -> AnyElement
+where
+    F: Fn(u16, &mut App) + 'static,
+{
+    let span = (max.saturating_sub(min)) as u8;
+    let position = value.clamp(min, max).saturating_sub(min) as u8;
+    let get = std::rc::Rc::new(move |_: &App| position);
+    let apply = std::rc::Rc::new(move |position: u8, app: &mut App| {
+        apply(min + u16::from(position), app);
+    });
+    let spec = crate::settings_view::SliderSpec {
+        id,
+        max: span,
+        big: 10,
+        get,
+        apply,
+        release: None,
+    };
+    crate::settings_view::slider_for(
+        spec,
+        p,
+        position,
+        crate::settings_view::hg_focus(cx, id),
+        crate::settings_view::slider_dragged(cx, id),
+    )
+}
 
-    #[test]
-    fn details_five_stop_sizes_preserve_existing_scale() {
-        let sizes: Vec<f32> = size_stop_specs(5).into_iter().map(|(_, s)| s).collect();
-        assert_eq!(sizes, vec![12., 14., 16., 18., 20.]);
-    }
+pub(crate) fn weight_segment<F>(p: &Palette, current: u8, on_pick: F) -> AnyElement
+where
+    F: Fn(u8, &mut Window, &mut App) + 'static,
+{
+    let labels = [
+        t!("Normal"),
+        t!("Orta"),
+        t!("Yarı kalın"),
+        t!("Kalın"),
+    ];
+    let pick = std::rc::Rc::new(on_pick);
+    h_flex()
+        .w_full()
+        .gap_1()
+        .p(px(2.))
+        .rounded(crate::theme::radius_sm())
+        .bg(p.pressed)
+        .children(labels.into_iter().enumerate().map(|(i, label)| {
+            let pick = pick.clone();
+            segment_button(p, current as usize == i, label, move |window, cx| {
+                pick(i as u8, window, cx);
+            })
+        }))
+        .into_any_element()
 }

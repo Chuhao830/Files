@@ -956,7 +956,7 @@ fn redo_text(what: Option<&str>) -> String {
 }
 
 fn layout_items(me: &Me, current: ViewKind, cx: &App) -> Vec<Item> {
-    ViewKind::ALL
+    let mut items: Vec<Item> = ViewKind::ALL
         .iter()
         .map(|&view| {
             let on = current == view;
@@ -968,7 +968,17 @@ fn layout_items(me: &Me, current: ViewKind, cx: &App) -> Vec<Item> {
             .checked(on)
             .hint(crate::keymap_editor::menu_keys(view.shortcut(), cx))
         })
-        .collect()
+        .collect();
+    items.push(Item::Separator);
+    items.push(
+        Item::action(t!("Görüntü ayarları"), icon(L::SlidersHorizontal), |window, cx| {
+            window.dispatch_action(
+                Box::new(crate::actions::OpenViewAdjustments),
+                cx,
+            );
+        }),
+    );
+    items
 }
 
 fn sort_items(me: &Me, sort: rf_core::SortSpec, offers: crate::folder_view::sort_ext::SortOffers, props: (Vec<Item>, bool)) -> Vec<Item> {
