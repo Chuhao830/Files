@@ -16,7 +16,7 @@ pub fn pick_color(
 ) -> Result<Option<(u8, u8, u8)>, Error> {
     // COLORREF stores BGR in its low three bytes.
     let initial = u32::from_le_bytes([red, green, blue, 0]);
-    let mut custom_colors = [initial; 16];
+    let mut custom_colors = [COLORREF(initial); 16];
 
     let mut choose = CHOOSECOLORW {
         lStructSize: std::mem::size_of::<CHOOSECOLORW>() as u32,
