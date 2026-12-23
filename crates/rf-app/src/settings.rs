@@ -1,6 +1,5 @@
 //! Persistent user settings (%APPDATA%\files\settings.toml) as a GPUI global.
 
-use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -727,16 +726,28 @@ pub struct ViewPrefs {
     pub weight: Option<u8>,
 }
 
-/// Map keyed by the `ViewKind` discriminant (`ViewKind as u8`). Global defaults live in
-/// `Settings::view_prefs`; a folder's own overrides live in `FolderLayout::view_prefs`.
-pub type ViewPrefMap = HashMap<u8, ViewPrefs>;
+/// One slot per `ViewKind` (discriminant 0..=8, matching `ViewKind::ALL` order). A fixed
+/// array keeps folder layouts `Copy` and serializes as a JSON array of nine objects.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(transparent)]
+pub struct ViewPrefTable(pub [ViewPrefs; 9]);
 
-impl ViewPrefMap {
+impl ViewPrefTable {
+    pub fn get(&self, view: u8) -> ViewPrefs {
+        self.0.get(view as usize).copied().unwrap_or_default()
+    }
+
+    pub fn set(&mut self, view: u8, prefs: ViewPrefs) {
+        if let Some(slot) = self.0.get_mut(view as usize) {
+            *slot = prefs;
+        }
+    }
+
     /// Resolve one view for a folder: each aspect falls back to the global default when the
     /// folder does not set it. `view` is the `ViewKind` discriminant.
-    pub fn resolved(&self, global: &ViewPrefMap, view: u8) -> ViewPrefs {
-        let g = global.get(&view).copied().unwrap_or_default();
-        let f = self.get(&view).copied().unwrap_or_default();
+    pub fn resolved(&self, global: &ViewPrefTable, view: u8) -> ViewPrefs {
+        let g = global.get(view);
+        let f = self.get(view);
         ViewPrefs {
             icon_px: f.icon_px.or(g.icon_px),
             text_px: f.text_px.or(g.text_px),
@@ -759,10 +770,10 @@ pub struct Settings {
     /// The spacing (padding / gaps between entries) a folder without its own layout opens at, as an index of the spacing steps
     /// (0 tightest, 4 loosest). The icon and tile sizes stay on the Size slider; this one spreads the entries' room out.
     pub default_spacing: u8,
-    /// Per-view global appearance (icon / name text size / name weight), keyed by the
-    /// `ViewKind` discriminant. A folder's own `view_prefs` overrides these field by field.
+    /// Per-view global appearance (icon / name text size / name weight), one slot per
+    /// `ViewKind`. A folder's own `view_prefs` overrides these field by field.
     #[serde(default)]
-    pub view_prefs: ViewPrefMap,
+    pub view_prefs: ViewPrefTable,
     pub show_hidden: bool,
     pub preview_open: bool,
     /// The preview pane of the Open/Save dialogs, kept apart from the main windows' (shown until it is closed once: issue 87).
@@ -1538,7 +1549,7 @@ impl Default for Settings {
             default_row_size: 1,
             default_grid_size: 2,
             default_spacing: 2,
-            view_prefs: HashMap::new(),
+            view_prefs: ViewPrefTable::default(),
             show_hidden: false,
             preview_open: true,
             picker_preview_open: true,

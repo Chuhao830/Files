@@ -1100,7 +1100,7 @@ pub struct FolderView {
     spacing: u8,
     /// This folder's per-view icon / text / weight overrides; merged field-by-field over the
     /// global `Settings::view_prefs` for the current `ViewKind`.
-    view_prefs: crate::settings::ViewPrefMap,
+    view_prefs: crate::settings::ViewPrefTable,
     /// Column resize in progress: (column, mouse x at start, width at start), live widths.
     col_drag: Option<(usize, f32, f32)>,
     col_live: Option<[f32; 11]>,
@@ -1482,7 +1482,7 @@ impl FolderView {
             grid_size: DEFAULT_GRID_SIZE,
             row_size: DEFAULT_ROW_SIZE,
             spacing: prefs.default_spacing.clamp(0, SPACING_STEPS.len() as u8 - 1),
-            view_prefs: crate::settings::ViewPrefMap::new(),
+            view_prefs: crate::settings::ViewPrefTable::default(),
             col_drag: None,
             grid_units: Default::default(),
             grid_units_for: (0, 0, 0, 0),

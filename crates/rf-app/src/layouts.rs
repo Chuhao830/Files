@@ -38,7 +38,7 @@ pub struct FolderLayout {
     /// Per-view icon / text / weight overrides for this folder, keyed by `ViewKind`. Missing
     /// fields fall back to the global `Settings::view_prefs` (field-by-field merge).
     #[serde(default)]
-    pub view_prefs: crate::settings::ViewPrefMap,
+    pub view_prefs: crate::settings::ViewPrefTable,
 }
 
 /// The shape in the file. `sort` is always a key every build knows; `sort_x` names a newer one.
@@ -64,7 +64,7 @@ struct FolderLayoutFile {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     then: Vec<(rf_core::SortKey, rf_core::SortDir)>,
     #[serde(default)]
-    view_prefs: crate::settings::ViewPrefMap,
+    view_prefs: crate::settings::ViewPrefTable,
 }
 
 impl From<FolderLayout> for FolderLayoutFile {
