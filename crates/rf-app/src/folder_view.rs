@@ -115,7 +115,20 @@ impl ViewKind {
         }
     }
 
-    /// Default grid-size slider stop (index into GRID_SIZES) for the icon views.
+    /// Built-in CSS-pixel icon size when neither the global nor this folder has an explicit
+    /// per-view slider value. These follow Explorer's common SHIL/visual sizes; Photos uses a
+    /// larger media tile because its rows are image-led.
+    pub fn default_icon_px(self) -> f32 {
+        match self {
+            ViewKind::ExtraLargeIcons => 256.,
+            ViewKind::LargeIcons => 96.,
+            ViewKind::MediumIcons | ViewKind::Tiles => 48.,
+            ViewKind::Photos => 128.,
+            ViewKind::SmallIcons | ViewKind::List | ViewKind::Details | ViewKind::Content => 16.,
+        }
+    }
+
+    /// The default grid-size slider stop (index into GRID_SIZES) for the icon views.
     pub fn default_grid_stop(self) -> u8 {
         match self {
             ViewKind::SmallIcons => 1,
@@ -1100,7 +1113,15 @@ pub struct FolderView {
     spacing: u8,
     /// This folder's per-view icon / text / weight overrides; merged field-by-field over the
     /// global `Settings::view_prefs` for the current `ViewKind`.
+    /// Per-view icon/name-text/weight overrides for this folder. The values are resolved
+    /// against global settings when layout geometry or rendering runs.
     view_prefs: crate::settings::ViewPrefTable,
+    /// Resolved CSS-pixel icon size for the current view; cached so row/column geometry can
+    /// be calculated without a window/global context.
+    icon_size: f32,
+    /// Resolved file-name font size and cached line height for the current view.
+    name_text_px: f32,
+    name_line_h: f32,
     /// Column resize in progress: (column, mouse x at start, width at start), live widths.
     col_drag: Option<(usize, f32, f32)>,
     col_live: Option<[f32; 11]>,
@@ -1452,6 +1473,7 @@ impl FolderView {
                 this.git_path = git_path.clone();
                 this.refresh_git(cx);
             }
+            this.refresh_view_metrics(cx);
             cx.notify();
         })
         .detach();
@@ -1483,6 +1505,9 @@ impl FolderView {
             row_size: DEFAULT_ROW_SIZE,
             spacing: prefs.default_spacing.clamp(0, SPACING_STEPS.len() as u8 - 1),
             view_prefs: crate::settings::ViewPrefTable::default(),
+            icon_size: ViewKind::Tiles.default_icon_px(),
+            name_text_px: 12.,
+            name_line_h: 16.,
             col_drag: None,
             grid_units: Default::default(),
             grid_units_for: (0, 0, 0, 0),
@@ -1921,8 +1946,9 @@ impl FolderView {
             let selected = self.selected.contains(&ei);
             let heat = heat_now.and_then(|now| entry_heat(e, now, p.dark));
             let cat = icons::category(e);
-            let shell_icon = self.parent_of(ei).map(|d| d.to_path_buf()).and_then(|d| self.images.update(cx, |c, cx| c.icon(&d, e, cx)));
-            let overlay = self.overlay_of(ei, px(16.), cx);
+            let icon_request = self.icon_request_px(window);
+            let shell_icon = self.parent_of(ei).map(|d| d.to_path_buf()).and_then(|d| self.images.update(cx, |c, cx| c.icon_sized(&d, e, icon_request, cx)));
+            let overlay = self.overlay_of(ei, px(self.icon_size), cx);
             let e = &self.entries[ei as usize];
             let is_dir = e.is_dir();
             let dim = e.is_hidden() || e.is_cloud_placeholder() || (crate::cut_marks::any() && self.path_of(ei).is_some_and(|p| crate::cut_marks::is_cut(&p)));
@@ -2010,9 +2036,9 @@ impl FolderView {
                     .when(!selected, |d| d.hover(|s| s.bg(if alternating { p.stripe_hover() } else { p.hover })))
                     .child(div().flex_shrink_0().relative().on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, _| this.icon_hit = true)).child(download_marked(link_marked(
                         faded(match &shell_icon {
-                            Some(im) => img(im.clone()).size(px(16.)).flex_shrink_0().into_any_element(),
-                            None => crate::settings::loading_icon(icons::icon_for(cat), px(16.), theme::kind_color(cat, p.dark), is_dir),
-                        }, dim, px(16.)),
+                            Some(im) => img(im.clone()).size(px(self.icon_size)).flex_shrink_0().into_any_element(),
+                            None => crate::settings::loading_icon(icons::icon_for(cat), px(self.icon_size), theme::kind_color(cat, p.dark), is_dir),
+                        }, dim, px(self.icon_size)),
                         px(16.),
                         e.link,
                         overlay,
@@ -3913,6 +3939,7 @@ impl FolderView {
             self.view_mode = ViewMode::Columns;
             self.adaptive_pending = false;
         }
+        self.refresh_view_metrics(cx);
     }
 
     fn apply_folder_layout_inner(&mut self, cx: &mut Context<Self>) {
@@ -3988,6 +4015,7 @@ impl FolderView {
         self.grid_size = l.grid_size.min(GRID_SIZES.len() as u8 - 1);
         self.spacing = l.spacing.min(SPACING_STEPS.len() as u8 - 1);
         self.view_prefs = l.view_prefs;
+        self.refresh_view_metrics(cx);
         self.group = GroupBy::from_index(l.group);
         self.photo_group = false;
         self.collapsed.clear();
@@ -4120,7 +4148,7 @@ impl FolderView {
 
     /// The row height Photos aims for, from the Size slider: 1.4 times the Grid's tile width at that size (124 px tiles: 174 px rows).
     fn photo_target_h(&self) -> f32 {
-        (GRID_SIZES[self.grid_size as usize].0 * 1.4).round()
+        (self.icon_size * 1.35).round()
     }
 
     /// The Photos layout for the width the list has now, made again when what it comes from changed (the listing, the width, the size,
@@ -4485,10 +4513,14 @@ impl FolderView {
     }
 
     fn grid_tile_w(&self) -> Pixels {
+        let icon = self.icon_size;
         match self.grid_style {
-            GridStyle::Tiles => px(GRID_SIZES[self.grid_size as usize].0),
-            GridStyle::Cards => px(CARD_W * self.card_scale()),
-            GridStyle::ExplorerTiles => px(CARD_W),
+            GridStyle::Tiles => px((icon + ICON_TILE_CHROME).max(ICON_TILE_MIN_W)),
+            GridStyle::Cards => {
+                let old_visual = CARD_VISUAL * self.card_scale();
+                px(CARD_W * self.card_scale() + (icon - old_visual).max(0.))
+            }
+            GridStyle::ExplorerTiles => px(CARD_W + (icon - CARD_VISUAL).max(0.)),
             GridStyle::List => px(self.list_tile_w),
             // (what is not a picture is drawn as the Grid's smallest tile)
             GridStyle::Photos => px(photos::OTHER_W),
@@ -4496,28 +4528,41 @@ impl FolderView {
     }
     fn grid_row_h(&self) -> Pixels {
         // Photos' row height is the picture itself: the spacing slider does not stretch it.
+        let icon = self.icon_size;
+        let name_growth = (self.name_line_h - TILE_NAME_LINE).max(0.);
         let base = match self.grid_style {
             GridStyle::Photos => return px(photos::OTHER_PITCH),
-            GridStyle::Tiles => GRID_SIZES[self.grid_size as usize].1
-                - if crate::settings::compact_items() { COMPACT_TILE_SAVE } else { 0. }
-                + extra_name_lines() as f32 * TILE_NAME_LINE
-                + if crate::settings::tile_size_line() { TILE_NAME_LINE } else { 0. },
-            GridStyle::Cards => CARD_ROW_H * self.card_scale().max(1.),
-            GridStyle::ExplorerTiles => CARD_ROW_H,
+            GridStyle::Tiles => {
+                let old_visual = GRID_SIZES[self.grid_size as usize].2 as f32 * TILE_VISUAL;
+                let extra_lines = extra_name_lines() as f32;
+                GRID_SIZES[self.grid_size as usize].1
+                    - if crate::settings::compact_items() { COMPACT_TILE_SAVE } else { 0. }
+                    + extra_lines * TILE_NAME_LINE
+                    + if crate::settings::tile_size_line() { TILE_NAME_LINE } else { 0. }
+                    + (icon - old_visual)
+                    + name_growth * (2. + extra_lines)
+            }
+            GridStyle::Cards => {
+                let old_visual = CARD_VISUAL * self.card_scale();
+                CARD_ROW_H * self.card_scale().max(1.)
+                    + (icon - old_visual).max(0.)
+                    + (self.name_line_h - CARD_NAME_LINE).max(0.) * 2.
+            }
+            GridStyle::ExplorerTiles => {
+                CARD_ROW_H
+                    + (icon - CARD_VISUAL).max(0.)
+                    + (self.name_line_h - CARD_NAME_LINE).max(0.) * 2.
+            }
             // (Settings › Compact spacing: lower lines, as Details' rows are; it did not touch the List, a Discord report)
-            GridStyle::List => if crate::settings::compact_items() { LIST_ROW_COMPACT } else { LIST_ROW },
+            GridStyle::List => {
+                let row = if crate::settings::compact_items() { LIST_ROW_COMPACT } else { LIST_ROW };
+                row + (icon - LIST_ICON_BASE).max(0.) + name_growth
+            }
         };
         px(base + self.spacing_row_extra())
     }
     fn grid_thumb_px(&self) -> u32 {
-        match self.grid_style {
-            GridStyle::Tiles => GRID_SIZES[self.grid_size as usize].2,
-            GridStyle::Cards => (CARD_THUMB as f32 * self.card_scale()) as u32,
-            GridStyle::ExplorerTiles => CARD_THUMB,
-            GridStyle::List => 28,
-            // (a picture's own thumbnail is asked for at its row's size, `photo_cell`; this is for the tiles of the others)
-            GridStyle::Photos => GRID_SIZES[0].2,
-        }
+        (self.icon_size.max(1.)).round() as u32
     }
 
     /// The details list's empty strip on its right, for this list's width (see [`details_gutter`]).
@@ -4533,7 +4578,10 @@ impl FolderView {
         } else {
             &ROW_SIZES
         };
-        px(sizes[(self.row_size as usize).min(sizes.len() - 1)] + self.spacing_row_extra())
+        px(sizes[(self.row_size as usize).min(sizes.len() - 1)]
+            + (self.icon_size - DETAILS_ICON_BASE).max(0.)
+            + (self.name_line_h - TILE_NAME_LINE).max(0.)
+            + self.spacing_row_extra())
     }
 
     /// The current flat view, derived from the stored pair. (Becomes a stored `ViewKind` field once the
@@ -4545,7 +4593,27 @@ impl FolderView {
     /// Switch to a view through the flat identifier.
     pub fn set_view_kind(&mut self, view: ViewKind, cx: &mut Context<Self>) {
         let (m, s) = view.to_pair();
+        if matches!(m, ViewMode::Grid) && matches!(s, GridStyle::Tiles) {
+            self.grid_size = view.default_grid_stop();
+        }
         self.set_layout(m, s, cx);
+        self.refresh_view_metrics(cx);
+    }
+
+    /// Resolve the current view's cached geometry values. The folder's per-view overrides
+    /// win field by field over the global table; unset text keeps Explorer's 12 px baseline.
+    fn refresh_view_metrics(&mut self, cx: &Context<Self>) {
+        let global = cx.global::<crate::settings::Settings>();
+        let kind = self.view_kind();
+        let prefs = self
+            .view_prefs
+            .resolved(&global.view_prefs, kind as u8);
+        self.icon_size = prefs
+            .icon_px
+            .map(f32::from)
+            .unwrap_or_else(|| kind.default_icon_px());
+        self.name_text_px = prefs.text_px.map(f32::from).unwrap_or(12.);
+        self.name_line_h = (self.name_text_px * 4. / 3.).clamp(13., 24.);
     }
 
     /// File-name size and weight for the current view. A folder's per-view override wins
@@ -4868,6 +4936,16 @@ impl FolderView {
             .into_any_element()
     }
 
+    fn list_cell_chrome(&self) -> f32 {
+        // The old 56 px chrome was 8 + 20 icon + 8 + 8 + 12.
+        self.icon_size + 40.
+    }
+
+    /// The shell/thumbnail request in physical pixels for the current logical icon size.
+    fn icon_request_px(&self, window: &Window) -> u32 {
+        (self.icon_size * window.scale_factor()).ceil().max(1.) as u32
+    }
+
     /// The width of each column of the List filled column by column: as wide as its longest name (with the icon and the padding),
     /// within limits, as Explorer's List is (issue 170: "each column could size to its contents"). A folder of more than
     /// `LIST_MEASURE_MOST` items has columns of one width: measuring every name would hold the window up. The widths are kept for
@@ -4878,7 +4956,7 @@ impl FolderView {
         if count > LIST_MEASURE_MOST {
             return vec![f32::from(self.grid_tile_w()); cols];
         }
-        let font_px = crate::settings::list_text_px(window);
+        let font_px = px(self.name_text_px);
         let key = {
             use std::hash::{Hash, Hasher};
             let mut h = std::collections::hash_map::DefaultHasher::new();
@@ -4902,7 +4980,7 @@ impl FolderView {
                 most = most.max(f32::from(w));
             }
             // icon 20, the gaps and padding around it and the name, and a little air
-            widths.push((most + LIST_CELL_CHROME).clamp(LIST_COL_MIN, LIST_COL_MAX));
+            widths.push((most + self.list_cell_chrome()).clamp(LIST_COL_MIN, LIST_COL_MAX));
         }
         self.list_widths = Some((key, widths.clone()));
         widths
@@ -4924,7 +5002,7 @@ impl FolderView {
         if self.visible.len() > LIST_MEASURE_MOST {
             return LIST_COL_MAX;
         }
-        let font_px = crate::settings::list_text_px(window);
+        let font_px = px(self.name_text_px);
         let key = {
             use std::hash::{Hash, Hasher};
             let mut h = std::collections::hash_map::DefaultHasher::new();
@@ -4944,7 +5022,7 @@ impl FolderView {
             let w = window.text_system().layout_line(&name, font_px, &[style.to_run(name.len())], None).width;
             most = most.max(f32::from(w));
         }
-        let w = (most + LIST_CELL_CHROME).max(LIST_COL_MIN);
+        let w = (most + self.list_cell_chrome()).max(LIST_COL_MIN);
         self.list_fit = Some((key, w));
         w
     }
@@ -5120,12 +5198,7 @@ impl FolderView {
         let cols = self.grid_cols.max(1);
         let (tile_w, row_h, thumb_px) = (self.grid_tile_w(), self.grid_row_h(), self.grid_thumb_px());
         let style = self.grid_style;
-        let visual_px = match style {
-            GridStyle::Tiles | GridStyle::Photos => px(thumb_px as f32 * TILE_VISUAL),
-            GridStyle::Cards => px(CARD_VISUAL * self.card_scale()),
-            GridStyle::ExplorerTiles => px(CARD_VISUAL),
-            GridStyle::List => px(20.),
-        };
+        let visual_px = px(self.icon_size);
         // the picture is asked for at the screen's pixels: at 150 % and more the tile shows more pixels than the size step's own,
         // and a folder (Windows' own picture of it) came out blurred (issue 253)
         let thumb_px = picture_px(thumb_px, visual_px, window.scale_factor());
@@ -5409,7 +5482,7 @@ impl FolderView {
                     .w_full()
                     .text_size(list_text)
                     .font_weight(name_weight)
-                    .line_height(px(TILE_NAME_LINE))
+                    .line_height(px(self.name_line_h))
                     .text_center()
                     .when(dim, |d| d.opacity(0.6))
                     .on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, _| this.name_hit = true))
@@ -5426,7 +5499,7 @@ impl FolderView {
                     .w_full()
                     .text_size(list_text)
                     .font_weight(name_weight)
-                    .line_height(px(TILE_NAME_LINE))
+                    .line_height(px(self.name_line_h))
                     .text_center()
                     .line_clamp(2 + extra_name_lines())
                     // a name longer than two lines ends in "…": without this the second line holds everything that is left and is
@@ -8237,11 +8310,12 @@ impl FolderView {
             let dim = e.is_hidden() || e.is_cloud_placeholder() || (crate::cut_marks::any() && self.path_of(ei).is_some_and(|p| crate::cut_marks::is_cut(&p)));
             let name: SharedString = crate::rtl::display_text(&self.row_label(e, ext, renamed.as_ref())).into();
             let name_tip = name.clone();
+            let icon_request = self.icon_request_px(window);
             let shell_icon = self
                 .parent_of(ei)
                 .map(|d| d.to_path_buf())
-                .and_then(|d| self.images.update(cx, |c, cx| c.icon(&d, e, cx)));
-            let overlay = self.overlay_of(ei, px(16.), cx);
+                .and_then(|d| self.images.update(cx, |c, cx| c.icon_sized(&d, e, icon_request, cx)));
+            let overlay = self.overlay_of(ei, px(self.icon_size), cx);
             let e = &self.entries[ei as usize];
             let git_state = self.git.as_ref().and_then(|g| rf_win::git::state_for_child(g, self.parent_of(ei)?, &e.name));
             let git_cell = col_git.then(|| {
@@ -8501,9 +8575,9 @@ impl FolderView {
                         .when(checkboxes, |d| d.child(self.selection_check(vi, selected, "rowgrp", &p, cx)))
                         .child(div().flex_shrink_0().on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, _| this.icon_hit = true)).child(download_marked(link_marked(
                             faded(match &shell_icon {
-                                Some(im) => img(im.clone()).size(px(16.)).flex_shrink_0().into_any_element(),
-                                None => crate::settings::loading_icon(icons::icon_for(cat), px(16.), theme::kind_color(cat, p.dark), e.is_dir()),
-                            }, dim, px(16.)),
+                                Some(im) => img(im.clone()).size(px(self.icon_size)).flex_shrink_0().into_any_element(),
+                                None => crate::settings::loading_icon(icons::icon_for(cat), px(self.icon_size), theme::kind_color(cat, p.dark), e.is_dir()),
+                            }, dim, px(self.icon_size)),
                             px(16.),
                             e.link,
                             overlay,
@@ -10223,7 +10297,13 @@ const LIST_PAD_LEFT: f32 = 6.;
 /// padding), and the most items whose names are measured for the columns' widths.
 const LIST_COL_MIN: f32 = 140.;
 const LIST_COL_MAX: f32 = 460.;
-const LIST_CELL_CHROME: f32 = 8. + 20. + 8. + 8. + 12.;
+/// The list's icon is drawn at 20 CSS px in its compact row metrics.
+const LIST_ICON_BASE: f32 = 20.;
+/// Details rows are measured around a 16 px icon.
+const DETAILS_ICON_BASE: f32 = 16.;
+/// Horizontal padding/gaps around a centered icon-grid label, and the narrowest label cell.
+const ICON_TILE_CHROME: f32 = 27.;
+const ICON_TILE_MIN_W: f32 = 72.;
 const LIST_MEASURE_MOST: usize = 4000;
 /// The List's item widths at the Size slider's stops (the second, 240, is the width it always had); the stop after the last is "as
 /// wide as the longest name" (issue 797).

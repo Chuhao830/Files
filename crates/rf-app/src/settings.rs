@@ -728,9 +728,21 @@ pub struct ViewPrefs {
 
 /// One slot per `ViewKind` (discriminant 0..=8, matching `ViewKind::ALL` order). A fixed
 /// array keeps folder layouts `Copy` and serializes as a JSON array of nine objects.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct ViewPrefTable(pub [ViewPrefs; 9]);
+
+impl Default for ViewPrefTable {
+    fn default() -> Self {
+        // Explorer's file-name baseline is 9 pt / 12 CSS px in every layout. Icon size and
+        // weight keep the view-specific built-in behavior until the user changes them.
+        let prefs = ViewPrefs {
+            text_px: Some(12),
+            ..ViewPrefs::default()
+        };
+        Self([prefs; 9])
+    }
+}
 
 impl ViewPrefTable {
     pub fn get(&self, view: u8) -> ViewPrefs {
