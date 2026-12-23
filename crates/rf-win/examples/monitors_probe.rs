@@ -8,7 +8,7 @@
 //! title, name or path is read or printed) each monitor has and how many each dock would show of them with "every app everywhere" and
 //! "where the window is". Also how long the monitor list and the per-window monitor question take.
 
-use rf_win::dock::monitors::{self, AppsWhere, Wants};
+use rf_win::dock::monitors::{self, AppsWhere, MonitorInfo, Wants};
 
 fn main() {
     let t0 = std::time::Instant::now();
@@ -31,7 +31,7 @@ fn main() {
     }
 
     println!("secondary docks wanted: switch on {}, switch off {}", monitors::wanted(true, &displays).len(), monitors::wanted(false, &displays).len());
-    let have: Vec<(String, rf_win::dock::MonitorInfo)> = Vec::new();
+    let have: Vec<(String, MonitorInfo)> = Vec::new();
     println!("changes from no secondary docks, switch on: {:?}", monitors::reconcile(&have, &displays, true).iter().map(|c| format!("{c:?}")).collect::<Vec<_>>());
 
     // the widths plan.rs gives, dock units: a secondary left island with the field is 8 + 32 + 8 + 220 + 8, the button 8 + 32 + 8 + 32 + 8;
