@@ -2462,6 +2462,7 @@ fn fill_color_row<F>(
 where
     F: Fn(&mut Settings, String) + Copy + 'static,
 {
+    let label = label.to_string();
     let value_text = if stored.trim().is_empty() {
         format!("{} · {}", t!("Varsayılan"), format_color_hex(effective))
     } else {
@@ -2482,7 +2483,7 @@ where
             Some(t!("Rengi #RRGGBB veya #RRGGBBAA biçiminde yazın, örneğin #F7630C veya #F7630CCC.").to_string()),
             Some((shown.clone(), "#E8E8E8".to_string())),
             vec![
-                crate::prompt::Button::new(t!("Kaydet"), crate::prompt::Kind::Primary, |text, _, cx| {
+                crate::prompt::Button::new(t!("Kaydet"), crate::prompt::Kind::Primary, move |text, _, cx| {
                     let color = crate::themes::parse_hex(&text.unwrap_or_default())
                         .map(format_color_hex)
                         .ok_or_else(|| t!("Rengi #RRGGBB veya #RRGGBBAA biçiminde yazın, örneğin #F7630C veya #F7630CCC.").to_string())?;
