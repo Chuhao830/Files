@@ -78,6 +78,7 @@ impl From<FolderLayout> for FolderLayoutFile {
         let (sort, sort_x) = l.sort.stored();
         FolderLayoutFile {
             view: l.view,
+            view_kind: l.view_kind,
             sort,
             sort_x: sort_x.map(str::to_string),
             desc: l.desc,

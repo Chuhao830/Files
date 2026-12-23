@@ -4110,9 +4110,9 @@ fn folder_layout_for(p: &Path, s: &crate::settings::Settings, cx: &mut App) -> (
                     false,
                 )
             }
-            None => (
+            None => {
                 let default_kind = s.default_view.to_kind();
-                crate::layouts::FolderLayout {
+                (crate::layouts::FolderLayout {
                     view: match default_kind {
                         ViewKind::Details => 0,
                         ViewKind::List => 4,
@@ -4137,7 +4137,8 @@ fn folder_layout_for(p: &Path, s: &crate::settings::Settings, cx: &mut App) -> (
                     view_prefs: Default::default(),
                 },
                 s.default_view == crate::settings::DefaultView::Adaptive,
-            ),
+                )
+            }
         }
 }
 
