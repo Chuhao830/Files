@@ -3,7 +3,7 @@
 //! no menu of ours at all (issue 628: "I can't copy path with mouse but works with keyboard"; a Discord request for the rename box).
 
 use gpui_kit::assets::IconName as L;
-use gpui_kit::component::input::{Copy, Cut, Input, InputState, Paste, SelectAll};
+use gpui_kit::component::input::{Copy, Cut, Input, InputState, Paste, SelectAll, Textarea, TextareaState};
 use gpui_kit::*;
 
 use crate::fluent_menu::{Item, Menu, MenuIcon};
@@ -19,6 +19,15 @@ pub fn input(state: &Entity<InputState>) -> Input {
     })
 }
 
+/// `Textarea::new(state)` with the same right-click menu as single-line rename boxes.
+pub fn textarea(state: &Entity<TextareaState>) -> Textarea {
+    let st = state.clone();
+    Textarea::new(state).context_menu(move |nothing, window, cx| {
+        show_textarea(&st, window, cx);
+        nothing
+    })
+}
+
 /// What the menu offers for a box: whether it can be changed, and whether it has a selection that may be copied.
 fn offers(editable: bool, masked: bool, selected: bool) -> (bool, bool, bool) {
     let copy = selected && !masked;
@@ -30,6 +39,17 @@ fn show(state: &Entity<InputState>, window: &mut Window, cx: &mut App) {
 }
 
 pub(crate) fn show_at(state: &Entity<InputState>, at: Point<Pixels>, window: &mut Window, cx: &mut App) {
+    show_menu(state, at, window, cx);
+}
+
+fn show_textarea(state: &Entity<TextareaState>, window: &mut Window, cx: &mut App) {
+    show_menu(state, window.mouse_position(), window, cx);
+}
+
+fn show_menu<M>(state: &Entity<M>, at: Point<Pixels>, window: &mut Window, cx: &mut App)
+where
+    M: gpui_kit::component::input::InputModeKind,
+{
     let (editable, masked, selected) = {
         let s = state.read(cx);
         let p = s.presentation();

@@ -200,7 +200,6 @@ pub enum AnimPref {
     Off,
 }
 
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum BackdropPref {
@@ -740,10 +739,7 @@ impl Default for ViewPrefTable {
     fn default() -> Self {
         // Explorer's file-name baseline is 9 pt / 12 CSS px in every layout. Icon size and
         // weight keep the view-specific built-in behavior until the user changes them.
-        let prefs = ViewPrefs {
-            text_px: Some(12),
-            ..ViewPrefs::default()
-        };
+        let prefs = ViewPrefs { text_px: Some(12), ..ViewPrefs::default() };
         Self([prefs; 9])
     }
 }
@@ -1494,7 +1490,6 @@ pub struct Settings {
     /// notice's Kaydet button saves it by hand). See `snip/`.
     pub snip_autosave: bool,
 
-
     // ---- Ferry (sending files to files on the network's other devices; Settings -> "Ferry"; crates/rf-nearby and ferry.rs)
     /// Ferry runs in the main process (off by default: it listens on a network port, and Windows' firewall may ask about that).
     pub ferry_enabled: bool,
@@ -2027,7 +2022,13 @@ pub fn tile_size_line() -> bool {
     TILE_SIZE_LINE.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+/// Whether at least one Content-view metadata field is enabled (including folder metadata).
+pub fn card_facts_any() -> bool {
+    CARD_FACTS_ANY.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 static TILE_SIZE_LINE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static CARD_FACTS_ANY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 
 static TILE_NAME_LINES: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(2);
 
@@ -2126,19 +2127,16 @@ impl Settings {
 
     /// Keep a user's existing single sidebar width when first enabling the separate Explorer width.
     pub(crate) fn sidebar_width_for_explorer_look(&self) -> f32 {
-        self.explorer_sidebar_width.unwrap_or_else(|| {
-            if self.sidebar_width == DEFAULT_SIDEBAR_WIDTH {
-                DEFAULT_EXPLORER_SIDEBAR_WIDTH
-            } else {
-                self.sidebar_width
-            }
-        })
+        self.explorer_sidebar_width
+            .unwrap_or_else(|| if self.sidebar_width == DEFAULT_SIDEBAR_WIDTH { DEFAULT_EXPLORER_SIDEBAR_WIDTH } else { self.sidebar_width })
     }
 
     /// Reads the file. With `set_aside_bad` an unreadable or broken file is moved aside (so the next save does not overwrite what
     /// the user may want to repair); a reader that is not the owner of the file leaves it where it is.
     fn read_file(set_aside_bad: bool) -> FileRead {
-        let Some(p) = path() else { return FileRead::Missing };
+        let Some(p) = path() else {
+            return FileRead::Missing;
+        };
         let text = match rf_core::read_config(&p) {
             Ok(t) => t,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return FileRead::Missing,
@@ -2367,11 +2365,7 @@ impl Settings {
         crate::background::sync_tray(self.run_in_background);
         crate::background::sync_explorer_catch(self.catch_explorer_windows);
         crate::themes::set(&self.theme_folder);
-        rf_win::thumb_disk::configure(
-            local_data_dir().map(|d| d.join("thumbcache")),
-            self.thumb_disk_cache,
-            rf_core::thumbcache::disk_limit_mb(self.thumb_disk_mb) as u64,
-        );
+        rf_win::thumb_disk::configure(local_data_dir().map(|d| d.join("thumbcache")), self.thumb_disk_cache, rf_core::thumbcache::disk_limit_mb(self.thumb_disk_mb) as u64);
         crate::quick_search::sync(self);
         // (the system's own short date and time for the "System" style and older dates, issue 59; set once)
         rf_core::format::set_system_format(rf_win::datefmt::short_date_time);
@@ -2404,6 +2398,7 @@ impl Settings {
         COMPACT_ITEMS.store(self.compact_items, Ordering::Relaxed);
         TILE_NAME_LINES.store(self.tile_name_lines.clamp(2, 4), Ordering::Relaxed);
         TILE_SIZE_LINE.store(self.tile_size_line, Ordering::Relaxed);
+        CARD_FACTS_ANY.store(self.card_fact_type || self.card_fact_size || self.card_fact_date || self.card_fact_folder, Ordering::Relaxed);
         crate::places::RECENT_ARRIVALS.store(self.recent_arrivals, Ordering::Relaxed);
         rf_win::dnd::set_plain_drag(match self.plain_drag {
             PlainDrag::Auto => 0,
@@ -2431,10 +2426,13 @@ impl Settings {
             Ordering::Relaxed,
         );
         set_effective_dark(compute_effective_dark());
-        ICON_THEME.store(match self.icon_theme {
-            IconThemePref::Freedesktop => 2,
-            IconThemePref::Windows | IconThemePref::Legacy => 0,
-        }, Ordering::Relaxed);
+        ICON_THEME.store(
+            match self.icon_theme {
+                IconThemePref::Freedesktop => 2,
+                IconThemePref::Windows | IconThemePref::Legacy => 0,
+            },
+            Ordering::Relaxed,
+        );
         *ICON_PACK.get_or_init(|| parking_lot::RwLock::new(String::new())).write() = self.icon_theme_pack.clone();
         // An explicit RUSTYFILES_RENDERER env var wins (debugging).
         if std::env::var_os("RUSTYFILES_RENDERER").is_none() {
@@ -2660,7 +2658,10 @@ mod tests {
         let text = toml::to_string(&picked).unwrap();
         assert!(text.contains("square_corners = true"), "{text}");
         assert!(Settings::parse_migrated(&text).unwrap().square_corners, "a choice survives");
-        let rounded = Settings { square_corners: false, ..Settings::default() };
+        let rounded = Settings {
+            square_corners: false,
+            ..Settings::default()
+        };
         assert!(!Settings::parse_migrated(&toml::to_string(&rounded).unwrap()).unwrap().square_corners);
         assert_eq!(Settings::parse_migrated("theme = \"dark\"\n").unwrap().square_corners, Settings::default().square_corners);
     }
@@ -2670,13 +2671,21 @@ mod tests {
         let old = Settings::parse_migrated("theme = \"dark\"\n").unwrap();
         assert_eq!(old.corners, Some(CornersPref::System), "a file without the key takes the system's look");
         assert_eq!(old.square_corners, system_corners_are_square(), "which is square on Windows 10 and round on 11");
-        let picked = Settings { corners: Some(CornersPref::Square), square_corners: true, ..Settings::default() };
+        let picked = Settings {
+            corners: Some(CornersPref::Square),
+            square_corners: true,
+            ..Settings::default()
+        };
         let text = toml::to_string(&picked).unwrap();
         assert!(text.contains("corners = \"square\""), "{text}");
         let back = Settings::parse_migrated(&text).unwrap();
         assert_eq!(back.corners, Some(CornersPref::Square));
         assert!(back.square_corners, "a choice survives");
-        let rounded = Settings { corners: Some(CornersPref::Round), square_corners: false, ..Settings::default() };
+        let rounded = Settings {
+            corners: Some(CornersPref::Round),
+            square_corners: false,
+            ..Settings::default()
+        };
         assert!(!Settings::parse_migrated(&toml::to_string(&rounded).unwrap()).unwrap().square_corners);
         assert!(!CornersPref::Round.square() && CornersPref::Square.square());
     }
@@ -2787,7 +2796,11 @@ mod tests {
 
     #[test]
     fn roundtrip_and_defaults() {
-        let s = Settings { show_hidden: true, session_tabs: vec!["C:\\".into()], ..Default::default() };
+        let s = Settings {
+            show_hidden: true,
+            session_tabs: vec!["C:\\".into()],
+            ..Default::default()
+        };
         let t = toml::to_string_pretty(&s).unwrap();
         let back: Settings = toml::from_str(&t).unwrap();
         assert!(back.show_hidden);
@@ -2805,7 +2818,11 @@ mod tests {
     /// The Freedesktop choice and its pack survive the file; an unknown choice is inert, a bad pack is dropped.
     #[test]
     fn icon_theme_choice_and_pack_roundtrip() {
-        let s = Settings { icon_theme: super::IconThemePref::Freedesktop, icon_theme_pack: "Papirus".into(), ..Default::default() };
+        let s = Settings {
+            icon_theme: super::IconThemePref::Freedesktop,
+            icon_theme_pack: "Papirus".into(),
+            ..Default::default()
+        };
         let back: Settings = toml::from_str(&toml::to_string_pretty(&s).unwrap()).unwrap();
         assert_eq!(back.icon_theme, super::IconThemePref::Freedesktop);
         assert_eq!(back.icon_theme_pack, "Papirus");
@@ -2821,8 +2838,23 @@ mod tests {
     #[test]
     fn the_sessions_second_panes_survive_the_file() {
         use super::SessionPane;
-        let panes = vec![SessionPane { tab: 0, location: "D:\\Yedek".into(), active: true }, SessionPane { tab: 2, location: String::new(), active: false }];
-        let s = Settings { session_tabs: vec!["C:\\".into(), "E:\\".into(), "F:\\".into()], session_panes: panes.clone(), ..Default::default() };
+        let panes = vec![
+            SessionPane {
+                tab: 0,
+                location: "D:\\Yedek".into(),
+                active: true,
+            },
+            SessionPane {
+                tab: 2,
+                location: String::new(),
+                active: false,
+            },
+        ];
+        let s = Settings {
+            session_tabs: vec!["C:\\".into(), "E:\\".into(), "F:\\".into()],
+            session_panes: panes.clone(),
+            ..Default::default()
+        };
         let back: Settings = toml::from_str(&toml::to_string_pretty(&s).unwrap()).unwrap();
         assert_eq!(back.session_panes, panes);
         assert_eq!(back.session_tabs.len(), 3);
@@ -2830,7 +2862,14 @@ mod tests {
         assert!(old.session_panes.is_empty());
         // an entry that names only its tab reads with the rest at their defaults
         let part: Settings = toml::from_str("[[session_panes]]\ntab = 1").unwrap();
-        assert_eq!(part.session_panes, [SessionPane { tab: 1, location: String::new(), active: false }]);
+        assert_eq!(
+            part.session_panes,
+            [SessionPane {
+                tab: 1,
+                location: String::new(),
+                active: false
+            }]
+        );
     }
 
     #[test]
@@ -2840,14 +2879,21 @@ mod tests {
         assert_eq!((d.preview_position, d.preview_height), (PreviewPos::Right, BOTTOM_DEFAULT_H));
         let text = toml::to_string_pretty(&d).unwrap();
         assert!(!text.contains("preview_position") && !text.contains("preview_height"), "default settings must not gain keys");
-        let bottom = Settings { preview_position: PreviewPos::Bottom, preview_height: 260., ..Default::default() };
+        let bottom = Settings {
+            preview_position: PreviewPos::Bottom,
+            preview_height: 260.,
+            ..Default::default()
+        };
         let text = toml::to_string_pretty(&bottom).unwrap();
         assert!(text.contains("preview_position = \"bottom\"") && text.contains("preview_height = 260.0"), "{text}");
         let back: Settings = toml::from_str(&text).unwrap();
         assert_eq!((back.preview_position, back.preview_height), (PreviewPos::Bottom, 260.));
         // an unknown word does not break the file
-        let odd: Settings = toml::from_str("preview_position = \"left\"
-show_hidden = true").unwrap();
+        let odd: Settings = toml::from_str(
+            "preview_position = \"left\"
+show_hidden = true",
+        )
+        .unwrap();
         assert_eq!(odd.preview_position, PreviewPos::Right);
         assert!(odd.show_hidden);
     }
@@ -2954,13 +3000,14 @@ mod lenient_tests {
         assert_eq!(Settings::default().sidebar_width, DEFAULT_SIDEBAR_WIDTH);
         assert_eq!(Settings::default().explorer_sidebar_width, None);
         assert_eq!(Settings::default().sidebar_width_for_explorer_look(), DEFAULT_EXPLORER_SIDEBAR_WIDTH);
-        assert_eq!(
-            Settings { sidebar_width: 420., ..Default::default() }.sidebar_width_for_explorer_look(),
-            420.
-        );
+        assert_eq!(Settings { sidebar_width: 420., ..Default::default() }.sidebar_width_for_explorer_look(), 420.);
         assert!(!Settings::parse_lenient("theme = \"dark\"\n").unwrap().windows_file_explorer_theme, "older settings files omit the new option");
 
-        let enabled = Settings { windows_file_explorer_theme: true, explorer_sidebar_width: Some(410.), ..Default::default() };
+        let enabled = Settings {
+            windows_file_explorer_theme: true,
+            explorer_sidebar_width: Some(410.),
+            ..Default::default()
+        };
         let text = toml::to_string_pretty(&enabled).unwrap();
         assert!(text.contains("windows_file_explorer_theme = true"));
         let back = Settings::parse_lenient(&text).unwrap();
@@ -2973,7 +3020,10 @@ mod lenient_tests {
     fn user_folders_section_defaults_off_and_round_trips() {
         assert!(!Settings::default().sidebar_user_folders);
         assert!(!Settings::parse_lenient("theme = \"dark\"\n").unwrap().sidebar_user_folders, "older settings files omit the new option");
-        let on = Settings { sidebar_user_folders: true, ..Default::default() };
+        let on = Settings {
+            sidebar_user_folders: true,
+            ..Default::default()
+        };
         let text = toml::to_string_pretty(&on).unwrap();
         assert!(text.contains("sidebar_user_folders = true"));
         let back = Settings::parse_lenient(&text).unwrap();
@@ -2984,10 +3034,13 @@ mod lenient_tests {
 
     #[test]
     fn unknown_values_fall_back_per_field() {
-        let s = Settings::parse_lenient("theme = \"mor\"
+        let s = Settings::parse_lenient(
+            "theme = \"mor\"
 show_hidden = true
 sidebar_width = \"geniş\"
-yeni_alan = 3").unwrap();
+yeni_alan = 3",
+        )
+        .unwrap();
         assert!(s.show_hidden, "valid fields survive");
         assert_eq!(s.sidebar_width, Settings::default().sidebar_width);
         assert!(Settings::parse_lenient("[[[bozuk").is_err(), "syntax errors still fail");
@@ -2996,7 +3049,10 @@ yeni_alan = 3").unwrap();
     #[test]
     fn glass_backdrop_round_trips() {
         use super::BackdropPref;
-        let s = Settings { backdrop: BackdropPref::Glass, ..Default::default() };
+        let s = Settings {
+            backdrop: BackdropPref::Glass,
+            ..Default::default()
+        };
         let text = toml::to_string_pretty(&s).unwrap();
         assert!(text.contains("backdrop = \"glass\""), "serialized as \"glass\": {text}");
         let back: Settings = toml::from_str(&text).unwrap();
@@ -3019,13 +3075,23 @@ yeni_alan = 3").unwrap();
 
     #[test]
     fn hyperglass_values_round_trip() {
-        let s = Settings { hg_frost: 0, hg_tint: 100, hg_refraction: 13, hg_saturation: 77, hg_surface: 5, ..Default::default() };
+        let s = Settings {
+            hg_frost: 0,
+            hg_tint: 100,
+            hg_refraction: 13,
+            hg_saturation: 77,
+            hg_surface: 5,
+            ..Default::default()
+        };
         let text = toml::to_string_pretty(&s).unwrap();
         let back = Settings::parse_lenient(&text).unwrap();
         assert_eq!((back.hg_frost, back.hg_tint, back.hg_refraction, back.hg_saturation, back.hg_surface), (0, 100, 13, 77, 5));
         // an old file has none of them: every one is the default
-        let old = Settings::parse_lenient("theme = \"dark\"
-").unwrap();
+        let old = Settings::parse_lenient(
+            "theme = \"dark\"
+",
+        )
+        .unwrap();
         assert_eq!(super::HG_DEFAULT, [old.hg_frost, old.hg_tint, old.hg_refraction, old.hg_saturation, old.hg_surface]);
     }
 
@@ -3053,9 +3119,12 @@ show_hidden = true
 
     #[test]
     fn a_hyperglass_value_above_100_is_cut_when_used() {
-        let s = Settings::parse_lenient("hg_frost = 200
+        let s = Settings::parse_lenient(
+            "hg_frost = 200
 hg_tint = 101
-").unwrap();
+",
+        )
+        .unwrap();
         assert_eq!((s.hg_frost, s.hg_tint), (200, 101), "the file's number is kept as it is");
         let look = s.hyperglass_look();
         assert_eq!((look.frost, look.tint), (100.0, 100.0));
@@ -3063,7 +3132,15 @@ hg_tint = 101
 
     #[test]
     fn resetting_hyperglass_leaves_the_rest_alone() {
-        let mut s = Settings { hg_frost: 1, hg_tint: 2, hg_refraction: 3, hg_saturation: 4, hg_surface: 5, show_hidden: true, ..Default::default() };
+        let mut s = Settings {
+            hg_frost: 1,
+            hg_tint: 2,
+            hg_refraction: 3,
+            hg_saturation: 4,
+            hg_surface: 5,
+            show_hidden: true,
+            ..Default::default()
+        };
         s.reset_hyperglass();
         assert_eq!(super::HG_DEFAULT, [s.hg_frost, s.hg_tint, s.hg_refraction, s.hg_saturation, s.hg_surface]);
         assert!(s.show_hidden);
@@ -3074,10 +3151,13 @@ hg_tint = 101
         // what a version without Glass meets after the user picked it and went back: the value
         // is dropped (Mica), every other setting of the file survives
         use super::BackdropPref;
-        let s = Settings::parse_lenient("backdrop = \"cam\"
+        let s = Settings::parse_lenient(
+            "backdrop = \"cam\"
 show_hidden = true
 theme = \"dark\"
-").unwrap();
+",
+        )
+        .unwrap();
         assert_eq!(s.backdrop, BackdropPref::Mica);
         assert!(s.show_hidden);
         assert_eq!(s.theme, super::ThemePref::Dark);
@@ -3102,11 +3182,29 @@ theme = \"dark\"
         // legacy booleans still load and save as booleans
         assert_eq!(Settings::parse_lenient("windows_placeholder_icons = false\n").unwrap().windows_placeholder_icons, P::Off);
         assert_eq!(Settings::parse_lenient("windows_placeholder_icons = true\n").unwrap().windows_placeholder_icons, P::All);
-        assert!(toml::to_string_pretty(&Settings { windows_placeholder_icons: P::Off, ..Default::default() }).unwrap().contains("windows_placeholder_icons = false"));
-        assert!(toml::to_string_pretty(&Settings { windows_placeholder_icons: P::All, ..Default::default() }).unwrap().contains("windows_placeholder_icons = true"));
+        assert!(
+            toml::to_string_pretty(&Settings {
+                windows_placeholder_icons: P::Off,
+                ..Default::default()
+            })
+            .unwrap()
+            .contains("windows_placeholder_icons = false")
+        );
+        assert!(
+            toml::to_string_pretty(&Settings {
+                windows_placeholder_icons: P::All,
+                ..Default::default()
+            })
+            .unwrap()
+            .contains("windows_placeholder_icons = true")
+        );
         // string modes round-trip cleanly
         for (pref, expected) in [(P::Folders, "windows_placeholder_icons = \"folders\""), (P::Files, "windows_placeholder_icons = \"files\"")] {
-            let text = toml::to_string_pretty(&Settings { windows_placeholder_icons: pref, ..Default::default() }).unwrap();
+            let text = toml::to_string_pretty(&Settings {
+                windows_placeholder_icons: pref,
+                ..Default::default()
+            })
+            .unwrap();
             assert!(text.contains(expected), "{text}");
             assert_eq!(Settings::parse_lenient(&text).unwrap().windows_placeholder_icons, pref);
         }
@@ -3121,7 +3219,11 @@ theme = \"dark\"
         assert_eq!(legacy_on.windows_preview_icons, None);
         assert_eq!(legacy_on.effective_windows_preview_icons(), P::All);
         assert!(!toml::to_string_pretty(&legacy_on).unwrap().contains("windows_preview_icons"));
-        let split = Settings { windows_placeholder_icons: P::Folders, windows_preview_icons: Some(P::Off), ..Default::default() };
+        let split = Settings {
+            windows_placeholder_icons: P::Folders,
+            windows_preview_icons: Some(P::Off),
+            ..Default::default()
+        };
         assert_eq!(split.effective_windows_preview_icons(), P::Off);
         let split_text = toml::to_string_pretty(&split).unwrap();
         assert!(split_text.contains("windows_preview_icons = false"), "{split_text}");
@@ -3139,7 +3241,10 @@ theme = \"dark\"
         let legacy = Settings::parse_lenient("theme = \"dark\"\n").unwrap();
         assert!(!legacy.statusbar_media_duration);
 
-        let on = Settings { statusbar_media_duration: true, ..Default::default() };
+        let on = Settings {
+            statusbar_media_duration: true,
+            ..Default::default()
+        };
         let text = toml::to_string_pretty(&on).unwrap();
         let back: Settings = toml::from_str(&text).unwrap();
         assert!(back.statusbar_media_duration);
@@ -3231,7 +3336,11 @@ fn sync_name_index(on: bool, excluded: &[String], hard_drives: bool, drives: &[S
             // NTFS/ReFS drive, plus hard drives per the setting; network drives only when
             // picked) and the cloud folders picked on top (issue 885)
             Err(_) => {
-                let mut roots = if drives.is_empty() { rf_win::indexer::local_roots(HARD_DRIVES.load(Ordering::Relaxed)) } else { rf_win::indexer::roots_for_letters(&drives) };
+                let mut roots = if drives.is_empty() {
+                    rf_win::indexer::local_roots(HARD_DRIVES.load(Ordering::Relaxed))
+                } else {
+                    rf_win::indexer::roots_for_letters(&drives)
+                };
                 roots.extend(clouds.iter().map(std::path::PathBuf::from));
                 roots
             }
@@ -3244,14 +3353,16 @@ fn sync_name_index(on: bool, excluded: &[String], hard_drives: bool, drives: &[S
 mod settings_tests {
     use super::Settings;
 
-
     #[test]
     fn backspace_defaults_to_history_and_parent_mode_round_trips() {
         assert!(!Settings::default().backspace_to_parent);
         let older = Settings::parse_lenient("theme = \"dark\"\n").unwrap();
         assert!(!older.backspace_to_parent);
 
-        let custom = Settings { backspace_to_parent: true, ..Default::default() };
+        let custom = Settings {
+            backspace_to_parent: true,
+            ..Default::default()
+        };
         let text = toml::to_string_pretty(&custom).unwrap();
         assert!(Settings::parse_lenient(&text).unwrap().backspace_to_parent);
     }
@@ -3266,7 +3377,11 @@ mod settings_tests {
         assert!(older.ctrl_number_tabs);
         assert!(older.ctrl_9_last_tab);
 
-        let custom = Settings { ctrl_number_tabs: false, ctrl_9_last_tab: false, ..Default::default() };
+        let custom = Settings {
+            ctrl_number_tabs: false,
+            ctrl_9_last_tab: false,
+            ..Default::default()
+        };
         let text = toml::to_string_pretty(&custom).unwrap();
         let parsed = Settings::parse_lenient(&text).unwrap();
         assert!(!parsed.ctrl_number_tabs);
@@ -3283,7 +3398,10 @@ mod settings_tests {
     fn hide_shortcut_extensions_defaults_off_and_round_trips() {
         assert!(!Settings::default().hide_shortcut_extensions);
         assert!(!Settings::parse_lenient("theme = \"dark\"\n").unwrap().hide_shortcut_extensions);
-        let custom = Settings { hide_shortcut_extensions: true, ..Default::default() };
+        let custom = Settings {
+            hide_shortcut_extensions: true,
+            ..Default::default()
+        };
         let text = toml::to_string_pretty(&custom).unwrap();
         assert!(Settings::parse_lenient(&text).unwrap().hide_shortcut_extensions);
     }

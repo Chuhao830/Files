@@ -1,8 +1,8 @@
 use std::ops::Range;
 
 use gpui_kit::{
-    AbsoluteLength, AnyElement, App, Bounds, ContentMask, Context, Element, ElementId, Entity, GlobalElementId, Hsla, InspectorElementId,
-    IntoElement, KeyDownEvent, LayoutId, Pixels, TextRun, Window, component::input::InputState, fill, point, size,
+    AbsoluteLength, AnyElement, App, Bounds, ContentMask, Context, Element, ElementId, Entity, GlobalElementId, Hsla, InspectorElementId, IntoElement, KeyDownEvent, LayoutId, Pixels, TextRun, Window, component::input::TextareaState, fill,
+    point, size,
 };
 use unicode_bidi::{BidiClass, BidiInfo, Level, bidi_class};
 use unicode_segmentation::UnicodeSegmentation;
@@ -11,18 +11,10 @@ pub fn display_text(text: &str) -> String {
     if text.starts_with('\u{2067}') && text.ends_with('\u{2069}') {
         return text.to_owned();
     }
-    if first_strong_is_rtl(text) {
-        format!("\u{2067}{text}\u{2069}")
-    } else {
-        text.to_owned()
-    }
+    if first_strong_is_rtl(text) { format!("\u{2067}{text}\u{2069}") } else { text.to_owned() }
 }
 
-pub fn handle_key_down<T: 'static>(
-    state: &Entity<InputState>,
-    ev: &KeyDownEvent,
-    cx: &mut Context<T>,
-) {
+pub fn handle_key_down<T: 'static>(state: &Entity<TextareaState>, ev: &KeyDownEvent, cx: &mut Context<T>) {
     let modifiers = &ev.keystroke.modifiers;
     if modifiers.control || modifiers.alt || modifiers.platform {
         return;
@@ -34,20 +26,11 @@ pub fn handle_key_down<T: 'static>(
         _ => return,
     };
     let text = state.read(cx).value();
-    let Some((range, reversed)) = move_selection(
-        &text,
-        state.read(cx).selected_range(),
-        state.read(cx).cursor(),
-        state.read(cx).is_selection_reversed(),
-        key,
-        modifiers.shift,
-    ) else {
+    let Some((range, reversed)) = move_selection(&text, state.read(cx).selected_range(), state.read(cx).cursor(), state.read(cx).is_selection_reversed(), key, modifiers.shift) else {
         return;
     };
 
-    state.update(cx, |input, cx| {
-        input.set_selected_range_with_direction(range, reversed, cx)
-    });
+    state.update(cx, |input, cx| input.set_selected_range_with_direction(range, reversed, cx));
     cx.stop_propagation();
 }
 
@@ -68,16 +51,11 @@ pub fn first_strong_is_rtl(text: &str) -> bool {
 }
 
 pub fn has_rtl(text: &str) -> bool {
-    text.chars()
-        .any(|c| matches!(bidi_class(c), BidiClass::R | BidiClass::AL))
+    text.chars().any(|c| matches!(bidi_class(c), BidiClass::R | BidiClass::AL))
 }
 
 fn visual_boundaries(text: &str) -> Vec<usize> {
-    let base_level = if first_strong_is_rtl(text) {
-        Level::rtl()
-    } else {
-        Level::ltr()
-    };
+    let base_level = if first_strong_is_rtl(text) { Level::rtl() } else { Level::ltr() };
     let bidi = BidiInfo::new(text, Some(base_level));
     if bidi.paragraphs.is_empty() {
         return vec![0];
@@ -116,11 +94,7 @@ fn visual_boundaries(text: &str) -> Vec<usize> {
 
         for index in order {
             let (start, end, level) = graphemes[index];
-            let pair = if level.is_rtl() {
-                [end, start]
-            } else {
-                [start, end]
-            };
+            let pair = if level.is_rtl() { [end, start] } else { [start, end] };
             for boundary in pair {
                 if boundaries.last() != Some(&boundary) {
                     boundaries.push(boundary);
@@ -134,14 +108,7 @@ fn visual_boundaries(text: &str) -> Vec<usize> {
     boundaries
 }
 
-fn move_selection(
-    text: &str,
-    range: Range<usize>,
-    cursor: usize,
-    reversed: bool,
-    direction: VisualDirection,
-    extend: bool,
-) -> Option<(Range<usize>, bool)> {
+fn move_selection(text: &str, range: Range<usize>, cursor: usize, reversed: bool, direction: VisualDirection, extend: bool) -> Option<(Range<usize>, bool)> {
     if !has_rtl(text) {
         return None;
     }
@@ -167,23 +134,13 @@ fn move_selection(
         return Some((edge..edge, false));
     }
 
-    let positions: Vec<usize> = boundaries
-        .iter()
-        .enumerate()
-        .filter_map(|(i, offset)| (*offset == cursor).then_some(i))
-        .collect();
+    let positions: Vec<usize> = boundaries.iter().enumerate().filter_map(|(i, offset)| (*offset == cursor).then_some(i)).collect();
     let position = if step < 0 {
         positions.iter().rev().copied().find(|i| *i > 0)
     } else {
-        positions
-            .iter()
-            .copied()
-            .find(|i| *i + 1 < boundaries.len())
+        positions.iter().copied().find(|i| *i + 1 < boundaries.len())
     };
-    let next = position
-        .and_then(|i| i.checked_add_signed(step))
-        .map(|i| boundaries[i])
-        .unwrap_or(cursor);
+    let next = position.and_then(|i| i.checked_add_signed(step)).map(|i| boundaries[i]).unwrap_or(cursor);
 
     let anchor = if extend {
         if range.is_empty() {
@@ -196,11 +153,7 @@ fn move_selection(
     } else {
         next
     };
-    let (start, end) = if extend {
-        (anchor.min(next), anchor.max(next))
-    } else {
-        (next, next)
-    };
+    let (start, end) = if extend { (anchor.min(next), anchor.max(next)) } else { (next, next) };
     Some((start..end, extend && next < anchor))
 }
 
@@ -211,12 +164,16 @@ fn move_selection(
 /// "מסמך חדש 2.png" lit only the "מ" beside ".png" although the whole name was selected (typing replaced all of it).
 /// This wraps the box: under it, the selected letters are lit where they are drawn, and the toolkit's band is made clear
 /// for that frame. Boxes without right-to-left letters are left to the toolkit as before.
-pub fn selection<E: IntoElement>(state: &Entity<InputState>, font_size: impl Into<AbsoluteLength>, input: E) -> RtlSelection {
-    RtlSelection { state: state.clone(), font_size: font_size.into(), child: input.into_any_element() }
+pub fn selection<E: IntoElement>(state: &Entity<TextareaState>, font_size: impl Into<AbsoluteLength>, input: E) -> RtlSelection {
+    RtlSelection {
+        state: state.clone(),
+        font_size: font_size.into(),
+        child: input.into_any_element(),
+    }
 }
 
 pub struct RtlSelection {
-    state: Entity<InputState>,
+    state: Entity<TextareaState>,
     /// The box's text size (the kit's box takes the size given to it, which its parent does not see).
     font_size: AbsoluteLength,
     child: AnyElement,
@@ -283,7 +240,14 @@ impl RtlSelection {
         // line's origin plus `x_for_index(cursor)` of the same shaped line.
         let caret = s.prepaint_caret_geometry()?;
         let style = window.text_style();
-        let run = TextRun { len: text.len(), font: style.font(), color: style.color, background_color: None, underline: None, strikethrough: None };
+        let run = TextRun {
+            len: text.len(),
+            font: style.font(),
+            color: style.color,
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        };
         let font_size = self.font_size.to_pixels(window.rem_size());
         let line = window.text_system().shape_line(text, font_size, &[run], None);
         let origin_x = caret.cursor_bounds().left() - line.x_for_index(s.cursor());
@@ -403,26 +367,12 @@ mod tests {
     fn horizontal_caret_moves_in_visual_order_for_rtl_and_mixed_text() {
         let arabic = "ابت";
         assert_eq!(visual_boundaries(arabic), vec![arabic.len(), 4, 2, 0]);
-        assert_eq!(
-            move_selection(
-                arabic,
-                arabic.len()..arabic.len(),
-                arabic.len(),
-                false,
-                VisualDirection::Right,
-                false
-            ),
-            Some((4..4, false))
-        );
+        assert_eq!(move_selection(arabic, arabic.len()..arabic.len(), arabic.len(), false, VisualDirection::Right, false), Some((4..4, false)));
 
         let mixed = "a אב";
         let boundaries = visual_boundaries(mixed);
         assert_eq!(boundaries.first(), Some(&0));
-        assert!(
-            boundaries
-                .iter()
-                .all(|offset| mixed.is_char_boundary(*offset))
-        );
+        assert!(boundaries.iter().all(|offset| mixed.is_char_boundary(*offset)));
         assert!(move_selection(mixed, 0..0, 0, false, VisualDirection::Right, false).is_some());
 
         let combining = "שָ";
@@ -437,13 +387,11 @@ mod tests {
     #[test]
     fn shift_and_selection_keep_the_active_caret_endpoint() {
         let text = "אב";
-        let (range, reversed) =
-            move_selection(text, 0..0, 0, false, VisualDirection::Left, true).unwrap();
+        let (range, reversed) = move_selection(text, 0..0, 0, false, VisualDirection::Left, true).unwrap();
         assert_eq!(range, 0..2);
         assert!(!reversed);
 
-        let (collapsed, reversed) =
-            move_selection(text, 0..2, 2, false, VisualDirection::Left, false).unwrap();
+        let (collapsed, reversed) = move_selection(text, 0..2, 2, false, VisualDirection::Left, false).unwrap();
         assert_eq!(collapsed, 2..2);
         assert!(!reversed);
     }
