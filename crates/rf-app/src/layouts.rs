@@ -35,6 +35,10 @@ pub struct FolderLayout {
     pub group: u8,
     /// The keys after `sort` when the list is sorted by several columns (Shift+click on headers).
     pub then: rf_core::SortThen,
+    /// Per-view icon / text / weight overrides for this folder, keyed by `ViewKind`. Missing
+    /// fields fall back to the global `Settings::view_prefs` (field-by-field merge).
+    #[serde(default)]
+    pub view_prefs: crate::settings::ViewPrefMap,
 }
 
 /// The shape in the file. `sort` is always a key every build knows; `sort_x` names a newer one.
@@ -59,6 +63,8 @@ struct FolderLayoutFile {
     /// the field and sorts by the first key alone; a file without it reads as no further keys.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     then: Vec<(rf_core::SortKey, rf_core::SortDir)>,
+    #[serde(default)]
+    view_prefs: crate::settings::ViewPrefMap,
 }
 
 impl From<FolderLayout> for FolderLayoutFile {
@@ -76,6 +82,7 @@ impl From<FolderLayout> for FolderLayoutFile {
             spacing: l.spacing,
             group: l.group,
             then: l.then.to_list(),
+            view_prefs: l.view_prefs,
         }
     }
 }
@@ -94,6 +101,7 @@ impl From<FolderLayoutFile> for FolderLayout {
             grid_size: f.grid_size,
             spacing: f.spacing,
             group: f.group,
+            view_prefs: f.view_prefs,
         }
     }
 }
@@ -298,7 +306,7 @@ mod tests {
     use super::{FolderLayout, WriteJob, default_grid, default_row, write_job, write_jobs};
 
     fn layout(sort: SortKey) -> FolderLayout {
-        FolderLayout { view: 0, sort, desc: true, dirs_first: true, files_first: false, row_size: 1, grid_size: 2, group: 0, then: rf_core::SortThen::NONE }
+        FolderLayout { view: 0, sort, desc: true, dirs_first: true, files_first: false, row_size: 1, grid_size: 2, group: 0, then: rf_core::SortThen::NONE, view_prefs: Default::default() }
     }
 
     #[test]

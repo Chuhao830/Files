@@ -1098,6 +1098,9 @@ pub struct FolderView {
     row_size: u8,
     /// Index into SPACING_STEPS (gaps / padding between entries), the "Spacing" slider; per-folder, defaults to Settings' default.
     spacing: u8,
+    /// This folder's per-view icon / text / weight overrides; merged field-by-field over the
+    /// global `Settings::view_prefs` for the current `ViewKind`.
+    view_prefs: crate::settings::ViewPrefMap,
     /// Column resize in progress: (column, mouse x at start, width at start), live widths.
     col_drag: Option<(usize, f32, f32)>,
     col_live: Option<[f32; 11]>,
@@ -1479,6 +1482,7 @@ impl FolderView {
             grid_size: DEFAULT_GRID_SIZE,
             row_size: DEFAULT_ROW_SIZE,
             spacing: prefs.default_spacing.clamp(0, SPACING_STEPS.len() as u8 - 1),
+            view_prefs: crate::settings::ViewPrefMap::new(),
             col_drag: None,
             grid_units: Default::default(),
             grid_units_for: (0, 0, 0, 0),
@@ -3788,6 +3792,7 @@ impl FolderView {
             row_size: self.row_size,
             grid_size: self.grid_size,
             spacing: self.spacing,
+            view_prefs: self.view_prefs.clone(),
             group: self.group.index(),
             then: self.sort_then,
         }
@@ -3979,6 +3984,7 @@ impl FolderView {
         self.row_size = l.row_size.min(ROW_SIZES.len() as u8 - 1);
         self.grid_size = l.grid_size.min(GRID_SIZES.len() as u8 - 1);
         self.spacing = l.spacing.min(SPACING_STEPS.len() as u8 - 1);
+        self.view_prefs = l.view_prefs;
         self.group = GroupBy::from_index(l.group);
         self.photo_group = false;
         self.collapsed.clear();
@@ -4019,6 +4025,7 @@ fn folder_layout_for(p: &Path, s: &crate::settings::Settings, cx: &mut App) -> (
                         spacing: s.default_spacing.min(SPACING_STEPS.len() as u8 - 1),
                         group: if grid { crate::settings_view::group_ix(&s.default_group) as u8 } else { 3 },
                         then: SortThen::NONE,
+                        view_prefs: Default::default(),
                     },
                     false,
                 )
@@ -4042,6 +4049,7 @@ fn folder_layout_for(p: &Path, s: &crate::settings::Settings, cx: &mut App) -> (
                     spacing: s.default_spacing.min(SPACING_STEPS.len() as u8 - 1),
                     group: crate::settings_view::group_ix(&s.default_group) as u8,
                     then: SortThen::NONE,
+                    view_prefs: Default::default(),
                 },
                 s.default_view == crate::settings::DefaultView::Adaptive,
             ),

@@ -1,5 +1,6 @@
 //! Persistent user settings (%APPDATA%\files\settings.toml) as a GPUI global.
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -710,6 +711,40 @@ pub fn system_corners_are_square() -> bool {
     build != 0 && build < 22000
 }
 
+/// Per-view appearance tuning for one discrete Explorer view (and Photos). Every field is
+/// optional so a folder can override just one aspect while the rest keep the global default.
+/// Sizes are integer CSS pixels: the icon slider is continuous in the UI but quantized to a
+/// whole pixel when persisted. `weight` is the file-name weight:
+/// 0 regular (400), 1 medium (500), 2 semibold (600), 3 bold (700); secondary metadata is
+/// intentionally not affected.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct ViewPrefs {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon_px: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text_px: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weight: Option<u8>,
+}
+
+/// Map keyed by the `ViewKind` discriminant (`ViewKind as u8`). Global defaults live in
+/// `Settings::view_prefs`; a folder's own overrides live in `FolderLayout::view_prefs`.
+pub type ViewPrefMap = HashMap<u8, ViewPrefs>;
+
+impl ViewPrefMap {
+    /// Resolve one view for a folder: each aspect falls back to the global default when the
+    /// folder does not set it. `view` is the `ViewKind` discriminant.
+    pub fn resolved(&self, global: &ViewPrefMap, view: u8) -> ViewPrefs {
+        let g = global.get(&view).copied().unwrap_or_default();
+        let f = self.get(&view).copied().unwrap_or_default();
+        ViewPrefs {
+            icon_px: f.icon_px.or(g.icon_px),
+            text_px: f.text_px.or(g.text_px),
+            weight: f.weight.or(g.weight),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -724,6 +759,10 @@ pub struct Settings {
     /// The spacing (padding / gaps between entries) a folder without its own layout opens at, as an index of the spacing steps
     /// (0 tightest, 4 loosest). The icon and tile sizes stay on the Size slider; this one spreads the entries' room out.
     pub default_spacing: u8,
+    /// Per-view global appearance (icon / name text size / name weight), keyed by the
+    /// `ViewKind` discriminant. A folder's own `view_prefs` overrides these field by field.
+    #[serde(default)]
+    pub view_prefs: ViewPrefMap,
     pub show_hidden: bool,
     pub preview_open: bool,
     /// The preview pane of the Open/Save dialogs, kept apart from the main windows' (shown until it is closed once: issue 87).
@@ -1499,6 +1538,7 @@ impl Default for Settings {
             default_row_size: 1,
             default_grid_size: 2,
             default_spacing: 2,
+            view_prefs: HashMap::new(),
             show_hidden: false,
             preview_open: true,
             picker_preview_open: true,
