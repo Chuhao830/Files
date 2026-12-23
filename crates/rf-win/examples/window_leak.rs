@@ -19,6 +19,7 @@ fn main() -> anyhow::Result<()> {
     std::fs::create_dir_all(&cfg)?;
     std::fs::write(
         cfg.join("settings.toml"),
+        b"",
     )?;
     let log = std::env::temp_dir().join("rf-window-leak.log");
     let launch = |first: bool| -> anyhow::Result<std::process::Child> {
