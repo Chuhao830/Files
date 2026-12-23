@@ -1,6 +1,9 @@
 //! Per-folder layout memory (Settings → Layout → "Sync layout across folders" off): each
 //! folder remembers its view, sort and grouping, like Files. Stored in
-//! `%APPDATA%\files\layouts.json`, written in the background after a change.
+//! `%APPDATA%\files\folder-layouts.json`, written in the background after a change.
+//!
+//! The previous `layouts.json` name is migrated once: after its contents have been copied to
+//! the current file successfully, the legacy file is physically deleted.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -179,8 +182,73 @@ fn write_later(job: WriteJob) {
     }
 }
 
-fn file() -> Option<std::path::PathBuf> {
+fn layout_file() -> Option<std::path::PathBuf> {
+    crate::settings::app_dir().map(|d| d.join("folder-layouts.json"))
+}
+
+fn legacy_layout_file() -> Option<std::path::PathBuf> {
     crate::settings::app_dir().map(|d| d.join("layouts.json"))
+}
+
+/// Load the current layout map, migrating and deleting the legacy file exactly once.
+///
+/// A valid current file is authoritative. The legacy file is removed only after its JSON has
+/// been parsed and the migrated map has been atomically written to the new path. Corrupt input
+/// is left in place so a later release or recovery tool can inspect it.
+fn load_layouts(
+    new_path: Option<&Path>,
+    legacy_path: Option<&Path>,
+) -> HashMap<String, FolderLayout> {
+    let Some(new_path) = new_path else {
+        return HashMap::new();
+    };
+
+    if new_path.exists() {
+        match std::fs::read_to_string(new_path) {
+            Ok(text) => match serde_json::from_str::<HashMap<String, FolderLayout>>(&text) {
+                Ok(map) => {
+                    if let Some(old_path) = legacy_path
+                        && old_path.exists()
+                        && let Err(e) = std::fs::remove_file(old_path)
+                    {
+                        log::error!("layout: could not delete legacy layouts file: {e}");
+                    }
+                    return map;
+                }
+                Err(e) => log::error!("layout: current layout file is invalid: {e}"),
+            },
+            Err(e) => log::error!("layout: could not read current layout file: {e}"),
+        }
+    }
+
+    let Some(old_path) = legacy_path.filter(|p| p.exists()) else {
+        return HashMap::new();
+    };
+
+    let text = match std::fs::read_to_string(old_path) {
+        Ok(text) => text,
+        Err(e) => {
+            log::error!("layout: could not read legacy layouts file: {e}");
+            return HashMap::new();
+        }
+    };
+    let map = match serde_json::from_str::<HashMap<String, FolderLayout>>(&text) {
+        Ok(map) => map,
+        Err(e) => {
+            log::error!("layout: legacy layouts file is invalid; it was not deleted: {e}");
+            return HashMap::new();
+        }
+    };
+
+    if let Err(e) = write_job(WriteJob::Layouts(new_path.to_path_buf(), map.clone())) {
+        log::error!("layout: could not migrate legacy layouts file: {e}");
+        return HashMap::new();
+    }
+
+    if let Err(e) = std::fs::remove_file(old_path) {
+        log::error!("layout: could not delete migrated legacy layouts file: {e}");
+    }
+    map
 }
 
 fn key(p: &Path) -> String {
@@ -194,9 +262,9 @@ fn store(cx: &mut App) -> &mut Layouts {
     let l = cx.global_mut::<Layouts>();
     if !l.loaded {
         l.loaded = true;
-        if let Some(text) = file().and_then(|f| std::fs::read_to_string(f).ok()) {
-            l.map = serde_json::from_str(&text).unwrap_or_default();
-        }
+        let new_path = layout_file();
+        let legacy_path = legacy_layout_file();
+        l.map = load_layouts(new_path.as_deref(), legacy_path.as_deref());
     }
     l
 }
@@ -228,7 +296,7 @@ pub fn set(path: &Path, layout: FolderLayout, cx: &mut App) {
             if s.dirty_gen != gen_ {
                 return;
             }
-            if let Some(f) = file() {
+            if let Some(f) = layout_file() {
                 write_later(WriteJob::Layouts(f, s.map.clone()));
             } else {
                 log::error!("layout: no configuration directory");
@@ -242,7 +310,7 @@ pub fn set(path: &Path, layout: FolderLayout, cx: &mut App) {
 
 /// The Details columns a folder was given in it (Settings › Layout › "Use the same layout and sorting in all folders" off; issue 755:
 /// "it doesn't matter whether I turn it ON or OFF, the layout still applies to all folders": the columns were one set for every
-/// folder). In a file of their own, `folder-columns.json`, so `layouts.json` stays as older builds read it. A folder without an entry
+/// folder). In a file of their own, `folder-columns.json`, separate from the view/sort/layout map. A folder without an entry
 /// shows the columns of Settings.
 #[derive(Default)]
 struct FolderColumns {
@@ -315,7 +383,9 @@ mod tests {
     use serde::Deserialize;
 
     // (not `use super::*`: that brings gpui's `test` attribute macro into scope and #[test] then loops)
-    use super::{FolderLayout, WriteJob, default_grid, default_row, write_job, write_jobs};
+    use super::{
+        FolderLayout, WriteJob, default_grid, default_row, load_layouts, write_job, write_jobs,
+    };
 
     fn layout(sort: SortKey) -> FolderLayout {
         FolderLayout { view: 0, view_kind: u8::MAX, sort, desc: true, dirs_first: true, files_first: false, row_size: 1, grid_size: 2, group: 0, then: rf_core::SortThen::NONE, view_prefs: Default::default() }
@@ -338,6 +408,58 @@ mod tests {
         assert!(write_job(WriteJob::Layouts(file.join("invalid.json"), HashMap::new())).is_err());
         std::fs::remove_file(file).unwrap();
         std::fs::remove_dir(dir).unwrap();
+    }
+
+    #[test]
+    fn legacy_layout_file_is_physically_removed_after_successful_migration() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!(
+            "files-layout-migrate-{}-{stamp}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let legacy = dir.join("layouts.json");
+        let current = dir.join("folder-layouts.json");
+        let map = HashMap::from([("c:\\a".to_string(), layout(SortKey::Name))]);
+        std::fs::write(&legacy, serde_json::to_vec(&map).unwrap()).unwrap();
+
+        let loaded = load_layouts(Some(&current), Some(&legacy));
+
+        assert_eq!(loaded["c:\\a"].sort, SortKey::Name);
+        assert!(current.exists(), "migrated data is written to the current file");
+        assert!(!legacy.exists(), "the legacy file is physically deleted after migration");
+        let written: HashMap<String, FolderLayout> =
+            serde_json::from_slice(&std::fs::read(&current).unwrap()).unwrap();
+        assert_eq!(written["c:\\a"].sort, SortKey::Name);
+
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn an_invalid_legacy_layout_file_is_not_deleted_or_overwritten() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!(
+            "files-layout-bad-{}-{stamp}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let legacy = dir.join("layouts.json");
+        let current = dir.join("folder-layouts.json");
+        std::fs::write(&legacy, "{not valid json").unwrap();
+
+        let loaded = load_layouts(Some(&current), Some(&legacy));
+
+        assert!(loaded.is_empty());
+        assert!(legacy.exists(), "corrupt legacy data is retained for recovery");
+        assert!(!current.exists(), "a failed migration must not replace the current file");
+
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     /// What an older build's layout looked like: five sort keys, no `sort_x`, unknown fields ignored.
