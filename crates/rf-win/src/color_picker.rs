@@ -1,8 +1,8 @@
 //! Windows' classic color picker. The Files settings expose hex input separately;
 //! this gives users the native RGB/HSV picker and custom-color grid.
 
-use windows::Win32::Foundation::HWND;
-use windows::Win32::UI::ColorDialogs::{
+use windows::Win32::Foundation::{COLORREF, HWND};
+use windows::Win32::UI::Controls::Dialogs::{
     CC_FULLOPEN, CC_RGBINIT, CHOOSECOLORW, ChooseColorW,
 };
 use windows::core::Error;
@@ -21,8 +21,8 @@ pub fn pick_color(
     let mut choose = CHOOSECOLORW {
         lStructSize: std::mem::size_of::<CHOOSECOLORW>() as u32,
         hwndOwner: owner,
-        hInstance: Default::default(),
-        rgbResult: windows::Win32::Graphics::Gdi::COLORREF(initial),
+        hInstance: HWND::default(),
+        rgbResult: COLORREF(initial),
         lpCustColors: custom_colors.as_mut_ptr(),
         Flags: CC_RGBINIT | CC_FULLOPEN,
         lCustData: Default::default(),
