@@ -2529,7 +2529,13 @@ where
         L::PencilLine,
         t!("Düzenle"),
         move |window, cx| {
-            edit_color_hex(hex_title, hex_initial, set, window, cx);
+            edit_color_hex(
+                hex_title.clone(),
+                hex_initial.clone(),
+                set,
+                window,
+                cx,
+            );
         },
     );
     let reset = crate::layout_panel::reset_button(
