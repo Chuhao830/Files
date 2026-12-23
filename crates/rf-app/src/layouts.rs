@@ -236,8 +236,24 @@ fn load_layouts(
         return HashMap::new();
     }
     match std::fs::read_to_string(new_path) {
-        Ok(text) => match serde_json::from_str::<HashMap<String, FolderLayout>>(&text) {
-            Ok(map) => map,
+        Ok(text) => match serde_json::from_str::<HashMap<String, FolderLayoutFile>>(&text) {
+            Ok(raw) => {
+                let mut needs_write = false;
+                let mut map = HashMap::with_capacity(raw.len());
+                for (key, file) in raw {
+                    needs_write |= file.geometry_version < GEOMETRY_VERSION;
+                    map.insert(key, FolderLayout::from(file));
+                }
+                // Persist the one-time geometry migration before a folder can save another
+                // layout. Without this, the file on disk still reports the old version until a
+                // later user action triggers a write.
+                if needs_write
+                    && let Err(e) = write_job(WriteJob::Layouts(new_path.to_path_buf(), map.clone()))
+                {
+                    log::error!("layout: could not persist geometry migration: {e}");
+                }
+                map
+            }
             Err(e) => {
                 log::error!("layout: current layout file is invalid: {e}");
                 HashMap::new()

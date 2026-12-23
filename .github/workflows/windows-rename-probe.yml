@@ -129,8 +129,13 @@ jobs:
                       then = @()
                   }
               }
+              # The obsolete monolithic file is deleted without importing it. The current
+              # per-folder file is a real old-version fixture and must be migrated immediately.
+              $layout.geometry_version = 0
               $json = $layout | ConvertTo-Json -Depth 8 -Compress
               Set-Content (Join-Path $data 'layouts.json') $json -Encoding UTF8
+              $newLayout = Join-Path $data 'folder-layouts.json'
+              Set-Content $newLayout $json -Encoding UTF8
 
               Start-Process 'C:\shot\files\current\files.exe' -ArgumentList 'C:\shot\sample'
 
@@ -161,6 +166,9 @@ jobs:
               $folder = $migrated.'C:\shot\sample'
               if ($folder.geometry_version -ne 1 -or $folder.row_size -ne 2 -or $folder.spacing -ne 2) {
                   throw "Explorer geometry migration failed for $($view.Name): version=$($folder.geometry_version), row=$($folder.row_size), spacing=$($folder.spacing)"
+              }
+              if ($folder.sort -ne 'Name' -or $folder.group -ne 0) {
+                  throw "Layout data was not preserved for $($view.Name): sort=$($folder.sort), group=$($folder.group)"
               }
               Copy-Item $newLayout (Join-Path $env:GITHUB_WORKSPACE "migrated_layout_$($view.Name).json") -Force
 
