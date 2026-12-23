@@ -3232,8 +3232,8 @@ pub const EN: &[(&str, &str)] = &[
     ("Döşemeler", "Tiles"),
     ("Bütünleşme", "Integration"),
     ("Anahtarlarınız (Başlangıç sayfalarında) bu modlardan birine uymuyor. Bir mod seçmek onları birlikte değiştirir.", "Your switches (on the start page) match neither mode; choosing a mode changes them together."),
-    ('Ad ve simgeler', 'Name and icons'),
-    ('Her görünüm için ad ve simge', 'Name and icon settings for each view'),
-    ('İkon, ad boyutu ve yazı ağırlığı her görünüm için ayrı kaydedilir. Klasörlerin kendi ayarları sağ tıklama menüsündeki görünüm panelinden düzenlenir.', 'Icon size, file-name text size, and name weight are remembered separately for each view. Per-folder overrides are edited in the view panel from the right-click menu.'),
-    ('Dosya adı kalınlığı', 'File-name weight'),
+    ("Ad ve simgeler", "Name and icons"),
+    ("Her görünüm için ad ve simge", "Name and icon settings for each view"),
+    ("İkon", "ad boyutu ve yazı ağırlığı her görünüm için ayrı kaydedilir. Klasörlerin kendi ayarları sağ tıklama menüsündeki görünüm panelinden düzenlenir.", "Icon size, file-name text size, and name weight are remembered separately for each view. Per-folder overrides are edited in the view panel from the right-click menu."),
+    ("Dosya adı kalınlığı", "File-name weight"),
 ];
