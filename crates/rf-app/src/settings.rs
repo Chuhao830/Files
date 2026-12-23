@@ -744,6 +744,18 @@ impl Default for ViewPrefTable {
     }
 }
 
+impl ViewPrefs {
+    /// Field-by-field merge of a folder override over the global value. Unset folder fields
+    /// retain the global setting.
+    pub fn resolve(folder: &Self, global: &Self) -> Self {
+        Self {
+            icon_px: folder.icon_px.or(global.icon_px),
+            text_px: folder.text_px.or(global.text_px),
+            weight: folder.weight.or(global.weight),
+        }
+    }
+}
+
 impl ViewPrefTable {
     pub fn get(&self, view: u8) -> ViewPrefs {
         self.0.get(view as usize).copied().unwrap_or_default()
@@ -758,13 +770,7 @@ impl ViewPrefTable {
     /// Resolve one view for a folder: each aspect falls back to the global default when the
     /// folder does not set it. `view` is the `ViewKind` discriminant.
     pub fn resolved(&self, global: &ViewPrefTable, view: u8) -> ViewPrefs {
-        let g = global.get(view);
-        let f = self.get(view);
-        ViewPrefs {
-            icon_px: f.icon_px.or(g.icon_px),
-            text_px: f.text_px.or(g.text_px),
-            weight: f.weight.or(g.weight),
-        }
+        ViewPrefs::resolve(&self.get(view), &global.get(view))
     }
 }
 

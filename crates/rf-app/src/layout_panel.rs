@@ -55,7 +55,7 @@ fn render(v: &Entity<FolderView>, owner: AnyWindowHandle, dual: Rc<Cell<bool>>, 
     let kind = current as u8;
     let global_prefs = s.view_prefs.get(kind);
     let folder_scope = scope.get() == 0;
-    let effective_prefs = r.effective_view_prefs(cx);
+    let effective_prefs = crate::settings::ViewPrefs::resolve(&folder_prefs, &global_prefs);
     let weak = v.downgrade();
 
     // ---- layout tiles
