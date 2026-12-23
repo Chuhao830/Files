@@ -79,7 +79,7 @@ jobs:
               [pscustomobject]@{ Name = 'tiles';    Default = 'tiles';  Kind = 0; Legacy = 6; X = 285; Y = 188 },
               [pscustomobject]@{ Name = 'content';  Default = 'content'; Kind = 7; Legacy = 7; X = 285; Y = 188 },
               [pscustomobject]@{ Name = 'details';  Default = 'details'; Kind = 1; Legacy = 0; X = 285; Y = 188 },
-              [pscustomobject]@{ Name = 'list';    Default = 'list';   Kind = 2; Legacy = 4; X = 285; Y = 178 },
+              [pscustomobject]@{ Name = 'list';    Default = 'list';   Kind = 2; Legacy = 4; X = 285; Y = 200 },
               [pscustomobject]@{ Name = 'small';    Default = 'grid';   Kind = 3; Legacy = 1; X = 285; Y = 188 },
               [pscustomobject]@{ Name = 'medium';   Default = 'grid';   Kind = 4; Legacy = 1; X = 285; Y = 188 },
               [pscustomobject]@{ Name = 'photos';   Default = 'photos'; Kind = 8; Legacy = 5; X = 285; Y = 188 }
