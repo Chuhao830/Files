@@ -31,7 +31,7 @@ pub fn open(view: WeakEntity<FolderView>, dual: bool, shelf: bool, pos: Point<Pi
 }
 
 fn section(p: &Palette, title: &str) -> Div {
-    div().px_4().pt_3().pb_2().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(p.text).child(title.to_string())
+    div().px_4().pt_3().pb_2().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).text_color(p.text).child(title.to_string())
 }
 
 fn divider(p: &Palette) -> Div {
@@ -78,7 +78,7 @@ fn render(v: &Entity<FolderView>, owner: AnyWindowHandle, dual: Rc<Cell<bool>>, 
                 .items_center()
                 .justify_center()
                 .rounded(crate::theme::radius())
-                .text_xs()
+                .text_size(px(12.))
                 .when(on, |d| d.bg(p.accent).text_color(p.accent_text))
                 .when(!on, |d| d.bg(p.hover).hover(|s| s.bg(p.pressed)))
                 .child(Icon::new(view.icon()).size(px(20.)))
@@ -246,7 +246,7 @@ fn render(v: &Entity<FolderView>, owner: AnyWindowHandle, dual: Rc<Cell<bool>>, 
                 .child(
                     h_flex()
                         .items_center()
-                        .child(div().flex_1().text_sm().text_color(p.text).child(t!("Dosya adı kalınlığı")))
+                        .child(div().flex_1().text_size(px(12.)).text_color(p.text).child(t!("Dosya adı kalınlığı")))
                         .child(reset_button(p, ("view-reset-weight", kind as usize), weight_override, reset_weight)),
                 )
                 .child(weight_control),
@@ -303,7 +303,7 @@ fn render(v: &Entity<FolderView>, owner: AnyWindowHandle, dual: Rc<Cell<bool>>, 
 
     // ---- switches
     let row = |label: &str, control: AnyElement| {
-        h_flex().px_4().h(px(44.)).items_center().child(div().flex_1().text_sm().child(label.to_string())).child(control)
+        h_flex().px_4().h(px(44.)).items_center().child(div().flex_1().text_size(px(12.)).child(label.to_string())).child(control)
     };
     let w_hidden = weak.clone();
     let ext = s.show_extensions;
@@ -420,7 +420,7 @@ fn segment_button(
         .items_center()
         .justify_center()
         .rounded(crate::theme::radius_sm())
-        .text_xs()
+        .text_size(px(12.))
         .cursor_pointer()
         .when(active, |d| d.bg(p.accent).text_color(p.accent_text))
         .when(!active, |d| d.text_color(p.text_secondary).hover(|d| d.bg(p.hover)))
@@ -467,8 +467,8 @@ pub(crate) fn pref_row(
         .child(
             h_flex()
                 .items_center()
-                .child(div().flex_1().text_sm().text_color(p.text).child(label))
-                .child(div().mr_1().text_xs().text_color(p.text_secondary).child(value))
+                .child(div().flex_1().text_size(px(12.)).text_color(p.text).child(label))
+                .child(div().mr_1().text_size(px(12.)).text_color(p.text_secondary).child(value))
                 .child(reset),
         )
         .child(slider)
@@ -500,6 +500,7 @@ where
         get,
         apply,
         release: None,
+        full_width: true,
     };
     crate::settings_view::slider_for(
         spec,

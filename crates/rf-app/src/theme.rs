@@ -132,9 +132,9 @@ impl Palette {
             accent_text: hex(0xFFFFFF),
             hover: hexa(0x000000, 0.04),
             pressed: hexa(0x000000, 0.07),
-            selection: hexa(0x000000, 0.06),
+            selection: hexa(0xE8E8E8, 1.0),
             selection_border: hexa(accent, 0.55),
-            tab_active: hexa(0xFFFFFF, 0.70),
+            tab_active: hexa(0xFFFFFF, 0.92),
             danger: hex(0xC42B1C),
             liquid: false,
         }
@@ -197,7 +197,7 @@ impl Palette {
             pressed: hexa(0xFFFFFF, 0.10),
             selection: hexa(0xFFFFFF, 0.085),
             selection_border: hexa(accent, 0.55),
-            tab_active: hexa(0xFFFFFF, 0.06),
+            tab_active: hexa(0x2D2D2D, 1.0),
             danger: hex(0xFF99A4),
             liquid: false,
         }
@@ -239,6 +239,12 @@ impl Palette {
         }
         // the user's theme folder: its colours over these (issues 93 and 94)
         crate::themes::apply(&mut p);
+        if let Some(color) = crate::settings::selection_color_override() {
+            p.selection = color;
+        }
+        if let Some(color) = crate::settings::tab_active_color_override() {
+            p.tab_active = color;
+        }
         if crate::settings::theme_override() == crate::settings::ThemePref::Black {
             // (opaque black whatever the material: no glass, no washes)
             return p;
@@ -280,8 +286,9 @@ pub fn light_explorer_uses_material() -> bool {
 
 /// Applies the light Windows File Explorer look palette overrides.
 ///
-/// With a backdrop material (`material`), the titlebar, address bar, toolbar, sidebar, content pane and active tab keep the light
+/// With a backdrop material (`material`), the titlebar, address bar, toolbar, sidebar and content pane keep the light
 /// palette's translucent fills so the chosen material shows continuously across the window just as in the dark theme (issue 390).
+/// The active tab is intentionally near-opaque white so its selected fill remains clear with many tabs open.
 /// Without materials, or when "Solid" is chosen, Explorer's opaque light colours stay.
 fn apply_explorer_light(p: &mut Palette, window_active: bool, material: bool) {
     if p.dark {
@@ -302,7 +309,7 @@ fn apply_explorer_light(p: &mut Palette, window_active: bool, material: bool) {
     p.content_bg = hex(0xFFFFFF);
     p.address_bg = hex(0xF0F5F9);
     p.toolbar_bg = hex(0xFCFDFF);
-    p.tab_active = if window_active { hex(0xF0F5F9) } else { hex(0xF8F8F8) };
+    p.tab_active = if window_active { hex(0xFFFFFF) } else { hex(0xF5F5F5) };
 }
 
 /// The material a window asks Windows for: the wanted one where Windows has materials, none where it has not (`rf_win::osver`,

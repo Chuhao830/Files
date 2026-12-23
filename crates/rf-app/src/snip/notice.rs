@@ -249,7 +249,7 @@ impl Render for NoticeView {
                 v_flex()
                     .flex_1()
                     .min_w_0()
-                    .child(div().truncate().text_size(px(13.5)).font_weight(FontWeight::SEMIBOLD).child(text_line.unwrap_or(headline_text(headline))))
+                    .child(div().truncate().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child(text_line.unwrap_or(headline_text(headline))))
                     .child(div().truncate().text_size(px(12.)).text_color(look.pal.text_secondary().hsla()).child(subtitle(&self.outcome, self.saving, self.text.as_ref()))),
             )
             .when(offer_text, |d| {
@@ -266,7 +266,7 @@ impl Render for NoticeView {
                         .cursor_pointer()
                         .hover(move |s| s.bg(hover))
                         .active(move |s| s.bg(pressed))
-                        .text_size(px(13.))
+                        .text_size(px(12.))
                         .child(t!("Metni kopyala"))
                         .on_click(cx.listener(|this, _, _, cx| this.copy_text(cx))),
                 )
@@ -284,7 +284,7 @@ impl Render for NoticeView {
                         .cursor_pointer()
                         .hover(move |s| s.bg(hover))
                         .active(move |s| s.bg(pressed))
-                        .text_size(px(13.))
+                        .text_size(px(12.))
                         .child(t!("Kaydet"))
                         .on_click(cx.listener(|this, _, _, cx| this.save(cx))),
                 )

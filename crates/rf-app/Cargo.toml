@@ -22,7 +22,7 @@ rf-dialog = { path = "../rf-dialog" }
 rf-archive.workspace = true
 rf-convert.workspace = true
 rf-nearby.workspace = true
-rf-player.workspace = true
+# TEMP_LINUX_CHECK rf-player.workspace = true
 rustdecoder.workspace = true
 gpui-kit.workspace = true
 anyhow.workspace = true

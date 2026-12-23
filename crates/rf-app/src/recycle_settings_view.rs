@@ -174,7 +174,7 @@ impl Render for BinSettingsDialog {
         let mut body = v_flex().gap_3();
         if let (Some(now), Some(edit)) = (&self.now, &self.edit) {
             if now.volumes.is_empty() {
-                body = body.child(div().text_sm().text_color(p.text_secondary).child(t!("Geri Dönüşüm Kutusu olan sürücü bulunamadı")));
+                body = body.child(div().text_size(px(12.)).text_color(p.text_secondary).child(t!("Geri Dönüşüm Kutusu olan sürücü bulunamadı")));
             }
             for (i, v) in now.volumes.iter().enumerate() {
                 let e = &edit.volumes[i];
@@ -190,13 +190,13 @@ impl Render for BinSettingsDialog {
                         .bg(p.content_bg)
                         .border_1()
                         .border_color(p.border)
-                        .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(format!("{}{size}", v.label)))
+                        .child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child(format!("{}{size}", v.label)))
                         .child(
                             h_flex()
                                 .id(("bin-custom", i))
                                 .gap_2()
                                 .items_center()
-                                .text_sm()
+                                .text_size(px(12.))
                                 .cursor_pointer()
                                 .child(radio(&p, !nuke))
                                 .child(div().flex_1().min_w_0().child(t!("Özel boyut (en çok, MB)")))
@@ -227,7 +227,7 @@ impl Render for BinSettingsDialog {
                                 .id(("bin-nuke", i))
                                 .gap_2()
                                 .items_center()
-                                .text_sm()
+                                .text_size(px(12.))
                                 .cursor_pointer()
                                 .child(radio(&p, nuke))
                                 .child(div().flex_1().min_w_0().child(t!("Dosyaları Geri Dönüşüm Kutusu'na taşıma; silinir silinmez kaldır")))
@@ -239,7 +239,7 @@ impl Render for BinSettingsDialog {
                                     cx.notify();
                                 })),
                         )
-                        .children(problem.map(|t| div().text_xs().text_color(p.danger).child(t))),
+                        .children(problem.map(|t| div().text_size(px(12.)).text_color(p.danger).child(t))),
                 );
             }
             let confirm = edit.confirm_delete;
@@ -249,7 +249,7 @@ impl Render for BinSettingsDialog {
                     .id("bin-confirm")
                     .gap_2()
                     .items_center()
-                    .text_sm()
+                    .text_size(px(12.))
                     .when(!locked, |d| d.cursor_pointer())
                     .when(locked, |d| d.opacity(0.6))
                     .child(
@@ -273,9 +273,9 @@ impl Render for BinSettingsDialog {
                     })),
             );
         } else if let Some(e) = &self.error {
-            body = body.child(div().text_sm().text_color(p.danger).child(e.clone()));
+            body = body.child(div().text_size(px(12.)).text_color(p.danger).child(e.clone()));
         } else {
-            body = body.child(div().text_sm().text_color(p.text_secondary).child(t!("Yükleniyor…")));
+            body = body.child(div().text_size(px(12.)).text_color(p.text_secondary).child(t!("Yükleniyor…")));
         }
         let ready = self.edit.is_some() && !self.saving;
         let button = |id: &'static str, label: &'static str, primary: bool, enabled: bool| {
@@ -288,7 +288,7 @@ impl Render for BinSettingsDialog {
                 .items_center()
                 .justify_center()
                 .rounded(crate::theme::radius_sm())
-                .text_sm()
+                .text_size(px(12.))
                 .when(primary, |d| d.bg(p.accent).text_color(p.accent_text))
                 .when(!primary, |d| d.bg(p.hover).text_color(p.text).border_1().border_color(p.border))
                 .when(enabled, |d| d.hover(|s| s.opacity(0.9)).cursor_pointer())
@@ -324,7 +324,7 @@ impl Render for BinSettingsDialog {
                     .shadow_lg()
                     .overflow_hidden()
                     .text_color(p.text)
-                    .child(div().flex_shrink_0().px_6().pt_6().pb_3().text_lg().font_weight(FontWeight::SEMIBOLD).child(t!("Geri Dönüşüm Kutusu ayarları")))
+                    .child(div().flex_shrink_0().px_6().pt_6().pb_3().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child(t!("Geri Dönüşüm Kutusu ayarları")))
                     .child(
                         v_flex()
                             .id("bin-settings-body")
@@ -335,7 +335,7 @@ impl Render for BinSettingsDialog {
                             .pb_6()
                             .gap_3()
                             .child(body)
-                            .children(self.error.clone().filter(|_| self.edit.is_some()).map(|e| div().text_xs().text_color(p.danger).child(e))),
+                            .children(self.error.clone().filter(|_| self.edit.is_some()).map(|e| div().text_size(px(12.)).text_color(p.danger).child(e))),
                     )
                     .child(
                         h_flex()

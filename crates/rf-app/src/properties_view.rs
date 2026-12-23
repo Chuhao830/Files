@@ -1300,7 +1300,7 @@ impl PropsView {
                 .gap_1p5()
                 .py(px(6.))
                 .items_center()
-                .text_sm()
+                .text_size(px(12.))
                 .text_color(p.accent)
                 .cursor_pointer()
                 .hover(|s| s.opacity(0.8))
@@ -1363,7 +1363,7 @@ impl PropsView {
                         .gap_3()
                         .items_center()
                         .py(px(4.))
-                        .text_sm()
+                        .text_size(px(12.))
                         .child(div().w(px(150.)).flex_shrink_0().text_color(p.text_secondary).child(t!("Etiket")))
                         .child(text_field(p, input))
                         .into_any_element(),
@@ -1374,10 +1374,10 @@ impl PropsView {
         out.push(card(
             p,
             vec![
-                h_flex().gap_3().py(px(7.)).text_sm().items_center().child(swatch(used_color)).child(div().w(px(120.)).text_color(p.text_secondary).child(t!("Kullanılan alan"))).child(bytes(used)).into_any_element(),
-                h_flex().gap_3().py(px(7.)).text_sm().items_center().child(swatch(p.hover)).child(div().w(px(120.)).text_color(p.text_secondary).child(t!("Boş alan"))).child(bytes(d.free)).into_any_element(),
+                h_flex().gap_3().py(px(7.)).text_size(px(12.)).items_center().child(swatch(used_color)).child(div().w(px(120.)).text_color(p.text_secondary).child(t!("Kullanılan alan"))).child(bytes(used)).into_any_element(),
+                h_flex().gap_3().py(px(7.)).text_size(px(12.)).items_center().child(swatch(p.hover)).child(div().w(px(120.)).text_color(p.text_secondary).child(t!("Boş alan"))).child(bytes(d.free)).into_any_element(),
                 div().h(px(1.)).my_1().bg(p.divider).into_any_element(),
-                h_flex().gap_3().py(px(7.)).text_sm().items_center().child(div().size(px(12.))).child(div().w(px(120.)).text_color(p.text_secondary).child(t!("Kapasite"))).child(bytes(d.total)).into_any_element(),
+                h_flex().gap_3().py(px(7.)).text_size(px(12.)).items_center().child(div().size(px(12.))).child(div().w(px(120.)).text_color(p.text_secondary).child(t!("Kapasite"))).child(bytes(d.total)).into_any_element(),
                 // how full: a bar like the sidebar's, larger
                 div()
                     .mt_2()
@@ -1390,7 +1390,7 @@ impl PropsView {
                     .border_color(p.border)
                     .child(div().h_full().rounded(crate::theme::corner(px(7.))).bg(used_color).w(relative(frac)))
                     .into_any_element(),
-                div().text_xs().text_color(p.text_secondary).child(format!("{} {}", t!("Dolu:"), crate::i18n::pct(frac * 100.0))).into_any_element(),
+                div().text_size(px(12.)).text_color(p.text_secondary).child(format!("{} {}", t!("Dolu:"), crate::i18n::pct(frac * 100.0))).into_any_element(),
             ],
         ));
         if d.kind != DriveKind::Network && d.kind != DriveKind::Optical {
@@ -1415,7 +1415,7 @@ impl PropsView {
     fn render_web_shortcut(&self, p: &Palette) -> Vec<AnyElement> {
         match (&self.web_shortcut, &self.url_input) {
             (Some(Ok(_)), Some(input)) => vec![card(p, vec![
-                h_flex().w_full().gap_3().items_center().py(px(4.)).text_sm()
+                h_flex().w_full().gap_3().items_center().py(px(4.)).text_size(px(12.))
                     .child(div().w(px(130.)).flex_shrink_0().text_color(p.text_secondary).child("URL"))
                     .child(text_field(p, input)).into_any_element()
             ])],
@@ -1445,7 +1445,7 @@ impl PropsView {
                 .gap_3()
                 .items_center()
                 .py(px(4.))
-                .text_sm()
+                .text_size(px(12.))
                 .child(div().w(px(130.)).flex_shrink_0().text_color(p.text_secondary).child(label))
                 .child(text_field(p, input))
                 .into_any_element()
@@ -1502,7 +1502,7 @@ impl PropsView {
                         .gap_3()
                         .items_center()
                         .py(px(6.))
-                        .text_sm()
+                        .text_size(px(12.))
                         .child(div().w(px(130.)).flex_shrink_0().text_color(p.text_secondary).child(t!("Çalıştır")))
                         .child(div().flex_1().min_w_0().child(run_box))
                         .into_any_element(),
@@ -1669,7 +1669,7 @@ impl PropsView {
                     .py(px(5.))
                     .rounded(crate::theme::corner(px(4.)))
                     .items_center()
-                    .text_sm()
+                    .text_size(px(12.))
                     .cursor_pointer()
                     .when(on, |d| d.bg(p.hover))
                     .hover(|d| d.bg(p.hover))
@@ -1696,7 +1696,7 @@ impl PropsView {
             let mut rows = vec![
                 h_flex()
                     .py(px(5.))
-                    .text_xs()
+                    .text_size(px(12.))
                     .text_color(p.text_secondary)
                     .child(div().flex_1().min_w_0().truncate().child(format!("{} {}", e.name, t!("için izinler"))))
                     .child(div().w(px(70.)).flex().justify_center().child(t!("İzin ver")))
@@ -1719,7 +1719,7 @@ impl PropsView {
                 rows.push(
                     h_flex()
                         .py(px(5.))
-                        .text_sm()
+                        .text_size(px(12.))
                         .items_center()
                         .child(div().flex_1().child(label))
                         .child(mark(allow.contains(&r)))
@@ -1750,7 +1750,7 @@ impl PropsView {
                     .gap_3()
                     .items_center()
                     .py(px(4.))
-                    .text_sm()
+                    .text_size(px(12.))
                     .child(div().w(px(150.)).flex_shrink_0().text_color(p.text_secondary).child(label))
                     .child(text_field(p, input))
                     .into_any_element()
@@ -1845,7 +1845,7 @@ impl PropsView {
                 .border_1()
                 .border_color(p.border)
                 .items_center()
-                .text_sm()
+                .text_size(px(12.))
                 .child(Icon::new(ok_icon).size(px(20.)).text_color(color))
                 .child(div().flex_1().child(text))
                 .into_any_element(),
@@ -1854,7 +1854,7 @@ impl PropsView {
         let mut list = vec![
             h_flex()
                 .py(px(5.))
-                .text_xs()
+                .text_size(px(12.))
                 .text_color(p.text_secondary)
                 .child(div().flex_1().child(t!("İmzalayan")))
                 .child(div().w(px(70.)).child(t!("Özet")))
@@ -1869,7 +1869,7 @@ impl PropsView {
                     .px_1()
                     .py(px(5.))
                     .rounded(crate::theme::corner(px(4.)))
-                    .text_sm()
+                    .text_size(px(12.))
                     .cursor_pointer()
                     .when(on, |d| d.bg(p.hover))
                     .hover(|d| d.bg(p.hover))
@@ -2095,7 +2095,7 @@ fn row(p: &Palette, k: &'static str, v: String) -> AnyElement {
         .gap_3()
         .items_start()
         .py(px(7.))
-        .text_sm()
+        .text_size(px(12.))
         .child(div().w(px(130.)).flex_shrink_0().text_color(p.text_secondary).child(k))
         .child(value_cell(p, group, v))
         .into_any_element()
@@ -2141,7 +2141,7 @@ fn row_dyn(p: &Palette, k: String, v: String) -> AnyElement {
         .gap_3()
         .items_start()
         .py(px(7.))
-        .text_sm()
+        .text_size(px(12.))
         .child(div().w(px(130.)).flex_shrink_0().overflow_hidden().text_ellipsis().text_color(p.text_secondary).child(k))
         .child(value_cell(p, group, v))
         .into_any_element()
@@ -2154,7 +2154,7 @@ fn row_with(p: &Palette, k: &'static str, v: String, action: AnyElement) -> AnyE
         .gap_3()
         .items_center()
         .py(px(5.))
-        .text_sm()
+        .text_size(px(12.))
         .child(div().w(px(130.)).flex_shrink_0().text_color(p.text_secondary).child(k))
         .child(div().flex_1().min_w_0().child(v))
         .child(action)
@@ -2162,7 +2162,7 @@ fn row_with(p: &Palette, k: &'static str, v: String, action: AnyElement) -> AnyE
 }
 
 fn section(p: &Palette, title: &'static str) -> AnyElement {
-    div().pt_1().pb(px(2.)).text_xs().font_weight(FontWeight::SEMIBOLD).text_color(p.text_secondary).child(title).into_any_element()
+    div().pt_1().pb(px(2.)).text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).text_color(p.text_secondary).child(title).into_any_element()
 }
 
 /// Width budget for the title bar's own content so `gpui_kit::TitleBar` (whose internal `#bar`
@@ -2173,7 +2173,7 @@ fn title_bar_content_width(viewport_w: f32) -> f32 {
 }
 
 fn note(p: &Palette, text: &str) -> AnyElement {
-    div().text_xs().text_color(p.text_secondary).child(text.to_string()).into_any_element()
+    div().text_size(px(12.)).text_color(p.text_secondary).child(text.to_string()).into_any_element()
 }
 
 fn link_button(p: &Palette, id: &'static str, icon: L, label: &'static str) -> Stateful<Div> {
@@ -2182,7 +2182,7 @@ fn link_button(p: &Palette, id: &'static str, icon: L, label: &'static str) -> S
         .gap_1p5()
         .items_center()
         .flex_shrink_0()
-        .text_sm()
+        .text_size(px(12.))
         .text_color(p.accent)
         .cursor_pointer()
         .hover(|s| s.opacity(0.8))
@@ -2231,7 +2231,7 @@ fn check_row(
         .gap_3()
         .py(px(7.))
         .items_center()
-        .text_sm()
+        .text_size(px(12.))
         .cursor_pointer()
         .child(
             div()
@@ -2284,9 +2284,9 @@ impl Render for PropsView {
             (None, None) => Icon::new(if self.paths.len() > 1 { L::Files } else { L::File }).size(px(40.)).text_color(p.text_secondary).into_any_element(),
         };
         let name: AnyElement = match (&self.name, &self.drive) {
-            (_, Some(d)) => div().flex_1().min_w_0().text_base().font_weight(FontWeight::SEMIBOLD).child(crate::places::drive_name(d)).into_any_element(),
+            (_, Some(d)) => div().flex_1().min_w_0().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child(crate::places::drive_name(d)).into_any_element(),
             (Some(n), None) => text_field(&p, n),
-            (None, None) => div().flex_1().min_w_0().text_base().font_weight(FontWeight::SEMIBOLD).child(crate::i18n::items(self.paths.len())).into_any_element(),
+            (None, None) => div().flex_1().min_w_0().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child(crate::i18n::items(self.paths.len())).into_any_element(),
         };
 
         // tabs (they wrap onto a second row when many, as Windows' do)
@@ -2310,7 +2310,7 @@ impl Render for PropsView {
                 .flex()
                 .items_center()
                 .justify_center()
-                .text_sm()
+                .text_size(px(12.))
                 .border_b_2()
                 .when(on, |d| d.border_color(p.accent).text_color(p.text).font_weight(FontWeight::SEMIBOLD))
                 .when(!on, |d| d.border_color(gpui_kit::transparent_black()).text_color(p.text_secondary).hover(|s| s.text_color(p.text)))
@@ -2370,7 +2370,7 @@ impl Render for PropsView {
                 .items_center()
                 .justify_center()
                 .rounded(crate::theme::radius_sm())
-                .text_sm()
+                .text_size(px(12.))
                 .when(primary, |d| d.bg(p.accent).text_color(p.accent_text))
                 .when(!primary, |d| d.bg(p.hover).border_1().border_color(p.border))
                 .hover(|s| s.opacity(0.9))
@@ -2402,7 +2402,7 @@ impl Render for PropsView {
                             .overflow_hidden()
                             .gap_2()
                             .items_center()
-                            .text_xs()
+                            .text_size(px(12.))
                             .child(Icon::new(L::Info).size(px(14.)).flex_shrink_0())
                             .child(div().flex_1().min_w_0().truncate().child(title.clone())),
                     ),
@@ -2436,7 +2436,7 @@ impl Render for PropsView {
                     .items_center()
                     .border_t_1()
                     .border_color(p.divider)
-                    .child(div().flex_1().min_w_0().text_xs().text_color(p.danger).children(self.error.clone()))
+                    .child(div().flex_1().min_w_0().text_size(px(12.)).text_color(p.danger).children(self.error.clone()))
                     .child(button("ok", t!("Tamam"), true).on_click(cx.listener(|v, _, window, cx| v.apply(true, window, cx))))
                     .child(button("cancel", t!("İptal"), false).on_click(|_, window, _| window.remove_window()))
                     .child(

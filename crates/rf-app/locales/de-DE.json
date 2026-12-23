@@ -3155,5 +3155,9 @@
  "31e2a9df": "Ordner und Win+E in files",
  "2211df2d": "Dazu Dock, Start und Desktop",
  "e68f011d": "Der Explorer startet nicht",
- "fc0601e9": "Die Schalter passen zu keinem Modus"
+ "fc0601e9": "Die Schalter passen zu keinem Modus",
+ "ff433cd7": "Selected item color",
+ "06f94e7a": "Active tab color",
+ "c7ac7967": "Fill color for selected items and active tabs. Leave empty or reset to restore Windows Explorer defaults; #RRGGBB and #RRGGBBAA are supported.",
+ "0e88eae8": "Enter a color as #RRGGBB or #RRGGBBAA, for example #F7630C or #F7630CCC."
 }

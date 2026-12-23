@@ -203,7 +203,7 @@ fn facts(size: u64, is_dir: bool, time: Option<SystemTime>) -> String {
 fn side(p: &Palette, title: &str, size: u64, is_dir: bool, time: Option<SystemTime>, newer: bool) -> Div {
     h_flex()
         .gap_1()
-        .text_xs()
+        .text_size(px(12.))
         .text_color(p.text_secondary)
         .child(div().w(px(56.)).flex_shrink_0().child(title.to_string()))
         .child(div().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(facts(size, is_dir, time)))
@@ -260,8 +260,8 @@ impl ConflictView {
                         v_flex()
                             .flex_1()
                             .min_w_0()
-                            .child(div().text_sm().font_weight(FontWeight::MEDIUM).child(title))
-                            .child(div().text_xs().text_color(p.text_secondary).child(desc)),
+                            .child(div().text_size(px(12.)).font_weight(FontWeight::MEDIUM).child(title))
+                            .child(div().text_size(px(12.)).text_color(p.text_secondary).child(desc)),
                     )
                     .when(r.is_none(), |d| d.child(Icon::new(L::ChevronRight).size(px(14.)).text_color(p.text_secondary)))
                     .on_hover(cx.listener(move |v, on: &bool, _, cx| {
@@ -300,7 +300,7 @@ impl ConflictView {
                             .flex_1()
                             .min_w_0()
                             .gap(px(2.))
-                            .child(div().text_sm().overflow_hidden().text_ellipsis().whitespace_nowrap().child(name))
+                            .child(div().text_size(px(12.)).overflow_hidden().text_ellipsis().whitespace_nowrap().child(name))
                             .child(side(p, t!("Gelen"), c.src_size, c.src_dir, c.src_time, src_newer))
                             .child(side(p, t!("Hedefte"), c.dst_size, c.dst_dir, c.dst_time, dst_newer)),
                     )
@@ -322,7 +322,7 @@ impl ConflictView {
             );
         }
         if self.list.len() > SHOWN {
-            rows = rows.child(div().px_3().py_2().text_xs().text_color(p.text_secondary).child(format!("+{} · {}", self.list.len() - SHOWN, t!("diğerlerinde ikisi de tutulur"))));
+            rows = rows.child(div().px_3().py_2().text_size(px(12.)).text_color(p.text_secondary).child(format!("+{} · {}", self.list.len() - SHOWN, t!("diğerlerinde ikisi de tutulur"))));
         }
         rows
     }
@@ -338,7 +338,7 @@ fn button(p: &Palette, id: &'static str, text: &'static str, primary: bool) -> S
         .items_center()
         .justify_center()
         .rounded(crate::theme::radius_sm())
-        .text_sm()
+        .text_size(px(12.))
         .cursor_pointer()
         .bg(if primary { p.accent } else { p.hover })
         .text_color(if primary { p.accent_text } else { p.text })
@@ -377,7 +377,7 @@ impl Render for ConflictView {
                         .flex_1()
                         .min_w_0()
                         .gap(px(2.))
-                        .child(div().text_sm().overflow_hidden().text_ellipsis().whitespace_nowrap().child(name))
+                        .child(div().text_size(px(12.)).overflow_hidden().text_ellipsis().whitespace_nowrap().child(name))
                         .child(side(&p, t!("Gelen"), c.src_size, c.src_dir, c.src_time, src_newer))
                         .child(side(&p, t!("Hedefte"), c.dst_size, c.dst_dir, c.dst_time, dst_newer)),
                 )
@@ -407,7 +407,7 @@ impl Render for ConflictView {
                 .child(
                     div()
                         .id("cf-newer")
-                        .text_sm()
+                        .text_size(px(12.))
                         .text_color(p.accent)
                         .cursor_pointer()
                         .hover(|s| s.underline())
@@ -447,8 +447,8 @@ impl Render for ConflictView {
                             .pt_6()
                             .pb_4()
                             .gap_1()
-                            .child(div().text_lg().font_weight(FontWeight::SEMIBOLD).child(title))
-                            .child(div().text_sm().text_color(p.text_secondary).overflow_hidden().text_ellipsis().whitespace_nowrap().child(route)),
+                            .child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child(title))
+                            .child(div().text_size(px(12.)).text_color(p.text_secondary).overflow_hidden().text_ellipsis().whitespace_nowrap().child(route)),
                     )
                     .children(single)
                     .child(v_flex().min_h_0().flex_1().child(body))

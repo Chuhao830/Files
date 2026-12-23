@@ -485,7 +485,7 @@ fn button(id: &'static str, icon: L, label: &'static str, enabled: bool, p: &Pal
         .gap_2()
         .items_center()
         .rounded(crate::theme::radius_sm())
-        .text_sm()
+        .text_size(px(12.))
         .bg(p.hover)
         .when(enabled, |d| d.hover(|s| s.bg(p.pressed)).cursor_pointer())
         .when(!enabled, |d| d.opacity(0.5))
@@ -565,7 +565,7 @@ impl Render for BinPictureTip {
                 fill.a = 1.0;
                 fill
             })
-            .text_xs()
+            .text_size(px(12.))
             .text_color(p.text_secondary)
             .child(match picture {
                 Some(im) => img(im).max_w(px(TIP_PICTURE as f32)).max_h(px(TIP_PICTURE as f32)).object_fit(ObjectFit::Contain).into_any_element(),
@@ -717,7 +717,7 @@ impl Render for RecycleView {
             .px_3()
             .gap_2()
             .items_center()
-            .text_xs()
+            .text_size(px(12.))
             .text_color(p.text_secondary)
             .border_b_1()
             .border_color(p.divider)
@@ -741,14 +741,14 @@ impl Render for RecycleView {
             .child(
                 v_flex()
                     .flex_1()
-                    .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(t!("Geri Dönüşüm Kutusu")))
-                    .child(div().text_xs().text_color(p.text_secondary).child(if filtered {
+                    .child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child(t!("Geri Dönüşüm Kutusu")))
+                    .child(div().text_size(px(12.)).text_color(p.text_secondary).child(if filtered {
                         format!("{} / {} · {}", self.order.len(), crate::i18n::items(self.items.len()), format::size(total))
                     } else {
                         format!("{} · {}", crate::i18n::items(self.items.len()), format::size(total))
                     }))
                     .children(self.status.as_ref().map(|(s, problem)| {
-                        div().text_xs().text_color(if *problem { p.danger } else { p.text_secondary }).child(s.clone())
+                        div().text_size(px(12.)).text_color(if *problem { p.danger } else { p.text_secondary }).child(s.clone())
                     })),
             )
             .child(
@@ -781,7 +781,7 @@ impl Render for RecycleView {
             ));
 
         let body: AnyElement = if self.loading && self.items.is_empty() {
-            div().p_6().text_sm().text_color(p.text_secondary).child(t!("Yükleniyor…")).into_any_element()
+            div().p_6().text_size(px(12.)).text_color(p.text_secondary).child(t!("Yükleniyor…")).into_any_element()
         } else if self.items.is_empty() {
             v_flex()
                 .flex_1()
@@ -792,7 +792,7 @@ impl Render for RecycleView {
                 .child(div().text_color(p.text_secondary).child(t!("Geri dönüşüm kutusu boş")))
                 .into_any_element()
         } else if self.order.is_empty() {
-            div().p_6().text_sm().text_color(p.text_secondary).child(t!("Eşleşen öğe yok")).into_any_element()
+            div().p_6().text_size(px(12.)).text_color(p.text_secondary).child(t!("Eşleşen öğe yok")).into_any_element()
         } else {
             let n = self.order.len();
             let images = self.images.clone();
@@ -818,7 +818,7 @@ impl Render for RecycleView {
                                 .gap_2()
                                 .items_center()
                                 .rounded(crate::theme::radius_sm())
-                                .text_sm()
+                                .text_size(px(12.))
                                 .when(sel, |d| d.bg(p.selection))
                                 .when(!sel, |d| d.hover(|s| s.bg(p.hover)))
                                 .child(

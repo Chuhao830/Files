@@ -151,7 +151,7 @@ fn button(id: &'static str, label: &'static str, primary: bool, enabled: bool, p
         .items_center()
         .justify_center()
         .rounded(crate::theme::radius_sm())
-        .text_sm()
+        .text_size(px(12.))
         .tab_index(0)
         .when(primary, |d| d.bg(p.accent).text_color(p.accent_text))
         .when(!primary, |d| d.bg(p.hover).border_1().border_color(p.border))
@@ -219,8 +219,8 @@ impl Render for PreviewView {
                 v_flex()
                     .flex_1()
                     .min_w_0()
-                    .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).overflow_hidden().text_ellipsis().whitespace_nowrap().child(format!("{}: {}", t!("Klasörü düzenle"), self.title)))
-                    .child(div().text_xs().text_color(p.text_secondary).child(subtitle)),
+                    .child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).overflow_hidden().text_ellipsis().whitespace_nowrap().child(format!("{}: {}", t!("Klasörü düzenle"), self.title)))
+                    .child(div().text_size(px(12.)).text_color(p.text_secondary).child(subtitle)),
             )
             .child(
                 div()
@@ -238,31 +238,31 @@ impl Render for PreviewView {
             );
 
         let body: AnyElement = match &self.state {
-            State::Scanning => div().flex_1().flex().items_center().justify_center().text_sm().text_color(p.text_secondary).child(t!("Dosyalar taranıyor…")).into_any_element(),
+            State::Scanning => div().flex_1().flex().items_center().justify_center().text_size(px(12.)).text_color(p.text_secondary).child(t!("Dosyalar taranıyor…")).into_any_element(),
             State::Ready { folder_problem: Some(why), .. } => v_flex()
                 .flex_1()
                 .items_center()
                 .justify_center()
                 .gap_1()
                 .px_6()
-                .text_sm()
+                .text_size(px(12.))
                 .text_color(p.danger)
                 .child(div().child(t!("Klasör bulunamadı ya da açılamadı.")))
-                .child(div().text_xs().child(why.clone()))
+                .child(div().text_size(px(12.)).child(why.clone()))
                 .into_any_element(),
             State::Ready { plan, .. } if plan.steps.is_empty() => {
                 let mut lines = vec![t!("Kurallara uyan, yerinden oynatılacak bir dosya yok.").to_string()];
                 if plan.in_place > 0 {
                     lines.push(super::plural(plan.in_place, t!("1 dosya zaten olması gereken yerde"), t!("{n} dosya zaten olması gereken yerde")));
                 }
-                v_flex().flex_1().items_center().justify_center().gap_1().text_sm().text_color(p.text_secondary).children(lines.into_iter().map(|l| div().child(l))).into_any_element()
+                v_flex().flex_1().items_center().justify_center().gap_1().text_size(px(12.)).text_color(p.text_secondary).children(lines.into_iter().map(|l| div().child(l))).into_any_element()
             }
             State::Ready { plan, .. } => {
                 let head = h_flex()
                     .px_4()
                     .py_1()
                     .gap_3()
-                    .text_xs()
+                    .text_size(px(12.))
                     .text_color(p.text_secondary)
                     .border_b_1()
                     .border_color(p.divider)
@@ -316,8 +316,8 @@ impl Render for PreviewView {
                                         v_flex()
                                             .flex_1()
                                             .min_w_0()
-                                            .child(div().text_sm().overflow_hidden().text_ellipsis().whitespace_nowrap().child(name))
-                                            .child(div().text_xs().text_color(p.text_tertiary).overflow_hidden().text_ellipsis().whitespace_nowrap().child(from_dir)),
+                                            .child(div().text_size(px(12.)).overflow_hidden().text_ellipsis().whitespace_nowrap().child(name))
+                                            .child(div().text_size(px(12.)).text_color(p.text_tertiary).overflow_hidden().text_ellipsis().whitespace_nowrap().child(from_dir)),
                                     )
                                     .child(Icon::new(L::ArrowRight).size(px(14.)).flex_shrink_0().text_color(p.text_tertiary))
                                     .child(
@@ -328,14 +328,14 @@ impl Render for PreviewView {
                                                 h_flex()
                                                     .gap_1()
                                                     .items_center()
-                                                    .text_sm()
+                                                    .text_size(px(12.))
                                                     .when(recycle, |d| d.text_color(p.danger))
                                                     .when(recycle, |d| d.child(Icon::new(L::Trash).size(px(13.))))
                                                     .child(div().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(to_name)),
                                             )
-                                            .child(div().text_xs().text_color(p.text_tertiary).overflow_hidden().text_ellipsis().whitespace_nowrap().child(to_dir)),
+                                            .child(div().text_size(px(12.)).text_color(p.text_tertiary).overflow_hidden().text_ellipsis().whitespace_nowrap().child(to_dir)),
                                     )
-                                    .child(div().id(("pv-rule", i)).w(px(120.)).flex_shrink_0().text_xs().text_color(p.text_secondary).overflow_hidden().text_ellipsis().whitespace_nowrap().child(step.rule_name.clone()))
+                                    .child(div().id(("pv-rule", i)).w(px(120.)).flex_shrink_0().text_size(px(12.)).text_color(p.text_secondary).overflow_hidden().text_ellipsis().whitespace_nowrap().child(step.rule_name.clone()))
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.cursor = i;
                                         this.toggle(i, cx);
@@ -364,7 +364,7 @@ impl Render for PreviewView {
                 .py_2()
                 .gap_0p5()
                 .bg(p.danger.opacity(0.10))
-                .text_xs()
+                .text_size(px(12.))
                 .text_color(p.danger)
                 .children(note_lines.into_iter().take(5).map(|n| h_flex().gap_1().items_start().child(Icon::new(L::TriangleAlert).size(px(12.)).flex_shrink_0()).child(div().child(n))))
         });
@@ -381,7 +381,7 @@ impl Render for PreviewView {
             .items_center()
             .border_t_1()
             .border_color(p.divider)
-            .child(div().text_sm().text_color(p.text_secondary).child(status))
+            .child(div().text_size(px(12.)).text_color(p.text_secondary).child(status))
             .when(total > 1, |d| {
                 d.child(
                     div()
@@ -389,7 +389,7 @@ impl Render for PreviewView {
                         .px_2()
                         .py_1()
                         .rounded(crate::theme::radius_sm())
-                        .text_sm()
+                        .text_size(px(12.))
                         .text_color(p.accent)
                         .cursor_pointer()
                         .hover(|s| s.bg(p.hover))

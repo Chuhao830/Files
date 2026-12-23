@@ -381,7 +381,7 @@ impl FolderView {
             .flex_shrink_0()
             .items_center()
             .child(Icon::new(arrow).size(px(12.)).flex_shrink_0().text_color(p.text_secondary))
-            .when(!self.sort_then.is_empty(), |d| d.child(div().text_size(px(10.)).text_color(p.text_secondary).child(format!("{}", place.0 + 1))))
+            .when(!self.sort_then.is_empty(), |d| d.child(div().text_size(px(12.)).text_color(p.text_secondary).child(format!("{}", place.0 + 1))))
     }
 }
 

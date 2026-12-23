@@ -1406,7 +1406,7 @@ impl MenuView {
                         .rounded(crate::theme::corner(px(if self.liquid { m.hl_h / 2.0 } else { 4.0 })))
                         .hover(|d| d.bg(p.hover))
                         .active(|d| d.bg(p.pressed))
-                        .map(|d| if crate::settings::compact_menus() { d.text_size(px(12.)) } else { d.text_sm() })
+                        .map(|d| if crate::settings::compact_menus() { d.text_size(px(12.)) } else { d.text_size(px(12.)) })
                         .text_color(p.text)
                         .child(div().w(px(16.)).flex_shrink_0().flex().items_center().justify_center().child(lucide_menu_icon(h.icon, self.windows_icons, self.original_icons, None)))
                         .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(h.label.clone()))
@@ -1618,7 +1618,7 @@ fn row_content(
     let lead = lead_side.is_some() || tick != liquid::TickSlot::None;
     h_flex()
         .h_full()
-        .map(|d| if compact { d.px_2().gap_2().text_size(px(12.)) } else { d.px_3().gap_3().text_sm() })
+        .map(|d| if compact { d.px_2().gap_2().text_size(px(12.)) } else { d.px_3().gap_3().text_size(px(12.)) })
         .items_center()
         .text_color(if enabled { p.text } else { p.text_tertiary })
         // one leading column for both the side buttons and the ticks, at the leading edge (a column for each took
@@ -1633,7 +1633,7 @@ fn row_content(
         })
         .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(label))
         .children(end_side.map(|b| div().flex_shrink_0().flex().items_center().justify_center().child(b)))
-        .children(hint.map(|h| div().flex_shrink_0().text_xs().text_color(p.text_secondary).child(h)))
+        .children(hint.map(|h| div().flex_shrink_0().text_size(px(12.)).text_color(p.text_secondary).child(h)))
         .when(sub, |d| d.child(Icon::new(L::ChevronRight).size(px(12.)).text_color(p.text_secondary)))
         .into_any_element()
 }

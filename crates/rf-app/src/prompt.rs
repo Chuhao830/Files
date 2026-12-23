@@ -556,8 +556,8 @@ impl DialogView {
                     .cursor_pointer()
                     .hover(|s| s.bg(p.hover))
                     .child(mark)
-                    .child(div().flex_1().min_w_0().truncate().text_sm().child(c.label.clone()))
-                    .child(div().flex_shrink_0().text_xs().text_color(p.text_secondary).child(c.note.clone()))
+                    .child(div().flex_1().min_w_0().truncate().text_size(px(12.)).child(c.label.clone()))
+                    .child(div().flex_shrink_0().text_size(px(12.)).text_color(p.text_secondary).child(c.note.clone()))
                     .on_click(cx.listener(move |_, _, _, cx| {
                         cell.set(!cell.get());
                         cx.notify();
@@ -599,7 +599,7 @@ impl Render for DialogView {
                     .items_center()
                     .justify_center()
                     .rounded(crate::theme::radius_sm())
-                    .text_sm()
+                    .text_size(px(12.))
                     .bg(bg)
                     .text_color(fg)
                     .when(b.kind == Kind::Normal && !keyed, |d| d.border_1().border_color(p.border))
@@ -625,7 +625,7 @@ impl Render for DialogView {
                         .items_center()
                         .justify_center()
                         .rounded(crate::theme::corner(px(4.)))
-                        .text_sm()
+                        .text_size(px(12.))
                         .when(on, |d| d.bg(p.card_bg).shadow_sm().font_weight(FontWeight::MEDIUM))
                         .when(!on, |d| d.text_color(p.text_secondary).hover(|s| s.bg(p.hover)))
                         .child(o.clone())
@@ -638,7 +638,7 @@ impl Render for DialogView {
             choice_rows.push(
                 v_flex()
                     .gap_1()
-                    .child(div().text_xs().text_color(p.text_secondary).child(c.label.clone()))
+                    .child(div().text_size(px(12.)).text_color(p.text_secondary).child(c.label.clone()))
                     .child(seg),
             );
         }
@@ -702,8 +702,8 @@ impl Render for DialogView {
                         v_flex()
                             .p_6()
                             .gap_3()
-                            .child(div().text_lg().font_weight(FontWeight::SEMIBOLD).child(self.title.clone()))
-                            .children(self.message.clone().map(|m| div().text_sm().text_color(p.text_secondary).child(m)))
+                            .child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child(self.title.clone()))
+                            .children(self.message.clone().map(|m| div().text_size(px(12.)).text_color(p.text_secondary).child(m)))
                             .children(self.input.as_ref().map(|i| {
                                 // a password that is not shown cannot be copied or cut out (issue 204: with the eye button it could be,
                                 // dots and all); shown, it can
@@ -732,7 +732,7 @@ impl Render for DialogView {
                                     .border_color(if self.error.is_some() { p.danger } else { p.accent })
                                     .child(crate::text_menu::input(i).appearance(false).when(self.masked, |d| d.mask_toggle()))
                             }))
-                            .children(self.error.clone().map(|e| div().text_xs().text_color(p.danger).child(e)))
+                            .children(self.error.clone().map(|e| div().text_size(px(12.)).text_color(p.danger).child(e)))
                             .children(choice_rows)
                             .when(!self.checks.is_empty(), |d| d.child(self.check_list(&p, cx))),
                     ))
@@ -785,7 +785,7 @@ fn rich_body(title: &SharedString, message: Option<SharedString>, r: &Rich, p: &
                 .flex_1()
                 .min_w_0()
                 .gap_3()
-                .child(div().text_lg().font_weight(FontWeight::SEMIBOLD).child(title.clone()))
+                .child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child(title.clone()))
                 .child(
                     h_flex()
                         .gap_3()
@@ -798,23 +798,23 @@ fn rich_body(title: &SharedString, message: Option<SharedString>, r: &Rich, p: &
                         .child(
                             v_flex()
                                 .min_w_0()
-                                .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).text_ellipsis().overflow_hidden().whitespace_nowrap().child(name))
-                                .children(place.map(|pl| div().text_xs().text_color(p.text_secondary).text_ellipsis().overflow_hidden().whitespace_nowrap().child(pl))),
+                                .child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).text_ellipsis().overflow_hidden().whitespace_nowrap().child(name))
+                                .children(place.map(|pl| div().text_size(px(12.)).text_color(p.text_secondary).text_ellipsis().overflow_hidden().whitespace_nowrap().child(pl))),
                         ),
                 )
-                .children(message.map(|m| div().text_sm().text_color(p.text_secondary).child(m)))
+                .children(message.map(|m| div().text_size(px(12.)).text_color(p.text_secondary).child(m)))
                 .children(r.list.clone().map(|(heading, rows)| {
                     v_flex()
                         .gap_1()
-                        .child(div().text_xs().font_weight(FontWeight::SEMIBOLD).text_color(p.text_secondary).child(heading))
+                        .child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).text_color(p.text_secondary).child(heading))
                         .children(rows.into_iter().map(|(ic, text, end)| {
                             h_flex()
                                 .gap_2()
                                 .items_center()
                                 .py_1()
                                 .child(Icon::new(ic).size(px(16.)).flex_shrink_0().text_color(p.text_secondary))
-                                .child(div().flex_1().min_w_0().text_sm().text_ellipsis().overflow_hidden().whitespace_nowrap().child(text))
-                                .child(div().flex_shrink_0().text_xs().text_color(p.text_tertiary).child(end))
+                                .child(div().flex_1().min_w_0().text_size(px(12.)).text_ellipsis().overflow_hidden().whitespace_nowrap().child(text))
+                                .child(div().flex_shrink_0().text_size(px(12.)).text_color(p.text_tertiary).child(end))
                         }))
                 })),
         )

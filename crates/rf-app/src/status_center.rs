@@ -1246,7 +1246,7 @@ pub fn set_names(cx: &mut App, id: u64, paths: &[std::path::PathBuf]) {
 /// Shows the first 200 names and "and N more" for the rest.
 fn render_names(names: &[String], p: &Palette) -> AnyElement {
     const MAX_SHOWN: usize = 200;
-    let mut list = v_flex().gap_0p5().pt_1().text_xs().text_color(p.text_secondary);
+    let mut list = v_flex().gap_0p5().pt_1().text_size(px(12.)).text_color(p.text_secondary);
 
     for n in names.iter().take(MAX_SHOWN) {
         list = list.child(
@@ -1992,13 +1992,14 @@ pub fn render_button(ops: &Entity<Ops>, p: &Palette, cx: &App) -> AnyElement {
                     .absolute()
                     .top(px(2.))
                     .right(px(2.))
-                    .min_w(px(14.))
-                    .h(px(14.))
-                    .px(px(3.))
+                    .min_w(px(18.))
+                    .h(px(18.))
+                    .px(px(4.))
                     .rounded(crate::theme::radius_full())
                     .bg(p.accent)
                     .text_color(p.accent_text)
-                    .text_size(px(9.))
+                    .text_size(px(12.))
+                    .line_height(px(12.))
                     .flex()
                     .items_center()
                     .justify_center()
@@ -2034,7 +2035,7 @@ pub fn render_flyout(ops: &Entity<Ops>, p: &Palette, top: Pixels, cx: &App) -> O
             .py_6()
             .flex()
             .justify_center()
-            .text_sm()
+            .text_size(px(12.))
             .text_color(p.text_secondary)
             .child(t!("Devam eden dosya işlemleri yok"))
             .into_any_element()
@@ -2077,14 +2078,14 @@ pub fn render_flyout(ops: &Entity<Ops>, p: &Palette, top: Pixels, cx: &App) -> O
                             .pt_2()
                             .pb_2()
                             .items_center()
-                            .child(div().flex_1().text_sm().font_weight(FontWeight::SEMIBOLD).child(t!("Durum Merkezi")))
+                            .child(div().flex_1().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child(t!("Durum Merkezi")))
                             .child(
                                 div()
                                     .id("sc-clear")
                                     .px_2()
                                     .py_1()
                                     .rounded(crate::theme::radius_sm())
-                                    .text_xs()
+                                    .text_size(px(12.))
                                     .border_1()
                                     .border_color(p.border)
                                     .when(!any_finished, |d| d.text_color(p.text_tertiary))
@@ -2161,7 +2162,7 @@ fn render_op(ops: &Entity<Ops>, op: &OpState, p: &Palette, cx: &App) -> AnyEleme
                     let expanded = ops.read(cx).is_expanded(op_id);
                     div()
                         .id(("op-title", op.id as usize))
-                        .text_sm()
+                        .text_size(px(12.))
                         .when(!expanded, |d| d.line_clamp(2).text_ellipsis())
                         .when(has_names, |d| d.cursor_pointer())
                         .on_click(move |_, _, cx| {
@@ -2192,7 +2193,7 @@ fn render_op(ops: &Entity<Ops>, op: &OpState, p: &Palette, cx: &App) -> AnyEleme
                 .child(
                     h_flex()
                         .gap_2()
-                        .text_xs()
+                        .text_size(px(12.))
                         .text_color(p.text_secondary)
                         .child(div().flex_shrink_0().text_color(color).child(status))
                         .children(op.current.clone().filter(|_| running).map(|c| {
@@ -2795,7 +2796,7 @@ fn panel(ops: &Entity<Ops>, p: &Palette, cx: &App) -> Div {
     let body: AnyElement = if o.ops.is_empty() && update.is_some() {
         div().into_any_element()
     } else if o.ops.is_empty() {
-        div().py_6().flex().justify_center().text_sm().text_color(p.text_secondary).child(t!("Devam eden dosya işlemleri yok")).into_any_element()
+        div().py_6().flex().justify_center().text_size(px(12.)).text_color(p.text_secondary).child(t!("Devam eden dosya işlemleri yok")).into_any_element()
     } else {
         div().id("sc-list").max_h(px(460.)).overflow_y_scroll().child(list).into_any_element()
     };
@@ -2808,14 +2809,14 @@ fn panel(ops: &Entity<Ops>, p: &Palette, cx: &App) -> Div {
                 .pt_2()
                 .pb_2()
                 .items_center()
-                .child(div().flex_1().text_sm().font_weight(FontWeight::SEMIBOLD).child(t!("Durum Merkezi")))
+                .child(div().flex_1().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child(t!("Durum Merkezi")))
                 .child(
                     div()
                         .id("sc-clear")
                         .px_2()
                         .py_1()
                         .rounded(crate::theme::radius_sm())
-                        .text_xs()
+                        .text_size(px(12.))
                         .border_1()
                         .border_color(p.border)
                         .when(!any_finished, |d| d.text_color(p.text_tertiary))
@@ -2861,8 +2862,8 @@ fn update_row(p: &Palette) -> Option<AnyElement> {
                         v_flex()
                             .flex_1()
                             .min_w_0()
-                            .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(title))
-                            .child(div().text_xs().text_color(p.text_secondary).child(detail)),
+                            .child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child(title))
+                            .child(div().text_size(px(12.)).text_color(p.text_secondary).child(detail)),
                     )
                     .when(ready, |d| {
                         d.child(
@@ -2873,7 +2874,7 @@ fn update_row(p: &Palette) -> Option<AnyElement> {
                                 .rounded(crate::theme::radius_sm())
                                 .bg(p.accent)
                                 .text_color(p.accent_text)
-                                .text_xs()
+                                .text_size(px(12.))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .cursor_pointer()
                                 .hover(|s| s.opacity(0.9))
@@ -2943,8 +2944,8 @@ pub fn update_toast(p: &Palette, picker: bool) -> Option<AnyElement> {
                     .child(Icon::new(sign).size(px(16.)).text_color(edge))
                     .child(
                         v_flex()
-                            .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(title))
-                            .child(div().text_xs().text_color(p.text_secondary).child(line)),
+                            .child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child(title))
+                            .child(div().text_size(px(12.)).text_color(p.text_secondary).child(line)),
                     )
                     .child(
                         div()
@@ -2955,7 +2956,7 @@ pub fn update_toast(p: &Palette, picker: bool) -> Option<AnyElement> {
                             .rounded(crate::theme::radius_sm())
                             .bg(p.accent)
                             .text_color(p.accent_text)
-                            .text_sm()
+                            .text_size(px(12.))
                             .font_weight(FontWeight::SEMIBOLD)
                             .cursor_pointer()
                             .hover(|s| s.opacity(0.9))
@@ -2970,7 +2971,7 @@ pub fn update_toast(p: &Palette, picker: bool) -> Option<AnyElement> {
                             .px_3()
                             .py_1p5()
                             .rounded(crate::theme::radius_sm())
-                            .text_sm()
+                            .text_size(px(12.))
                             .text_color(p.text_secondary)
                             .cursor_pointer()
                             .hover(|s| s.bg(p.hover))

@@ -3155,5 +3155,9 @@
  "31e2a9df": "Cartelle e Win+E in files",
  "2211df2d": "Più il Dock, Inizio e il desktop",
  "e68f011d": "Explorer non si avvia",
- "fc0601e9": "Gli interruttori non corrispondono a nessuna modalità"
+ "fc0601e9": "Gli interruttori non corrispondono a nessuna modalità",
+ "ff433cd7": "Selected item color",
+ "06f94e7a": "Active tab color",
+ "c7ac7967": "Fill color for selected items and active tabs. Leave empty or reset to restore Windows Explorer defaults; #RRGGBB and #RRGGBBAA are supported.",
+ "0e88eae8": "Enter a color as #RRGGBB or #RRGGBBAA, for example #F7630C or #F7630CCC."
 }

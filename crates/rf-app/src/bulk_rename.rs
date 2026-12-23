@@ -283,7 +283,7 @@ fn checkbox(id: &'static str, label: &'static str, on: bool, p: &Palette) -> Sta
         .gap_2()
         .items_center()
         .cursor_pointer()
-        .text_sm()
+        .text_size(px(12.))
         .child(
             div()
                 .size(px(16.))
@@ -305,7 +305,7 @@ fn chip(id: impl Into<ElementId>, label: &'static str, on: bool, p: &Palette) ->
         .px_3()
         .py_1()
         .rounded(crate::theme::radius_sm())
-        .text_sm()
+        .text_size(px(12.))
         .cursor_pointer()
         .when(on, |d| d.bg(p.card_bg).text_color(p.text).shadow_sm())
         .when(!on, |d| d.text_color(p.text_secondary).hover(|s| s.text_color(p.text)))
@@ -321,7 +321,7 @@ fn button(id: &'static str, label: &'static str, primary: bool, enabled: bool, p
         .items_center()
         .justify_center()
         .rounded(crate::theme::radius_sm())
-        .text_sm()
+        .text_size(px(12.))
         .when(primary, |d| d.bg(p.accent).text_color(p.accent_text))
         .when(!primary, |d| d.bg(p.hover))
         .when(enabled, |d| d.cursor_pointer().hover(|s| s.opacity(0.85)))
@@ -334,7 +334,7 @@ fn field(label: &'static str, input: &Entity<InputState>, p: &Palette) -> Div {
         .gap_1()
         .flex_1()
         .min_w_0()
-        .child(div().text_xs().text_color(p.text_secondary).child(label))
+        .child(div().text_size(px(12.)).text_color(p.text_secondary).child(label))
         .child(crate::text_menu::input(input))
 }
 
@@ -357,8 +357,8 @@ impl Render for BulkRename {
             .child(
                 v_flex()
                     .flex_1()
-                    .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(t!("Toplu yeniden adlandır")))
-                    .child(div().text_xs().text_color(p.text_secondary).child(crate::i18n::items(self.names.len()))),
+                    .child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child(t!("Toplu yeniden adlandır")))
+                    .child(div().text_size(px(12.)).text_color(p.text_secondary).child(crate::i18n::items(self.names.len()))),
             )
             .child(
                 div()
@@ -416,7 +416,7 @@ impl Render for BulkRename {
                 )
                 // the parts a pattern is made of, one click each (issue 435: a number, today's date, the dates of the file)
                 .child({
-                    let mut row = h_flex().gap_1().flex_wrap().items_center().child(div().text_xs().text_color(p.text_secondary).mr_1().child(t!("Ekle:")));
+                    let mut row = h_flex().gap_1().flex_wrap().items_center().child(div().text_size(px(12.)).text_color(p.text_secondary).mr_1().child(t!("Ekle:")));
                     for (i, (label, token)) in [
                         (t!("Sıra numarası"), "{n:02}"),
                         (t!("Özgün ad"), "{name}"),
@@ -442,7 +442,7 @@ impl Render for BulkRename {
                 })
                 .child(
                     div()
-                        .text_xs()
+                        .text_size(px(12.))
                         .text_color(p.text_secondary)
                         .child(t!("{n} sayaç ({n:03} sıfırla doldurur) · {name} özgün ad · {ext} uzantı · {date} değiştirme, {created} oluşturma, {today} bugünün tarihi (YYYY-AA-GG)")),
                 )
@@ -480,7 +480,7 @@ impl Render for BulkRename {
             .px_4()
             .py_1()
             .gap_2()
-            .text_xs()
+            .text_size(px(12.))
             .text_color(p.text_secondary)
             .border_t_1()
             .border_b_1()
@@ -511,7 +511,7 @@ impl Render for BulkRename {
                             .gap_2()
                             .items_center()
                             .rounded(crate::theme::radius_sm())
-                            .text_sm()
+                            .text_size(px(12.))
                             .when(bad, |d| d.bg(p.danger.opacity(0.10)))
                             .child(
                                 div()
@@ -573,7 +573,7 @@ impl Render for BulkRename {
             .child(
                 div()
                     .flex_1()
-                    .text_sm()
+                    .text_size(px(12.))
                     .text_color(if conflicts > 0 || has_errors { p.danger } else { p.text_secondary })
                     .child(status),
             )
@@ -591,7 +591,7 @@ impl Render for BulkRename {
                 .py_2()
                 .gap_0p5()
                 .bg(p.danger.opacity(0.10))
-                .text_xs()
+                .text_size(px(12.))
                 .text_color(p.danger)
                 .children(self.errors.iter().take(6).map(|e| div().child(crate::i18n::td(e))))
         });

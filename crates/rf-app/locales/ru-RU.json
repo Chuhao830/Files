@@ -3155,5 +3155,9 @@
  "31e2a9df": "Папки и Win+E в files",
  "2211df2d": "Плюс Dock, Пуск и рабочий стол",
  "e68f011d": "Проводник не запускается",
- "fc0601e9": "Переключатели не соответствуют ни одному режиму"
+ "fc0601e9": "Переключатели не соответствуют ни одному режиму",
+ "ff433cd7": "Selected item color",
+ "06f94e7a": "Active tab color",
+ "c7ac7967": "Fill color for selected items and active tabs. Leave empty or reset to restore Windows Explorer defaults; #RRGGBB and #RRGGBBAA are supported.",
+ "0e88eae8": "Enter a color as #RRGGBB or #RRGGBBAA, for example #F7630C or #F7630CCC."
 }

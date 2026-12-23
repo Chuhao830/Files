@@ -722,8 +722,8 @@ impl Render for QuestionView {
                     .gap_2()
                     .items_center()
                     .child(Icon::new(L::Send).size(px(16.)).text_color(p.accent))
-                    .child(div().text_xs().text_color(p.text_secondary).child("Ferry"))
-                    .children((waiting > 0).then(|| div().ml_auto().text_xs().text_color(p.text_secondary).child(format!("+{waiting}"))))
+                    .child(div().text_size(px(12.)).text_color(p.text_secondary).child("Ferry"))
+                    .children((waiting > 0).then(|| div().ml_auto().text_size(px(12.)).text_color(p.text_secondary).child(format!("+{waiting}"))))
                     // (it can always be closed: as its "no", issue 394)
                     .child(
                         div()
@@ -741,9 +741,9 @@ impl Render for QuestionView {
                             .on_click(move |_, _, cx| answer(&qx, false, cx)),
                     ),
             )
-            .child(div().mt_1().text_sm().font_weight(FontWeight::SEMIBOLD).whitespace_normal().child(title))
-            .children(lines.into_iter().map(|line| div().text_xs().text_color(p.text_secondary).whitespace_normal().child(line)))
-            .children(code.map(|c| div().mt_1().text_2xl().font_weight(FontWeight::BOLD).child(c)))
+            .child(div().mt_1().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).whitespace_normal().child(title))
+            .children(lines.into_iter().map(|line| div().text_size(px(12.)).text_color(p.text_secondary).whitespace_normal().child(line)))
+            .children(code.map(|c| div().mt_1().text_size(px(12.)).font_weight(FontWeight::BOLD).child(c)))
             .child(
                 h_flex()
                     .mt_3()
@@ -793,7 +793,7 @@ fn primary(id: &'static str, p: &Palette, label: &str, run: impl Fn(&mut Window,
         .rounded(crate::theme::radius_sm())
         .bg(p.accent)
         .text_color(p.accent_text)
-        .text_sm()
+        .text_size(px(12.))
         .cursor_pointer()
         .tab_index(0)
         .hover(|s| s.opacity(0.9))

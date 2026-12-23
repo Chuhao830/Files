@@ -321,7 +321,7 @@ fn btn(id: &'static str, p: &Palette, label: impl Into<SharedString>, primary: b
         .flex()
         .items_center()
         .rounded(crate::theme::radius_sm())
-        .text_sm()
+        .text_size(px(12.))
         .whitespace_nowrap()
         .when(primary, |d| d.bg(p.accent).text_color(p.accent_text))
         .when(!primary, |d| d.bg(p.hover).border_1().border_color(p.border).text_color(p.text))
@@ -353,9 +353,9 @@ impl Render for DupesView {
                     .gap_2()
                     .child(Icon::new(L::Copy).size(px(36.)).text_color(p.accent))
                     .child(div().text_color(p.text).child(what))
-                    .child(div().text_xs().text_color(p.text_tertiary).child(folder.to_string_lossy().into_owned()))
+                    .child(div().text_size(px(12.)).text_color(p.text_tertiary).child(folder.to_string_lossy().into_owned()))
                     .child(div().w(px(320.)).h(px(4.)).rounded(crate::theme::radius_full()).bg(p.pressed).child(div().h_full().rounded(crate::theme::radius_full()).bg(p.accent).w(px(320. * frac))))
-                    .child(div().text_sm().text_color(p.text_secondary).child(detail))
+                    .child(div().text_size(px(12.)).text_color(p.text_secondary).child(detail))
                     .child(btn("dup-cancel", &p, t!("İptal"), false, true).on_click(cx.listener(|v, _, _, cx| v.cancel(cx))))
                     .into_any_element()
             }
@@ -381,10 +381,10 @@ impl DupesView {
             .px_6()
             .child(Icon::new(L::Copy).size(px(36.)).text_color(p.accent))
             .child(div().text_color(p.text).child(t!("Aynı içerikteki dosyaları bul")))
-            .when_some(folder, |d, f| d.child(div().text_sm().text_color(p.text_secondary).child(f.to_string_lossy().into_owned())))
-            .child(div().text_xs().text_color(p.text_tertiary).child(size_line))
-            .child(div().text_xs().text_color(p.text_tertiary).child(t!("Karşılaştırmak için dosyalar okunur: büyük bir sürücüde bu biraz sürer.")))
-            .when_some(self.note.clone(), |d, n| d.child(div().text_xs().text_color(p.text_secondary).child(n)))
+            .when_some(folder, |d, f| d.child(div().text_size(px(12.)).text_color(p.text_secondary).child(f.to_string_lossy().into_owned())))
+            .child(div().text_size(px(12.)).text_color(p.text_tertiary).child(size_line))
+            .child(div().text_size(px(12.)).text_color(p.text_tertiary).child(t!("Karşılaştırmak için dosyalar okunur: büyük bir sürücüde bu biraz sürer.")))
+            .when_some(self.note.clone(), |d, n| d.child(div().text_size(px(12.)).text_color(p.text_secondary).child(n)))
             .child(div().pt_2().child(btn("dup-find", p, t!("Kopyaları bul"), true, true).on_click(cx.listener(|v, _, _, cx| v.start(cx)))))
     }
 
@@ -425,8 +425,8 @@ impl DupesView {
             .items_center()
             .border_b_1()
             .border_color(p.divider)
-            .child(v_flex().flex_1().min_w_0().child(div().text_sm().text_color(p.text).child(summary)).child(
-                div().text_xs().text_color(p.text_tertiary).overflow_hidden().text_ellipsis().whitespace_nowrap().child(folder.to_string_lossy().into_owned()),
+            .child(v_flex().flex_1().min_w_0().child(div().text_size(px(12.)).text_color(p.text).child(summary)).child(
+                div().text_size(px(12.)).text_color(p.text_tertiary).overflow_hidden().text_ellipsis().whitespace_nowrap().child(folder.to_string_lossy().into_owned()),
             ))
             .when(has, |d| {
                 d.child(btn("dup-newest", p, t!("En yenisini sakla"), false, true).on_click(cx.listener(|v, _, _, cx| v.keep_all(true, cx))))
@@ -436,7 +436,7 @@ impl DupesView {
             .when(has, |d| {
                 d.child(btn("dup-recycle", p, recycle_label, true, can_recycle).when(can_recycle, |b| b.on_click(cx.listener(|v, _, window, cx| v.recycle(window, cx)))))
             });
-        let note = self.note.clone().map(|n| div().px_3().py_1().text_xs().text_color(p.text_secondary).border_b_1().border_color(p.divider).child(n));
+        let note = self.note.clone().map(|n| div().px_3().py_1().text_size(px(12.)).text_color(p.text_secondary).border_b_1().border_color(p.divider).child(n));
         let body = if has {
             let pal = p;
             let pal = *pal;
@@ -468,7 +468,7 @@ impl DupesView {
                             .gap_2()
                             .items_end()
                             .pb_1()
-                            .text_xs()
+                            .text_size(px(12.))
                             .child(div().font_weight(FontWeight::SEMIBOLD).text_color(p.text).child(format!("{} × {}", format::size(g.size), g.files.len())))
                             .child(div().text_color(p.text_tertiary).child(t!("{size} boşaltılabilir").replace("{size}", &format::size(g.wasted()))))
                             .into_any_element()
@@ -492,7 +492,7 @@ impl DupesView {
                             .gap_2()
                             .items_center()
                             .rounded(crate::theme::radius_sm())
-                            .text_sm()
+                            .text_size(px(12.))
                             .cursor_pointer()
                             .hover(|s| s.bg(p.hover))
                             .when(on, |d| d.bg(p.selection))
@@ -509,9 +509,9 @@ impl DupesView {
                                     .when(!on, |d| d.border_color(p.text_tertiary)),
                             )
                             .child(div().flex_shrink_0().max_w(px(260.)).overflow_hidden().text_ellipsis().whitespace_nowrap().text_color(p.text).child(name))
-                            .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().text_xs().text_color(p.text_tertiary).child(dir))
-                            .children(links.map(|l| div().flex_shrink_0().text_xs().text_color(p.text_tertiary).child(l)))
-                            .child(div().flex_shrink_0().text_xs().text_color(p.text_secondary).child(when))
+                            .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().text_size(px(12.)).text_color(p.text_tertiary).child(dir))
+                            .children(links.map(|l| div().flex_shrink_0().text_size(px(12.)).text_color(p.text_tertiary).child(l)))
+                            .child(div().flex_shrink_0().text_size(px(12.)).text_color(p.text_secondary).child(when))
                             .on_click(cx.listener(move |v, ev: &ClickEvent, _, cx| {
                                 if ev.click_count() >= 2 {
                                     if let Some(d) = v.outcome().and_then(|o| o.groups.get(gi)).and_then(|g| g.files.get(fi)) {

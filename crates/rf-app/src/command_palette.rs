@@ -376,7 +376,7 @@ impl CommandPalette {
             .gap_3()
             .items_center()
             .rounded(crate::theme::radius_sm())
-            .text_sm()
+            .text_size(px(12.))
             .when(sel, |d| d.bg(p.selection))
             .when(!sel, |d| d.hover(|s| s.bg(p.hover)))
             .child(Icon::new(icon).size(px(16.)).text_color(if sel { p.accent } else { p.text_secondary }))
@@ -390,7 +390,7 @@ impl CommandPalette {
                         .overflow_hidden()
                         .text_ellipsis()
                         .whitespace_nowrap()
-                        .text_xs()
+                        .text_size(px(12.))
                         .text_color(p.text_tertiary)
                         .child(keys),
                 )
@@ -518,7 +518,7 @@ impl Render for CommandPalette {
                             PaletteMode::Folders => crate::t!("Eşleşen klasör yok"),
                             PaletteMode::Tabs => crate::t!("Eşleşen sekme yok"),
                         };
-                        d.child(div().p_3().text_sm().text_color(p.text_secondary).child(none))
+                        d.child(div().p_3().text_size(px(12.)).text_color(p.text_secondary).child(none))
                     }),
             )
     }

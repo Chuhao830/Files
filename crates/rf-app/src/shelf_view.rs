@@ -71,7 +71,7 @@ impl ShelfView {
             .px_2()
             .py_1()
             .rounded(crate::theme::radius_sm())
-            .text_xs()
+            .text_size(px(12.))
             .cursor_pointer()
             .when(primary, |d| d.bg(p.accent).text_color(p.accent_text))
             .when(!primary, |d| d.bg(p.hover).hover(|s| s.bg(p.pressed)))
@@ -94,8 +94,8 @@ impl Render for ShelfView {
                     .gap_1p5()
                     .items_center()
                     .child(Icon::new(L::Inbox).size(px(14.)).text_color(p.accent))
-                    .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(crate::t!("Raf")))
-                    .when(!empty, |d| d.child(div().text_xs().text_color(p.text_tertiary).child(format!("{}", items.len())))),
+                    .child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child(crate::t!("Raf")))
+                    .when(!empty, |d| d.child(div().text_size(px(12.)).text_color(p.text_tertiary).child(format!("{}", items.len())))),
             )
             .child(
                 div()
@@ -118,7 +118,7 @@ impl Render for ShelfView {
                 .items_center()
                 .justify_center()
                 .px_4()
-                .text_xs()
+                .text_size(px(12.))
                 .text_center()
                 .text_color(p.text_tertiary)
                 // (in a box as wide as the panel: as a bare child of the centring flex row the line kept its full length and ran out of
@@ -164,10 +164,10 @@ impl Render for ShelfView {
                             v_flex()
                                 .flex_1()
                                 .min_w_0()
-                                .child(div().text_xs().overflow_hidden().text_ellipsis().whitespace_nowrap().child(crate::rtl::display_text(&name)))
+                                .child(div().text_size(px(12.)).overflow_hidden().text_ellipsis().whitespace_nowrap().child(crate::rtl::display_text(&name)))
                                 .child(
                                     div()
-                                        .text_xs()
+                                        .text_size(px(12.))
                                         .text_color(p.text_tertiary)
                                         .overflow_hidden()
                                         .text_ellipsis()

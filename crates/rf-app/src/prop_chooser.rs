@@ -162,7 +162,7 @@ impl ChooserView {
                         .pt_2()
                         .flex()
                         .items_center()
-                        .text_xs()
+                        .text_size(px(12.))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(p.text_secondary)
                         .child(category_name(c))
@@ -179,7 +179,7 @@ impl ChooserView {
                             .gap_3()
                             .items_center()
                             .rounded(crate::theme::radius_sm())
-                            .text_sm()
+                            .text_size(px(12.))
                             .cursor_pointer()
                             .hover(|s| s.bg(p.hover))
                             .child(
@@ -196,7 +196,7 @@ impl ChooserView {
                                     .when(on, |d| d.child(Icon::new(L::Check).size(px(11.)).text_color(p.accent_text))),
                             )
                             .child(div().flex_1().min_w_0().whitespace_nowrap().overflow_hidden().text_ellipsis().child(info.display.clone()))
-                            .child(div().text_xs().text_color(p.text_tertiary).whitespace_nowrap().child(info.canonical.clone()))
+                            .child(div().text_size(px(12.)).text_color(p.text_tertiary).whitespace_nowrap().child(info.canonical.clone()))
                             .on_click(cx.listener(move |this, _, _, cx| this.toggle(i, cx)))
                             .into_any_element(),
                     );
@@ -217,7 +217,7 @@ impl Render for ChooserView {
             .px_2();
         let empty = (n == 0).then(|| {
             let msg = if self.loaded { t!("Eşleşen özellik yok") } else { t!("Özellikler yükleniyor…") };
-            div().p_4().text_sm().text_color(p.text_secondary).child(msg)
+            div().p_4().text_size(px(12.)).text_color(p.text_secondary).child(msg)
         });
         div()
             .id("prop-chooser-layer")
@@ -256,7 +256,7 @@ impl Render for ChooserView {
                         v_flex()
                             .p_4()
                             .gap_3()
-                            .child(div().text_lg().font_weight(FontWeight::SEMIBOLD).child(t!("Sütunları seç")))
+                            .child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child(t!("Sütunları seç")))
                             .child(
                                 div()
                                     .h(px(34.))
@@ -281,7 +281,7 @@ impl Render for ChooserView {
                             .bg(p.hover)
                             .border_t_1()
                             .border_color(p.divider)
-                            .child(div().flex_1().text_xs().text_color(p.text_secondary).children(self.note.clone()))
+                            .child(div().flex_1().text_size(px(12.)).text_color(p.text_secondary).children(self.note.clone()))
                             .child(
                                 div()
                                     .id("pc-done")
@@ -292,7 +292,7 @@ impl Render for ChooserView {
                                     .items_center()
                                     .justify_center()
                                     .rounded(crate::theme::radius_sm())
-                                    .text_sm()
+                                    .text_size(px(12.))
                                     .bg(p.accent)
                                     .text_color(p.accent_text)
                                     .hover(|s| s.opacity(0.9))

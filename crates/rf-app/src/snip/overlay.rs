@@ -141,7 +141,7 @@ impl Render for OverlayView {
                         .rounded(crate::theme::corner(px(6.)))
                         .bg(hsla(0.0, 0.0, 0.0, 0.78))
                         .text_color(hsla(0.0, 0.0, 1.0, 0.95))
-                        .text_size(px(12.5))
+                        .text_size(px(12.))
                         .child(text),
                 );
             }

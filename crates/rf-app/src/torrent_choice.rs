@@ -309,8 +309,8 @@ impl ChoiceView {
                     .child(chevron)
                     .child(box_el)
                     .child(Icon::new(if folder { L::Folder } else { L::File }).size(px(15.)).text_color(if folder { p.accent } else { p.text_secondary }))
-                    .child(div().flex_1().min_w_0().truncate().text_sm().child(node.name.clone()))
-                    .child(div().flex_shrink_0().text_xs().text_color(p.text_secondary).child(rf_core::format::size(node.bytes)))
+                    .child(div().flex_1().min_w_0().truncate().text_size(px(12.)).child(node.name.clone()))
+                    .child(div().flex_shrink_0().text_size(px(12.)).text_color(p.text_secondary).child(rf_core::format::size(node.bytes)))
                     .on_click(cx.listener(move |v, _, _, cx| {
                         v.tree.toggle(n);
                         v.error = None;
@@ -338,7 +338,7 @@ impl Render for ChoiceView {
         let summary = format!("{} / {} · {}", chosen.len(), self.tree.checked.len(), rf_core::format::size(bytes));
         let list = uniform_list("tc-list", n, cx.processor(|this, range, window, cx| this.render_rows(range, window, cx))).track_scroll(&self.scroll).flex_1().px_2();
         let small = |id: &'static str, label: SharedString| {
-            div().id(id).px_2().py_1().rounded(crate::theme::radius_sm()).text_xs().cursor_pointer().bg(p.hover).hover(|s| s.bg(p.border)).child(label)
+            div().id(id).px_2().py_1().rounded(crate::theme::radius_sm()).text_size(px(12.)).cursor_pointer().bg(p.hover).hover(|s| s.bg(p.border)).child(label)
         };
         let button = |id: &'static str, label: SharedString, primary: bool| {
             div()
@@ -346,7 +346,7 @@ impl Render for ChoiceView {
                 .px_4()
                 .py_1p5()
                 .rounded(crate::theme::radius_sm())
-                .text_sm()
+                .text_size(px(12.))
                 .cursor_pointer()
                 .when(primary, |d| d.bg(p.accent).text_color(p.accent_text))
                 .when(!primary, |d| d.bg(p.hover))
@@ -393,8 +393,8 @@ impl Render for ChoiceView {
                         v_flex()
                             .p_4()
                             .gap_1()
-                            .child(div().text_lg().font_weight(FontWeight::SEMIBOLD).truncate().child(self.name.clone()))
-                            .child(div().text_sm().text_color(p.text_secondary).child(t!("İndirilecek dosyaları seçin"))),
+                            .child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).truncate().child(self.name.clone()))
+                            .child(div().text_size(px(12.)).text_color(p.text_secondary).child(t!("İndirilecek dosyaları seçin"))),
                     )
                     .child(
                         h_flex()
@@ -412,7 +412,7 @@ impl Render for ChoiceView {
                                 cx.notify();
                             })))
                             .child(div().flex_1())
-                            .child(div().text_xs().text_color(p.text_secondary).child(summary)),
+                            .child(div().text_size(px(12.)).text_color(p.text_secondary).child(summary)),
                     )
                     .child(div().mx_4().flex_1().min_h_0().flex().flex_col().rounded(crate::theme::radius_sm()).border_1().border_color(p.border).bg(p.content_bg).py_1().child(list))
                     .child(
@@ -420,7 +420,7 @@ impl Render for ChoiceView {
                             .p_4()
                             .gap_2()
                             .items_center()
-                            .children(self.error.clone().map(|e| div().flex_1().text_sm().text_color(p.danger).child(e)))
+                            .children(self.error.clone().map(|e| div().flex_1().text_size(px(12.)).text_color(p.danger).child(e)))
                             .when(self.error.is_none(), |d| d.child(div().flex_1()))
                             .child(button("tc-cancel", t!("İptal").into(), false).on_click(cx.listener(|v, _, window, cx| {
                                 v.answer(None);

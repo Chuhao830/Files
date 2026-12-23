@@ -179,10 +179,10 @@ fn program_row(p: &Palette, ix: usize, pi: usize, n: usize, path: &str, is_defau
                     h_flex()
                         .gap_2()
                         .items_center()
-                        .child(div().text_sm().child(openrules::program_label(path)))
-                        .when(is_default, |d| d.child(div().px_1p5().rounded(crate::theme::corner(px(4.))).border_1().border_color(p.accent).text_xs().text_color(p.accent).child(t!("çift tıklama")))),
+                        .child(div().text_size(px(12.)).child(openrules::program_label(path)))
+                        .when(is_default, |d| d.child(div().px_1p5().rounded(crate::theme::corner(px(4.))).border_1().border_color(p.accent).text_size(px(12.)).text_color(p.accent).child(t!("çift tıklama")))),
                 )
-                .child(div().text_xs().text_color(p.text_tertiary).overflow_hidden().text_ellipsis().whitespace_nowrap().child(path.to_string())),
+                .child(div().text_size(px(12.)).text_color(p.text_tertiary).overflow_hidden().text_ellipsis().whitespace_nowrap().child(path.to_string())),
         )
         .when(pi > 0, |d| {
             d.child(small_button(("or-up", key), L::ChevronUp, t!("Yukarı taşı"), p, move |_, cx| {
@@ -246,7 +246,7 @@ fn rule_card(p: &Palette, ix: usize, r: &OpenRule) -> AnyElement {
                 .items_center()
                 .border_t_1()
                 .border_color(p.border)
-                .child(div().flex_1().min_w_0().text_sm().child(t!("Çift tıklamada ilk programla aç")))
+                .child(div().flex_1().min_w_0().text_size(px(12.)).child(t!("Çift tıklamada ilk programla aç")))
                 .child(switch(("or-dbl", ix), p, on, move |_, cx| {
                     settings::update(cx, move |s| {
                         if let Some(r) = s.open_rules.get_mut(ix) {

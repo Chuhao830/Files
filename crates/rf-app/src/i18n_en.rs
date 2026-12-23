@@ -3237,4 +3237,8 @@ pub const EN: &[(&str, &str)] = &[
     ("Her görünüm için ad ve simge", "Name and icon settings for each view"),
     ("İkon, ad boyutu ve yazı ağırlığı her görünüm için ayrı kaydedilir. Klasörlerin kendi ayarları sağ tıklama menüsündeki görünüm panelinden düzenlenir.", "Icon size, file-name text size, and name weight are remembered separately for each view. Per-folder overrides are edited in the view panel from the right-click menu."),
     ("Dosya adı kalınlığı", "File-name weight"),
+    ("Seçili öğe rengi", "Selected item color"),
+    ("Aktif sekme rengi", "Active tab color"),
+    ("Seçili öğe ve aktif sekme dolgu rengi. Boş bırakmak veya sıfırlamak Windows Gezgini varsayılanını geri yükler; #RRGGBB ve #RRGGBBAA desteklenir.", "Fill color for selected items and active tabs. Leave empty or reset to restore Windows Explorer defaults; #RRGGBB and #RRGGBBAA are supported."),
+    ("Rengi #RRGGBB veya #RRGGBBAA biçiminde yazın, örneğin #F7630C veya #F7630CCC.", "Enter a color as #RRGGBB or #RRGGBBAA, for example #F7630C or #F7630CCC."),
 ];

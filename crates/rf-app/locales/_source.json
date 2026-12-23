@@ -19365,5 +19365,29 @@
     "key": "Dosya adı kalınlığı",
     "tr": "Dosya adı kalınlığı",
     "en": "File-name weight"
+  },
+  {
+    "id": "ff433cd7",
+    "key": "Seçili öğe rengi",
+    "tr": "Seçili öğe rengi",
+    "en": "Selected item color"
+  },
+  {
+    "id": "06f94e7a",
+    "key": "Aktif sekme rengi",
+    "tr": "Aktif sekme rengi",
+    "en": "Active tab color"
+  },
+  {
+    "id": "c7ac7967",
+    "key": "Seçili öğe ve aktif sekme dolgu rengi. Boş bırakmak veya sıfırlamak Windows Gezgini varsayılanını geri yükler; #RRGGBB ve #RRGGBBAA desteklenir.",
+    "tr": "Seçili öğe ve aktif sekme dolgu rengi. Boş bırakmak veya sıfırlamak Windows Gezgini varsayılanını geri yükler; #RRGGBB ve #RRGGBBAA desteklenir.",
+    "en": "Fill color for selected items and active tabs. Leave empty or reset to restore Windows Explorer defaults; #RRGGBB and #RRGGBBAA are supported."
+  },
+  {
+    "id": "0e88eae8",
+    "key": "Rengi #RRGGBB veya #RRGGBBAA biçiminde yazın, örneğin #F7630C veya #F7630CCC.",
+    "tr": "Rengi #RRGGBB veya #RRGGBBAA biçiminde yazın, örneğin #F7630C veya #F7630CCC.",
+    "en": "Enter a color as #RRGGBB or #RRGGBBAA, for example #F7630C or #F7630CCC."
   }
 ]

@@ -3155,5 +3155,9 @@
  "31e2a9df": "Dosjet dhe Win+E në files",
  "2211df2d": "Plus Dock-un, Start-in dhe desktopin",
  "e68f011d": "Explorer nuk nisët",
- "fc0601e9": "Ndërrimet nuk përputhen me asnjë mënyrë"
+ "fc0601e9": "Ndërrimet nuk përputhen me asnjë mënyrë",
+ "ff433cd7": "Selected item color",
+ "06f94e7a": "Active tab color",
+ "c7ac7967": "Fill color for selected items and active tabs. Leave empty or reset to restore Windows Explorer defaults; #RRGGBB and #RRGGBBAA are supported.",
+ "0e88eae8": "Enter a color as #RRGGBB or #RRGGBBAA, for example #F7630C or #F7630CCC."
 }

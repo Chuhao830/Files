@@ -82,7 +82,7 @@ fn field(id: impl Into<SharedString>, p: &Palette, label: impl Into<SharedString
     let key: SharedString = id.into();
     let bounds = Rc::new(Cell::new(Bounds::<Pixels>::default()));
     let seen = bounds.clone();
-    let base = h_flex().id(ElementId::Name(key.clone())).relative().h(px(height)).gap_2().items_center().text_sm().cursor_pointer()
+    let base = h_flex().id(ElementId::Name(key.clone())).relative().h(px(height)).gap_2().items_center().text_size(px(12.)).cursor_pointer()
         // Tab reaches the field, Enter / Space opens it
         .tab_index(0);
     let base = if fill { base.w_full().min_w_0() } else { base.min_w(px(MIN_W)).max_w(px(MAX_W)) };
@@ -470,7 +470,7 @@ impl Render for SelectView {
         let m = liquid::metrics(liquid);
         let mut list = v_flex().id("select-list").relative().flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.scroll);
         if self.shown.is_empty() {
-            list = list.child(div().h(px(m.row_h)).flex().items_center().justify_center().text_sm().text_color(p.text_secondary).child(t!("Eşleşen öğe yok")));
+            list = list.child(div().h(px(m.row_h)).flex().items_center().justify_center().text_size(px(12.)).text_color(p.text_secondary).child(t!("Eşleşen öğe yok")));
         }
         let column = liquid::has_tick_column(liquid, self.choices.iter().any(|c| c.selected));
         if self.has_capsule() {
@@ -493,7 +493,7 @@ impl Render for SelectView {
                 .h(px(m.row_h))
                 .gap_2()
                 .items_center()
-                .text_sm()
+                .text_size(px(12.))
                 .when(!disabled, |d| {
                     d.on_hover(cx.listener(move |this, on: &bool, _, cx| {
                         if *on && this.hl != pos {

@@ -1553,7 +1553,7 @@ impl Render for QuickSearch {
                             .px_2()
                             .pt_2()
                             .pb_1()
-                            .text_xs()
+                            .text_size(px(12.))
                             .text_color(p.text_tertiary)
                             .child(div().flex_1().child(section_title(item.section)))
                             .child(
@@ -1569,7 +1569,7 @@ impl Render for QuickSearch {
                     );
                     child += 1;
                 } else if item.section != Section::Calc {
-                    list = list.child(div().px_2().pt_2().pb_1().text_xs().text_color(p.text_tertiary).child(section_title(item.section)));
+                    list = list.child(div().px_2().pt_2().pb_1().text_size(px(12.)).text_color(p.text_tertiary).child(section_title(item.section)));
                     child += 1;
                 }
             }
@@ -1609,10 +1609,10 @@ impl Render for QuickSearch {
                         v_flex()
                             .flex_1()
                             .min_w_0()
-                            .child(div().text_sm().truncate().child(title))
-                            .when(!item.detail.is_empty(), |d| d.child(div().text_xs().text_color(p.text_tertiary).truncate().child(item.detail.clone()))),
+                            .child(div().text_size(px(12.)).truncate().child(title))
+                            .when(!item.detail.is_empty(), |d| d.child(div().text_size(px(12.)).text_color(p.text_tertiary).truncate().child(item.detail.clone()))),
                     )
-                    .when(!hint.is_empty(), |d| d.child(div().flex_shrink_0().text_xs().text_color(p.text_tertiary).child(hint)))
+                    .when(!hint.is_empty(), |d| d.child(div().flex_shrink_0().text_size(px(12.)).text_color(p.text_tertiary).child(hint)))
                     // a recent item can be taken off the list: its × under the pointer, Shift+Delete on the selected row (issue 1230)
                     .when(recent, |d| {
                         d.child(
@@ -1734,14 +1734,14 @@ impl Render for QuickSearch {
                                 // the New Year's frost (seasonal.rs)
                                 .when(crate::seasonal::on(cx), |d| d.child(crate::seasonal::frost(12., p.dark)))
                                 .child(Icon::new(L::Search).size(px(20.)).text_color(p.text_secondary))
-                                .child(div().flex_1().text_lg().child(crate::text_menu::input(&self.input).appearance(false))),
+                                .child(div().flex_1().text_size(px(12.)).child(crate::text_menu::input(&self.input).appearance(false))),
                         )
                         .when(n > 0 || self.index_building, |d| d.child(div().h(px(1.)).w_full().bg(p.divider)))
                         .when(self.index_building, |d| {
-                            d.child(div().px_4().pt_2().text_xs().text_color(p.text_tertiary).child(t!("Dosya dizini hazırlanıyor: bazı dosyalar henüz çıkmayabilir")))
+                            d.child(div().px_4().pt_2().text_size(px(12.)).text_color(p.text_tertiary).child(t!("Dosya dizini hazırlanıyor: bazı dosyalar henüz çıkmayabilir")))
                         })
                         .when(self.index_off && n > 0, |d| {
-                            d.child(div().px_4().pt_2().text_xs().text_color(p.text_tertiary).child(t!("Dosya araması kapalı: Ayarlar'da ad dizinini açın")))
+                            d.child(div().px_4().pt_2().text_size(px(12.)).text_color(p.text_tertiary).child(t!("Dosya araması kapalı: Ayarlar'da ad dizinini açın")))
                         })
                         .child(div().id("qs-list").max_h(px(list_max)).overflow_y_scroll().track_scroll(&self.scroll).child(list))
                         .when(n > 0, |d| {
@@ -1753,7 +1753,7 @@ impl Render for QuickSearch {
                                     .items_center()
                                     .border_t_1()
                                     .border_color(p.divider)
-                                    .text_xs()
+                                    .text_size(px(12.))
                                     .text_color(p.text_tertiary)
                                     .when(!on_answer, |d| d.child(t!("Enter: aç")).child(t!("Ctrl+Enter: klasörde göster")).child(t!("Shift+Enter: önizle")))
                                     .when(on_answer, |d| d.child(format!("Enter: {}", t!("Panoya kopyala"))))

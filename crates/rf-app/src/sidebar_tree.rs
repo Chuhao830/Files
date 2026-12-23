@@ -833,7 +833,7 @@ impl SidebarTree {
                 .gap_1()
                 .items_center()
                 .rounded(crate::theme::radius_sm())
-                .text_xs()
+                .text_size(px(12.))
                 .text_color(p.text_tertiary)
                 .hover(|s| s.bg(p.hover))
                 .child(Icon::new(L::TriangleAlert).size(px(12.)).flex_shrink_0())
@@ -929,7 +929,7 @@ impl SidebarTree {
             .gap_1()
             .items_center()
             .rounded(crate::theme::radius_sm())
-            .text_sm()
+            .text_size(px(12.))
             .relative()
             .when(cut < 0., |d| d.overflow_hidden())
             .when(selected && lens.is_none(), |d| d.bg(p.selection).child(theme::selection_pill(p)))
@@ -1237,7 +1237,7 @@ impl Workspace {
         );
         let folded = self.tree_folded(cx);
         let heading = self.sidebar_fold(
-            div().px_2().pt_3().pb_1().text_xs().font_weight(FontWeight::SEMIBOLD).text_color(p.text_tertiary).child(t!("Klasörler")),
+            div().px_2().pt_3().pb_1().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).text_color(p.text_tertiary).child(t!("Klasörler")),
             t!("Klasörler"),
             "folders",
             folded,

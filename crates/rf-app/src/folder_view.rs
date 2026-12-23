@@ -345,7 +345,7 @@ pub(crate) fn item_tip_card(
             div()
                 .flex_1()
                 .min_w_0()
-                .text_sm()
+                .text_size(px(12.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(p.text)
                 .child(entry.shown().to_string()),
@@ -372,7 +372,7 @@ pub(crate) fn item_tip_card(
                     .child(value),
             )
     };
-    let mut table = v_flex().gap(px(4.)).text_xs().line_height(px(16.));
+    let mut table = v_flex().gap(px(4.)).text_size(px(12.)).line_height(px(16.));
     for (label, value) in crate::preview::item_property_rows(path, entry, folder_size, media) {
         table = table.child(line(label.into(), div().child(value).into_any_element()));
     }
@@ -6387,7 +6387,7 @@ impl FolderView {
             .gap_2()
             .items_end()
             .pb_1()
-            .text_xs()
+            .text_size(px(12.))
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(p.text_secondary)
             .cursor_pointer()
@@ -6952,7 +6952,7 @@ impl FolderView {
             .map(|s| {
                 div()
                     .w_full()
-                    .text_xs()
+                    .text_size(px(12.))
                     .line_height(px(TILE_NAME_LINE))
                     .text_center()
                     .text_color(p.text_tertiary)
@@ -7173,7 +7173,7 @@ impl FolderView {
                             })
                             .children(facts.into_iter().map(|t| {
                                 div()
-                                    .text_xs()
+                                    .text_size(px(12.))
                                     .line_height(px(CARD_FACT_LINE))
                                     .text_color(p.text_secondary)
                                     .whitespace_nowrap()
@@ -7191,7 +7191,7 @@ impl FolderView {
                             .w_full()
                             .items_center()
                             .gap_3()
-                            .text_xs()
+                            .text_size(px(12.))
                             .line_height(px(CARD_FACT_LINE))
                             .text_color(p.text_secondary)
                             .whitespace_nowrap()
@@ -10216,7 +10216,7 @@ impl FolderView {
             .pl(px(10.))
             .pr(px(10. + self.gutter()))
             .overflow_hidden()
-            .text_xs()
+            .text_size(px(12.))
             .border_b_1()
             .border_color(p.divider)
             .on_drag_move(cx.listener(|this, e: &DragMoveEvent<ColumnResize>, _, cx| {
@@ -10644,7 +10644,7 @@ impl FolderView {
                                 .pt_2()
                                 .gap_2()
                                 .items_center()
-                                .text_xs()
+                                .text_size(px(12.))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(p.text_secondary)
                                 .cursor_pointer()
@@ -10762,7 +10762,7 @@ impl FolderView {
                             .flex_shrink_0()
                             .px_1()
                             .rounded(crate::theme::corner(px(3.)))
-                            .text_xs()
+                            .text_size(px(12.))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(color)
                             .child(letter),
@@ -11175,7 +11175,7 @@ impl FolderView {
                                         Some(dir) => cell.child(
                                             div()
                                                 .id(("calc-size", vi))
-                                                .text_xs()
+                                                .text_size(px(12.))
                                                 .text_color(p.text_tertiary)
                                                 .cursor_pointer()
                                                 .hover(|s| s.text_color(p.accent).underline())
@@ -11821,7 +11821,7 @@ impl FolderView {
         };
         let section = |title: &'static str| {
             div()
-                .text_sm()
+                .text_size(px(12.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(p.text)
                 .child(title)
@@ -11939,7 +11939,7 @@ impl FolderView {
                         28.,
                         (!windows_file_explorer_theme).then_some(p.accent),
                     ))
-                    .child(div().text_sm().child(labels[i].clone()))
+                    .child(div().text_size(px(12.)).child(labels[i].clone()))
                     .when(picked(&path), |d| d.bg(p.selection).border_color(p.accent))
                     .on_click(cx.listener(move |this, ev: &ClickEvent, _, cx| {
                         this.home_tile_click(path.clone(), ev, cx)
@@ -12008,7 +12008,7 @@ impl FolderView {
                                         let tip = full.clone();
                                         div()
                                             .id(("drive-name", i))
-                                            .text_sm()
+                                            .text_size(px(12.))
                                             .min_w_0()
                                             .overflow_hidden()
                                             .text_ellipsis()
@@ -12043,7 +12043,7 @@ impl FolderView {
                                             .min_w_0()
                                             .overflow_hidden()
                                             .whitespace_nowrap()
-                                            .text_xs()
+                                            .text_size(px(12.))
                                             .text_color(p.text_secondary)
                                             .child(
                                                 div()
@@ -12176,7 +12176,7 @@ impl FolderView {
                                 div()
                                     .flex_1()
                                     .min_w_0()
-                                    .text_sm()
+                                    .text_size(px(12.))
                                     .overflow_hidden()
                                     .text_ellipsis()
                                     .whitespace_nowrap()
@@ -12210,7 +12210,7 @@ impl FolderView {
                                 div()
                                     .flex_1()
                                     .min_w_0()
-                                    .text_sm()
+                                    .text_size(px(12.))
                                     .overflow_hidden()
                                     .text_ellipsis()
                                     .whitespace_nowrap()
@@ -12219,7 +12219,7 @@ impl FolderView {
                     )
                     .child(
                         div()
-                            .text_xs()
+                            .text_size(px(12.))
                             .text_color(p.text_secondary)
                             .child(crate::i18n::items(count)),
                     )
@@ -12254,7 +12254,7 @@ impl FolderView {
                                     .min_w_0()
                                     .child(
                                         div()
-                                            .text_sm()
+                                            .text_size(px(12.))
                                             .overflow_hidden()
                                             .text_ellipsis()
                                             .whitespace_nowrap()
@@ -12262,7 +12262,7 @@ impl FolderView {
                                     )
                                     .child(
                                         div()
-                                            .text_xs()
+                                            .text_size(px(12.))
                                             .text_color(p.text_secondary)
                                             .overflow_hidden()
                                             .text_ellipsis()
@@ -12376,7 +12376,7 @@ impl FolderView {
                     .gap_3()
                     .items_center()
                     .rounded(crate::theme::radius_sm())
-                    .text_sm()
+                    .text_size(px(12.))
                     .when(selected, |d| d.bg(p.selection))
                     .hover(|s| s.bg(p.hover))
                     .cursor_pointer()
@@ -12552,7 +12552,7 @@ impl FolderView {
                     .when(has_network, |d| d.child(div().h_2()).child(section(t!("Ağ konumları"))).child(network_grid))
                     .when(has_tags, |d| d.child(div().h_2()).child(section(t!("Etiketler"))).child(tag_grid))
                     .when(recent_off_note, |d| {
-                        d.child(div().h_2()).child(section(t!("Son kullanılanlar"))).child(div().max_w(px(900.)).text_sm().text_color(p.text_secondary).child(t!(
+                        d.child(div().h_2()).child(section(t!("Son kullanılanlar"))).child(div().max_w(px(900.)).text_size(px(12.)).text_color(p.text_secondary).child(t!(
                             "Windows son açılan öğeleri tutmuyor. Burada görmek için Windows Ayarları › Kişiselleştirme › Başlat'ta \"Son açılan öğeleri Başlat'ta, Atlama Listelerinde ve Dosya Gezgini'nde göster\" seçeneğini açın."
                         )))
                     })
@@ -12565,7 +12565,7 @@ impl FolderView {
                                         .px_2()
                                         .py_0p5()
                                         .rounded(crate::theme::radius_sm())
-                                        .text_xs()
+                                        .text_size(px(12.))
                                         .text_color(p.text_secondary)
                                         .cursor_pointer()
                                         .hover(|s| s.bg(p.hover).text_color(p.text))
@@ -13350,13 +13350,13 @@ fn static_column(
     let body: AnyElement = match list {
         None => div()
             .p_3()
-            .text_xs()
+            .text_size(px(12.))
             .text_color(p.text_tertiary)
             .child(t!("Yükleniyor…"))
             .into_any_element(),
         Some(list) if list.is_empty() => div()
             .p_3()
-            .text_xs()
+            .text_size(px(12.))
             .text_color(p.text_tertiary)
             .child(t!("Boş"))
             .into_any_element(),
@@ -13405,7 +13405,7 @@ fn static_column(
                                     if crate::settings::explorer_metrics() {
                                         d.text_size(px(12.))
                                     } else {
-                                        d.text_sm()
+                                        d.text_size(px(12.))
                                     }
                                 })
                                 .when(on, |d| d.bg(hover))
@@ -13740,7 +13740,7 @@ fn empty_state(p: &Palette, icon: L, title: String, sub: &'static str) -> impl I
         .child(Icon::new(icon).size(px(40.)).text_color(p.text_tertiary))
         .child(div().text_color(p.text_secondary).child(title))
         .when(!sub.is_empty(), |d| {
-            d.child(div().text_xs().text_color(p.text_tertiary).child(sub))
+            d.child(div().text_size(px(12.)).text_color(p.text_tertiary).child(sub))
         })
 }
 

@@ -232,14 +232,14 @@ impl Render for HashPanel {
             .gap_0p5()
             .child(
                 div()
-                    .text_sm()
+                    .text_size(px(12.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .overflow_hidden()
                     .text_ellipsis()
                     .whitespace_nowrap()
                     .child(name),
             )
-            .child(div().text_xs().text_color(p.text_secondary).child(format::size(self.total)));
+            .child(div().text_size(px(12.)).text_color(p.text_secondary).child(format::size(self.total)));
 
         let status: AnyElement = match &self.phase {
             Phase::Running => v_flex()
@@ -257,14 +257,14 @@ impl Render for HashPanel {
                                 .overflow_hidden()
                                 .child(div().h_full().w(relative(frac)).rounded(crate::theme::radius_full()).bg(p.accent)),
                         )
-                        .child(div().w(px(36.)).text_xs().text_color(p.text_secondary).child(crate::i18n::pct(frac * 100.)))
+                        .child(div().w(px(36.)).text_size(px(12.)).text_color(p.text_secondary).child(crate::i18n::pct(frac * 100.)))
                         .child(
                             div()
                                 .id("hp-cancel")
                                 .px_2()
                                 .py_0p5()
                                 .rounded(crate::theme::radius_sm())
-                                .text_xs()
+                                .text_size(px(12.))
                                 .bg(p.hover)
                                 .cursor_pointer()
                                 .hover(|s| s.bg(p.pressed))
@@ -274,14 +274,14 @@ impl Render for HashPanel {
                 )
                 .child(
                     div()
-                        .text_xs()
+                        .text_size(px(12.))
                         .text_color(p.text_tertiary)
                         .child(format!("{} / {}", format::size(self.done), format::size(self.total))),
                 )
                 .into_any_element(),
             Phase::Cancelled => div()
                 .id("hp-retry")
-                .text_xs()
+                .text_size(px(12.))
                 .text_color(p.text_secondary)
                 .child(t!("İptal edildi. Yeniden hesaplamak için tıklayın."))
                 .cursor_pointer()
@@ -293,7 +293,7 @@ impl Render for HashPanel {
             Phase::Failed(m) => h_flex()
                 .gap_1()
                 .items_start()
-                .text_xs()
+                .text_size(px(12.))
                 .text_color(p.danger)
                 .child(Icon::new(L::TriangleAlert).size(px(13.)))
                 .child(div().flex_1().min_w_0().child(crate::i18n::td(m)))
@@ -322,7 +322,7 @@ impl Render for HashPanel {
                         h_flex()
                             .items_center()
                             .gap_1()
-                            .child(div().flex_1().text_xs().font_weight(FontWeight::SEMIBOLD).text_color(p.text_secondary).child(*algo))
+                            .child(div().flex_1().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).text_color(p.text_secondary).child(*algo))
                             .child(
                                 div()
                                     .id(("hp-copy", i))
@@ -348,13 +348,13 @@ impl Render for HashPanel {
                     .child(match &value {
                         Some(v) => div()
                             .w_full()
-                            .text_xs()
+                            .text_size(px(12.))
                             .font_family("Consolas")
                             .text_color(p.text)
                             .child(v.clone())
                             .into_any_element(),
                         None => div()
-                            .text_xs()
+                            .text_size(px(12.))
                             .text_color(p.text_tertiary)
                             .child(if running { t!("Hesaplanıyor…") } else { "—" })
                             .into_any_element(),
@@ -373,7 +373,7 @@ impl Render for HashPanel {
                     // where a pasted hash differs: its characters, the different ones in red, missing ones as a faint dot
                     .when(verdict == Some(false), |c| {
                         let marks = diff_marks(value.as_deref().unwrap_or_default(), &typed);
-                        c.child(h_flex().flex_wrap().text_xs().font_family("Consolas").children(marks.into_iter().map(|(ch, differs)| {
+                        c.child(h_flex().flex_wrap().text_size(px(12.)).font_family("Consolas").children(marks.into_iter().map(|(ch, differs)| {
                             let shown = ch.map_or_else(|| "·".to_string(), |c| c.to_string());
                             div().child(shown).text_color(match (ch, differs) {
                                 (None, _) => p.text_tertiary,

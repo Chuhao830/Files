@@ -414,7 +414,7 @@ impl Ring {
                             .flex_col()
                             .items_center()
                             .whitespace_nowrap()
-                            .text_xs()
+                            .text_size(px(12.))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(if is_hot { p.accent_text } else { p.text })
                             .child(t.label.clone())

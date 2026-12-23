@@ -3155,5 +3155,9 @@
  "31e2a9df": "Dossiers et Win+E dans files",
  "2211df2d": "Plus le Dock, le menu Démarrer et le bureau",
  "e68f011d": "L'Explorateur ne démarre pas",
- "fc0601e9": "Les interrupteurs ne correspondent à aucun mode"
+ "fc0601e9": "Les interrupteurs ne correspondent à aucun mode",
+ "ff433cd7": "Selected item color",
+ "06f94e7a": "Active tab color",
+ "c7ac7967": "Fill color for selected items and active tabs. Leave empty or reset to restore Windows Explorer defaults; #RRGGBB and #RRGGBBAA are supported.",
+ "0e88eae8": "Enter a color as #RRGGBB or #RRGGBBAA, for example #F7630C or #F7630CCC."
 }

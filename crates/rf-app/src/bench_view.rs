@@ -800,7 +800,7 @@ fn button(id: impl Into<ElementId>, p: &Palette, icon: L, label: impl Into<Share
         .gap_2()
         .items_center()
         .rounded(crate::theme::radius_sm())
-        .text_sm()
+        .text_size(px(12.))
         .when(primary, |d| d.bg(p.accent).text_color(p.accent_text).hover(|s| s.opacity(0.9)))
         .when(!primary, |d| d.bg(p.hover).border_1().border_color(p.border).hover(|s| s.bg(p.pressed)))
         .active(|s| s.opacity(0.8))
@@ -856,12 +856,12 @@ pub fn page(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
                         .flex_1()
                         .min_w_0()
                         .child(div().font_weight(FontWeight::SEMIBOLD).child(t!("Bu bilgisayarda hız testi")))
-                        .child(div().text_xs().text_color(p.text_secondary).child(if machine.is_empty() { t!("Bilgisayar okunuyor…").to_string() } else { machine })),
+                        .child(div().text_size(px(12.)).text_color(p.text_secondary).child(if machine.is_empty() { t!("Bilgisayar okunuyor…").to_string() } else { machine })),
                 )
                 .child(action),
         )
         .child(chips)
-        .child(div().text_xs().text_color(p.text_secondary).child(t!(
+        .child(div().text_size(px(12.)).text_color(p.text_secondary).child(t!(
             "Her uygulama aynı klasörleri sırayla açar; süre, işlemci ve bellek ölçülür. Test sırasında diğer uygulamaların pencereleri açılıp kapanır: fareye ve klavyeye dokunmayın. Yaklaşık 5–10 dakika sürer; test dosyaları ilk seferde hazırlanır (~1,3 GB, yerel uygulama verisinde)."
         )));
     if running {
@@ -874,11 +874,11 @@ pub fn page(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
             v_flex()
                 .gap_1p5()
                 .child(div().h(px(4.)).w_full().rounded(crate::theme::radius_full()).bg(p.divider).child(div().h_full().w(relative(frac.clamp(0.01, 1.0))).rounded(crate::theme::radius_full()).bg(p.accent)))
-                .child(div().text_xs().text_color(p.text_secondary).child(label)),
+                .child(div().text_size(px(12.)).text_color(p.text_secondary).child(label)),
         );
     }
     if let Some(e) = &st.error {
-        intro = intro.child(div().text_sm().text_color(p.danger).child(format!("{} {e}", t!("Test tamamlanamadı:"))));
+        intro = intro.child(div().text_size(px(12.)).text_color(p.danger).child(format!("{} {e}", t!("Test tamamlanamadı:"))));
     }
     out.push(shell(p).child(intro).into_any_element());
 
@@ -901,7 +901,7 @@ pub fn page(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
                 .border_color(p.border)
                 .bg(p.hover)
                 .child(Icon::new(L::Zap).size(px(16.)).text_color(p.accent))
-                .child(div().flex_1().min_w_0().text_sm().text_color(p.text).child(t!(
+                .child(div().flex_1().min_w_0().text_size(px(12.)).text_color(p.text).child(t!(
                     "Arka planda çalışma sizde kapalı, bu yüzden files'ınız klasörleri bu testteki \"files, arka planda\" satırından yavaş açıyor. Açarsanız o hızda açar."
                 )))
                 .child(crate::settings_view::button("bench-background-on", p, t!("Aç"), |_, cx| {
@@ -923,7 +923,7 @@ pub fn page(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
         h_flex()
             .pt_1()
             .gap_2()
-            .text_xs()
+            .text_size(px(12.))
             .text_color(p.text_tertiary)
             .child(div().flex_1().min_w_0().child(t!(
                 "Ortanca değerler (3 çalıştırma, ısınma turu sayılmaz). Süre: uygulama başlatıldığından pencere içeriği 500 ms boyunca değişmeyene dek. * işaretli değerlerde uygulama zaten çalışıyordu: işlemci pencere açıldıktan sonrasını, bellek tüm süreci gösterir. Bellek, Görev Yöneticisi'nin gösterdiği değerdir."
@@ -957,7 +957,7 @@ fn chip(p: &Palette, id: impl Into<ElementId>, label: &str, on: bool, locked: bo
         .items_center()
         .rounded(crate::theme::radius_full())
         .border_1()
-        .text_sm()
+        .text_size(px(12.))
         .when(on, |d| d.bg(p.selection).border_color(p.accent))
         .when(!on, |d| d.border_color(p.border).text_color(p.text_secondary))
         .when(!locked, |d| d.hover(|s| s.bg(p.pressed)).on_click(move |_, _, cx| {
@@ -983,7 +983,7 @@ fn race_card(p: &Palette, r: &Results, race: OpenTest, elapsed: f64) -> AnyEleme
                 .flex()
                 .items_center()
                 .rounded(crate::theme::radius_sm())
-                .text_sm()
+                .text_size(px(12.))
                 .when(on, |d| d.bg(p.selection).text_color(p.text))
                 .when(!on, |d| d.text_color(p.text_secondary).hover(|s| s.bg(p.pressed)))
                 .child(test_label(t))
@@ -1010,7 +1010,7 @@ fn race_card(p: &Palette, r: &Results, race: OpenTest, elapsed: f64) -> AnyEleme
                     if done { format!("{}{}", ms(m.settled_ms), if m.shared { " *" } else { "" }) } else { t!("Listeleniyor…").to_string() },
                 )
             }
-            (None, Some(_)) => (div().text_xs().text_color(p.text_tertiary).child(t!("ölçülemedi")).into_any_element(), "—".into()),
+            (None, Some(_)) => (div().text_size(px(12.)).text_color(p.text_tertiary).child(t!("ölçülemedi")).into_any_element(), "—".into()),
             _ => (div().into_any_element(), "—".into()),
         };
         let winner = m.as_ref().is_some_and(|m| m.settled_ms == best && elapsed >= m.settled_ms);
@@ -1018,13 +1018,13 @@ fn race_card(p: &Palette, r: &Results, race: OpenTest, elapsed: f64) -> AnyEleme
             h_flex()
                 .gap_3()
                 .items_center()
-                .child(div().w(px(120.)).flex_shrink_0().text_sm().truncate().child(row_label(app, m.as_ref().is_some_and(|m| m.shared))))
+                .child(div().w(px(120.)).flex_shrink_0().text_size(px(12.)).truncate().child(row_label(app, m.as_ref().is_some_and(|m| m.shared))))
                 .child(div().flex_1().min_w_0().child(track))
                 .child(
                     div()
                         .w(px(96.))
                         .flex_shrink_0()
-                        .text_sm()
+                        .text_size(px(12.))
                         .text_right()
                         .font_weight(if winner { FontWeight::SEMIBOLD } else { FontWeight::NORMAL })
                         .text_color(if winner { p.accent } else { p.text })
@@ -1054,7 +1054,7 @@ fn table_card(p: &Palette, r: &Results) -> AnyElement {
     let mut list = v_flex();
     for (i, o) in r.open.iter().enumerate() {
         let best = o.apps.iter().filter_map(|a| a.median().map(|m| m.settled_ms)).fold(f64::MAX, f64::min);
-        let mut block = v_flex().px_4().py_3().gap_1p5().when(i > 0, |d| d.border_t_1().border_color(p.divider)).child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(test_label(o.test)));
+        let mut block = v_flex().px_4().py_3().gap_1p5().when(i > 0, |d| d.border_t_1().border_color(p.divider)).child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child(test_label(o.test)));
         for a in &o.apps {
             let (time, cost, winner) = match (a.median(), &a.error) {
                 (Some(m), _) => {
@@ -1073,17 +1073,17 @@ fn table_card(p: &Palette, r: &Results) -> AnyElement {
                 h_flex()
                     .gap_3()
                     .items_center()
-                    .child(div().w(px(112.)).flex_shrink_0().text_sm().text_color(p.text_secondary).truncate().child(row_label(a.app, a.median().is_some_and(|m| m.shared))))
+                    .child(div().w(px(112.)).flex_shrink_0().text_size(px(12.)).text_color(p.text_secondary).truncate().child(row_label(a.app, a.median().is_some_and(|m| m.shared))))
                     .child(
                         div()
                             .w(px(84.))
                             .flex_shrink_0()
-                            .text_sm()
+                            .text_size(px(12.))
                             .font_weight(if winner { FontWeight::SEMIBOLD } else { FontWeight::NORMAL })
                             .text_color(if winner { p.accent } else { p.text })
                             .child(time),
                     )
-                    .child(div().flex_1().min_w_0().text_xs().text_color(p.text_tertiary).child(cost)),
+                    .child(div().flex_1().min_w_0().text_size(px(12.)).text_color(p.text_tertiary).child(cost)),
             );
         }
         list = list.child(block);
@@ -1161,12 +1161,12 @@ fn engines_card(p: &Palette, r: &Results) -> Option<AnyElement> {
                     h_flex()
                         .gap_3()
                         .items_center()
-                        .child(div().flex_1().min_w_0().text_sm().font_weight(FontWeight::MEDIUM).child(label))
-                        .when(!verdict.is_empty(), |d| d.child(div().flex_shrink_0().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(p.accent).child(verdict))),
+                        .child(div().flex_1().min_w_0().text_size(px(12.)).font_weight(FontWeight::MEDIUM).child(label))
+                        .when(!verdict.is_empty(), |d| d.child(div().flex_shrink_0().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).text_color(p.accent).child(verdict))),
                 )
-                .child(div().text_sm().text_color(p.text_secondary).child(detail))
+                .child(div().text_size(px(12.)).text_color(p.text_secondary).child(detail))
                 // what each side cost the machine, under the times
-                .when(!usage.is_empty(), |d| d.child(div().text_xs().text_color(p.text_tertiary).child(usage))),
+                .when(!usage.is_empty(), |d| d.child(div().text_size(px(12.)).text_color(p.text_tertiary).child(usage))),
         );
     }
     Some(
@@ -1197,7 +1197,7 @@ fn star_card(p: &Palette, r: &Results) -> AnyElement {
                         .flex_1()
                         .min_w_0()
                         .child(div().font_weight(FontWeight::SEMIBOLD).child(line))
-                        .child(div().text_sm().text_color(p.text_secondary).child(t!(
+                        .child(div().text_size(px(12.)).text_color(p.text_secondary).child(t!(
                             "files ücretsiz ve tek kişinin emeği. Beğendiysen GitHub'da bir yıldız ver: başkalarının da bulmasına yardım eder."
                         ))),
                 ),
@@ -1233,9 +1233,9 @@ fn share_card(p: &Palette, note_text: Option<String>) -> AnyElement {
                         .flex_1()
                         .min_w_0()
                         .child(div().font_weight(FontWeight::SEMIBOLD).child(t!("Arkadaşlarına öner")))
-                        .child(div().text_sm().text_color(p.text_secondary).child(t!("Sonuç kartını paylaş: bilgisayarının özellikleri ve süreler tek bir görselde."))),
+                        .child(div().text_size(px(12.)).text_color(p.text_secondary).child(t!("Sonuç kartını paylaş: bilgisayarının özellikleri ve süreler tek bir görselde."))),
                 )
-                .children(note_text.map(|n| div().text_sm().text_color(p.accent).child(n))),
+                .children(note_text.map(|n| div().text_size(px(12.)).text_color(p.accent).child(n))),
         )
         .child(
             h_flex()

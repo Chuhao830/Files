@@ -157,7 +157,7 @@ impl Render for BarPreview {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .text_xs()
+                    .text_size(px(12.))
                     .child(title.chars().next().map(String::from).unwrap_or_default())
                     .into_any_element(),
             };
@@ -181,7 +181,7 @@ impl Render for BarPreview {
                     .on_click(cx.listener(move |b, _, _, cx| b.click(ix, cx))),
             );
             if g.windows.len() > 1 {
-                row = row.child(div().text_xs().text_color(p.text_secondary).child(g.windows.len().to_string()));
+                row = row.child(div().text_size(px(12.)).text_color(p.text_secondary).child(g.windows.len().to_string()));
             }
         }
         div().size_full().text_color(p.text).child(row)

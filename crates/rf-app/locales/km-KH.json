@@ -3155,5 +3155,9 @@
  "31e2a9df": "ថត និង Win+E ក្នុង files",
  "2211df2d": "បូកនឹង Dock ចាប់ផ្តើម និងផ្ទៃតុ",
  "e68f011d": "Explorer មិនចាប់ផ្តើម",
- "fc0601e9": "ការបើក-បិទមិនត្រូវនឹងរបៀបណាមួយ"
+ "fc0601e9": "ការបើក-បិទមិនត្រូវនឹងរបៀបណាមួយ",
+ "ff433cd7": "Selected item color",
+ "06f94e7a": "Active tab color",
+ "c7ac7967": "Fill color for selected items and active tabs. Leave empty or reset to restore Windows Explorer defaults; #RRGGBB and #RRGGBBAA are supported.",
+ "0e88eae8": "Enter a color as #RRGGBB or #RRGGBBAA, for example #F7630C or #F7630CCC."
 }

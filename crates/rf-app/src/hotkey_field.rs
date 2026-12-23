@@ -108,7 +108,7 @@ pub fn row(
         .gap_3()
         .items_start()
         .py(px(4.))
-        .text_sm()
+        .text_size(px(12.))
         .child(div().w(px(130.)).flex_shrink_0().h(px(30.)).flex().items_center().text_color(p.text_secondary).child(label))
         .child(
             v_flex()
@@ -135,8 +135,8 @@ pub fn row(
                             cx.stop_propagation();
                         }),
                 )
-                .when(focused && state.message.is_none(), |d| d.child(div().text_xs().text_color(p.text_tertiary).child(t!("Silmek için Backspace"))))
-                .children(state.message.map(|m| div().text_xs().text_color(p.danger).child(m))),
+                .when(focused && state.message.is_none(), |d| d.child(div().text_size(px(12.)).text_color(p.text_tertiary).child(t!("Silmek için Backspace"))))
+                .children(state.message.map(|m| div().text_size(px(12.)).text_color(p.danger).child(m))),
         )
         .into_any_element()
 }

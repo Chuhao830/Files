@@ -315,7 +315,7 @@ impl Preview {
                 .p_4()
                 .rounded(crate::theme::radius_sm())
                 .bg(p.content_bg)
-                .text_sm()
+                .text_size(px(12.))
                 // (right-to-left lines and Markdown blocks are drawn by `rtl_markdown`: the toolkit lays them out left to right)
                 .when(is_table(&e), |d| d.child(table_preview("ql-table", &text, &e.ext, &p)))
                 .when(!is_markdown(&e) && !is_table(&e), |d| d.font_family("Cascadia Mono").child(crate::preview_kits::rtl::plain_text(&text, window, cx)))
@@ -388,8 +388,8 @@ impl Preview {
                     .w_full()
                     .gap_3()
                     .items_baseline()
-                    .child(div().text_base().font_weight(FontWeight::SEMIBOLD).child(crate::rtl::display_text(&e.name)))
-                    .child(div().text_sm().text_color(p.text_secondary).child(facts.join(" · "))),
+                    .child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child(crate::rtl::display_text(&e.name)))
+                    .child(div().text_size(px(12.)).text_color(p.text_secondary).child(facts.join(" · "))),
             )
             .into_any_element()
     }
@@ -718,7 +718,7 @@ impl Preview {
             .child(
                 div()
                     .flex_shrink_0()
-                    .text_xs()
+                    .text_size(px(12.))
                     .text_color(p.text_secondary)
                     .child(format!("{} / {}", clock(pos), if dur > 0.0 { clock(dur) } else { known_len.map_or_else(|| "–".to_string(), clock) })),
             )
@@ -1076,7 +1076,7 @@ fn render_extra_sized(p: &Palette, x: &Extra, tall: bool) -> AnyElement {
                 h_flex()
                     .gap_2()
                     .items_center()
-                    .text_xs()
+                    .text_size(px(12.))
                     .child(Icon::new(if *dir { L::Folder } else { L::File }).size(px(12.)).text_color(p.text_secondary))
                     .child(div().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().child(crate::rtl::display_text(&name)))
                     .children((!*dir).then(|| div().text_color(p.text_tertiary).child(format::size(*size))))
@@ -1093,7 +1093,7 @@ fn render_extra_sized(p: &Palette, x: &Extra, tall: bool) -> AnyElement {
                 .bg(p.tile_bg)
                 .border_1()
                 .border_color(p.border)
-                .child(div().text_xs().text_color(p.text_secondary).child(format!("{} — {}", t!("Arşiv içeriği"), crate::i18n::items(*total))))
+                .child(div().text_size(px(12.)).text_color(p.text_secondary).child(format!("{} — {}", t!("Arşiv içeriği"), crate::i18n::items(*total))))
                 .children(rows)
                 .into_any_element()
         }
@@ -1112,7 +1112,7 @@ fn prop_row(p: &Palette, k: &'static str, v: String) -> impl IntoElement {
         .w_full()
         .gap_2()
         .items_start()
-        .text_xs()
+        .text_size(px(12.))
         .child(div().w(px(92.)).flex_shrink_0().text_color(p.text_secondary).child(k))
         .child(div().flex_1().min_w_0().overflow_hidden().child(v))
 }
@@ -1128,7 +1128,7 @@ impl Render for Preview {
                 .items_center()
                 .justify_center()
                 .child(Icon::new(if self.wide.is_some() { L::PanelBottom } else { L::PanelRight }).size(px(32.)).text_color(p.text_tertiary))
-                .child(div().text_sm().text_color(p.text_secondary).child(t!("Önizleme için bir öğe seçin")))
+                .child(div().text_size(px(12.)).text_color(p.text_secondary).child(t!("Önizleme için bir öğe seçin")))
                 .into_any_element();
         };
         if self.large {
@@ -1230,7 +1230,7 @@ impl Render for Preview {
             .when(playable, |c| c.child(self.render_player_bar(&p, video, cx)))
             .child(
                 div()
-                    .text_sm()
+                    .text_size(px(12.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(crate::rtl::display_text(&e.name)),
             );
@@ -1249,7 +1249,7 @@ impl Render for Preview {
                         .bg(p.tile_bg)
                         .border_1()
                         .border_color(p.border)
-                        .text_xs()
+                        .text_size(px(12.))
                         // (right-to-left lines and Markdown blocks are drawn by `rtl_markdown`: the toolkit lays them out left to right)
                         .when(is_table(&e), |d| d.p_0().child(table_preview("pv-table", text, &e.ext, &p)))
                         .when(!md && !is_table(&e), |d| d.font_family("Cascadia Mono").text_color(p.text_secondary).child(crate::preview_kits::rtl::plain_text(text, window, cx)))
@@ -1280,7 +1280,7 @@ impl Render for Preview {
                     .bg(p.hover)
                     .hover(|s| s.bg(p.pressed))
                     .cursor_pointer()
-                    .text_sm()
+                    .text_size(px(12.))
                     .child(t!("Boyutu hesapla"))
                     .on_click(cx.listener(move |this, _, _, cx| this.start_folder_size(path2.clone(), cx)))
                     .into_any_element()
@@ -1299,7 +1299,7 @@ impl Render for Preview {
                     .bg(p.hover)
                     .hover(|s| s.bg(p.pressed))
                     .cursor_pointer()
-                    .text_sm()
+                    .text_size(px(12.))
                     .child(t!("Hash hesapla (MD5, SHA…)"))
                     // (the hashes open in Properties, on their own page: in the pane they squeezed the preview)
                     .on_click(cx.listener(move |this, _, _, cx| crate::properties_view::open_hashes(path2.clone(), this.images.clone(), cx)))

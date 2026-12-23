@@ -45,7 +45,7 @@ fn problem_card(p: &Palette, problem: &Problem, blocked: bool) -> AnyElement {
                 .gap_4()
                 .items_center()
                 .child(Icon::new(L::TriangleAlert).size(px(18.)).flex_shrink_0().text_color(p.danger))
-                .child(div().flex_1().min_w_0().text_sm().child(text))
+                .child(div().flex_1().min_w_0().text_size(px(12.)).child(text))
                 .when(!blocked, |d| d.child(button("org-problem-ok", p, t!("Tamam"), |_, cx| super::dismiss_problem(cx)))),
         )
         .into_any_element()
@@ -74,20 +74,20 @@ fn rule_card(p: &Palette, r: &Rule, first: bool, last: bool, refusal: Option<&'s
                             h_flex()
                                 .gap_2()
                                 .items_center()
-                                .child(div().text_sm().font_weight(FontWeight::MEDIUM).when(!on, |d| d.text_color(p.text_tertiary)).child(r.name.clone()))
-                                .when(r.auto, |d| d.child(div().px_1p5().rounded(crate::theme::corner(px(4.))).border_1().border_color(p.accent).text_xs().text_color(p.accent).child(t!("otomatik")))),
+                                .child(div().text_size(px(12.)).font_weight(FontWeight::MEDIUM).when(!on, |d| d.text_color(p.text_tertiary)).child(r.name.clone()))
+                                .when(r.auto, |d| d.child(div().px_1p5().rounded(crate::theme::corner(px(4.))).border_1().border_color(p.accent).text_size(px(12.)).text_color(p.accent).child(t!("otomatik")))),
                         )
-                        .child(div().text_xs().text_color(p.text_secondary).child(words))
+                        .child(div().text_size(px(12.)).text_color(p.text_secondary).child(words))
                         .child(
                             div()
-                                .text_xs()
+                                .text_size(px(12.))
                                 .text_color(p.text_tertiary)
                                 .overflow_hidden()
                                 .text_ellipsis()
                                 .whitespace_nowrap()
                                 .child(format!("{}: {}{}", t!("Klasör"), r.folder.display(), if r.subfolders { format!(" · {}", t!("alt klasörler dahil")) } else { String::new() })),
                         )
-                        .children(refusal.map(|why| div().text_xs().text_color(p.danger).child(crate::i18n::td(why)))),
+                        .children(refusal.map(|why| div().text_size(px(12.)).text_color(p.danger).child(crate::i18n::td(why)))),
                 )
                 .child(switch(("org-en", id as usize), p, on, move |_, cx| {
                     super::update(cx, |f| {
@@ -176,7 +176,7 @@ pub fn page(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
                         .px_4()
                         .pb_3()
                         .pl(px(50.))
-                        .text_xs()
+                        .text_size(px(12.))
                         .text_color(p.text_secondary)
                         .child(t!("Örnek: İndirilenler klasöründeki resimler Resimler\\{year}\\{month} klasörüne gitsin.")),
                 )

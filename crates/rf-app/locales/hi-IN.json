@@ -3155,5 +3155,9 @@
  "31e2a9df": "files में फ़ोल्डर और Win+E",
  "2211df2d": "साथ में Dock, Start और डेस्कटॉप",
  "e68f011d": "Explorer शुरू नहीं होता",
- "fc0601e9": "स्विच किसी मोड से मेल नहीं खाते"
+ "fc0601e9": "स्विच किसी मोड से मेल नहीं खाते",
+ "ff433cd7": "Selected item color",
+ "06f94e7a": "Active tab color",
+ "c7ac7967": "Fill color for selected items and active tabs. Leave empty or reset to restore Windows Explorer defaults; #RRGGBB and #RRGGBBAA are supported.",
+ "0e88eae8": "Enter a color as #RRGGBB or #RRGGBBAA, for example #F7630C or #F7630CCC."
 }

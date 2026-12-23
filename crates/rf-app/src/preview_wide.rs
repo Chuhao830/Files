@@ -152,7 +152,7 @@ impl Preview {
                     .overflow_hidden()
                     .whitespace_nowrap()
                     .text_ellipsis()
-                    .text_sm()
+                    .text_size(px(12.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(full_name.clone())
                     .when(cut, |d| d.tooltip(move |w, cx| gpui_kit::component::tooltip::Tooltip::new(full_name.clone()).build(w, cx))),
@@ -175,7 +175,7 @@ impl Preview {
                     .bg(p.tile_bg)
                     .border_1()
                     .border_color(p.border)
-                    .text_xs()
+                    .text_size(px(12.))
                     // (right-to-left lines and Markdown blocks are drawn by `rtl_markdown`: the toolkit lays them out left to right)
                     .when(!md, |d| d.font_family("Cascadia Mono").text_color(p.text_secondary).child(crate::preview_kits::rtl::plain_text(&text, window, cx)))
                     .when(md, |d| d.child(gpui_kit::component::text::TextView::markdown("pv-md", text.clone()).markdown_extensions(crate::preview_kits::rtl::extensions())))
@@ -221,7 +221,7 @@ impl Preview {
                 .bg(p.hover)
                 .hover(|s| s.bg(p.pressed))
                 .cursor_pointer()
-                .text_sm()
+                .text_size(px(12.))
                 .child(t!("Hash hesapla (MD5, SHA…)"))
                 .on_click(cx.listener(move |this, _, _, cx| crate::properties_view::open_hashes(path2.clone(), this.images.clone(), cx)))
                 .into_any_element(),

@@ -1052,7 +1052,7 @@ pub(crate) fn footer(ws: &mut Workspace, s: &Rc<PickSession>, p: &Palette, windo
             .items_center()
             .justify_center()
             .rounded(crate::theme::radius_sm())
-            .text_sm()
+            .text_size(px(12.))
             .cursor_pointer()
             .when(primary, |d| d.bg(p.accent).text_color(p.accent_text).font_weight(FontWeight::SEMIBOLD).hover(|d| d.opacity(0.9)))
             .when(!primary, |d| d.border_1().border_color(p.border).bg(p.card_bg).hover(|d| d.bg(p.hover)))

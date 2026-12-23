@@ -72,7 +72,7 @@ fn page_title(page: Page, name: &str) -> String {
 
 /// The quiet pill next to an experimental page's name in the page list (the same for every such page).
 fn experimental_pill(p: &Palette) -> Div {
-    div().flex_shrink_0().whitespace_nowrap().px(px(6.)).py(px(1.)).rounded(crate::theme::radius_full()).border_1().border_color(p.border).text_size(px(10.)).text_color(p.text_secondary).child(t!("Deneysel"))
+    div().flex_shrink_0().whitespace_nowrap().px(px(6.)).py(px(1.)).rounded(crate::theme::radius_full()).border_1().border_color(p.border).text_size(px(12.)).text_color(p.text_secondary).child(t!("Deneysel"))
 }
 
 /// Which page is shown and which expanders are open (kept while the app runs).
@@ -214,7 +214,7 @@ fn selectable(id: String, text: &str) -> AnyElement {
 }
 
 fn desc_view(p: &Palette, title: &str, desc: SharedString) -> AnyElement {
-    let text = div().text_xs().text_color(p.text_secondary);
+    let text = div().text_size(px(12.)).text_color(p.text_secondary);
     let Some(at) = desc_cut(&desc).filter(|_| !never_cut(title)) else {
         return text.child(selectable(format!("desc-text-{title}"), &desc)).into_any_element();
     };
@@ -604,7 +604,7 @@ pub(crate) fn switch(id: impl Into<ElementId>, p: &Palette, on: bool, toggle: im
     h_flex()
         .gap_3()
         .items_center()
-        .child(div().text_sm().text_color(p.text_secondary).child(if on { t!("Açık") } else { t!("Kapalı") }))
+        .child(div().text_size(px(12.)).text_color(p.text_secondary).child(if on { t!("Açık") } else { t!("Kapalı") }))
         .child(track)
         .into_any_element()
 }
@@ -745,7 +745,7 @@ pub(crate) fn button(id: impl Into<ElementId>, p: &Palette, label: impl Into<Sha
         .bg(p.hover)
         .border_1()
         .border_color(p.border)
-        .text_sm()
+        .text_size(px(12.))
         .cursor_pointer()
         // Tab reaches the button, Enter / Space presses it
         .tab_index(0)
@@ -826,7 +826,7 @@ pub(crate) fn card_body(p: &Palette, icon: L, title: SharedString, desc: Option<
                         .flex_1()
                         .min_w_0()
                         .gap_0p5()
-                        .child(div().text_sm().child(title.clone()))
+                        .child(div().text_size(px(12.)).child(title.clone()))
                         .children(desc.map(|d| desc_view(p, &title, d))),
                 ),
         )
@@ -1010,7 +1010,7 @@ pub(crate) fn sub(p: &Palette, title: &str, desc: Option<&str>, control: AnyElem
             v_flex()
                 .flex_1()
                 .min_w(px(WORDS_MIN))
-                .child(div().text_sm().child(title.to_string()))
+                .child(div().text_size(px(12.)).child(title.to_string()))
                 .children(desc.map(|d| desc_view(p, title, d.to_string().into()))),
         )
         .child(beside(control));
@@ -1035,7 +1035,7 @@ fn sub_icon(p: &Palette, icon: L, title: &str, desc: Option<&str>, control: AnyE
             v_flex()
                 .flex_1()
                 .min_w(px(WORDS_MIN))
-                .child(div().text_sm().child(title.to_string()))
+                .child(div().text_size(px(12.)).child(title.to_string()))
                 .children(desc.map(|d| desc_view(p, title, d.to_string().into()))),
         )
         .child(beside(control));
@@ -1084,7 +1084,7 @@ pub(crate) fn section(p: &Palette, title: &str) -> AnyElement {
     if CURRENT_PART.with(|c| c.get()).is_some_and(|sub| heading_repeats(title, crate::i18n::t(nav::info(sub).shown_name()))) {
         return div().into_any_element();
     }
-    div().pt_5().pb_1().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(p.text).child(title.to_string()).into_any_element()
+    div().pt_5().pb_1().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).text_color(p.text).child(title.to_string()).into_any_element()
 }
 
 fn link_row(p: &Palette, id: &'static str, icon: L, title: &str, desc: Option<&str>, run: impl Fn(&mut Window, &mut App) + 'static) -> AnyElement {
@@ -1145,7 +1145,7 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
     // (scrolls: the 13 entries need more than the 420 px the window may be as low as)
     let mut nav = v_flex().id("settings-nav").w(px(if strip { NAV_STRIP_W } else { NAV_W })).flex_shrink_0().h_full().overflow_y_scroll().px_3().pt_5().gap_0p5();
     if !strip {
-        nav = nav.child(div().px_2().pb_3().text_xl().font_weight(FontWeight::SEMIBOLD).child(t!("Ayarlar"))).child(
+        nav = nav.child(div().px_2().pb_3().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child(t!("Ayarlar"))).child(
             h_flex()
                 .h(px(32.))
                 .mb_2()
@@ -1180,7 +1180,7 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
                 .items_center()
                 .relative()
                 .rounded(crate::theme::corner(if lens { crate::glass::row_radius(36.) } else { crate::theme::radius_sm() }))
-                .text_sm()
+                .text_size(px(12.))
                 .when(on && !lens, |d| d.bg(p.selection).child(theme::selection_pill(p)))
                 .when(on && lens && crate::glass::lens_phase(crate::win_hwnd::hwnd_of(window), crate::glass::SLOT_SETTINGS) != crate::glass::LensPhase::Rest, |d| {
                     d.child(crate::glass::lens_stand_in(p.dark, 36.))
@@ -1259,7 +1259,7 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
         let found = matching(collect(p, &s, cx), &query);
         let mut rows: Vec<AnyElement> = Vec::new();
         if found.is_empty() {
-            rows.push(div().py_4().text_sm().text_color(p.text_secondary).child(t!("Eşleşen ayar yok")).into_any_element());
+            rows.push(div().py_4().text_size(px(12.)).text_color(p.text_secondary).child(t!("Eşleşen ayar yok")).into_any_element());
         }
         for (i, f) in found.into_iter().enumerate() {
             let (sub, key, target, query_now) = (f.sub, f.expander, f.title.clone(), query.clone());
@@ -1291,10 +1291,10 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
                                     .flex_1()
                                     .min_w_0()
                                     .gap_0p5()
-                                    .child(div().text_sm().child(f.title))
-                                    .children(f.desc.map(|d| div().text_xs().text_color(p.text_secondary).child(d))),
+                                    .child(div().text_size(px(12.)).child(f.title))
+                                    .children(f.desc.map(|d| div().text_size(px(12.)).text_color(p.text_secondary).child(d))),
                             )
-                            .child(div().flex_shrink_0().text_xs().text_color(p.text_secondary).child(page_label))
+                            .child(div().flex_shrink_0().text_size(px(12.)).text_color(p.text_secondary).child(page_label))
                             .child(Icon::new(L::ChevronRight).size(px(14.)).flex_shrink_0().text_color(p.text_secondary)),
                     )
                     .into_any_element(),
@@ -1347,7 +1347,7 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
                                 .pb_2()
                                 .pt_5()
                                 .px_6()
-                                .text_xl()
+                                .text_size(px(12.))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .child(title),
                         )
@@ -1418,8 +1418,8 @@ fn related_rows(p: &Palette, sub: Sub) -> Vec<AnyElement> {
                         .gap_4()
                         .items_center()
                         .child(Icon::new(nav::info(to).icon).size(px(16.)).flex_shrink_0().text_color(p.text_secondary))
-                        .child(div().flex_1().min_w_0().text_sm().child(shown))
-                        .child(div().flex_shrink_0().text_xs().text_color(p.text_secondary).child(path_text(to)))
+                        .child(div().flex_1().min_w_0().text_size(px(12.)).child(shown))
+                        .child(div().flex_shrink_0().text_size(px(12.)).text_color(p.text_secondary).child(path_text(to)))
                         .child(Icon::new(L::ChevronRight).size(px(14.)).flex_shrink_0().text_color(p.text_secondary)),
                 )
                 .into_any_element(),
@@ -1441,7 +1441,7 @@ fn path_row(p: &Palette, cat: Cat, cat_name: &str) -> AnyElement {
         .id("settings-path")
         .gap_1()
         .items_center()
-        .text_sm()
+        .text_size(px(12.))
         .text_color(p.text_secondary)
         .cursor_pointer()
         .hover(|s| s.text_color(p.text))
@@ -1503,7 +1503,7 @@ fn quick_search_cards(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement
         .rounded(crate::theme::corner(px(4.)))
         .border_1()
         .border_color(if warn { p.danger } else { p.border })
-        .text_sm()
+        .text_size(px(12.))
         .cursor_pointer()
         .text_color(if waiting { p.accent } else { p.text })
         .hover(|d| d.bg(p.pressed))
@@ -1619,9 +1619,9 @@ fn run_mode_card(p: &Palette, s: &Settings) -> AnyElement {
                             .gap_2()
                             .items_start()
                             .child(Icon::new(icon).size(px(15.)).mt(px(2.)).flex_shrink_0().text_color(if selected { pp.accent } else { pp.text }))
-                            .child(div().flex_1().min_w_0().text_sm().child(name)),
+                            .child(div().flex_1().min_w_0().text_size(px(12.)).child(name)),
                     )
-                    .child(div().text_xs().text_color(pp.text_secondary).child(line)),
+                    .child(div().text_size(px(12.)).text_color(pp.text_secondary).child(line)),
             )
     };
     let mut tiles: Vec<AnyElement> = Vec::new();
@@ -2200,7 +2200,7 @@ fn hidden_drives_card(p: &Palette, s: &Settings) -> AnyElement {
                 .border_1()
                 .border_color(if off { p.accent } else { p.border })
                 .bg(p.hover)
-                .text_sm()
+                .text_size(px(12.))
                 .when(off || forced, |d| d.text_color(p.text_secondary))
                 .cursor_pointer()
                 .hover(|d| d.bg(p.pressed))
@@ -2248,7 +2248,7 @@ fn more_hidden_row(p: &Palette, bar_hidden: &[String]) -> AnyElement {
                 .border_1()
                 .border_color(if off { p.accent } else { p.border })
                 .bg(p.hover)
-                .text_sm()
+                .text_size(px(12.))
                 .when(off, |d| d.text_color(p.text_secondary))
                 .cursor_pointer()
                 .hover(|d| d.bg(p.pressed))
@@ -2280,7 +2280,7 @@ fn hidden_commands_card(p: &Palette, s: &Settings) -> AnyElement {
     all.sort_by(|a, b| a.0.cmp(&b.0));
     let mut row = h_flex().flex_wrap().gap_2().items_center().justify_end();
     if all.is_empty() {
-        row = row.child(div().text_sm().text_color(p.text_tertiary).child(t!("Henüz bir menü açılmadı")));
+        row = row.child(div().text_size(px(12.)).text_color(p.text_tertiary).child(t!("Henüz bir menü açılmadı")));
     }
     for (i, (key, shown, origin)) in all.into_iter().enumerate() {
         let off = s.menu.hidden_commands.contains(&key);
@@ -2300,7 +2300,7 @@ fn hidden_commands_card(p: &Palette, s: &Settings) -> AnyElement {
                 .border_1()
                 .border_color(if off { p.accent } else { p.border })
                 .bg(p.hover)
-                .text_sm()
+                .text_size(px(12.))
                 .when(off, |d| d.text_color(p.text_secondary))
                 .cursor_pointer()
                 .hover(|d| d.bg(p.pressed))
@@ -2345,7 +2345,7 @@ fn hidden_places_card(p: &Palette, s: &Settings) -> AnyElement {
                 .border_1()
                 .border_color(p.accent)
                 .bg(p.hover)
-                .text_sm()
+                .text_size(px(12.))
                 .text_color(p.text_secondary)
                 .cursor_pointer()
                 .hover(|d| d.bg(p.pressed))
@@ -2388,7 +2388,7 @@ fn accent_card(p: &Palette, s: &Settings) -> AnyElement {
             .border_1()
             .border_color(if on { p.accent } else { p.border })
             .bg(p.hover)
-            .text_sm()
+            .text_size(px(12.))
             .cursor_pointer()
             .hover(|d| d.bg(p.pressed))
             .child(label)
@@ -2440,6 +2440,120 @@ fn accent_card(p: &Palette, s: &Settings) -> AnyElement {
     )
 }
 
+fn format_color_hex(color: Hsla) -> String {
+    let byte = |v: f32| (v * 255.0).round().clamp(0.0, 255.0) as u8;
+    let (r, g, b, a) = (byte(color.r), byte(color.g), byte(color.b), byte(color.a));
+    if a == 255 {
+        format!("#{r:02X}{g:02X}{b:02X}")
+    } else {
+        format!("#{r:02X}{g:02X}{b:02X}{a:02X}")
+    }
+}
+
+fn fill_color_row<F>(
+    p: &Palette,
+    id: &'static str,
+    label: &str,
+    stored: &str,
+    effective: Hsla,
+    set: F,
+) -> AnyElement
+where
+    F: Fn(&mut Settings, String) + Copy + 'static,
+{
+    let value_text = if stored.trim().is_empty() {
+        format!("{} · {}", t!("Varsayılan"), format_color_hex(effective))
+    } else {
+        stored.trim().to_uppercase()
+    };
+    let shown = stored.trim().to_string();
+    let swatch = div()
+        .id((id, "swatch"))
+        .size(px(28.))
+        .rounded(crate::theme::radius_sm())
+        .border_1()
+        .border_color(p.border)
+        .bg(effective)
+        .flex_shrink_0();
+    let pick = move |window: &mut Window, cx: &mut App| {
+        crate::prompt::show(
+            label.to_string(),
+            Some(t!("Rengi #RRGGBB veya #RRGGBBAA biçiminde yazın, örneğin #F7630C veya #F7630CCC.").to_string()),
+            Some((shown.clone(), "#E8E8E8".to_string())),
+            vec![
+                crate::prompt::Button::new(t!("Kaydet"), crate::prompt::Kind::Primary, |text, _, cx| {
+                    let color = crate::themes::parse_hex(text.unwrap_or_default())
+                        .map(format_color_hex)
+                        .ok_or_else(|| t!("Rengi #RRGGBB veya #RRGGBBAA biçiminde yazın, örneğin #F7630C veya #F7630CCC.").to_string())?;
+                    settings::update(cx, move |s| set(s, color));
+                    Ok(())
+                }),
+                crate::prompt::Button::cancel(),
+            ],
+            window,
+            cx,
+        );
+    };
+    let reset = crate::layout_panel::reset_button(
+        p,
+        (id, "reset"),
+        !stored.trim().is_empty(),
+        move |_, cx| settings::update(cx, move |s| set(s, String::new())),
+    );
+    h_flex()
+        .id(id)
+        .items_center()
+        .gap_2()
+        .py_1()
+        .child(
+            div()
+                .id((id, "pick"))
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .items_center()
+                .gap_2()
+                .cursor_pointer()
+                .on_click(move |_, window, cx| pick(window, cx))
+                .child(swatch)
+                .child(
+                    v_flex()
+                        .min_w_0()
+                        .gap_0p5()
+                        .child(div().text_size(px(12.)).text_color(p.text).child(label.to_string()))
+                        .child(div().text_size(px(12.)).text_color(p.text_secondary).truncate().child(value_text)),
+                ),
+        )
+        .child(reset)
+        .into_any_element()
+}
+
+fn fill_colors_card(p: &Palette, s: &Settings) -> AnyElement {
+    let selection = fill_color_row(
+        p,
+        "fill-selection",
+        &t!("Seçili öğe rengi"),
+        &s.selection_color,
+        p.selection,
+        |settings, color| settings.selection_color = color,
+    );
+    let tab_active = fill_color_row(
+        p,
+        "fill-tab-active",
+        &t!("Aktif sekme rengi"),
+        &s.tab_active_color,
+        p.tab_active,
+        |settings, color| settings.tab_active_color = color,
+    );
+    card(
+        p,
+        L::Paintbrush,
+        t!("Seçili öğe ve sekme rengi"),
+        Some(t!("Dosya, klasör, liste satırı ve aktif sekmenin dolgu rengi. Boş bırakmak veya sıfırlamak Windows Gezgini varsayılanını geri yükler; #RRGGBB ve #RRGGBBAA desteklenir.")),
+        v_flex().gap_2().child(selection).child(tab_active).into_any_element(),
+    )
+}
+
 fn backdrop_card(p: &Palette, s: &Settings) -> AnyElement {
     // On a Windows without materials (before Windows 11 22H2, issue 24) the windows are "Solid" whatever was chosen, and that is the
     // one choice shown: a list of four materials that all look the same would be a lie.
@@ -2486,7 +2600,7 @@ fn backdrop_card(p: &Palette, s: &Settings) -> AnyElement {
             crate::settings::materials_available().then(|| t!("Mica masaüstü renginden ton alır; Mica Alt daha renklidir.").into()),
             Some(control),
         ))
-        .children(notes.into_iter().map(|n| div().pl(px(56.)).pr_4().pb_3().text_xs().text_color(p.text_secondary).child(n)))
+        .children(notes.into_iter().map(|n| div().pl(px(56.)).pr_4().pb_3().text_size(px(12.)).text_color(p.text_secondary).child(n)))
         // with Solid: ClearType text (opaque windows; Mica under it otherwise, so that a switch back is instant)
         .when(s.backdrop_in_use() == BackdropPref::Solid, |d| {
             d.child(sub(
@@ -2630,6 +2744,7 @@ fn slider(which: Hg, p: &Palette, value: u8, focus: FocusHandle, dragging: bool)
             }
         }),
         release: None,
+        full_width: false,
     };
     slider_for(spec, p, value, focus, dragging)
 }
@@ -2649,6 +2764,8 @@ pub(crate) struct SliderSpec {
     pub apply: SliderStep,
     /// The pointer was let go: nothing more is coming for now. (Not called for keys: see the key handler.)
     pub release: Option<SliderEnd>,
+    /// Stretch to the parent row's content width. Layout-panel sliders match Explorer's full-width track.
+    pub full_width: bool,
 }
 
 /// What a slider does for a step (the new position) and at the end of a gesture.
@@ -2661,7 +2778,9 @@ pub(crate) fn slider_for(spec: SliderSpec, p: &Palette, value: u8, focus: FocusH
     let max = spec.max.max(1);
     let value = value.min(max);
     let frac = f32::from(value) / f32::from(max);
-    let liquid = p.liquid;
+    // The liquid slider's geometry is built for the fixed settings width. Full-width
+    // Explorer-style rows use the percentage-positioned classic track instead.
+    let liquid = p.liquid && !spec.full_width;
     // the width the pointer mapping leaves the thumb at rest (a thumb that grows while held keeps its centre)
     let thumb_w = if liquid { crate::liquid::SL_REST_W } else { THUMB };
     // (only the liquid thumb needs to know that the pointer is down on the slider; the classic slider stays as it was)
@@ -2675,6 +2794,7 @@ pub(crate) fn slider_for(spec: SliderSpec, p: &Palette, value: u8, focus: FocusH
         .when_some(group.clone(), |d, g| d.group(g))
         .relative()
         .w(px(SLIDER_W))
+        .when(spec.full_width, |d| d.w_full())
         .h(px(24.))
         .flex_shrink_0()
         .cursor_pointer()
@@ -2856,7 +2976,7 @@ fn hyperglass_card(p: &Palette, s: &Settings, cx: &mut App) -> AnyElement {
             .gap_3()
             .items_center()
             .child(slider(which, p, value, hg_focus(cx, which as usize), dragging))
-            .child(div().w(px(32.)).flex_shrink_0().text_right().text_sm().text_color(p.text_secondary).child(value.to_string()))
+            .child(div().w(px(32.)).flex_shrink_0().text_right().text_size(px(12.)).text_color(p.text_secondary).child(value.to_string()))
             .into_any_element();
         rows.push(sub(p, which.title(), Some(which.desc()), control));
     }
@@ -2949,6 +3069,7 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             ),
         )),
         (ag(AppearanceGroup::Theme), accent_card(p, s)),
+        (ag(AppearanceGroup::Theme), fill_colors_card(p, s)),
         (ag(AppearanceGroup::Theme), card(
             p,
             L::ChartPie,
@@ -3175,7 +3296,7 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                             .child(Icon::new(L::FileText).size(px(18.)).flex_shrink_0().text_color(p.text))
                             .child(
                                 v_flex().flex_1().min_w_0().gap_0p5()
-                                    .child(div().text_sm().child(t!("Kart altında tür / boyut / tarih")))
+                                    .child(div().text_size(px(12.)).child(t!("Kart altında tür / boyut / tarih")))
                                     .child(desc_view(
                                         p,
                                         "Kart altında tür / boyut / tarih",
@@ -3185,22 +3306,22 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                     )
                     .child(
                         h_flex().w_full().items_center().gap_3().py_1().pl_4()
-                            .child(div().flex_1().min_w_0().text_sm().child(t!("Klasör")))
+                            .child(div().flex_1().min_w_0().text_size(px(12.)).child(t!("Klasör")))
                             .child(beside(sw("card-fact-folder", p, s.card_fact_folder, |s, v| s.card_fact_folder = v))),
                     )
                     .child(
                         h_flex().w_full().items_center().gap_3().py_1().pl_4()
-                            .child(div().flex_1().min_w_0().text_sm().child(t!("Tür")))
+                            .child(div().flex_1().min_w_0().text_size(px(12.)).child(t!("Tür")))
                             .child(beside(sw("card-fact-type", p, s.card_fact_type, |s, v| s.card_fact_type = v))),
                     )
                     .child(
                         h_flex().w_full().items_center().gap_3().py_1().pl_4()
-                            .child(div().flex_1().min_w_0().text_sm().child(t!("Boyut")))
+                            .child(div().flex_1().min_w_0().text_size(px(12.)).child(t!("Boyut")))
                             .child(beside(sw("card-fact-size", p, s.card_fact_size, |s, v| s.card_fact_size = v))),
                     )
                     .child(
                         h_flex().w_full().items_center().gap_3().py_1().pl_4()
-                            .child(div().flex_1().min_w_0().text_sm().child(t!("Değiştirme tarihi")))
+                            .child(div().flex_1().min_w_0().text_size(px(12.)).child(t!("Değiştirme tarihi")))
                             .child(beside(sw("card-fact-date", p, s.card_fact_date, |s, v| s.card_fact_date = v))),
                     ),
             )
@@ -3267,7 +3388,7 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
     let pp = *p;
     let swatch_now: AnyElement = match tint {
         Some(c) => div().size(px(20.)).rounded(crate::theme::corner(px(4.))).bg(rgb(c)).border_1().border_color(p.border).into_any_element(),
-        None => div().text_sm().text_color(p.text_secondary).child(t!("Varsayılan")).into_any_element(),
+        None => div().text_size(px(12.)).text_color(p.text_secondary).child(t!("Varsayılan")).into_any_element(),
     };
     v.push((ag(AppearanceGroup::Theme), expander(
         "tint",
@@ -3298,7 +3419,7 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                             .when_some(color, |d, c| d.bg(hsla_alpha(c, 0.55)))
                             .when(color.is_none(), |d| d.bg(pp.content_bg)),
                     )
-                    .child(div().text_xs().text_color(pp.text_secondary).child(label))
+                    .child(div().text_size(px(12.)).text_color(pp.text_secondary).child(label))
                     .on_click(move |_, _, cx| settings::update(cx, |s| s.tint = color))
             };
             let mut grid = div().px_4().py_3().flex().flex_wrap().gap_2();
@@ -4068,7 +4189,7 @@ fn per_view_prefs_card(p: &Palette, s: &Settings, kind: ViewKind, cx: &mut App) 
                 .items_center()
                 .gap_2()
                 .child(Icon::new(kind.icon()).size(px(16.)))
-                .child(div().flex_1().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(p.text).child(crate::i18n::td(kind.label_key()))),
+                .child(div().flex_1().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).text_color(p.text).child(crate::i18n::td(kind.label_key()))),
         )
         .child(crate::layout_panel::pref_row(
             p,
@@ -4090,7 +4211,7 @@ fn per_view_prefs_card(p: &Palette, s: &Settings, kind: ViewKind, cx: &mut App) 
                 .child(
                     h_flex()
                         .items_center()
-                        .child(div().flex_1().text_xs().text_color(p.text_secondary).child(t!("Dosya adı kalınlığı")))
+                        .child(div().flex_1().text_size(px(12.)).text_color(p.text_secondary).child(t!("Dosya adı kalınlığı")))
                         .child(crate::layout_panel::reset_button(
                             p,
                             ("settings-reset-weight", index as usize),
@@ -4147,7 +4268,7 @@ fn layout(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         section(p, t!("Her görünüm için ad ve simge")),
         div()
             .w_full()
-            .text_xs()
+            .text_size(px(12.))
             .text_color(p.text_secondary)
             .pb_2()
             .child(t!("İkon, ad boyutu ve yazı ağırlığı her görünüm için ayrı kaydedilir. Klasörlerin kendi ayarları sağ tıklama menüsündeki görünüm panelinden düzenlenir."))
@@ -4615,7 +4736,7 @@ fn files(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                     .bg(hsla_alpha(0xFCE100, 0.12))
                     .child(Icon::new(L::CircleAlert).size(px(14.)).text_color(rgb(0xFCE100)))
                     // (wrapped: a longer language ran out of the box, issue 283)
-                    .child(div().flex_1().min_w_0().whitespace_normal().text_xs().text_color(pp.text).child(t!("Büyük klasörlerde disk ve işlemci yükü artabilir; hesap arka planda yapılır, arayüz donmaz.")))
+                    .child(div().flex_1().min_w_0().whitespace_normal().text_size(px(12.)).text_color(pp.text).child(t!("Büyük klasörlerde disk ve işlemci yükü artabilir; hesap arka planda yapılır, arayüz donmaz.")))
                     .into_any_element(),
             ]
         },
@@ -4675,7 +4796,7 @@ fn files(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         L::AtSign,
         t!("Takma adlar"),
         Some(t!("Adres çubuğuna @ad yazarak klasöre gidin. Eklemek için bir klasöre Shift basılıyken sağ tıklayıp \"Takma ad ver…\" seçin (ya da Ayarlar › Genel › Sağ tık menüsünde her zaman tüm komutlar).")),
-        Some(div().text_sm().text_color(p.text_secondary).child(count.to_string()).into_any_element()),
+        Some(div().text_size(px(12.)).text_color(p.text_secondary).child(count.to_string()).into_any_element()),
         move || {
             if aliases.is_empty() {
                 return vec![sub(&pp, t!("Henüz takma ad yok"), None, div().into_any_element())];
@@ -4734,7 +4855,7 @@ fn actions(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                 .rounded(crate::theme::radius_sm())
                 .justify_between()
                 .items_center()
-                .text_sm()
+                .text_size(px(12.))
                 .cursor_pointer()
                 .hover(|s| s.bg(p.pressed))
                 .when(waiting, |d| d.bg(p.selection))
@@ -4755,7 +4876,7 @@ fn actions(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                                 .rounded(crate::theme::corner(px(4.)))
                                 .border_1()
                                 .border_color(p.border)
-                                .text_xs()
+                                .text_size(px(12.))
                                 .text_color(if clash.is_some() && !waiting {
                                     p.danger
                                 } else if waiting || custom.is_some() {
@@ -4775,7 +4896,7 @@ fn actions(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                                     .id(("kb-reset", i))
                                     .px_1()
                                     .rounded(crate::theme::radius_sm())
-                                    .text_xs()
+                                    .text_size(px(12.))
                                     .text_color(p.text_secondary)
                                     .hover(|s| s.bg(p.pressed))
                                     .child("↺")
@@ -4842,7 +4963,7 @@ fn tags(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
                             fluent_menu::show(Menu { quick: Vec::new(), items }, ev.position(), window, cx);
                         }),
                 )
-                .child(div().flex_1().text_sm().child(crate::i18n::td(&name)))
+                .child(div().flex_1().text_size(px(12.)).child(crate::i18n::td(&name)))
                 .child(button(("tag-edit", id as usize), p, t!("Yeniden adlandır"), move |window, cx| {
                     // the box starts from the name the list shows: a tag the app came with is kept under its Turkish name and shown
                     // in the interface's language, and the box began with the Turkish one (issue 320)
@@ -5224,7 +5345,7 @@ fn menu_button(id: &'static str, p: &Palette, label: impl Into<SharedString>, it
         .bg(p.hover)
         .border_1()
         .border_color(p.border)
-        .text_sm()
+        .text_size(px(12.))
         .cursor_pointer()
         // Tab reaches the button, Enter / Space opens the menu
         .tab_index(0)
@@ -5480,7 +5601,7 @@ fn advanced(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                     |s, v| s.renderer = v,
                 )),
             ))
-            .child(div().pl(px(56.)).pr_4().pb_3().text_xs().text_color(p.text_tertiary).child(live))
+            .child(div().pl(px(56.)).pr_4().pb_3().text_size(px(12.)).text_color(p.text_tertiary).child(live))
             .into_any_element(),
     ]);
     part_at(out.len(), Sub::Integration);
@@ -5532,11 +5653,11 @@ fn advanced(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         ));
         // what the switch does today (one line more for each feature that starts using the helper)
         row = row.child(
-            div().pl(px(56.)).pr_4().pb_2().text_xs().text_color(p.text_tertiary).child(t!("Şu an: sabit disklerde (HDD) Disk kullanımı, sürücünün dosya tablosunu okuyarak klasörleri tek tek gezmekten çok daha hızlı taranır.")),
+            div().pl(px(56.)).pr_4().pb_2().text_size(px(12.)).text_color(p.text_tertiary).child(t!("Şu an: sabit disklerde (HDD) Disk kullanımı, sürücünün dosya tablosunu okuyarak klasörleri tek tek gezmekten çok daha hızlı taranır.")),
         );
         let note = if busy { Some(t!("Windows'un izin penceresi bekleniyor…").into()) } else { crate::admin_helper::note() };
         if let Some(n) = note {
-            row = row.child(div().pl(px(56.)).pr_4().pb_3().text_xs().text_color(p.text_tertiary).child(n));
+            row = row.child(div().pl(px(56.)).pr_4().pb_3().text_size(px(12.)).text_color(p.text_tertiary).child(n));
         }
         out.push(row.into_any_element());
     }
@@ -5960,7 +6081,7 @@ fn about(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
         link_row(p, "discord", L::Users, t!("Discord sunucusu"), Some(t!("Soru sor, fikir paylaş, yeni sürümlerden haberdar ol.")), |_, _| open_url(DISCORD_URL)),
         div()
             .px_1()
-            .text_xs()
+            .text_size(px(12.))
             .text_color(p.text_secondary)
             .child(t!("Rust + GPUI ile yazılmış, hiç donmayan hafif dosya yöneticisi."))
             .into_any_element(),
@@ -6217,7 +6338,7 @@ fn index_drives_card(p: &Palette, s: &Settings, cx: &mut App) -> AnyElement {
                 .gap_3()
                 .items_center()
                 .child(Icon::new(if d.kind == rf_win::drives::DriveKind::Network { L::Network } else { L::HardDrive }).size(px(14.)).text_color(p.text_secondary))
-                .child(div().flex_1().min_w_0().text_sm().text_ellipsis().overflow_hidden().whitespace_nowrap().child(crate::places::drive_name(&d)))
+                .child(div().flex_1().min_w_0().text_size(px(12.)).text_ellipsis().overflow_hidden().whitespace_nowrap().child(crate::places::drive_name(&d)))
                 .child(switch(
                     ElementId::Name(SharedString::from(format!("idx-drive-{letter}"))),
                     p,
@@ -6256,8 +6377,8 @@ fn index_drives_card(p: &Palette, s: &Settings, cx: &mut App) -> AnyElement {
                         v_flex()
                             .flex_1()
                             .min_w_0()
-                            .child(div().text_sm().child(t!("Bulut klasörleri")))
-                            .child(div().text_xs().text_color(p.text_secondary).child(t!("OneDrive ve benzeri bulut klasörleri buradan seçilir: seçilen klasörün kendi dizini tutulur, seçilmeyen disk taranırken atlanır."))),
+                            .child(div().text_size(px(12.)).child(t!("Bulut klasörleri")))
+                            .child(div().text_size(px(12.)).text_color(p.text_secondary).child(t!("OneDrive ve benzeri bulut klasörleri buradan seçilir: seçilen klasörün kendi dizini tutulur, seçilmeyen disk taranırken atlanır."))),
                     ),
             );
         for r in clouds {
@@ -6272,7 +6393,7 @@ fn index_drives_card(p: &Palette, s: &Settings, cx: &mut App) -> AnyElement {
                     .gap_3()
                     .items_center()
                     .child(Icon::new(L::Cloud).size(px(14.)).text_color(p.text_secondary))
-                    .child(div().flex_1().min_w_0().text_sm().text_ellipsis().overflow_hidden().whitespace_nowrap().child(if r.name.is_empty() { path.clone() } else { r.name }))
+                    .child(div().flex_1().min_w_0().text_size(px(12.)).text_ellipsis().overflow_hidden().whitespace_nowrap().child(if r.name.is_empty() { path.clone() } else { r.name }))
                     .child(switch(
                         ElementId::Name(SharedString::from(format!("idx-cloud-{path}"))),
                         p,
@@ -6335,7 +6456,7 @@ fn index_exclusions(p: &Palette, s: &Settings) -> AnyElement {
                 .gap_3()
                 .items_center()
                 .child(Icon::new(L::FolderX).size(px(14.)).text_color(p.text_secondary))
-                .child(div().flex_1().min_w_0().text_sm().text_ellipsis().overflow_hidden().whitespace_nowrap().child(dir.clone()))
+                .child(div().flex_1().min_w_0().text_size(px(12.)).text_ellipsis().overflow_hidden().whitespace_nowrap().child(dir.clone()))
                 .child(
                     div()
                         .id(("idx-excl-rm", i))
@@ -6364,8 +6485,8 @@ fn index_exclusions(p: &Palette, s: &Settings) -> AnyElement {
                     v_flex()
                         .flex_1()
                         .min_w_0()
-                        .child(div().text_sm().child(t!("Dizine alınmayan klasörler")))
-                        .child(div().text_xs().text_color(p.text_secondary).child(format!(
+                        .child(div().text_size(px(12.)).child(t!("Dizine alınmayan klasörler")))
+                        .child(div().text_size(px(12.)).text_color(p.text_secondary).child(format!(
                             "{} {defaults}, Windows. {}",
                             t!("Her zaman:"),
                             t!("Bu klasörlerin içinde arama diskte yapılır. Bir klasörü sağ tıklayıp \"Aramada dizine alma\" ile de ekleyebilirsiniz.")

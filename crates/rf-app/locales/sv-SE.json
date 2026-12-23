@@ -3155,5 +3155,9 @@
  "31e2a9df": "Mappar och Win+E i files",
  "2211df2d": "Plus Dock, Start och skrivbord",
  "e68f011d": "Utforskaren startar inte",
- "fc0601e9": "Inställningarna stämmer inte med något läge"
+ "fc0601e9": "Inställningarna stämmer inte med något läge",
+ "ff433cd7": "Selected item color",
+ "06f94e7a": "Active tab color",
+ "c7ac7967": "Fill color for selected items and active tabs. Leave empty or reset to restore Windows Explorer defaults; #RRGGBB and #RRGGBBAA are supported.",
+ "0e88eae8": "Enter a color as #RRGGBB or #RRGGBBAA, for example #F7630C or #F7630CCC."
 }

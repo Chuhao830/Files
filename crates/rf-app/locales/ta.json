@@ -3155,5 +3155,9 @@
  "31e2a9df": "files இல் கோப்புறைகளும் Win+E உம்",
  "2211df2d": "மேலும் Dock, தொடக்கம் மற்றும் டெஸ்க்டாப்",
  "e68f011d": "Explorer தொடங்காது",
- "fc0601e9": "மாற்றுகள் எந்தப் பயன்முறையுடனும் பொருந்தவில்லை"
+ "fc0601e9": "மாற்றுகள் எந்தப் பயன்முறையுடனும் பொருந்தவில்லை",
+ "ff433cd7": "Selected item color",
+ "06f94e7a": "Active tab color",
+ "c7ac7967": "Fill color for selected items and active tabs. Leave empty or reset to restore Windows Explorer defaults; #RRGGBB and #RRGGBBAA are supported.",
+ "0e88eae8": "Enter a color as #RRGGBB or #RRGGBBAA, for example #F7630C or #F7630CCC."
 }

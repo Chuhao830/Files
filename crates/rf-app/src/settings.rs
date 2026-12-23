@@ -1,7 +1,7 @@
 //! Persistent user settings (%APPDATA%\files\settings.toml) as a GPUI global.
 
 use std::path::PathBuf;
-use std::sync::OnceLock;
+use std::sync::{OnceLock, RwLock};
 use std::sync::atomic::{AtomicU8, Ordering};
 
 use gpui_kit::*;
@@ -969,6 +969,10 @@ pub struct Settings {
     pub hidden_places: Vec<String>,
     /// The accent colour of files as "#RRGGBB"; empty: Windows' own accent (Settings > Appearance).
     pub accent_color: String,
+    /// Fill color for selected files/rows as "#RRGGBB" or "#RRGGBBAA"; empty uses the Explorer default.
+    pub selection_color: String,
+    /// Fill color for the active tab as "#RRGGBB" or "#RRGGBBAA"; empty uses the Explorer default.
+    pub tab_active_color: String,
     /// How the corners are chosen (Settings › Appearance › Theme): by the system, or square / round by hand. Written since this
     /// build; a file without it takes the system's look (`migrate`).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1658,6 +1662,8 @@ impl Default for Settings {
             hidden_drives: Vec::new(),
             hidden_places: Vec::new(),
             accent_color: String::new(),
+            selection_color: String::new(),
+            tab_active_color: String::new(),
             // the system's own look: square on Windows 10, rounded on Windows 11 (the menu picks either by hand)
             corners: Some(CornersPref::System),
             square_corners: CornersPref::System.square(),
@@ -1926,6 +1932,8 @@ static COMMAND_BAR_HEIGHT: std::sync::atomic::AtomicU8 = std::sync::atomic::Atom
 /// The chosen material is one a Windows without materials can still give the MAIN window (Acrylic, HyperGlass): see
 /// [`main_window_only`].
 static MAIN_ONLY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static SELECTION_COLOR: RwLock<String> = RwLock::new(String::new());
+static TAB_ACTIVE_COLOR: RwLock<String> = RwLock::new(String::new());
 
 static ANIM: AtomicU8 = AtomicU8::new(0);
 
@@ -1979,9 +1987,10 @@ pub fn explorer_metrics() -> bool {
     EXPLORER_METRICS.load(Ordering::Relaxed)
 }
 
-/// The size of the list's text: Explorer's 12 px with its measures, else `text_sm`.
-pub fn list_text_px(window: &Window) -> Pixels {
-    if explorer_metrics() { px(12.) } else { px(f32::from(window.rem_size()) * 0.875) }
+/// The unified UI text size. User-facing file-name size overrides remain available
+/// through the per-view text-size slider.
+pub fn list_text_px(_window: &Window) -> Pixels {
+    px(12.)
 }
 
 /// Settings › "Compact menus", with the Windows look on: read by the menus' measures, where there is no `App` at hand.
@@ -2046,6 +2055,16 @@ pub fn theme_override() -> ThemePref {
         3 => ThemePref::Black,
         _ => ThemePref::System,
     }
+}
+
+/// User override for selected file/row fills; `None` means the Explorer palette default.
+pub fn selection_color_override() -> Option<Hsla> {
+    crate::themes::parse_hex(SELECTION_COLOR.read().unwrap().trim())
+}
+
+/// User override for active tab fills; `None` means the Explorer palette default.
+pub fn tab_active_color_override() -> Option<Hsla> {
+    crate::themes::parse_hex(TAB_ACTIVE_COLOR.read().unwrap().trim())
 }
 
 /// Read by the window palette without needing an `App`.
@@ -2437,6 +2456,8 @@ impl Settings {
         rf_win::drives::set_hidden(rf_win::drives::mask_of_letters(&self.hidden_drives));
         // (a text that is no colour is no colour: Windows' accent)
         rf_win::accent::set_override(rf_win::accent::parse_hex(&self.accent_color));
+        *SELECTION_COLOR.write().unwrap() = self.selection_color.trim().to_owned();
+        *TAB_ACTIVE_COLOR.write().unwrap() = self.tab_active_color.trim().to_owned();
         crate::background::sync_tray(self.run_in_background);
         crate::background::sync_explorer_catch(self.catch_explorer_windows);
         crate::themes::set(&self.theme_folder);
@@ -2615,6 +2636,22 @@ pub fn apply_component_theme(cx: &mut App) {
     } else if std::path::Path::new(r"C:\Windows\Fonts\SegUIVar.ttf").exists() {
         Theme::update(cx, |t| t.font_family = "Segoe UI Variable Text".into());
     }
+    // Files uses one 12 px UI text size. The per-folder file-name slider is an explicit
+    // content override; toolkit menus, inputs, tooltips and dialogs still follow this token.
+    Theme::update(cx, |t| {
+        t.font_size = px(12.);
+        t.mono_font_size = px(12.);
+        for token in [
+            &mut t.tokens.typography.xs,
+            &mut t.tokens.typography.sm,
+            &mut t.tokens.typography.md,
+            &mut t.tokens.typography.lg,
+            &mut t.tokens.typography.xl,
+            &mut t.tokens.typography.mono_md,
+        ] {
+            token.size = px(12.);
+        }
+    });
 }
 
 /// Rasterize the common pack icons before the next paint. A new pack (or a new light/dark variant)

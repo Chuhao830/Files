@@ -159,7 +159,7 @@ pub(crate) fn edit(index: Option<usize>, window: &mut Window, cx: &mut App) {
                 .child(crate::text_menu::input(&program))
                 .child(tx("Bağımsız değişkenler (isteğe bağlı)", "Arguments (optional)"))
                 .child(crate::text_menu::input(&args))
-                .child(div().text_sm().child(tx(
+                .child(div().text_size(px(12.)).child(tx(
                     "{folder} açık klasörü, {selection} seçilen her yolu ayrı bir bağımsız değişken olarak ekler.",
                     "{folder} passes the current folder. {selection} passes each selected path as a separate argument.",
                 )))
@@ -171,7 +171,7 @@ pub(crate) fn edit(index: Option<usize>, window: &mut Window, cx: &mut App) {
                     .items_center()
                     .justify_between()
                     .gap_3()
-                    .child(div().text_sm().text_color(palette.text).child(tx("Açılır menüde göster", "Show in menu")))
+                    .child(div().text_size(px(12.)).text_color(palette.text).child(tx("Açılır menüde göster", "Show in menu")))
                     .child(crate::settings_view::switch("command-in-menu", &palette, *in_menu.read(cx), move |_, cx| {
                         menu_flag.update(cx, |value, cx| {
                             *value = !*value;

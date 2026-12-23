@@ -72,7 +72,7 @@ impl Render for PinDrag {
             .bg(p.card_bg)
             .border_1()
             .border_color(p.accent)
-            .text_sm()
+            .text_size(px(12.))
             .text_color(p.text)
             .shadow_md()
             .child(self.title.clone())
@@ -89,7 +89,7 @@ impl Render for RecyclePinDrag {
     fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let p = Palette::for_window(window);
         div().px_3().py_1p5().rounded(crate::theme::radius()).bg(p.card_bg).border_1().border_color(p.accent)
-            .text_sm().text_color(p.text).shadow_md().child(t!("Geri Dönüşüm Kutusu"))
+            .text_size(px(12.)).text_color(p.text).shadow_md().child(t!("Geri Dönüşüm Kutusu"))
     }
 }
 
@@ -118,7 +118,7 @@ impl Render for TabDrag {
             .bg(p.tab_active)
             .border_1()
             .border_color(p.accent)
-            .text_sm()
+            .text_size(px(12.))
             .text_color(p.text)
             .shadow_md()
             .child(self.title.clone())
@@ -2752,7 +2752,7 @@ impl Workspace {
                 .border_b_1()
                 .border_color(p.divider)
                 .child(Icon::new(L::Folder).size(px(16.)).text_color(crate::theme::kind_color(crate::icons::Category::Folder, true)))
-                .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(t!("Şunlara göre filtrele")))
+                .child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child(t!("Şunlara göre filtrele")))
                 .child(
                     div()
                         .w(px(200.))
@@ -3232,7 +3232,7 @@ impl Workspace {
             return None;
         }
         let mut list = v_flex().absolute().top(px(38.)).left_0().right_0().py_1().rounded(crate::theme::radius()).bg(p.card_bg).border_1().border_color(p.border).shadow_lg();
-        let row = |id: ElementId| h_flex().id(id).mx_1().px_2().h(px(28.)).gap_2().items_center().rounded(crate::theme::radius_sm()).text_sm().hover(|s| s.bg(p.hover)).cursor_pointer();
+        let row = |id: ElementId| h_flex().id(id).mx_1().px_2().h(px(28.)).gap_2().items_center().rounded(crate::theme::radius_sm()).text_size(px(12.)).hover(|s| s.bg(p.hover)).cursor_pointer();
         for (i, q) in history.into_iter().enumerate() {
             let query = q.clone();
             list = list.child(
@@ -3310,7 +3310,7 @@ impl Workspace {
                             .px_2()
                             .pt_1()
                             .pb_0p5()
-                            .text_xs()
+                            .text_size(px(12.))
                             .text_color(p.text_tertiary)
                             .child(t!("Favoriler")),
                     );
@@ -3326,7 +3326,7 @@ impl Workspace {
                         .gap_2()
                         .items_center()
                         .rounded(crate::theme::radius_sm())
-                        .text_sm()
+                        .text_size(px(12.))
                         .when(sel, |d| d.bg(p.selection))
                         .hover(|s| s.bg(p.hover))
                         .cursor_pointer()
@@ -3378,7 +3378,7 @@ impl Workspace {
                             .px_2()
                             .pt_1()
                             .pb_0p5()
-                            .text_xs()
+                            .text_size(px(12.))
                             .text_color(p.text_tertiary)
                             .child(t!("Son kullanılanlar")),
                     );
@@ -3392,7 +3392,7 @@ impl Workspace {
                         .gap_2()
                         .items_center()
                         .rounded(crate::theme::radius_sm())
-                        .text_sm()
+                        .text_size(px(12.))
                         .when(sel, |d| d.bg(p.selection))
                         .hover(|s| s.bg(p.hover))
                         .cursor_pointer()
@@ -3432,7 +3432,7 @@ impl Workspace {
                             .gap_2()
                             .items_center()
                             .rounded(crate::theme::radius_sm())
-                            .text_xs()
+                            .text_size(px(12.))
                             .text_color(p.text_secondary)
                             .hover(|s| s.bg(p.hover))
                             .cursor_pointer()
@@ -3498,7 +3498,7 @@ impl Workspace {
                 .bg(p.hover)
                 .border_1()
                 .border_color(p.border)
-                .text_xs()
+                .text_size(px(12.))
                 .text_color(p.text_secondary)
                 .when(!popups_open, |d| d.tooltip(|w, cx| gpui_kit::component::tooltip::Tooltip::new(t!("Kayıtlı oturum")).build(w, cx)))
                 .child(Icon::new(L::Layers).size(px(13.)).text_color(p.accent))
@@ -3531,7 +3531,7 @@ impl Workspace {
         let pinned_n = self.tabs.iter().filter(|t| t.pinned).count();
         // A pinned tab the user named shows that name beside its icon (issue 1724: the name was set and then never seen), as wide as
         // the name within a limit; an unnamed pinned tab stays the icon alone, as in browsers.
-        let (name_px, name_style) = (rems(0.875).to_pixels(window.rem_size()), window.text_style());
+        let (name_px, name_style) = (px(12.), window.text_style());
         let pinned_ws: Vec<f32> = self
             .tabs
             .iter()
@@ -3660,12 +3660,11 @@ impl Workspace {
                     // looked cut off. Over glass the selected tab is the engine's lens, whose shape is drawn standing on the strip.
                     .when(self.tab_lens, |d| d.rounded_t(crate::theme::radius()))
                     .when(!self.tab_lens, |d| d.rounded(crate::theme::radius()).mb(px(2.)))
-                    .text_sm()
-                    // A hairline frame around every tab makes the gaps between tabs read as clear dividers; the active tab gets a thick
-                    // accent underline so the current page stands out in either light or dark.
+                    .text_size(px(12.))
+                    // Every tab has the same hairline frame. The active tab is distinguished by fill only,
+                    // so many open tabs remain visually even and do not gain a heavy bottom rule.
                     .border_1()
                     .border_color(p.border)
-                    .when(active, |d| d.border_b_2().border_color(p.accent))
                     // while the tab moves (tabs open or close beside it, the window is resized) the scene paints the fill itself: the
                     // engine's lens would trail the tab (see glass::LensPhase)
                     .when(active && (tab_lens.is_none() || crate::glass::lens_phase(self.glass_hwnd, crate::glass::SLOT_TAB) != crate::glass::LensPhase::Rest), |d| d.bg(p.tab_active))
@@ -3692,7 +3691,7 @@ impl Workspace {
                             .whitespace_nowrap()
                             .text_ellipsis()
                             .when(pinned && !named_pin, |d| d.hidden())
-                            .when(path_title.is_some(), |d| d.text_xs())
+                            .when(path_title.is_some(), |d| d.text_size(px(12.)))
                             .map(|d| match hint.clone() {
                                 // the name first, the telling folder after it in a lighter colour; the name gives way last
                                 Some(h) => d.child(
@@ -4780,7 +4779,7 @@ impl Workspace {
                 .items_center()
                 .rounded(crate::theme::radius_sm())
                 .bg(p.selection)
-                .text_xs()
+                .text_size(px(12.))
                 .tooltip(|w, cx| gpui_kit::component::tooltip::Tooltip::new(t!("Aramayı düzenle")).build(w, cx))
                 .child(Icon::new(L::Search).size(px(12.)).text_color(p.accent))
                 .child(div().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(q))
@@ -5031,7 +5030,7 @@ impl Workspace {
                 .aria_label(accessible_name(&crate::i18n::t_tip(tip)))
                 .h(px(theme::command_button_px()))
                 .when(word.is_none(), |d| d.w(command_width).justify_center())
-                .when(word.is_some(), |d| d.px_2().gap_1p5().text_sm())
+                .when(word.is_some(), |d| d.px_2().gap_1p5().text_size(px(12.)))
                 .flex_shrink_0()
                 .flex()
                 .items_center()
@@ -5061,7 +5060,7 @@ impl Workspace {
                 .flex_shrink_0()
                 .items_center()
                 .rounded(crate::theme::radius_sm())
-                .text_sm()
+                .text_size(px(12.))
                 .text_color(if enabled { p.text } else { p.text_tertiary })
                 .when(!popups_open, |d| d.tooltip(move |w, cx| crate::preview::clear_of_preview(gpui_kit::component::tooltip::Tooltip::new(crate::i18n::t(tip)).build(w, cx), cx)))
                 .when(look.icon(), |d| d.child(div().flex().when(accent_icons && enabled, |d| d.text_color(p.accent)).child(toolbar_icon(icon))))
@@ -5241,7 +5240,7 @@ impl Workspace {
                 .aria_label(accessible_name(&crate::i18n::t_tip(tip)))
                 .h(px(theme::command_button_px()))
                 .when(word.is_none(), |d| d.w(command_width).justify_center())
-                .when(word.is_some(), |d| d.px_2().gap_1p5().text_sm())
+                .when(word.is_some(), |d| d.px_2().gap_1p5().text_size(px(12.)))
                 .flex_shrink_0()
                 .flex()
                 .items_center()
@@ -5280,7 +5279,7 @@ impl Workspace {
                 .flex_shrink_0()
                 .items_center()
                 .rounded(crate::theme::radius_sm())
-                .text_sm()
+                .text_size(px(12.))
                 .text_color(if enabled { p.text } else { p.text_tertiary })
                 .when(!popups_open, |d| d.tooltip(move |w, cx| crate::preview::clear_of_preview(gpui_kit::component::tooltip::Tooltip::new(crate::i18n::t(tip)).build(w, cx), cx)))
                 .when(look.icon(), |d| d.child(div().flex().when(accent_icons && enabled, |d| d.text_color(p.accent)).child(toolbar_icon(icon))))
@@ -5511,7 +5510,7 @@ impl Workspace {
                                 .items_center()
                                 .gap_1p5()
                                 .rounded(crate::theme::radius_sm())
-                                .text_sm()
+                                .text_size(px(12.))
                                 .tab_index(0)
                                 .cursor_pointer()
                                 .hover(|s| s.bg(p.hover))
@@ -5664,7 +5663,7 @@ impl Workspace {
                 .h(px(theme::command_button_px()))
                 .px_2()
                 .gap_1p5()
-                .text_sm()
+                .text_size(px(12.))
                 .flex_shrink_0()
                 .flex()
                 .items_center()
@@ -5723,9 +5722,9 @@ impl Workspace {
                     }))),
             )
             .child(div().w(px(1.)).h(px(20.)).mx_1().flex_shrink_0().bg(p.divider))
-            .child(div().text_xs().min_w_0().truncate().text_color(p.text_secondary).child(count))
+            .child(div().text_size(px(12.)).min_w_0().truncate().text_color(p.text_secondary).child(count))
             .children(st.status.as_ref().map(|(s, problem)| {
-                div().text_xs().min_w_0().ml_2().truncate().text_color(if *problem { p.danger } else { p.text_secondary }).child(s.clone())
+                div().text_size(px(12.)).min_w_0().ml_2().truncate().text_color(if *problem { p.danger } else { p.text_secondary }).child(s.clone())
             }))
             .child(div().flex_1())
             .child(
@@ -5753,7 +5752,7 @@ impl Workspace {
         let drop_bg = p.selection;
         // (the row fills the box; its own width, measured as it is laid out, is the room the segments have)
         let room = self.crumb_room.clone();
-        let mut row = h_flex().flex_1().min_w_0().relative().gap_0p5().items_center().text_sm().overflow_hidden().child(
+        let mut row = h_flex().flex_1().min_w_0().relative().gap_0p5().items_center().text_size(px(12.)).overflow_hidden().child(
             canvas(
                 move |bounds, window, _| {
                     let w = f32::from(bounds.size.width);
@@ -6155,11 +6154,12 @@ impl Workspace {
             .items_center()
             .when(rail, |d| d.justify_center())
             .rounded(crate::theme::corner(if self.sidebar_lens { crate::glass::row_radius(32.) } else { crate::theme::radius_sm() }))
-            .map(|d| if metrics { d.text_size(px(12.)) } else { d.text_sm() })
+            .map(|d| if metrics { d.text_size(px(12.)) } else { d.text_size(px(12.)) })
             // the sidebar's own text size (Settings > Appearance), as a share of the usual: 12 px with Explorer's measures, otherwise
             // `text_sm`'s 14 px on 20 px lines
             .when(text_percent != 0, |d| {
-                if metrics { d.text_size(px(12. * text_scale)) } else { d.text_size(px(14. * text_scale)).line_height(px((20. * text_scale).round())) }
+                d.text_size(px(12. * text_scale))
+                    .line_height(px((20. * text_scale).round()))
             })
             .relative()
             .when(fluent, |d| d.bg(p.selection).child(theme::selection_pill(p)))
@@ -6188,9 +6188,9 @@ impl Workspace {
                                 .absolute()
                                 .right(px(-9.))
                                 .bottom(px(-7.))
-                                .min_w(px(15.))
-                                .h(px(15.))
-                                .px(px(2.))
+                                .min_w(px(18.))
+                                .h(px(18.))
+                                .px(px(3.))
                                 .flex()
                                 .items_center()
                                 .justify_center()
@@ -6198,8 +6198,8 @@ impl Workspace {
                                 .bg(p.sidebar_bg)
                                 .border_1()
                                 .border_color(p.border)
-                                .text_size(px(11.))
-                                .line_height(px(13.))
+                                .text_size(px(12.))
+                                .line_height(px(12.))
                                 .font_weight(FontWeight::BOLD)
                                 .text_color(p.text)
                                 .child(l.to_string()),
@@ -6448,7 +6448,7 @@ impl Workspace {
                 .px_2()
                 .pt(px(if extra_compact { 4. } else if compact { 8. } else { 12. }))
                 .pb(px(if extra_compact { 2. } else { 4. }))
-                .text_xs()
+                .text_size(px(12.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(p.text_tertiary)
                 .child(t);
@@ -6637,7 +6637,7 @@ impl Workspace {
                     .border_1()
                     .border_dashed()
                     .border_color(p.divider)
-                    .text_sm()
+                    .text_size(px(12.))
                     .text_color(p.text_tertiary)
                     .child(Icon::new(L::Pin).size(px(16.)).flex_shrink_0())
                     .when(!rail, |d| d.child(t!("Sabitlemek için buraya bırakın")))
@@ -6743,7 +6743,7 @@ impl Workspace {
                 v_flex()
                     .w_full()
                     .when(bars, |c| c.child(line))
-                    .child(div().mt(px(2.)).text_xs().text_color(p.text_tertiary).whitespace_nowrap().child(drive_space_text(d.total, d.free, free_numbers)))
+                    .child(div().mt(px(2.)).text_size(px(12.)).text_color(p.text_tertiary).whitespace_nowrap().child(drive_space_text(d.total, d.free, free_numbers)))
                     .into_any_element()
             });
             let row = self.sidebar_item(
@@ -7217,7 +7217,7 @@ impl Workspace {
             .justify_between()
             .border_t_1()
             .border_color(p.divider)
-            .text_xs()
+            .text_size(px(12.))
             .text_color(p.text_secondary)
             .child(left)
             // a running operation's progress (Settings → Aktarım ilerlemesi → Durum çubuğu)
@@ -8750,7 +8750,7 @@ impl Render for Workspace {
                 .items_center()
                 .border_t_1()
                 .border_color(p.divider)
-                .text_xs()
+                .text_size(px(12.))
                 .text_color(p.text_secondary)
                 .child(Icon::new(L::Star).size(px(12.)).text_color(p.accent))
                 .child(div().flex_1().child(t!("files işinize yarıyor mu? GitHub'da bir yıldız, başkalarının da bulmasına yardım eder.")))
@@ -8800,7 +8800,7 @@ impl Render for Workspace {
                 .items_center()
                 .border_t_1()
                 .border_color(p.divider)
-                .text_xs()
+                .text_size(px(12.))
                 .text_color(p.text_secondary)
                 .child(Icon::new(L::Coffee).size(px(12.)).text_color(p.accent))
                 .child(div().flex_1().min_w_0().child(message))
@@ -8875,7 +8875,7 @@ impl Render for Workspace {
                             .items_center()
                             .border_b_1()
                             .border_color(p.divider)
-                            .text_xs()
+                            .text_size(px(12.))
                             .text_color(color)
                             .overflow_hidden()
                             .whitespace_nowrap()

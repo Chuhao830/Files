@@ -22,11 +22,11 @@ pub(super) struct Measures {
 
 impl Measures {
     /// As high as the tab row, with buttons and text as the tabs' (Settings), or as high as the bar's text needs.
-    fn now(window: &Window, cx: &App) -> Self {
+    fn now(_window: &Window, cx: &App) -> Self {
         if cx.global::<crate::settings::Settings>().bookmarks_bar_tab_height {
-            Measures { bar: theme::titlebar_h(), button: px(28.), text: rems(0.875).to_pixels(window.rem_size()) }
+            Measures { bar: theme::titlebar_h(), button: px(28.), text: px(12.) }
         } else {
-            let text = rems(0.875).to_pixels(window.rem_size());
+            let text = px(12.);
             let button = (text + px(12.)).round();
             Measures { bar: button + px(6.), button, text }
         }
@@ -174,7 +174,7 @@ impl Workspace {
             bar = bar.child(
                 div()
                     .px_1()
-                    .text_xs()
+                    .text_size(px(12.))
                     .text_color(p.text_tertiary)
                     .whitespace_nowrap()
                     .child(t!("Klasörleri saklamak için buraya sürükleyin ya da yer imlerini içe aktarmak için sağ tıklayın")),

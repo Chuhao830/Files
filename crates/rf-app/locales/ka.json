@@ -3155,5 +3155,9 @@
  "31e2a9df": "საქაღალდეები და Win+E files-ში",
  "2211df2d": "დამატებით Dock, Start და სამუშაო მაგიდა",
  "e68f011d": "Explorer არ იწყება",
- "fc0601e9": "ჩართვა-გამორთვები არცერთ რეჟიმს არ შეესაბამება"
+ "fc0601e9": "ჩართვა-გამორთვები არცერთ რეჟიმს არ შეესაბამება",
+ "ff433cd7": "Selected item color",
+ "06f94e7a": "Active tab color",
+ "c7ac7967": "Fill color for selected items and active tabs. Leave empty or reset to restore Windows Explorer defaults; #RRGGBB and #RRGGBBAA are supported.",
+ "0e88eae8": "Enter a color as #RRGGBB or #RRGGBBAA, for example #F7630C or #F7630CCC."
 }

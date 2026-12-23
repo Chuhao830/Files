@@ -389,7 +389,7 @@ impl Render for DownloadsView {
         list = list.child(section_title(t!("İndiriliyor"), Some(live.len().to_string()), None, &p));
         if live.is_empty() {
             let line = if self.live.is_none() { t!("HyperDownload şu an çalışmıyor: bir indirme başlayınca kendiliğinden açılır.") } else { t!("Şu an inen bir şey yok. Bir bağlantıyı herhangi bir klasöre yapıştırın ya da buradan ekleyin.") };
-            list = list.child(div().px_2().py_3().text_sm().text_color(p.text_secondary).child(line));
+            list = list.child(div().px_2().py_3().text_size(px(12.)).text_color(p.text_secondary).child(line));
         }
         for d in &live {
             list = list.child(live_row(d, &p, me.clone()));
@@ -405,7 +405,7 @@ impl Render for DownloadsView {
                 .px_2()
                 .py_1()
                 .rounded(crate::theme::radius_sm())
-                .text_xs()
+                .text_size(px(12.))
                 .text_color(p.text_secondary)
                 .cursor_pointer()
                 .hover(|s| s.bg(p.hover).text_color(p.text))
@@ -416,7 +416,7 @@ impl Render for DownloadsView {
         list = list.child(div().h(px(1.)).mx_2().mt_3().bg(p.divider));
         list = list.child(section_title(t!("Bitenler"), summary, Some((free, clear)), &p));
         if self.history.is_empty() {
-            list = list.child(div().px_2().py_3().text_sm().text_color(p.text_secondary).child(t!("Biten indirmeler burada, kapladıkları yerle birlikte listelenir.")));
+            list = list.child(div().px_2().py_3().text_size(px(12.)).text_color(p.text_secondary).child(t!("Biten indirmeler burada, kapladıkları yerle birlikte listelenir.")));
         }
         for (i, e) in self.history.iter().enumerate() {
             let there = self.there.get(i).copied().unwrap_or(true);
@@ -447,9 +447,9 @@ impl DownloadsView {
                     .gap_3()
                     .items_center()
                     .child(div().size(px(28.)).flex().items_center().justify_center().rounded(crate::theme::corner(px(7.))).bg(ember().opacity(0.14)).child(Icon::new(L::ArrowDownToLine).size(px(16.)).text_color(ember())))
-                    .child(div().text_xl().font_weight(FontWeight::SEMIBOLD).child("HyperDownload"))
+                    .child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child("HyperDownload"))
                     .child(div().flex_1())
-                    .when(total > 0, |d| d.child(div().text_lg().font_weight(FontWeight::SEMIBOLD).text_color(ember()).child(crate::transfer_view::speed_text(total as f64))))
+                    .when(total > 0, |d| d.child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).text_color(ember()).child(crate::transfer_view::speed_text(total as f64))))
                     .child(add)
                     .children(pop),
             )
@@ -467,17 +467,17 @@ fn section_title(name: &'static str, beside: Option<String>, right: Option<(Opti
         .pb_1()
         .gap_2()
         .items_center()
-        .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(name))
-        .children(beside.map(|b| div().text_xs().text_color(p.text_tertiary).child(b)))
+        .child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child(name))
+        .children(beside.map(|b| div().text_size(px(12.)).text_color(p.text_tertiary).child(b)))
         .child(div().flex_1())
-        .children(note.map(|n| div().text_xs().text_color(p.text_tertiary).child(n)))
+        .children(note.map(|n| div().text_size(px(12.)).text_color(p.text_tertiary).child(n)))
         .children(action)
         .into_any_element()
 }
 
 /// The numbers' columns: fixed widths, right-aligned, so they do not dance while they change.
 fn col(w: f32, text: impl Into<SharedString>, color: Hsla) -> Div {
-    div().w(px(w)).flex_shrink_0().text_right().text_xs().text_color(color).whitespace_nowrap().child(text.into())
+    div().w(px(w)).flex_shrink_0().text_right().text_size(px(12.)).text_color(color).whitespace_nowrap().child(text.into())
 }
 
 fn live_row(d: &Live, p: &Palette, me: WeakEntity<DownloadsView>) -> AnyElement {
@@ -547,7 +547,7 @@ fn live_row(d: &Live, p: &Palette, me: WeakEntity<DownloadsView>) -> AnyElement 
                     h_flex()
                         .gap_3()
                         .items_center()
-                        .child(div().flex_1().min_w_0().truncate().text_sm().font_weight(FontWeight::MEDIUM).child(d.name.clone()))
+                        .child(div().flex_1().min_w_0().truncate().text_size(px(12.)).font_weight(FontWeight::MEDIUM).child(d.name.clone()))
                         .child(col(150., sizes, p.text_secondary))
                         .child(col(90., speed, if paused { p.text_tertiary } else { p.text }))
                         .child(col(70., eta, p.text_secondary)),
@@ -615,7 +615,7 @@ fn done_row(i: usize, e: &Entry, there: bool, p: &Palette) -> AnyElement {
                 .flex_1()
                 .min_w_0()
                 .truncate()
-                .text_sm()
+                .text_size(px(12.))
                 .when(!there, |d| d.text_color(p.text_tertiary).line_through())
                 .when(!e.source.is_empty() && !is_gid(&e.source), |d| {
                     let src: SharedString = source_tip(&e.source).into();
@@ -668,7 +668,7 @@ impl Render for DownloadsWindow {
                     .h(theme::TITLEBAR_H)
                     .bg(p.titlebar_bg)
                     .border_color(gpui_kit::transparent_black())
-                    .child(h_flex().gap_2().items_center().text_xs().text_color(p.text_secondary).child("HyperDownload")),
+                    .child(h_flex().gap_2().items_center().text_size(px(12.)).text_color(p.text_secondary).child("HyperDownload")),
             )
             .child(div().flex_1().min_h_0().child(self.view.clone()))
     }

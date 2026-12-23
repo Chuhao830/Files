@@ -3155,5 +3155,9 @@
  "31e2a9df": "Mape i Win+E u filesu",
  "2211df2d": "Plus Dock, Start i radna površina",
  "e68f011d": "Explorer se ne pokreće",
- "fc0601e9": "Postavke ne odgovaraju nijednom načinu rada"
+ "fc0601e9": "Postavke ne odgovaraju nijednom načinu rada",
+ "ff433cd7": "Selected item color",
+ "06f94e7a": "Active tab color",
+ "c7ac7967": "Fill color for selected items and active tabs. Leave empty or reset to restore Windows Explorer defaults; #RRGGBB and #RRGGBBAA are supported.",
+ "0e88eae8": "Enter a color as #RRGGBB or #RRGGBBAA, for example #F7630C or #F7630CCC."
 }

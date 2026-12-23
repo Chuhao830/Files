@@ -260,7 +260,7 @@ fn text_button(id: impl Into<ElementId>, p: &Palette, label: impl Into<SharedStr
         .flex()
         .items_center()
         .rounded(crate::theme::radius_sm())
-        .text_xs()
+        .text_size(px(12.))
         .cursor_pointer()
         .when(primary, |d| d.bg(p.accent).text_color(p.accent_text).hover(|s| s.opacity(0.9)))
         .when(!primary, |d| d.text_color(p.text).border_1().border_color(p.border).hover(|s| s.bg(p.hover)).active(|s| s.bg(p.pressed)))
@@ -371,7 +371,7 @@ pub(crate) fn strip(ops: &Entity<Ops>, p: &Palette, avail: f32, cx: &App) -> Opt
     let fit = xfer::strip_fit(avail, others);
     let id = v.id;
     // (clipped: the room is an estimate of what the rest of the status bar leaves, and a wrong guess must cut the strip, not overlap its neighbours)
-    let frame = h_flex().id("transfer-strip").h(px(24.)).flex_1().min_w_0().overflow_hidden().mx_3().gap(px(6.)).items_center().text_xs().text_color(p.text_secondary);
+    let frame = h_flex().id("transfer-strip").h(px(24.)).flex_1().min_w_0().overflow_hidden().mx_3().gap(px(6.)).items_center().text_size(px(12.)).text_color(p.text_secondary);
     let center = {
         let ops = ops.clone();
         move |_: &ClickEvent, window: &mut Window, cx: &mut App| open_center(&ops, window, cx)
@@ -526,7 +526,7 @@ pub(crate) fn cards(ops: &Entity<Ops>, p: &Palette, bottom: f32, cx: &App) -> Op
                 .rounded(crate::theme::radius_full())
                 .bg(p.accent)
                 .text_color(p.accent_text)
-                .text_xs()
+                .text_size(px(12.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .cursor_pointer()
                 .tooltip(|w, cx| gpui_kit::component::tooltip::Tooltip::new(t!("Durum Merkezi")).build(w, cx))
@@ -568,7 +568,7 @@ fn card(ops: &Entity<Ops>, p: &Palette, v: &OpView) -> Stateful<Div> {
             .gap_2()
             .items_center()
             .child(Icon::new(icon).size(px(14.)).text_color(color))
-            .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().text_sm().font_weight(FontWeight::SEMIBOLD).child(text))
+            .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child(text))
     };
     let dismiss = {
         let ops = ops.clone();
@@ -589,7 +589,7 @@ fn card(ops: &Entity<Ops>, p: &Palette, v: &OpView) -> Stateful<Div> {
             };
             shell
                 .child(title(L::CircleAlert, p.danger, v.title.clone()))
-                .child(div().text_xs().text_color(p.text_secondary).child(failure_text(v)))
+                .child(div().text_size(px(12.)).text_color(p.text_secondary).child(failure_text(v)))
                 .child(h_flex().gap_2().items_center().child(details).child(div().flex_1()).child(dismiss))
         }
         Stage::Result(Outcome::Done) => {
@@ -612,15 +612,15 @@ fn card(ops: &Entity<Ops>, p: &Palette, v: &OpView) -> Stateful<Div> {
             let own = v.action.clone().map(|(label, run)| text_button(("card-act", id), p, label, false, move |_, cx| run(cx)));
             shell
                 .child(title(L::CircleCheck, green, v.title.clone()))
-                .child(div().text_xs().text_color(p.text_secondary).child(t!("Tamamlandı")))
+                .child(div().text_size(px(12.)).text_color(p.text_secondary).child(t!("Tamamlandı")))
                 .child(h_flex().gap_2().items_center().children(open).children(undo).children(own).child(div().flex_1()).child(dismiss))
         }
         Stage::Result(Outcome::Cancelled) => shell
             .child(h_flex().gap_2().items_center().child(div().flex_1().min_w_0().child(title(L::CircleSlash, p.text_secondary, v.title.clone()))).child(dismiss))
-            .child(div().text_xs().text_color(p.text_secondary).child(t!("İptal edildi"))),
+            .child(div().text_size(px(12.)).text_color(p.text_secondary).child(t!("İptal edildi"))),
         Stage::Asking => shell
             .child(h_flex().gap_2().items_center().child(div().flex_1().min_w_0().child(title(L::CircleAlert, p.accent, v.title.clone()))).child(cancel))
-            .child(div().text_xs().text_color(p.text_secondary).child(question_text(v)))
+            .child(div().text_size(px(12.)).text_color(p.text_secondary).child(question_text(v)))
             .child(h_flex().gap_2().flex_wrap().children(answer_buttons(ops, p, v))),
         _ => running_card(ops, p, v, shell, cancel),
     }
@@ -657,7 +657,7 @@ fn running_card(ops: &Entity<Ops>, p: &Palette, v: &OpView, shell: Stateful<Div>
                     .gap_2()
                     .items_center()
                     .child(Icon::new(L::LoaderCircle).size(px(14.)).text_color(accent))
-                    .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().text_xs().text_color(p.text_secondary).child(pace))
+                    .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().text_size(px(12.)).text_color(p.text_secondary).child(pace))
                     .child(bar(p, v.frac, accent, Some(56.)))
                     .child(fold)
                     .child(cancel),
@@ -678,15 +678,15 @@ fn running_card(ops: &Entity<Ops>, p: &Palette, v: &OpView, shell: Stateful<Div>
                 .gap_2()
                 .items_center()
                 .child(Icon::new(L::LoaderCircle).size(px(14.)).text_color(accent))
-                .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().text_sm().font_weight(FontWeight::SEMIBOLD).child(v.title.clone()))
+                .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child(v.title.clone()))
                 .child(fold),
         )
-        .children(current.map(|c| div().text_xs().text_color(p.text_secondary).overflow_hidden().whitespace_nowrap().child(c)))
-        .child(h_flex().gap_2().items_center().child(div().flex_1().child(bar(p, v.frac, accent, None))).child(div().w(px(36.)).text_xs().text_right().child(pct)))
+        .children(current.map(|c| div().text_size(px(12.)).text_color(p.text_secondary).overflow_hidden().whitespace_nowrap().child(c)))
+        .child(h_flex().gap_2().items_center().child(div().flex_1().child(bar(p, v.frac, accent, None))).child(div().w(px(36.)).text_size(px(12.)).text_right().child(pct)))
         .child(
             h_flex()
                 .gap_2()
-                .text_xs()
+                .text_size(px(12.))
                 .text_color(p.text_secondary)
                 .child(div().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().child(totals.unwrap_or_default()))
                 .child(div().flex_shrink_0().child(if v.paused { t!("Duraklatıldı").to_string() } else { pace })),

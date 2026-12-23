@@ -378,7 +378,7 @@ fn extension_card(info: &AddonInfo, p: &Palette, cx: &mut App) -> Option<AnyElem
         desc.push_str(t!("Chrome, Edge, Brave, Yandex Browser, Vivaldi ya da Opera bulunamadı."));
     }
     let control: AnyElement = if busy {
-        div().text_sm().text_color(p.text_secondary).child(t!("Hazırlanıyor…")).into_any_element()
+        div().text_size(px(12.)).text_color(p.text_secondary).child(t!("Hazırlanıyor…")).into_any_element()
     } else {
         let mut row = h_flex().gap_2();
         for b in browsers {
@@ -432,7 +432,7 @@ pub fn page(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
     }
     let mut out: Vec<AnyElement> = vec![
         div()
-            .text_sm()
+            .text_size(px(12.))
             .text_color(p.text_secondary)
             .child(t!("Eklentiler files'a ayrı programlar olarak eklenir: yalnızca siz kurunca indirilir, files'ın listesindeki parmak iziyle (SHA-256) denetlenir ve istediğiniz zaman kaldırılır."))
             .into_any_element(),
@@ -440,7 +440,7 @@ pub fn page(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
     let st = state(cx);
     let manifest = match &st.manifest {
         None => {
-            out.push(div().pt_3().text_sm().text_color(p.text_secondary).child(t!("Eklenti listesi okunuyor…")).into_any_element());
+            out.push(div().pt_3().text_size(px(12.)).text_color(p.text_secondary).child(t!("Eklenti listesi okunuyor…")).into_any_element());
             return out;
         }
         Some(Err(e)) => {
@@ -463,7 +463,7 @@ pub fn page(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
     ));
     out.push(section(p, t!("Kullanılabilir")));
     if manifest.addons.is_empty() {
-        out.push(div().text_sm().text_color(p.text_secondary).child(t!("Şu an kurulabilecek bir eklenti yok.")).into_any_element());
+        out.push(div().text_size(px(12.)).text_color(p.text_secondary).child(t!("Şu an kurulabilecek bir eklenti yok.")).into_any_element());
     }
     for info in manifest.addons {
         let id = info.id.clone();
@@ -504,7 +504,7 @@ pub fn page(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
                 h_flex()
                     .gap_2()
                     .items_center()
-                    .child(div().text_sm().text_color(p.text_secondary).child(text))
+                    .child(div().text_size(px(12.)).text_color(p.text_secondary).child(text))
                     .child(button(SharedString::from(format!("addon-cancel-{id}")), p, t!("İptal"), move |_, _| cancel.store(true, Ordering::Relaxed)))
                     .into_any_element()
             }
@@ -566,7 +566,7 @@ pub fn page(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
                     .id(SharedString::from(format!("addon-source-{id}")))
                     .pl_4()
                     .pt_1()
-                    .text_xs()
+                    .text_size(px(12.))
                     .text_color(p.accent)
                     .cursor_pointer()
                     .hover(|s| s.underline())

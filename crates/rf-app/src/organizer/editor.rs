@@ -480,7 +480,7 @@ fn chip(id: impl Into<ElementId>, label: SharedString, on: bool, p: &Palette) ->
         .flex()
         .items_center()
         .rounded(crate::theme::radius_sm())
-        .text_sm()
+        .text_size(px(12.))
         .cursor_pointer()
         .tab_index(0)
         .when(on, |d| d.bg(p.card_bg).text_color(p.text).shadow_sm().font_weight(FontWeight::MEDIUM))
@@ -495,7 +495,7 @@ fn checkbox(id: &'static str, label: SharedString, on: bool, p: &Palette) -> Sta
         .items_center()
         .min_h(px(28.))
         .cursor_pointer()
-        .text_sm()
+        .text_size(px(12.))
         .tab_index(0)
         .child(
             div()
@@ -522,7 +522,7 @@ fn button(id: &'static str, label: &'static str, primary: bool, p: &Palette) -> 
         .items_center()
         .justify_center()
         .rounded(crate::theme::radius_sm())
-        .text_sm()
+        .text_size(px(12.))
         .cursor_pointer()
         .tab_index(0)
         .when(primary, |d| d.bg(p.accent).text_color(p.accent_text))
@@ -536,7 +536,7 @@ fn input_box(input: &Entity<InputState>, p: &Palette) -> Div {
 }
 
 fn label(p: &Palette, text: &'static str) -> Div {
-    div().text_xs().text_color(p.text_secondary).child(text)
+    div().text_size(px(12.)).text_color(p.text_secondary).child(text)
 }
 
 impl Render for EditorView {
@@ -564,7 +564,7 @@ impl Render for EditorView {
                     .bg(p.content_bg)
                     .border_1()
                     .border_color(if refusal.is_some() { p.danger } else { p.border })
-                    .text_sm()
+                    .text_size(px(12.))
                     .overflow_hidden()
                     .text_ellipsis()
                     .whitespace_nowrap()
@@ -642,7 +642,7 @@ impl Render for EditorView {
                             .collect()
                     })
                 }
-                Field::Extension | Field::Kind => div().min_w(px(180.)).text_sm().text_color(p.text_secondary).child(t!("şunlardan biri")).into_any_element(),
+                Field::Extension | Field::Kind => div().min_w(px(180.)).text_size(px(12.)).text_color(p.text_secondary).child(t!("şunlardan biri")).into_any_element(),
             };
             let value: AnyElement = match field {
                 Field::Kind => {
@@ -697,7 +697,7 @@ impl Render for EditorView {
                     .flex_1()
                     .min_w_0()
                     .child(div().flex_1().min_w_0().child(input_box(&row.text, &p)))
-                    .child(div().text_sm().text_color(p.text_secondary).child(t!("günden")))
+                    .child(div().text_size(px(12.)).text_color(p.text_secondary).child(t!("günden")))
                     .into_any_element(),
                 Field::Name | Field::Extension => div().flex_1().min_w_0().child(input_box(&row.text, &p)).into_any_element(),
             };
@@ -773,7 +773,7 @@ impl Render for EditorView {
             r.into_any_element()
         });
         let vars: Option<AnyElement> = matches!(self.action, ActKind::MoveToTemplate | ActKind::Rename).then(|| {
-            let mut r = h_flex().flex_wrap().gap_1().items_center().child(div().text_xs().text_color(p.text_secondary).child(t!("Değişkenler (tıklayınca eklenir):")));
+            let mut r = h_flex().flex_wrap().gap_1().items_center().child(div().text_size(px(12.)).text_color(p.text_secondary).child(t!("Değişkenler (tıklayınca eklenir):")));
             for (vi, v) in TEMPLATE_VARS.iter().enumerate() {
                 let token = format!("{{{v}}}");
                 let t2 = token.clone();
@@ -787,7 +787,7 @@ impl Render for EditorView {
                         .rounded(crate::theme::corner(px(4.)))
                         .border_1()
                         .border_color(p.border)
-                        .text_xs()
+                        .text_size(px(12.))
                         .cursor_pointer()
                         .tab_index(0)
                         .hover(|s| s.bg(p.hover))
@@ -802,7 +802,7 @@ impl Render for EditorView {
             r.into_any_element()
         });
         let var_help = matches!(self.action, ActKind::MoveToTemplate | ActKind::Rename).then(|| {
-            div().text_xs().text_color(p.text_tertiary).child(t!("{name} dosya adı (uzantısız) · {ext} uzantı · {kind} tür klasörü · {year} {month} {day} değiştirilme tarihinden"))
+            div().text_size(px(12.)).text_color(p.text_tertiary).child(t!("{name} dosya adı (uzantısız) · {ext} uzantı · {kind} tür klasörü · {year} {month} {day} değiştirilme tarihinden"))
         });
         let example = self.example(cx);
 
@@ -814,7 +814,7 @@ impl Render for EditorView {
                 .gap_1()
                 .child(label(&p, t!("İzlenecek klasör")))
                 .child(folder_row)
-                .children(refusal.map(|r| div().text_xs().text_color(p.danger).child(crate::i18n::td(r.text()))))
+                .children(refusal.map(|r| div().text_size(px(12.)).text_color(p.danger).child(crate::i18n::td(r.text()))))
                 .child(checkbox("ed-sub", t!("Alt klasörlerdeki dosyalar da").into(), self.subfolders, &p).on_click(cx.listener(|this, _, _, cx| {
                     this.subfolders = !this.subfolders;
                     cx.notify();
@@ -825,7 +825,7 @@ impl Render for EditorView {
                 .gap_2()
                 .child(h_flex().gap_3().items_center().child(label(&p, t!("Koşullar")).flex_1()).child(join_seg))
                 .child(cond_rows)
-                .when(self.conds.is_empty(), |d| d.child(div().text_xs().text_color(p.text_tertiary).child(t!("Koşul yok: klasördeki tüm dosyalar kurala uyar."))))
+                .when(self.conds.is_empty(), |d| d.child(div().text_size(px(12.)).text_color(p.text_tertiary).child(t!("Koşul yok: klasördeki tüm dosyalar kurala uyar."))))
                 .child(
                     h_flex().child(
                         button("ed-add", t!("Koşul ekle"), false, &p).on_click(cx.listener(|this, _, window, cx| this.add_condition(window, cx))),
@@ -847,7 +847,7 @@ impl Render for EditorView {
                         .py_2()
                         .rounded(crate::theme::radius_sm())
                         .bg(p.hover)
-                        .text_sm()
+                        .text_size(px(12.))
                         .child(
                             h_flex()
                                 .gap_2()
@@ -857,7 +857,7 @@ impl Render for EditorView {
                                 .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(e.text)),
                         )
                         .when(e.loops, |d| {
-                            d.child(div().text_xs().text_color(p.danger).child(t!("Bu kural kendi sonucunu yeniden yakalıyor, bu yüzden hiçbir çalıştırmada kullanılmaz. Koşulu, yeni ad artık uymayacak şekilde daraltın (örneğin ad \"IMG\" ile başlasın) ya da dosyaları başka bir klasöre gönderin.")))
+                            d.child(div().text_size(px(12.)).text_color(p.danger).child(t!("Bu kural kendi sonucunu yeniden yakalıyor, bu yüzden hiçbir çalıştırmada kullanılmaz. Koşulu, yeni ad artık uymayacak şekilde daraltın (örneğin ad \"IMG\" ile başlasın) ya da dosyaları başka bir klasöre gönderin.")))
                         })
                 })),
         );
@@ -869,15 +869,15 @@ impl Render for EditorView {
                     this.auto = !this.auto;
                     cx.notify();
                 })))
-                .when(self.auto, |d| d.child(div().text_xs().text_color(p.text_secondary).pl(px(24.)).child(t!("Kendiliğinden çalışırken önizleme gösterilmez; her çalıştırma Durum Merkezi'ndeki satırından geri alınabilir."))))
+                .when(self.auto, |d| d.child(div().text_size(px(12.)).text_color(p.text_secondary).pl(px(24.)).child(t!("Kendiliğinden çalışırken önizleme gösterilmez; her çalıştırma Durum Merkezi'ndeki satırından geri alınabilir."))))
                 .when(self.auto && matches!(self.action, ActKind::Recycle), |d| {
-                    d.child(div().text_xs().text_color(p.danger).pl(px(24.)).child(t!("Dikkat: bu kural uyan dosyaları sormadan Geri Dönüşüm Kutusu'na gönderecek.")))
+                    d.child(div().text_size(px(12.)).text_color(p.danger).pl(px(24.)).child(t!("Dikkat: bu kural uyan dosyaları sormadan Geri Dönüşüm Kutusu'na gönderecek.")))
                 })
                 .when(self.auto && self.needs_manual_run(), |d| {
-                    d.child(div().text_xs().text_color(p.danger).pl(px(24.)).child(t!("\"Daha eski\" yaş koşulu olan bir kural kendiliğinden çalışmaz (az önce kopyalanan ya da çıkarılan dosyaların tarihi eski olabilir); yalnızca elle çalışır.")))
+                    d.child(div().text_size(px(12.)).text_color(p.danger).pl(px(24.)).child(t!("\"Daha eski\" yaş koşulu olan bir kural kendiliğinden çalışmaz (az önce kopyalanan ya da çıkarılan dosyaların tarihi eski olabilir); yalnızca elle çalışır.")))
                 })
                 .when(self.auto && !master_on, |d| {
-                    d.child(div().text_xs().text_color(p.text_secondary).pl(px(24.)).child(t!("Not: Ayarlar'daki otomatik düzenleme şu an kapalı; açılana kadar bu kural yalnızca elle çalışır.")))
+                    d.child(div().text_size(px(12.)).text_color(p.text_secondary).pl(px(24.)).child(t!("Not: Ayarlar'daki otomatik düzenleme şu an kapalı; açılana kadar bu kural yalnızca elle çalışır.")))
                 }),
         );
 
@@ -889,7 +889,7 @@ impl Render for EditorView {
             .border_b_1()
             .border_color(p.divider)
             .child(Icon::new(L::WandSparkles).size(px(18.)).text_color(p.text_secondary))
-            .child(div().flex_1().text_sm().font_weight(FontWeight::SEMIBOLD).child(if self.id == 0 { t!("Yeni kural") } else { t!("Kuralı düzenle") }));
+            .child(div().flex_1().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child(if self.id == 0 { t!("Yeni kural") } else { t!("Kuralı düzenle") }));
         let footer = h_flex()
             .px_6()
             .py_3()
@@ -897,7 +897,7 @@ impl Render for EditorView {
             .items_center()
             .border_t_1()
             .border_color(p.divider)
-            .child(div().flex_1().min_w_0().text_sm().text_color(p.danger).child(self.error.clone().unwrap_or_default()))
+            .child(div().flex_1().min_w_0().text_size(px(12.)).text_color(p.danger).child(self.error.clone().unwrap_or_default()))
             .child(button("ed-cancel", t!("İptal"), false, &p).on_click(cx.listener(|_, _, window, cx| super::close(window, cx))))
             .child(button("ed-save", t!("Kaydet"), true, &p).on_click(cx.listener(|this, _, window, cx| this.save(window, cx))));
 

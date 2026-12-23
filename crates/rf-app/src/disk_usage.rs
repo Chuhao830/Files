@@ -451,7 +451,7 @@ impl Render for DiskUsageView {
                     .px_1p5()
                     .py_0p5()
                     .rounded(crate::theme::radius_sm())
-                    .text_sm()
+                    .text_size(px(12.))
                     .whitespace_nowrap()
                     .when(last, |d| d.font_weight(FontWeight::SEMIBOLD).text_color(p.text))
                     .when(!last, |d| d.text_color(p.text_secondary).cursor_pointer().hover(|s| s.bg(p.hover)).on_click(cx.listener(move |v, _, _, cx| v.go(c, cx))))
@@ -475,7 +475,7 @@ impl Render for DiskUsageView {
                 .px_2()
                 .py_0p5()
                 .rounded(crate::theme::radius_sm())
-                .text_xs()
+                .text_size(px(12.))
                 .cursor_pointer()
                 .when(on, |d| d.bg(p.selection).text_color(p.text))
                 .when(!on, |d| d.text_color(p.text_secondary).hover(|s| s.bg(p.hover)))
@@ -490,7 +490,7 @@ impl Render for DiskUsageView {
                 .px_2()
                 .py_0p5()
                 .rounded(crate::theme::radius_sm())
-                .text_xs()
+                .text_size(px(12.))
                 .cursor_pointer()
                 .when(on, |d| d.bg(p.selection).text_color(p.text))
                 .when(!on, |d| d.text_color(p.text_secondary).hover(|s| s.bg(p.hover)))
@@ -519,7 +519,7 @@ impl Render for DiskUsageView {
             .child(tabs)
             .child(up_btn)
             .child(div().flex_1().min_w_0().child(path_row))
-            .child(div().text_xs().text_color(p.text_secondary).whitespace_nowrap().child(summary))
+            .child(div().text_size(px(12.)).text_color(p.text_secondary).whitespace_nowrap().child(summary))
             .when(tab == Tab::Usage, |d| d.child(
                 h_flex()
                     .gap_0p5()
@@ -561,7 +561,7 @@ impl Render for DiskUsageView {
                     .items_center()
                     .flex_shrink_0()
                     .rounded(crate::theme::radius_sm())
-                    .text_sm()
+                    .text_size(px(12.))
                     .cursor_pointer()
                     .when(sel, |d| d.bg(p.selection).child(theme::selection_pill(&p)))
                     .when(!sel && hov, |d| d.bg(p.hover))
@@ -586,17 +586,17 @@ impl Render for DiskUsageView {
                             .items_center()
                             .gap_1()
                             .child(div().h(px(4.)).flex_1().rounded(crate::theme::radius_full()).bg(p.pressed).child(div().h_full().rounded(crate::theme::radius_full()).bg(p.accent).w(relative(frac.clamp(0.0, 1.0)))))
-                            .child(div().w(px(34.)).text_xs().text_right().text_color(p.text_tertiary).child(crate::i18n::pct(frac * 100.))),
+                            .child(div().w(px(34.)).text_size(px(12.)).text_right().text_color(p.text_tertiary).child(crate::i18n::pct(frac * 100.))),
                     )
-                    .child(div().w(px(54.)).flex_shrink_0().text_xs().text_right().text_color(p.text_tertiary).when(is_dir, |d| d.child(count(t.files(id) as u64)))),
+                    .child(div().w(px(54.)).flex_shrink_0().text_size(px(12.)).text_right().text_color(p.text_tertiary).when(is_dir, |d| d.child(count(t.files(id) as u64)))),
             );
         }
         let hidden = self.kids.len().saturating_sub(LIST_MAX);
         if hidden > 0 {
-            list = list.child(div().px_2().py_1().text_xs().text_color(p.text_tertiary).child(format!("+{} {}", count(hidden as u64), t!("öğe daha"))));
+            list = list.child(div().px_2().py_1().text_size(px(12.)).text_color(p.text_tertiary).child(format!("+{} {}", count(hidden as u64), t!("öğe daha"))));
         }
         if self.kids.is_empty() {
-            list = list.child(div().p_4().text_sm().text_color(p.text_tertiary).child(t!("Bu klasör boş")));
+            list = list.child(div().p_4().text_size(px(12.)).text_color(p.text_tertiary).child(t!("Bu klasör boş")));
         }
 
         // ---- treemap
@@ -684,7 +684,7 @@ impl Render for DiskUsageView {
             };
             if head {
                 let (_, with_share) = fits(r.w - 12.);
-                cell = cell.px_1p5().flex().items_center().text_xs().font_weight(FontWeight::SEMIBOLD).text_color(label_color).whitespace_nowrap().child(div().min_w_0().overflow_hidden().text_ellipsis().child(t.name(id).to_string()))
+                cell = cell.px_1p5().flex().items_center().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).text_color(label_color).whitespace_nowrap().child(div().min_w_0().overflow_hidden().text_ellipsis().child(t.name(id).to_string()))
                     // (the size keeps its room: in a narrow column it was the part cut off, issue 1217)
                     .child(div().flex_shrink_0().ml_1p5().child(format::size(weight)))
                     .when_some(share.clone().filter(|_| with_share), |d, s| d.child(div().flex_shrink_0().ml_1p5().opacity(0.7).child(s)));
@@ -693,7 +693,7 @@ impl Render for DiskUsageView {
                 let two = r.h > 36.;
                 cell = cell
                     .p_1()
-                    .text_xs()
+                    .text_size(px(12.))
                     .text_color(label_color)
                     .child(div().overflow_hidden().whitespace_nowrap().child(format::size(t.weight(id, metric))))
                     .when(two, |d| d.child(div().overflow_hidden().text_ellipsis().whitespace_nowrap().opacity(0.85).child(t.name(id).to_string())));
@@ -705,7 +705,7 @@ impl Render for DiskUsageView {
                     .p_1()
                     .flex()
                     .items_start()
-                    .text_xs()
+                    .text_size(px(12.))
                     .text_color(label_color)
                     .whitespace_nowrap()
                     .child(div().min_w_0().overflow_hidden().text_ellipsis().child(t.name(id).to_string()))
@@ -772,7 +772,7 @@ impl Render for DiskUsageView {
                     .py_1p5()
                     .border_t_1()
                     .border_color(p.divider)
-                    .text_xs()
+                    .text_size(px(12.))
                     .text_color(p.text_secondary)
                     .overflow_hidden()
                     .text_ellipsis()
@@ -794,8 +794,8 @@ impl DiskUsageView {
             .gap_2()
             .child(Icon::new(L::ChartPie).size(px(40.)).text_color(p.accent))
             .child(div().text_color(p.text).child(t!("Disk kullanımı hesaplanıyor…")))
-            .child(div().text_sm().text_color(p.text_secondary).child(format!("{} {} · {} · {} s", count(entries), t!("öğe"), format::size(bytes), secs)))
-            .child(div().text_xs().text_color(p.text_tertiary).child(t!("Sekmeyi kapatmak taramayı durdurur")))
+            .child(div().text_size(px(12.)).text_color(p.text_secondary).child(format!("{} {} · {} · {} s", count(entries), t!("öğe"), format::size(bytes), secs)))
+            .child(div().text_size(px(12.)).text_color(p.text_tertiary).child(t!("Sekmeyi kapatmak taramayı durdurur")))
     }
 }
 
