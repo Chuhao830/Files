@@ -100,6 +100,7 @@ jobs:
               $toml = @"
           default_view = "$($view.Default)"
           square_corners = true
+          adaptive_offered = true
           "@
               Set-Content (Join-Path $data 'settings.toml') $toml -Encoding UTF8
 
@@ -159,6 +160,8 @@ jobs:
               [RenameWin]::mouse_event(0x0004, 0, 0, 0, [IntPtr]::Zero)
               Start-Sleep -Milliseconds 600
 
+              [System.Windows.Forms.SendKeys]::SendWait('{HOME}')
+              Start-Sleep -Milliseconds 300
               [System.Windows.Forms.SendKeys]::SendWait('{F2}')
               Start-Sleep -Seconds 2
 

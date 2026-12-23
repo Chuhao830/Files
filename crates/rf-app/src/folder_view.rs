@@ -5111,14 +5111,18 @@ impl FolderView {
     fn photo_other_base_h(&self) -> f32 {
         let extra_lines = extra_name_lines();
         let name_growth = (self.name_line_h - TILE_NAME_LINE).max(0.);
-        104. + (self.icon_size - 42.).max(0.)
+        let mut height = 104.
+            + (self.icon_size - 42.).max(0.)
             + name_growth * (2. + extra_lines as f32)
             + if crate::settings::tile_size_line() {
                 TILE_NAME_LINE
             } else {
                 0.
-            }
-            + self.rename_extra_height(2 + extra_lines)
+            };
+        if self.renaming.is_some() {
+            height = height.max(self.rename_editor_height());
+        }
+        height
     }
 
     fn photo_other_row_h(&self) -> f32 {
@@ -5625,12 +5629,16 @@ impl FolderView {
             GridStyle::Photos => px(self.photo_other_w()),
         }
     }
-    fn rename_extra_height(&self, allocated_name_lines: usize) -> f32 {
+    /// Total height of the multiline editor. The row already reserves its ordinary name, metadata,
+    /// icon and spacing height, so callers take the larger of that baseline and this value. This
+    /// avoids adding a full extra name line for metadata that is replaced while renaming.
+    fn rename_editor_height(&self) -> f32 {
         if self.renaming.is_none() {
             return 0.;
         }
         let actual_lines = self.rename_lines.clamp(1, RENAME_MAX_LINES) as f32;
-        (actual_lines - allocated_name_lines as f32).max(0.) * self.name_line_h
+        // The border contributes 2px; the negative top margin only compensates text positioning.
+        actual_lines * self.name_line_h + 2.
     }
 
     /// Text width available inside the active rename box. The chrome is deliberately overestimated:
@@ -5674,16 +5682,13 @@ impl FolderView {
 
         let width = px(self.rename_text_width(cx));
         let run = window.text_style().to_run(text.len());
-        let shaped =
-            window
-                .text_system()
-                .shape_text(
-                    text.clone(),
-                    px(self.name_text_px),
-                    &[run],
-                    Some(width),
-                    None,
-                );
+        let shaped = window.text_system().shape_text(
+            text.clone(),
+            px(self.name_text_px),
+            &[run],
+            Some(width),
+            None,
+        );
         let visual_lines = shaped.map(|lines| {
             lines
                 .iter()
@@ -5700,10 +5705,8 @@ impl FolderView {
         let icon = self.icon_size;
         let name_growth = (self.name_line_h - TILE_NAME_LINE).max(0.);
         let extra_tile_lines = extra_name_lines();
-        let base = match self.grid_style {
-            GridStyle::Photos => {
-                return px(self.photo_other_row_h() + self.rename_extra_height(2 + extra_tile_lines));
-            }
+        let mut base = match self.grid_style {
+            GridStyle::Photos => self.photo_other_row_h(),
             GridStyle::Tiles => {
                 let old_visual = GRID_SIZES[self.grid_size as usize].2 as f32 * TILE_VISUAL;
                 let extra_lines = extra_tile_lines as f32;
@@ -5721,20 +5724,17 @@ impl FolderView {
                     }
                     + (icon - old_visual)
                     + name_growth * (2. + extra_lines)
-                    + self.rename_extra_height(2 + extra_tile_lines)
             }
             GridStyle::Cards => {
                 let old_visual = CARD_VISUAL * self.card_scale();
                 CARD_ROW_H * self.card_scale().max(1.)
                     + (icon - old_visual).max(0.)
                     + (self.name_line_h - CARD_NAME_LINE).max(0.) * 2.
-                    + self.rename_extra_height(2)
             }
             GridStyle::ExplorerTiles => {
                 CARD_ROW_H
                     + (icon - CARD_VISUAL).max(0.)
                     + (self.name_line_h - CARD_NAME_LINE).max(0.) * 2.
-                    + self.rename_extra_height(2)
             }
             GridStyle::Content => {
                 let metadata = if crate::settings::card_facts_any() {
@@ -5744,10 +5744,7 @@ impl FolderView {
                 };
                 let compact = crate::settings::compact_items();
                 let base = if compact { 32. } else { 38. };
-                base + metadata
-                    + (icon - LIST_ICON_BASE).max(0.)
-                    + name_growth
-                    + self.rename_extra_height(1)
+                base + metadata + (icon - LIST_ICON_BASE).max(0.) + name_growth
             }
             // (Settings › Compact spacing: lower lines, as Details' rows are; it did not touch the List, a Discord report)
             GridStyle::List => {
@@ -5756,9 +5753,12 @@ impl FolderView {
                 } else {
                     LIST_ROW
                 };
-                row + (icon - LIST_ICON_BASE).max(0.) + name_growth + self.rename_extra_height(1)
+                row + (icon - LIST_ICON_BASE).max(0.) + name_growth
             }
         };
+        if self.renaming.is_some() {
+            base = base.max(self.rename_editor_height());
+        }
         px(base + self.spacing_row_extra())
     }
     fn grid_thumb_px(&self) -> u32 {
@@ -5778,11 +5778,14 @@ impl FolderView {
         } else {
             &ROW_SIZES
         };
-        px(sizes[(self.row_size as usize).min(sizes.len() - 1)]
+        let mut height = sizes[(self.row_size as usize).min(sizes.len() - 1)]
             + (self.icon_size - DETAILS_ICON_BASE).max(0.)
             + (self.name_line_h - TILE_NAME_LINE).max(0.)
-            + self.spacing_row_extra()
-            + self.rename_extra_height(1))
+            + self.spacing_row_extra();
+        if self.renaming.is_some() {
+            height = height.max(self.rename_editor_height());
+        }
+        px(height)
     }
 
     /// The current flat view, derived from the stored pair. (Becomes a stored `ViewKind` field once the
