@@ -4554,13 +4554,13 @@ impl FolderView {
         window: &Window,
         cx: &Context<Self>,
         legacy_card_weight: bool,
-    ) -> (f32, FontWeight) {
+    ) -> (Pixels, FontWeight) {
         let base = crate::settings::list_text_px(window);
         let global = cx.global::<crate::settings::Settings>();
         let prefs = self
             .view_prefs
             .resolved(&global.view_prefs, self.view_kind() as u8);
-        let size = prefs.text_px.map(f32::from).unwrap_or(base);
+        let size = prefs.text_px.map(|v| px(f32::from(v))).unwrap_or(base);
         let weight = match prefs.weight {
             Some(0) => FontWeight::NORMAL,
             Some(1) => FontWeight::MEDIUM,
@@ -5395,7 +5395,7 @@ impl FolderView {
                 }))
                 // a press anywhere else applies the new name, as in Explorer (issue 180)
                 .on_mouse_down_out(cx.listener(|this, _: &MouseDownEvent, window, cx| this.commit_rename_if_open(window, cx)))
-                .child(crate::rtl::selection(&inp, rems(0.75), crate::text_menu::input(&inp).appearance(false).small().px_1().text_size(px(list_text)).font_weight(name_weight).text_center().mt(px(-GRID_RENAME_LIFT))))
+                .child(crate::rtl::selection(&inp, rems(0.75), crate::text_menu::input(&inp).appearance(false).small().px_1().text_size(list_text).font_weight(name_weight).text_center().mt(px(-GRID_RENAME_LIFT))))
                 .into_any_element(),
             // a right-to-left name is split into its two lines here (issue 115: wrapped by GPUI, a long Persian name came out one
             // letter per line)
@@ -5404,7 +5404,7 @@ impl FolderView {
                 div()
                     .id(("nm", vi))
                     .w_full()
-                    .text_size(px(list_text))
+                    .text_size(list_text)
                     .font_weight(name_weight)
                     .line_height(px(TILE_NAME_LINE))
                     .text_center()
@@ -5421,7 +5421,7 @@ impl FolderView {
                 div()
                     .id(("nm", vi))
                     .w_full()
-                    .text_size(px(list_text))
+                    .text_size(list_text)
                     .font_weight(name_weight)
                     .line_height(px(TILE_NAME_LINE))
                     .text_center()
@@ -5559,7 +5559,7 @@ impl FolderView {
                             let card_tip = name_tip.clone();
                             div()
                                 .id(("nm", vi))
-                                .text_size(px(list_text))
+                                .text_size(list_text)
                                 .font_weight(name_weight)
                                 .line_height(px(CARD_NAME_LINE))
                                 .line_clamp(2)
@@ -5589,7 +5589,7 @@ impl FolderView {
                         .id(("nm", vi))
                         .flex_1()
                         .min_w_0()
-                        .text_size(px(list_text))
+                        .text_size(list_text)
                         .font_weight(name_weight)
                         .whitespace_nowrap()
                         .when(dim, |d| d.opacity(0.6))
