@@ -19097,6 +19097,12 @@
     "en": "Folders and Win+E open in files; Windows' taskbar and desktop stay. files starts with Windows and waits in the background."
   },
   {
+    "id": "911f22c6",
+    "key": "Klasörler ve Win+E files'ta açılır; Windows'un görev çubuğu ve masaüstü kalır. files arka planda çalışır, ancak Windows ile otomatik başlatılmaz.",
+    "tr": "Klasörler ve Win+E files'ta açılır; Windows'un görev çubuğu ve masaüstü kalır. files arka planda çalışır, ancak Windows ile otomatik başlatılmaz.",
+    "en": "Folders and Win+E open in files; the Windows taskbar and desktop stay. Files runs in the background, but does not start automatically with Windows."
+  },
+  {
     "id": "29d26c9d",
     "key": "Klasörler ve Win+E files'ta açılır; Windows'un görev çubuğu yerine files'ın Dock'u, Başlat'ı ve masaüstü gelir. Explorer arkada çalışmaya devam eder.",
     "tr": "Klasörler ve Win+E files'ta açılır; Windows'un görev çubuğu yerine files'ın Dock'u, Başlat'ı ve masaüstü gelir. Explorer arkada çalışmaya devam eder.",

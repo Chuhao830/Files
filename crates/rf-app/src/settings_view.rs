@@ -1595,7 +1595,7 @@ fn run_mode_card(p: &Palette, s: &Settings) -> AnyElement {
     let now = crate::run_mode::mode_of(&facts);
     let desc = match now {
         Some(Mode::Beside) => t!("files bir uygulama gibi açılır; klasörler, Win+E ve Windows'un görev çubuğu Explorer'da kalır."),
-        Some(Mode::Instead) => t!("Klasörler ve Win+E files'ta açılır; Windows'un görev çubuğu ve masaüstü kalır. files Windows'la başlar ve arka planda bekler."),
+        Some(Mode::Instead) => t!("Klasörler ve Win+E files'ta açılır; Windows'un görev çubuğu ve masaüstü kalır. files arka planda çalışır, ancak Windows ile otomatik başlatılmaz."),
         None => t!("Anahtarlarınız (Başlangıç sayfalarında) bu modlardan birine uymuyor. Bir mod seçmek onları birlikte değiştirir."),
     };
     // one box per mode, side by side (wrapping on a narrow window); "Custom" is a box of its own, shown only while the switches make

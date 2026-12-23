@@ -4,8 +4,9 @@
 //!
 //! The two everyday modes are:
 //! * beside Explorer: an app, nothing of Windows is changed;
-//! * instead of Explorer: folders and Win+E open in files (default file manager, Explorer's folder windows caught), and it starts
-//!   with Windows and waits in the background so Win+E is caught at once.
+//! * instead of Explorer: folders and Win+E open in files (default file manager, Explorer's folder windows caught), and it keeps
+//!   running in the background after it starts. Choosing this mode does not add a Windows sign-in entry; the user can enable
+//!   "Start with Windows" separately.
 //!
 //! The experimental "files as the Windows shell" (Explorer never starts, files owns the desktop/taskbar/Start) and its watchdog
 //! were removed together in the lightweight cut. This file is the pure rules; the card is in `settings_view`.
@@ -58,7 +59,7 @@ pub fn plan(to: Mode, now: &Facts) -> Plan {
     };
     let (fm, catch, bg, start) = match to {
         Mode::Beside => (false, false, None, None),
-        Mode::Instead => (true, true, Some(true), Some(true)),
+        Mode::Instead => (true, true, Some(true), Some(false)),
     };
     set(&mut p.default_fm, now.default_fm, fm);
     set(&mut p.catch_explorer, now.catch_explorer, catch);
@@ -123,7 +124,17 @@ mod tests {
     #[test]
     fn a_mode_changes_only_what_differs() {
         let now = facts(true, true, true);
-        assert_eq!(plan(Mode::Instead, &Facts { start_with_windows: true, ..now }), Plan::default());
+        let mut started = now;
+        started.start_with_windows = true;
+        assert_eq!(
+            plan(Mode::Instead, &started),
+            Plan {
+                start_with_windows: Some(false),
+                ..Plan::default()
+            }
+        );
+        // Already off: there is no registry write to repeat.
+        assert_eq!(plan(Mode::Instead, &now).start_with_windows, None);
         // going back beside leaves the background and the start alone
         let p = plan(Mode::Beside, &now);
         assert_eq!((p.background, p.start_with_windows), (None, None));

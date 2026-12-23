@@ -3146,6 +3146,7 @@
   "66f7cde5": "作為 Windows 殼層（實驗性）",
   "ab76380c": "Files 會像一般應用程式一樣開啟；資料夾、Win+E 與 Windows 工作列仍由檔案總管負責。",
   "e55cbed8": "資料夾與 Win+E 會在 Files 中開啟；Windows 工作列與桌面保持不變。Files 會隨 Windows 啟動並在背景待命。",
+  "911f22c6": "資料夾與 Win+E 會在 Files 中開啟；Windows 工作列與桌面保留。Files 可在背景執行，但不會隨 Windows 自動啟動。",
   "29d26c9d": "資料夾與 Win+E 會在 Files 中開啟，Files 的 Dock、開始與桌面會取代 Windows 工作列。檔案總管仍會在底層執行。",
   "fb67d3f7": "登入時不會啟動檔案總管；桌面、Dock、開始與資料夾都由 Files 提供。",
   "3d5b3d3a": "你的設定（「開始」與「Dock 和殼層」頁面上的開關）與這些模式都不符。選擇一個模式會一併設定它們。",

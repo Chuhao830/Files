@@ -3147,6 +3147,7 @@
   "66f7cde5": "作为 Windows 外壳（实验性）",
   "ab76380c": "Files 像其他应用一样打开；文件夹、Win+E 和 Windows 任务栏仍由资源管理器负责。",
   "e55cbed8": "文件夹和 Win+E 在 Files 中打开；Windows 任务栏和桌面保持不变。Files 随 Windows 启动并在后台待命。",
+  "911f22c6": "文件夹和 Win+E 会在 Files 中打开；Windows 任务栏和桌面保留。Files 可在后台运行，但不会随 Windows 自动启动。",
   "29d26c9d": "文件夹和 Win+E 在 Files 中打开，Files 的 Dock、开始菜单和桌面取代 Windows 任务栏。资源管理器仍在后台运行。",
   "fb67d3f7": "登录时不会启动资源管理器；桌面、Dock、开始菜单和文件夹均由 Files 提供。",
   "3d5b3d3a": "您的开关（开始菜单、Dock 和外壳页面上的设置）与上述任一模式都不匹配。选择一种模式会将它们一并设置。",
