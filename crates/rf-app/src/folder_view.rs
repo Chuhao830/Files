@@ -2028,7 +2028,7 @@ impl FolderView {
                 Some(inp) => div()
                     .capture_key_down({
                         let input = inp.clone();
-                        cx.listener(move |_, ev: &KeyDownEvent, _, cx| crate::rtl::handle_key_down(&input, ev, cx))
+                        cx.listener(move |_, ev: &KeyDownEvent, _, cx| crate::rtl::handle_textarea_key_down(&input, ev, cx))
                     })
                     .flex_1()
                     .min_w(Self::rename_box_width(rename_text.as_deref().unwrap_or(""), name_text_px, RENAME_INSET - 1., window))
@@ -5321,7 +5321,7 @@ impl FolderView {
                     }
                     r.into_any_element()
                 }
-                photos::LineKind::Others { items } => {
+                photos::LineKind::Others { items, .. } => {
                     let mut r = div().relative().w_full().h(unit * line.units as f32);
                     for &(vi, x) in items {
                         (g.tile_w, g.row_h, g.style) = (px(self.photo_other_w()), px(self.photo_other_row_h()), GridStyle::Tiles);
@@ -5619,7 +5619,7 @@ impl FolderView {
             Some(inp) => div()
                 .capture_key_down({
                     let input = inp.clone();
-                    cx.listener(move |_, ev: &KeyDownEvent, _, cx| crate::rtl::handle_key_down(&input, ev, cx))
+                    cx.listener(move |_, ev: &KeyDownEvent, _, cx| crate::rtl::handle_textarea_key_down(&input, ev, cx))
                 })
                 .w_full()
                 .min_w(Self::rename_box_width(rename_text.as_deref().unwrap_or(""), rems(0.75).to_pixels(window.rem_size()), 4., window))
@@ -5879,9 +5879,7 @@ impl FolderView {
                                     .child(name_text.clone())
                             })
                             .children(
-                                facts
-                                    .unwrap_or_default()
-                                    .into_iter()
+                                facts.into_iter()
                                     .map(|t| div().text_xs().line_height(px(CARD_FACT_LINE)).text_color(p.text_secondary).whitespace_nowrap().overflow_hidden().text_ellipsis().child(t)),
                             ),
                     )
@@ -6043,7 +6041,7 @@ impl FolderView {
                         .border_color(p.accent)
                         .capture_key_down({
                             let input = inp.clone();
-                            cx.listener(move |_, ev: &KeyDownEvent, _, cx| crate::rtl::handle_key_down(&input, ev, cx))
+                            cx.listener(move |_, ev: &KeyDownEvent, _, cx| crate::rtl::handle_textarea_key_down(&input, ev, cx))
                         })
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         // a press anywhere else applies the new name, as in Explorer (issue 180)
@@ -6092,7 +6090,6 @@ impl FolderView {
             .when(is_cursor, |d| d.aria_active_descendant())
             .group("cellgrp")
             .relative()
-            .z_index(if renaming_here { 10 } else { 0 })
             .w(tile_w)
             .h(row_h - px(4.))
             .when_some(corner_check, |d, c| d.relative().child(div().absolute().top(px(5.)).left(px(5.)).child(c)))
@@ -8798,7 +8795,7 @@ impl FolderView {
                 Some(inp) => div()
                     .capture_key_down({
                         let input = inp.clone();
-                        cx.listener(move |_, ev: &KeyDownEvent, _, cx| crate::rtl::handle_key_down(&input, ev, cx))
+                        cx.listener(move |_, ev: &KeyDownEvent, _, cx| crate::rtl::handle_textarea_key_down(&input, ev, cx))
                     })
                     .flex_1()
                     // (as tall as the row at the tightest size)

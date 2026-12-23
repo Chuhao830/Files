@@ -39,17 +39,21 @@ fn show(state: &Entity<InputState>, window: &mut Window, cx: &mut App) {
 }
 
 pub(crate) fn show_at(state: &Entity<InputState>, at: Point<Pixels>, window: &mut Window, cx: &mut App) {
-    show_menu(state, at, window, cx);
+    show_input_menu(state, at, window, cx);
 }
 
 fn show_textarea(state: &Entity<TextareaState>, window: &mut Window, cx: &mut App) {
-    show_menu(state, window.mouse_position(), window, cx);
+    show_textarea_menu(state, window.mouse_position(), window, cx);
 }
 
-fn show_menu<M>(state: &Entity<M>, at: Point<Pixels>, window: &mut Window, cx: &mut App)
-where
-    M: gpui_kit::component::input::InputModeKind,
-{
+macro_rules! define_show_menu {
+    ($name:ident, $state:ty) => {
+        fn $name(
+            state: &Entity<$state>,
+            at: Point<Pixels>,
+            window: &mut Window,
+            cx: &mut App,
+        ) {
     let (editable, masked, selected) = {
         let s = state.read(cx);
         let p = s.presentation();
@@ -71,8 +75,13 @@ where
         Item::Separator,
         Item::action(t!("Tümünü seç"), MenuIcon::None, act(|| Box::new(SelectAll))).hint("Ctrl+A"),
     ];
-    crate::fluent_menu::show(Menu { quick: Vec::new(), items }, at, window, cx);
+            crate::fluent_menu::show(Menu { quick: Vec::new(), items }, at, window, cx);
+        }
+    };
 }
+
+define_show_menu!(show_input_menu, InputState);
+define_show_menu!(show_textarea_menu, TextareaState);
 
 #[cfg(test)]
 mod tests {

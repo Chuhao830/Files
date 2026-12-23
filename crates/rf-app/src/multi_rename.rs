@@ -11,7 +11,7 @@
 //!
 //! The pure part (the edit, the tokens) is `rf_core::rename`; this file holds the state of one such rename and its wiring.
 
-use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::component::input::{InputEvent, TextareaState};
 use gpui_kit::*;
 use rf_core::rename::{self, RenameError};
 
@@ -101,7 +101,12 @@ impl FolderView {
         // different lengths
         let e = self.entry(lead);
         let at = if e.is_dir() || self.hidden_extension(lead, cx).is_some() { lead_text.len() } else { e.stem_len().min(lead_text.len()) };
-        let input = cx.new(|cx| InputState::new(window, cx).default_value(lead_text.clone()));
+        let input = cx.new(|cx| {
+                TextareaState::new(window, cx)
+                    .auto_grow(1, 8)
+                    .submit_on_enter(true)
+                    .default_value(lead_text.clone())
+            });
         let sub = cx.subscribe_in(&input, window, |this, _, ev: &InputEvent, window, cx| match ev {
             InputEvent::Change => this.multi_sync(cx),
             InputEvent::PressEnter { .. } => this.commit_multi_rename(window, cx),

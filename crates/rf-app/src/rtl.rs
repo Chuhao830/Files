@@ -1,7 +1,7 @@
 use std::ops::Range;
 
 use gpui_kit::{
-    AbsoluteLength, AnyElement, App, Bounds, ContentMask, Context, Element, ElementId, Entity, GlobalElementId, Hsla, InspectorElementId, IntoElement, KeyDownEvent, LayoutId, Pixels, TextRun, Window, component::input::TextareaState, fill,
+    AbsoluteLength, AnyElement, App, Bounds, ContentMask, Context, Element, ElementId, Entity, GlobalElementId, Hsla, InspectorElementId, IntoElement, KeyDownEvent, LayoutId, Pixels, TextRun, Window, component::input::{InputState, TextareaState}, fill,
     point, size,
 };
 use unicode_bidi::{BidiClass, BidiInfo, Level, bidi_class};
@@ -14,25 +14,41 @@ pub fn display_text(text: &str) -> String {
     if first_strong_is_rtl(text) { format!("\u{2067}{text}\u{2069}") } else { text.to_owned() }
 }
 
-pub fn handle_key_down<T: 'static>(state: &Entity<TextareaState>, ev: &KeyDownEvent, cx: &mut Context<T>) {
-    let modifiers = &ev.keystroke.modifiers;
-    if modifiers.control || modifiers.alt || modifiers.platform {
-        return;
-    }
+macro_rules! define_handle_key_down {
+    ($name:ident, $state:ty) => {
+        pub fn $name<T: 'static>(state: &Entity<$state>, ev: &KeyDownEvent, cx: &mut Context<T>) {
+            let modifiers = &ev.keystroke.modifiers;
+            if modifiers.control || modifiers.alt || modifiers.platform {
+                return;
+            }
 
-    let key = match ev.keystroke.key.as_str() {
-        "left" => VisualDirection::Left,
-        "right" => VisualDirection::Right,
-        _ => return,
-    };
-    let text = state.read(cx).value();
-    let Some((range, reversed)) = move_selection(&text, state.read(cx).selected_range(), state.read(cx).cursor(), state.read(cx).is_selection_reversed(), key, modifiers.shift) else {
-        return;
-    };
+            let key = match ev.keystroke.key.as_str() {
+                "left" => VisualDirection::Left,
+                "right" => VisualDirection::Right,
+                _ => return,
+            };
+            let text = state.read(cx).value();
+            let Some((range, reversed)) = move_selection(
+                &text,
+                state.read(cx).selected_range(),
+                state.read(cx).cursor(),
+                state.read(cx).is_selection_reversed(),
+                key,
+                modifiers.shift,
+            ) else {
+                return;
+            };
 
-    state.update(cx, |input, cx| input.set_selected_range_with_direction(range, reversed, cx));
-    cx.stop_propagation();
+            state.update(cx, |input, cx| {
+                input.set_selected_range_with_direction(range, reversed, cx)
+            });
+            cx.stop_propagation();
+        }
+    };
 }
+
+define_handle_key_down!(handle_input_key_down, InputState);
+define_handle_key_down!(handle_textarea_key_down, TextareaState);
 
 #[derive(Clone, Copy)]
 enum VisualDirection {

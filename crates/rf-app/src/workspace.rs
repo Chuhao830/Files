@@ -4859,9 +4859,9 @@ impl Workspace {
                     return;
                 }
                 if this.search_mode {
-                    crate::rtl::handle_key_down(&this.search, ev, cx);
+                    crate::rtl::handle_input_key_down(&this.search, ev, cx);
                 } else if this.editing_address {
-                    crate::rtl::handle_key_down(&this.address, ev, cx);
+                    crate::rtl::handle_input_key_down(&this.address, ev, cx);
                 }
                 if !this.search_mode {
                     this.address_key(ev, window, cx)
