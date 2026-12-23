@@ -87,7 +87,9 @@ fn render(v: &Entity<FolderView>, owner: AnyWindowHandle, dual: Rc<Cell<bool>>, 
 
     // ---- per-view icon/text/weight controls. Folder overrides are saved per folder; the
     // global scope edits the default used by every folder without its own value.
-    let icon_value = u16::from(effective_prefs.icon_px.unwrap_or_else(|| current.default_icon_px()));
+    let icon_value = effective_prefs
+        .icon_px
+        .unwrap_or_else(|| current.default_icon_px() as u16);
     let text_value = u16::from(effective_prefs.text_px.unwrap_or(12));
     let weight_value = effective_prefs.weight.unwrap_or(0);
     let icon_override = if folder_scope { folder_prefs.icon_px.is_some() } else { global_prefs.icon_px.is_some() };
