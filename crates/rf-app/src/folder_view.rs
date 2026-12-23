@@ -4545,6 +4545,39 @@ impl FolderView {
         self.set_layout(m, s, cx);
     }
 
+    /// File-name size and weight for the current view. A folder's per-view override wins
+    /// field-by-field over the global `Settings::view_prefs`; an unset weight keeps the legacy
+    /// card-name setting (and the Explorer-metrics regular weight). Secondary metadata is not
+    /// passed through this helper and keeps its own smaller text style.
+    pub(crate) fn name_text_style(
+        &self,
+        window: &Window,
+        cx: &Context<Self>,
+        legacy_card_weight: bool,
+    ) -> (f32, FontWeight) {
+        let base = crate::settings::list_text_px(window);
+        let global = cx.global::<crate::settings::Settings>();
+        let prefs = self
+            .view_prefs
+            .resolved(&global.view_prefs, self.view_kind() as u8);
+        let size = prefs.text_px.map(f32::from).unwrap_or(base);
+        let weight = match prefs.weight {
+            Some(0) => FontWeight::NORMAL,
+            Some(1) => FontWeight::MEDIUM,
+            Some(2) => FontWeight::SEMIBOLD,
+            Some(_) => FontWeight::BOLD,
+            None if legacy_card_weight && !crate::settings::explorer_metrics() => {
+                match crate::settings::card_name_weight() {
+                    0 => FontWeight::NORMAL,
+                    1 => FontWeight::MEDIUM,
+                    _ => FontWeight::BOLD,
+                }
+            }
+            _ => FontWeight::NORMAL,
+        };
+        (size, weight)
+    }
+
     /// How many stops the layout panel's size slider shows for the layout on screen: one per size it has
     /// (Details' row heights, the Tiles grid's steps). Layouts without sizes keep the slider's old five.
     pub(crate) fn size_stops(mode: ViewMode, style: GridStyle) -> usize {
@@ -5149,7 +5182,11 @@ impl FolderView {
     /// One tile of the grid, in any of its looks, for the visible index `vi` (`part`: the slice of its row in the grouped Grid).
     fn grid_cell(&mut self, vi: usize, part: Option<usize>, g: &GridCellCtx, window: &mut Window, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
         let GridCellCtx { p, tile_w, thumb_px, style, visual_px, ext: ext_display, .. } = *g;
-        let list_text = crate::settings::list_text_px(window);
+        let (list_text, name_weight) = self.name_text_style(
+            window,
+            cx,
+            matches!(style, GridStyle::Cards | GridStyle::ExplorerTiles),
+        );
         let renamed = &g.renamed;
         let &ei = self.visible.get(vi)?;
         // a folder's size on its card, as the Size column has it (issue 568): measured with Settings › "Calculate folder sizes",
@@ -5358,7 +5395,7 @@ impl FolderView {
                 }))
                 // a press anywhere else applies the new name, as in Explorer (issue 180)
                 .on_mouse_down_out(cx.listener(|this, _: &MouseDownEvent, window, cx| this.commit_rename_if_open(window, cx)))
-                .child(crate::rtl::selection(&inp, rems(0.75), crate::text_menu::input(&inp).appearance(false).small().px_1().text_xs().text_center().mt(px(-GRID_RENAME_LIFT))))
+                .child(crate::rtl::selection(&inp, rems(0.75), crate::text_menu::input(&inp).appearance(false).small().px_1().text_size(px(list_text)).font_weight(name_weight).text_center().mt(px(-GRID_RENAME_LIFT))))
                 .into_any_element(),
             // a right-to-left name is split into its two lines here (issue 115: wrapped by GPUI, a long Persian name came out one
             // letter per line)
@@ -5367,7 +5404,8 @@ impl FolderView {
                 div()
                     .id(("nm", vi))
                     .w_full()
-                    .text_xs()
+                    .text_size(px(list_text))
+                    .font_weight(name_weight)
                     .line_height(px(TILE_NAME_LINE))
                     .text_center()
                     .when(dim, |d| d.opacity(0.6))
@@ -5383,7 +5421,8 @@ impl FolderView {
                 div()
                     .id(("nm", vi))
                     .w_full()
-                    .text_xs()
+                    .text_size(px(list_text))
+                    .font_weight(name_weight)
                     .line_height(px(TILE_NAME_LINE))
                     .text_center()
                     .line_clamp(2 + extra_name_lines())
@@ -5520,9 +5559,8 @@ impl FolderView {
                             let card_tip = name_tip.clone();
                             div()
                                 .id(("nm", vi))
-                                .when(crate::settings::explorer_metrics(), |d| d.text_size(px(12.)))
-                                .when(!crate::settings::explorer_metrics(), |d| d.text_sm())
-                                .font_weight(match crate::settings::card_name_weight() { 0 => FontWeight::NORMAL, 1 => FontWeight::MEDIUM, _ => FontWeight::BOLD })
+                                .text_size(px(list_text))
+                                .font_weight(name_weight)
                                 .line_height(px(CARD_NAME_LINE))
                                 .line_clamp(2)
                                 .overflow_hidden()
@@ -5551,7 +5589,8 @@ impl FolderView {
                         .id(("nm", vi))
                         .flex_1()
                         .min_w_0()
-                        .text_size(list_text)
+                        .text_size(px(list_text))
+                        .font_weight(name_weight)
                         .whitespace_nowrap()
                         .when(dim, |d| d.opacity(0.6))
                         .on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, _| this.name_hit = true))
