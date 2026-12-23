@@ -39,6 +39,14 @@ jobs:
           Copy-Item "$a\files.exe", "$a\files-elevated.exe", "$a\files_dialog.dll", LICENSE C:\shot\files\current
           Copy-Item "$a\files-launcher.exe" C:\shot\files\files.exe
 
+      - name: Pack portable build
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"' | Select-Object -First 1).Matches.Groups[1].Value
+          $zip = Join-Path $env:GITHUB_WORKSPACE "files-$version-portable.zip"
+          Compress-Archive -Path C:\shot\files\* -DestinationPath $zip -Force
+          Write-Host "Packed $zip ($((Get-Item $zip).Length) bytes)"
+
       - name: Sample folder with an extremely long name
         shell: pwsh
         run: |
@@ -198,10 +206,11 @@ jobs:
         with:
           name: windows-rename-probe
           path: |
+            files-*-portable.zip
             rename_*.png
             before_*.png
             error_*.png
             migrated_layout_*.json
             probe-data/**
-          retention-days: 7
+          retention-days: 30
           if-no-files-found: warn
