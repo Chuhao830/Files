@@ -200,10 +200,9 @@ jobs:
             @{ Name = 'extra_large'; Fvm = 1; IconSize = 256 },
             @{ Name = 'large'; Fvm = 1; IconSize = 96 },
             @{ Name = 'medium'; Fvm = 1; IconSize = 48 },
-            # Windows 11's user-visible "small icons" is still FVM_ICON; IconSize=16 is
-            # what the View panel reports. FVM_SMALLICON (2) is a separate legacy mode
-            # and the Shell COM setter leaves the folder in FVM_ICON on this runner.
-            @{ Name = 'small'; Fvm = 1; IconSize = 16 },
+            # Request FVM_ICON with 16px; Explorer asynchronously reports the
+            # classic small-icon mode (FVM_SMALLICON=2) after IconSize applies.
+            @{ Name = 'small'; Fvm = 1; IconSize = 16; ReportFvm = 2 },
             @{ Name = 'list'; Fvm = 3; IconSize = $null },
             @{ Name = 'details'; Fvm = 4; IconSize = $null },
             @{ Name = 'tiles'; Fvm = 6; IconSize = $null },
@@ -257,14 +256,20 @@ jobs:
                 Add-Content $logPath "$($mode.Name): IconSize setter failed: $_"
               }
             }
-            Start-Sleep -Seconds 2
-            $actualMode = [int]$document.CurrentViewMode
+            $expectedMode = if ($null -ne $mode.ReportFvm) { [int]$mode.ReportFvm } else { [int]$mode.Fvm }
+            $actualMode = -1
             $actualIcon = 'n/a'
-            try { $actualIcon = [string]$document.IconSize } catch { Add-Content $logPath "$($mode.Name): IconSize read failed: $_" }
-            Add-Content $logPath "$($mode.Name): requested=FVM$($mode.Fvm),icon=$requestedIcon actual=FVM$actualMode,icon=$actualIcon"
+            $readDeadline = (Get-Date).AddSeconds(8)
+            do {
+              Start-Sleep -Milliseconds 500
+              try { $actualMode = [int]$document.CurrentViewMode } catch { Add-Content $logPath "$($mode.Name): CurrentViewMode read failed: $_" }
+              try { $actualIcon = [string]$document.IconSize } catch { Add-Content $logPath "$($mode.Name): IconSize read failed: $_" }
+              $iconReady = $null -eq $mode.IconSize -or $actualIcon -eq 'n/a' -or [int]$actualIcon -eq [int]$mode.IconSize
+            } while ((Get-Date) -lt $readDeadline -and ($actualMode -ne $expectedMode -or -not $iconReady))
+            Add-Content $logPath "$($mode.Name): requested=FVM$($mode.Fvm),icon=$requestedIcon expected=FVM$expectedMode actual=FVM$actualMode,icon=$actualIcon"
 
-            if ($actualMode -ne [int]$mode.Fvm) {
-              throw "Explorer did not switch to $($mode.Name): requested FVM$($mode.Fvm), got FVM$actualMode"
+            if ($actualMode -ne $expectedMode) {
+              throw "Explorer did not switch to $($mode.Name): requested FVM$($mode.Fvm), expected FVM$expectedMode, got FVM$actualMode"
             }
             if ($null -ne $mode.IconSize -and $actualIcon -ne 'n/a' -and [int]$actualIcon -ne [int]$mode.IconSize) {
               throw "Explorer icon size mismatch for $($mode.Name): requested $($mode.IconSize), got $actualIcon"
