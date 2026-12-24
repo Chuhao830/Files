@@ -1,14 +1,13 @@
 name: UI shot
 
-# Looks at the shipped build the way the user does: starts the portable copy on a folder of test files in Cards view and takes a
-# screenshot, and does the same with Windows' own File Explorer, so the two can be compared side by side before a package is handed
-# over. Started by hand; nothing here is published.
+# Builds the current main and shoots the Explorer-aligned Tiles layout plus
+# Appearance settings. Started by hand; nothing here is published.
 on:
   workflow_dispatch:
     inputs:
       grid:
         description: default_grid_size index (0 = smallest card, 4 = largest)
-        default: "0"
+        default: "2"
       extra:
         description: extra lines appended to settings.toml (use | for newlines)
         default: ""
@@ -18,20 +17,37 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Rust
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+        with:
+          toolchain: stable
+      - name: Build cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ui-shot
+          save-if: false
+      - name: Build current Files
+        run: cargo build --release --locked -p rf-app -p rf-dialog -p rf-elevate -p rf-launcher
       - name: Portable copy
         shell: pwsh
         run: |
-          New-Item -ItemType Directory C:\shot\files | Out-Null
-          Invoke-WebRequest "https://github.com/Chuhao830/Files/releases/download/v1.2.3/files-win-Portable.zip" -OutFile C:\shot\files.zip
-          Expand-Archive C:\shot\files.zip -DestinationPath C:\shot\files -Force
+          New-Item -ItemType Directory C:\shot\files\data | Out-Null
+          Copy-Item target\release\files.exe, target\release\files_dialog.dll, target\release\files-elevated.exe, target\release\files-launcher.exe C:\shot\files\ -Force
       - name: Sample folder
         shell: pwsh
         run: |
           New-Item -ItemType Directory C:\shot\sample | Out-Null
-          "hello" | Set-Content "C:\shot\sample\本文档.txt" -Encoding UTF8
-          1..50 | ForEach-Object { "line $_ of a sample document" } | Set-Content "C:\shot\sample\thinkplus U盘保修卡.pdf" -Encoding UTF8
-          New-Item -ItemType File C:\shot\sample\XX-2.mcam | Out-Null
-          Compress-Archive -Path "C:\shot\sample\本文档.txt" -DestinationPath "C:\shot\sample\Y0202801.zip" -Force
+          $files = @(
+            @{ Name = '21141-2TB1080 Slider Leg.PDF'; Length = 92570; Time = [datetime]'2026-12-24T10:05:00' },
+            @{ Name = 'CNC金属-21141-2TB1080 Slider Leg.x_t'; Length = 12083; Time = [datetime]'2026-12-24T07:12:00' },
+            @{ Name = 'cnc金属-21141-2tb1080_slider_leg.prt'; Length = 152576; Time = [datetime]'2026-12-24T07:18:00' },
+            @{ Name = 'PO261223-25876.pdf'; Length = 101171; Time = [datetime]'2026-12-24T09:42:00' }
+          )
+          foreach ($item in $files) {
+            $path = Join-Path 'C:\shot\sample' $item.Name
+            [IO.File]::WriteAllBytes($path, (New-Object byte[] $item.Length))
+            (Get-Item $path).LastWriteTime = $item.Time
+          }
           Add-Type -AssemblyName System.Drawing
           $bmp = New-Object System.Drawing.Bitmap 120, 90
           $g = [System.Drawing.Graphics]::FromImage($bmp)
@@ -40,27 +56,77 @@ jobs:
           $bmp.Save("C:\shot\sample\Snipaste_2026.png")
           $bmp.Save("C:\shot\sample\Set.png")
           $g.Dispose(); $bmp.Dispose()
-      - name: Cards view
+      - name: Tiles settings
         shell: pwsh
         run: |
-          New-Item -ItemType Directory C:\shot\files\data | Out-Null
-          $toml = "default_view = `"cards`"`nsquare_corners = true`ndefault_grid_size = ${{ inputs.grid }}`n" + ($env:EXTRA -replace "\|", "`n") + "`n"
+          $toml = @"
+default_view = "tiles"
+default_grid_size = ${{ inputs.grid }}
+default_spacing = 2
+tile_name_lines = 2
+card_fact_type = true
+card_fact_size = true
+card_fact_date = true
+card_fact_folder = false
+explorer_defaults_version = 1
+square_corners = true
+"@ + ($env:EXTRA -replace "\|", "`n") + "`n"
           Set-Content C:\shot\files\data\settings.toml $toml -Encoding UTF8
           Get-Content C:\shot\files\data\settings.toml
         env:
           EXTRA: ${{ inputs.extra }}
-      - name: Screenshot Files
+      - name: Screenshot Files Tiles
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class WindowApi {
+            [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int nWidth, int nHeight, bool bRepaint);
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+          }
+          '@
           Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force
-          Start-Process C:\shot\files\Files.exe -ArgumentList "C:\shot\sample"
+          Start-Sleep -Seconds 1
+          Start-Process C:\shot\files\Files.exe -ArgumentList 'C:\shot\sample'
           Start-Sleep -Seconds 12
+          $p = Get-Process Files -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+          if (-not $p) { throw 'Files main window was not found' }
+          [WindowApi]::MoveWindow($p.MainWindowHandle, 0, 0, 1400, 900, $true) | Out-Null
+          [WindowApi]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
+          Start-Sleep -Seconds 2
           $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
           $g = [System.Drawing.Graphics]::FromImage($bmp)
           $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-          $bmp.Save("$env:GITHUB_WORKSPACE\files_card_${{ inputs.grid }}.png")
+          $bmp.Save("$env:GITHUB_WORKSPACE\files_tiles.png")
+          $g.Dispose(); $bmp.Dispose()
+          Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force
+      - name: Screenshot Appearance settings
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class WindowApi2 {
+            [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int nWidth, int nHeight, bool bRepaint);
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+          }
+          '@
+          Start-Process C:\shot\files\Files.exe -ArgumentList 'C:\shot\sample','--settings=appearance'
+          Start-Sleep -Seconds 12
+          $p = Get-Process Files -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+          if (-not $p) { throw 'Files settings window was not found' }
+          [WindowApi2]::MoveWindow($p.MainWindowHandle, 0, 0, 1400, 900, $true) | Out-Null
+          [WindowApi2]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
+          Start-Sleep -Seconds 2
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("$env:GITHUB_WORKSPACE\files_settings.png")
           $g.Dispose(); $bmp.Dispose()
           Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force
       - name: Screenshot Explorer
@@ -73,13 +139,14 @@ jobs:
           $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
           $g = [System.Drawing.Graphics]::FromImage($bmp)
           $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-          $bmp.Save("$env:GITHUB_WORKSPACE\explorer_card.png")
+          $bmp.Save("$env:GITHUB_WORKSPACE\explorer_tiles.png")
           $g.Dispose(); $bmp.Dispose()
       - name: Upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: ui-shot
+          name: ui-shot-current
           path: |
-            files_card_*.png
-            explorer_card.png
+            files_tiles.png
+            files_settings.png
+            explorer_tiles.png
           retention-days: 3
