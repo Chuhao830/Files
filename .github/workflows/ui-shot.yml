@@ -200,7 +200,10 @@ jobs:
             @{ Name = 'extra_large'; Fvm = 1; IconSize = 256 },
             @{ Name = 'large'; Fvm = 1; IconSize = 96 },
             @{ Name = 'medium'; Fvm = 1; IconSize = 48 },
-            @{ Name = 'small'; Fvm = 2; IconSize = $null },
+            # Windows 11's user-visible "small icons" is still FVM_ICON; IconSize=16 is
+  # what the View panel reports. FVM_SMALLICON (2) is a separate legacy mode
+  # and the Shell COM setter leaves the folder in FVM_ICON on this runner.
+  @{ Name = 'small'; Fvm = 1; IconSize = 16 },
             @{ Name = 'list'; Fvm = 3; IconSize = $null },
             @{ Name = 'details'; Fvm = 4; IconSize = $null },
             @{ Name = 'tiles'; Fvm = 6; IconSize = $null },
@@ -262,6 +265,9 @@ jobs:
 
             if ($actualMode -ne [int]$mode.Fvm) {
               throw "Explorer did not switch to $($mode.Name): requested FVM$($mode.Fvm), got FVM$actualMode"
+            }
+            if ($null -ne $mode.IconSize -and $actualIcon -ne 'n/a' -and [int]$actualIcon -ne [int]$mode.IconSize) {
+              throw "Explorer icon size mismatch for $($mode.Name): requested $($mode.IconSize), got $actualIcon"
             }
 
             $shotPath = Join-Path $workspace "explorer-$($mode.Name).png"
