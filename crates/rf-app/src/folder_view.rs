@@ -5601,17 +5601,18 @@ impl FolderView {
         let name_lines = crate::settings::tile_name_lines().clamp(1, 4) as f32;
         let facts = self.explorer_fact_lines() as f32;
         let gap = f32::from(self.spacing_step().line_gap);
-        Self::explorer_text_height(name_lines, facts, gap)
+        Self::explorer_text_height(name_lines, facts, self.name_line_h, gap)
     }
 
-    /// The text column's height matches `grid_cell`: the Explorer tile name uses
-    /// `CARD_NAME_LINE`, and the flex gap runs between every adjacent child.
+    /// The text column's height matches the flex column. Explorer's 12 px name and
+    /// metadata use a 16 px line box; `line_gap` is the optional additional spacing.
     const fn explorer_text_height(
         name_lines: f32,
         fact_lines: f32,
+        name_line_height: f32,
         line_gap: f32,
     ) -> f32 {
-        let mut height = CARD_NAME_LINE * name_lines;
+        let mut height = name_line_height * name_lines;
         if fact_lines > 0. {
             height += fact_lines * CARD_FACT_LINE + fact_lines * line_gap;
         }
@@ -5672,17 +5673,17 @@ impl FolderView {
                     + (self.name_line_h - CARD_NAME_LINE).max(0.) * 2.
             }
             GridStyle::ExplorerTiles => {
-                let text_height = self.explorer_tile_text_height();
-                let icon_height = icon + 4.;
-                let compact_save = if crate::settings::compact_items() {
-                    COMPACT_TILE_SAVE
-                } else {
+                let vertical_pad = if crate::settings::compact_items() {
                     0.
+                } else {
+                    EXPLORER_TILE_VERT_PAD
                 };
+                let text_height =
+                    self.explorer_tile_text_height() + vertical_pad * 2.;
+                let icon_height = icon + vertical_pad * 2.;
                 icon_height
                     .max(text_height)
-                    .max(EXPLORER_TILE_ICON_BASE + 4.)
-                    - compact_save
+                    .max(EXPLORER_TILE_ICON_BASE + vertical_pad * 2.)
             }
             GridStyle::Content => {
                 let metadata_lines = self.explorer_fact_lines() as f32;
@@ -7135,23 +7136,35 @@ impl FolderView {
                     )
                     .child(beside_name(label, mark))
                     .children(size_line),
-                GridStyle::Cards | GridStyle::ExplorerTiles => h_flex()
-                    .px(self.spacing_pad())
-                    .gap_3()
-                    .items_center()
-                    .child(
-                        div()
-                            .size(visual_px + px(4.))
-                            .flex_shrink_0()
-                            .relative()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .child(visual)
-                            .when_some(tag_dot, |d, c| {
-                                d.child(crate::tags::corner_dot(c, p.card_bg))
-                            }),
-                    )
+                GridStyle::Cards | GridStyle::ExplorerTiles => {
+                    let explorer_tiles = matches!(style, GridStyle::ExplorerTiles);
+                    let icon_box = if explorer_tiles {
+                        visual_px
+                    } else {
+                        visual_px + px(4.)
+                    };
+                    let icon_gap = if explorer_tiles {
+                        px(EXPLORER_ICON_TEXT_GAP)
+                    } else {
+                        px(12.)
+                    };
+                    h_flex()
+                        .px(self.spacing_pad())
+                        .gap(icon_gap)
+                        .items_center()
+                        .child(
+                            div()
+                                .size(icon_box)
+                                .flex_shrink_0()
+                                .relative()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child(visual)
+                                .when_some(tag_dot, |d, c| {
+                                    d.child(crate::tags::corner_dot(c, p.card_bg))
+                                }),
+                        )
                     .child(
                         v_flex()
                             .flex_1()
@@ -7164,7 +7177,7 @@ impl FolderView {
                                     .id(("nm", vi))
                                     .text_size(list_text)
                                     .font_weight(name_weight)
-                                    .line_height(px(CARD_NAME_LINE))
+                                    .line_height(px(self.name_line_h))
                                     .line_clamp(usize::from(
                                         crate::settings::tile_name_lines().clamp(2, 4),
                                     ))
@@ -7194,7 +7207,8 @@ impl FolderView {
                                     .child(t)
                             })),
                     )
-                    .children(mark),
+                    .children(mark)
+                }
                 GridStyle::Content => {
                     let content_name = name_text.clone();
                     let content_tip = name_tip.clone();
@@ -7248,7 +7262,7 @@ impl FolderView {
                                         .id(("nm", vi))
                                         .text_size(list_text)
                                         .font_weight(name_weight)
-                                        .line_height(px(CARD_NAME_LINE))
+                                        .line_height(px(self.name_line_h))
                                         .line_clamp(1)
                                         .overflow_hidden()
                                         .text_ellipsis()
@@ -13552,27 +13566,28 @@ fn static_column(
 
 const GRID_GAP: Pixels = px(4.);
 /// Spacing steps for the "Spacing" slider: the gaps and padding between entries, independent of the icon / tile size (the Size
-/// slider). Index 0 tightest, 6 loosest; the middle index keeps the original look. `gap` is the space between entries in a row / column,
-/// `pad` the cell's inner padding, `line_gap` the gap between lines inside a cell, and `row_extra` the extra vertical space added
-/// to the row height (the icon / tile size itself stays with the Size slider).
+/// slider). Index 0 tightest, 6 loosest; index 2 is Explorer's measured default at 96 DPI. `gap` is the space between entries in a
+/// row / column, `pad` the cell's horizontal padding, `line_gap` the extra gap between text lines, and `row_extra` the extra
+/// vertical space added to the row height (the icon / tile size itself stays with the Size slider).
 pub(crate) const SPACING_STEPS: [Spacing; 7] = [
     Spacing {
         gap: px(1.),
-        pad: px(3.),
-        line_gap: px(1.),
+        pad: px(2.),
+        line_gap: px(0.),
         row_extra: px(-4.),
     },
     Spacing {
-        gap: px(4.),
-        pad: px(6.),
-        line_gap: px(2.),
-        row_extra: px(-1.),
+        gap: px(2.),
+        pad: px(3.),
+        line_gap: px(0.),
+        row_extra: px(-2.),
     },
     Spacing {
-        // Explorer's default tile/list pitch is about 56 px at a 52 px item height.
+        // UIA measured a 250×52 Explorer tile, 4 px row/column gaps, 4 px side padding and
+        // 16 px text tops. The 48 px icon box is vertically centered in the 52 px row.
         gap: px(4.),
-        pad: px(8.),
-        line_gap: px(2.),
+        pad: px(4.),
+        line_gap: px(0.),
         row_extra: px(0.),
     },
     Spacing {
@@ -13655,21 +13670,23 @@ fn picture_px(step: u32, visual: Pixels, scale: f32) -> u32 {
     step.max((f32::from(visual) * scale).ceil() as u32)
 }
 
-/// A card's lines: its name and each line of facts under it (type, size, date), at Fluent's line heights for their text sizes
-/// (14 px text on 20, 12 px text on 16), with `CARD_LINE_GAP` between them. They are set on the lines instead of left to the
-/// toolkit's default (1.618 of the text size): four default lines were 87 px in a card of 80, ran over its top and bottom, and
-/// one card's date stood right on the next card's name (issue 366).
-const CARD_NAME_LINE: f32 = 20.;
+/// A card's name line at the global 12 px size. UIA measures Explorer's 9 pt name text in a
+/// 16 px line box; metadata uses the same box. `CARD_LINE_GAP` remains for the legacy card grid.
+const CARD_NAME_LINE: f32 = 16.;
 const CARD_FACT_LINE: f32 = 16.;
 const CARD_LINE_GAP: f32 = 2.;
 /// The height of a row of cards, with the gap between rows. Room for a two-line name plus the three fact lines.
 const CARD_ROW_H: f32 = 104.;
 /// A card's width at the middle size step (the card the layout always had).
 pub(crate) const CARD_W: f32 = 300.;
-/// Explorer's measured default Tiles cell width at 96 DPI.
-pub(crate) const EXPLORER_TILE_W: f32 = 254.;
-/// Explorer's Tiles icon is a 48 px SHIL image inside a 52 px hit box.
+/// Explorer's measured Tiles item width at 96 DPI. The 4 px grid gap makes the column pitch 254.
+pub(crate) const EXPLORER_TILE_W: f32 = 250.;
+/// Explorer's Tiles icon is a 48 px SHIL image. Its 52 px row leaves 2 px above and below.
 const EXPLORER_TILE_ICON_BASE: f32 = 48.;
+/// Horizontal space between Explorer's icon box and its text column (UIA text x minus icon right).
+const EXPLORER_ICON_TEXT_GAP: f32 = 3.;
+/// Vertical padding around Explorer's centered 48 px icon/text block.
+const EXPLORER_TILE_VERT_PAD: f32 = 2.;
 /// Explorer's default Content row with name and one inline metadata line.
 const EXPLORER_CONTENT_ROW_H: f32 = 49.;
 /// Explorer's default icon-grid item heights at 96 DPI (small/medium/large/extra-large).
@@ -13698,18 +13715,19 @@ fn card_text_margin() -> f32 {
         / 2.
 }
 
-// The default Explorer tile has a two-line name and three metadata lines. The
-// height must use the same 20 px name line box and 2 px gaps as the renderer.
+// A wrapped name and enabled metadata keep their 16 px line boxes. The optional
+// spacing step adds `line_gap` between the name and facts and between facts.
 const _: () = assert!(
-    FolderView::explorer_text_height(2., 3., 2.)
-        == 2. * CARD_NAME_LINE + 3. * CARD_FACT_LINE + 3. * 2.
+    FolderView::explorer_text_height(2., 3., CARD_NAME_LINE, 0.)
+        == 2. * CARD_NAME_LINE + 3. * CARD_FACT_LINE
 );
 const _: () = assert!(
-    FolderView::explorer_text_height(1., 3., 2.)
+    FolderView::explorer_text_height(1., 3., CARD_NAME_LINE, 2.)
         == CARD_NAME_LINE + 3. * CARD_FACT_LINE + 3. * 2.
 );
 const _: () = assert!(
-    FolderView::explorer_text_height(4., 0., 2.) == 4. * CARD_NAME_LINE
+    FolderView::explorer_text_height(4., 0., CARD_NAME_LINE, 2.)
+        == 4. * CARD_NAME_LINE
 );
 
 /// How much of a tile the picture's side is, of the thumbnail's pixels.
