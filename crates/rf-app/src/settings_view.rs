@@ -2515,11 +2515,9 @@ where
         cx.spawn(async move |cx| {
             match crate::color_picker::pick(effective).await {
                 crate::color_picker::ColorPick::Picked(color) => {
-                    if let Err(error) = cx.update(|cx| {
+                    let _ = cx.update(|cx| {
                         settings::update(cx, move |s| set(s, color));
-                    }) {
-                        log::warn!("apply picked color failed: {error}");
-                    }
+                    });
                 }
                 crate::color_picker::ColorPick::Canceled => {}
                 crate::color_picker::ColorPick::Unavailable => {
