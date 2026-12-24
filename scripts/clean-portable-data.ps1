@@ -241,7 +241,7 @@ function Stop-LockingProcesses {
 function Remove-DataWithRetries {
     param([string]$Path)
 
-    for ($attempt = 1; $attempt -le 6; $attempt++) {
+    for ($attempt = 1; $attempt -le 20; $attempt++) {
         try {
             Remove-Item -LiteralPath $Path -Recurse -Force -ErrorAction Stop
             $script:LastDeleteError = $null
@@ -249,7 +249,7 @@ function Remove-DataWithRetries {
         }
         catch {
             $script:LastDeleteError = $_
-            if ($attempt -lt 6) {
+            if ($attempt -lt 20) {
                 Start-Sleep -Milliseconds 500
             }
         }
