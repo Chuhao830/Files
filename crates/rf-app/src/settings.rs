@@ -2787,7 +2787,10 @@ mod tests {
         let picked = Settings { corners: None, square_corners: true, ..Settings::default() };
         let text = toml::to_string(&picked).unwrap();
         assert!(text.contains("square_corners = true"), "{text}");
-        assert!(!text.contains("corners"), "the legacy file must omit corners: {text}");
+        assert!(
+            !text.lines().any(|line| line.starts_with("corners =")),
+            "the legacy file must omit the top-level corners key: {text}"
+        );
         let restored = Settings::parse_migrated(&text).unwrap();
         assert_eq!(restored.corners, Some(CornersPref::Square));
         assert!(restored.square_corners, "a legacy explicit choice survives");
