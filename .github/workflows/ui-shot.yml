@@ -184,17 +184,24 @@ jobs:
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          Add-Type -Name ExplorerNativeWindow -Namespace Win32 -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);'
+          Add-Type -Name ExplorerNativeWindow -Namespace Win32 -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);'
+          [Win32.ExplorerNativeWindow]::SetProcessDPIAware() | Out-Null
+
           $workspace = $env:GITHUB_WORKSPACE
+          $logPath = Join-Path $workspace 'explorer-view.log'
+          "Explorer COM view-mode probe $(Get-Date -Format o)" | Set-Content $logPath
+
+          # FOLDERVIEWMODE from shobjidl_core.h. The four user-facing icon sizes
+          # share FVM_ICON=1; IconSize distinguishes Extra/Large/Medium.
           $modes = @(
-            @{ Name = 'extra_large'; Key = 1 },
-            @{ Name = 'large'; Key = 2 },
-            @{ Name = 'medium'; Key = 3 },
-            @{ Name = 'small'; Key = 4 },
-            @{ Name = 'list'; Key = 5 },
-            @{ Name = 'details'; Key = 6 },
-            @{ Name = 'tiles'; Key = 7 },
-            @{ Name = 'content'; Key = 8 }
+            @{ Name = 'extra_large'; Fvm = 1; IconSize = 256 },
+            @{ Name = 'large'; Fvm = 1; IconSize = 96 },
+            @{ Name = 'medium'; Fvm = 1; IconSize = 48 },
+            @{ Name = 'small'; Fvm = 2; IconSize = $null },
+            @{ Name = 'list'; Fvm = 3; IconSize = $null },
+            @{ Name = 'details'; Fvm = 4; IconSize = $null },
+            @{ Name = 'tiles'; Fvm = 6; IconSize = $null },
+            @{ Name = 'content'; Fvm = 8; IconSize = $null }
           )
 
           function Save-PrimaryScreen {
@@ -211,25 +218,61 @@ jobs:
             }
           }
 
-          Start-Process explorer.exe "C:\shot\sample"
-          Start-Sleep -Seconds 5
-          $shell = New-Object -ComObject WScript.Shell
+          $shellApp = New-Object -ComObject Shell.Application
+          $shellApp.Open('C:\shot\sample')
+          $explorerWindow = $null
+          for ($attempt = 0; $attempt -lt 15 -and -not $explorerWindow; $attempt++) {
+            $explorerWindow = $shellApp.Windows() |
+              Where-Object { $_.LocationURL -like '*shot*sample*' } |
+              Select-Object -First 1
+            if (-not $explorerWindow) { Start-Sleep -Seconds 1 }
+          }
+          if (-not $explorerWindow) { throw 'Explorer sample window was not found' }
+
+          $hwnd = [IntPtr]$explorerWindow.HWND
+          try {
+            $explorerWindow.Width = 1400
+            $explorerWindow.Height = 900
+            $explorerWindow.Left = 0
+            $explorerWindow.Top = 0
+          } catch { Add-Content $logPath "resize warning: $_" }
+          [Win32.ExplorerNativeWindow]::ShowWindow($hwnd, 9) | Out-Null
+          [Win32.ExplorerNativeWindow]::SetForegroundWindow($hwnd) | Out-Null
+          Start-Sleep -Seconds 2
 
           foreach ($mode in $modes) {
-            $explorerWindow = Get-Process explorer -ErrorAction SilentlyContinue |
-              Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -like '*sample*' } |
-              Select-Object -First 1
-            if ($explorerWindow) {
-              [Win32.ExplorerNativeWindow]::ShowWindow($explorerWindow.MainWindowHandle, 9) | Out-Null
-              [Win32.ExplorerNativeWindow]::SetForegroundWindow($explorerWindow.MainWindowHandle) | Out-Null
-            } else {
-              $shell.AppActivate('sample') | Out-Null
+            $document = $explorerWindow.Document
+            $view = $document.CurrentView
+            $requestedIcon = if ($null -eq $mode.IconSize) { 'n/a' } else { [string]$mode.IconSize }
+            $view.ViewMode = [int]$mode.Fvm
+            if ($null -ne $mode.IconSize) {
+              try {
+                $view.IconSize = [int]$mode.IconSize
+              } catch {
+                Add-Content $logPath "$($mode.Name): IconSize setter failed: $_"
+              }
             }
-            Start-Sleep -Milliseconds 700
-            $shell.SendKeys("^+${($mode.Key)}")
             Start-Sleep -Seconds 2
-            Save-PrimaryScreen -Path (Join-Path $workspace "explorer-$($mode.Name).png")
-            Write-Host "Captured Explorer $($mode.Name)"
+            $actualMode = [int]$view.ViewMode
+            $actualIcon = 'n/a'
+            try { $actualIcon = [string]$view.IconSize } catch { Add-Content $logPath "$($mode.Name): IconSize read failed: $_" }
+            Add-Content $logPath "$($mode.Name): requested=FVM$($mode.Fvm),icon=$requestedIcon actual=FVM$actualMode,icon=$actualIcon"
+
+            if ($actualMode -ne [int]$mode.Fvm) {
+              throw "Explorer did not switch to $($mode.Name): requested FVM$($mode.Fvm), got FVM$actualMode"
+            }
+
+            $shotPath = Join-Path $workspace "explorer-$($mode.Name).png"
+            Save-PrimaryScreen -Path $shotPath
+            Write-Host "Captured Explorer $($mode.Name) FVM$actualMode icon=$actualIcon"
+          }
+
+          $screenshotHashes = Get-ChildItem (Join-Path $workspace 'explorer-*.png') |
+            Get-FileHash -Algorithm SHA256 |
+            Select-Object -ExpandProperty Hash -Unique
+          Add-Content $logPath "unique screenshots=$($screenshotHashes.Count)"
+          if ($screenshotHashes.Count -lt $modes.Count) {
+            throw "Explorer matrix produced duplicate screenshots ($($screenshotHashes.Count)/$($modes.Count)); view switching is not visually distinct"
           }
       - name: Upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -240,5 +283,6 @@ jobs:
             files-*.log
             files-*-layout.json
             explorer-*.png
+            explorer-view.log
           if-no-files-found: warn
           retention-days: 7
