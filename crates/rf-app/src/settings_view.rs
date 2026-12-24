@@ -2487,7 +2487,7 @@ fn fill_color_row<F>(
     set: F,
 ) -> AnyElement
 where
-    F: Fn(&mut Settings, String) + Copy + 'static,
+    F: Fn(&mut Settings, String) + Copy + Send + 'static,
 {
     let label = label.to_string();
     let dialog_title = label.clone();
@@ -2507,20 +2507,27 @@ where
         .border_color(p.border)
         .bg(effective)
         .flex_shrink_0();
-    let pick = move |window: &mut Window, cx: &mut App| {
-        match crate::color_picker::pick(window, effective) {
-            crate::color_picker::ColorPick::Picked(color) => {
-                settings::update(cx, move |s| set(s, color));
+    let pick = move |_, cx: &mut App| {
+        // The modal Win32 dialog runs on the shell STA thread, matching the
+        // file/folder dialogs. The result is applied back on the GPUI thread
+        // after the user confirms, instead of re-entering GPUI from a modal
+        // message loop started inside the click handler.
+        cx.spawn(async move |cx| {
+            match crate::color_picker::pick(effective).await {
+                crate::color_picker::ColorPick::Picked(color) => {
+                    if let Err(error) = cx.update(|cx| {
+                        settings::update(cx, move |s| set(s, color));
+                    }) {
+                        log::warn!("apply picked color failed: {error}");
+                    }
+                }
+                crate::color_picker::ColorPick::Canceled => {}
+                crate::color_picker::ColorPick::Unavailable => {
+                    log::warn!("native color picker is unavailable");
+                }
             }
-            crate::color_picker::ColorPick::Canceled => {}
-            crate::color_picker::ColorPick::Unavailable => edit_color_hex(
-                dialog_title.clone(),
-                shown.clone(),
-                set,
-                window,
-                cx,
-            ),
-        }
+        })
+        .detach();
     };
     let hex_button = icon_button(
         (id, 3usize),
