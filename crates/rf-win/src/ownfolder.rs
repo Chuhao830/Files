@@ -116,7 +116,7 @@ mod tests {
         assert!(must_leave(exe, Path::new(r"C:\Users\x\AppData\Local\files\current")));
         assert!(must_leave(exe, Path::new(r"C:\Users\x\AppData\Local\files\current\")));
         assert!(must_leave(exe, Path::new(r"\\?\C:\Users\x\AppData\Local\files\current")));
-        assert!(must_leave(exe, Path::new(r"c:\users\X\appdata\local\RUSTYFILES\Current")), "cases are not told apart");
+        assert!(must_leave(exe, Path::new(r"c:\users\X\appdata\local\FILES\Current")), "cases are not told apart");
         assert!(must_leave(exe, Path::new(r"C:\Users\x\AppData\Local\files")), "the installation itself: an uninstall removes it");
         assert!(must_leave(exe, Path::new(r"C:/Users/x/AppData/Local/files/current")));
         // a terminal that starts `files .` somewhere else means that folder

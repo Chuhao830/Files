@@ -847,13 +847,13 @@ mod tests {
     }
 
     #[test]
-    fn an_icon_is_asked_at_the_next_size_it_comes_in() {
+    fn an_icon_is_asked_at_the_nearest_step_it_comes_in() {
         use super::icon_step;
         assert_eq!(icon_step(32), 32);
-        assert_eq!(icon_step(53), 64);
-        assert_eq!(icon_step(105), 128);
-        assert_eq!(icon_step(168), 256);
-        assert_eq!(icon_step(300), 300, "bigger than any step: as asked");
+        assert_eq!(icon_step(53), 48);
+        assert_eq!(icon_step(105), 96);
+        assert_eq!(icon_step(168), 128);
+        assert_eq!(icon_step(300), 256, "Windows' largest shell icon step is 256 px");
     }
 
     /// What is kept of a picture: its box's pixels when the request names them, three times the asked size otherwise.
