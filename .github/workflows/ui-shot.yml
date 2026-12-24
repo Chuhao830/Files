@@ -59,18 +59,19 @@ jobs:
       - name: Tiles settings
         shell: pwsh
         run: |
-          $toml = @"
-default_view = "tiles"
-default_grid_size = ${{ inputs.grid }}
-default_spacing = 2
-tile_name_lines = 2
-card_fact_type = true
-card_fact_size = true
-card_fact_date = true
-card_fact_folder = false
-explorer_defaults_version = 1
-square_corners = true
-"@ + ($env:EXTRA -replace "\|", "`n") + "`n"
+          $lines = @(
+            'default_view = "tiles"',
+            "default_grid_size = ${{ inputs.grid }}",
+            'default_spacing = 2',
+            'tile_name_lines = 2',
+            'card_fact_type = true',
+            'card_fact_size = true',
+            'card_fact_date = true',
+            'card_fact_folder = false',
+            'explorer_defaults_version = 1',
+            'square_corners = true'
+          )
+          $toml = ($lines -join "`n") + "`n" + ($env:EXTRA -replace "\|", "`n")
           Set-Content C:\shot\files\data\settings.toml $toml -Encoding UTF8
           Get-Content C:\shot\files\data\settings.toml
         env:
