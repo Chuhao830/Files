@@ -62,13 +62,15 @@ jobs:
           $sampleKey = 'c:\shot\sample'
           $workspace = $env:GITHUB_WORKSPACE
           $modes = @(
-            @{ Name = 'extra_large';  Kind = 0; LegacyView = 1; GridSize = 4; RowSize = 2; DefaultView = 'grid' },
-            @{ Name = 'large';        Kind = 1; LegacyView = 1; GridSize = 3; RowSize = 2; DefaultView = 'grid' },
-            @{ Name = 'medium';       Kind = 2; LegacyView = 1; GridSize = 2; RowSize = 2; DefaultView = 'grid' },
+            # FolderLayout.view_kind uses the persisted discriminant in ViewKind::from_discriminant:
+            # 0 Tiles, 1 Details, 2 List, 3 Small, 4 Medium, 5 Large, 6 ExtraLarge, 7 Content.
+            @{ Name = 'extra_large';  Kind = 6; LegacyView = 1; GridSize = 4; RowSize = 2; DefaultView = 'grid' },
+            @{ Name = 'large';        Kind = 5; LegacyView = 1; GridSize = 3; RowSize = 2; DefaultView = 'grid' },
+            @{ Name = 'medium';       Kind = 4; LegacyView = 1; GridSize = 2; RowSize = 2; DefaultView = 'grid' },
             @{ Name = 'small';        Kind = 3; LegacyView = 1; GridSize = 1; RowSize = 2; DefaultView = 'grid' },
-            @{ Name = 'list';         Kind = 4; LegacyView = 4; GridSize = 2; RowSize = 2; DefaultView = 'list' },
-            @{ Name = 'details';      Kind = 5; LegacyView = 0; GridSize = 2; RowSize = 2; DefaultView = 'details' },
-            @{ Name = 'tiles';        Kind = 6; LegacyView = 6; GridSize = 2; RowSize = 2; DefaultView = 'tiles' },
+            @{ Name = 'list';         Kind = 2; LegacyView = 4; GridSize = 2; RowSize = 2; DefaultView = 'list' },
+            @{ Name = 'details';      Kind = 1; LegacyView = 0; GridSize = 2; RowSize = 2; DefaultView = 'details' },
+            @{ Name = 'tiles';        Kind = 0; LegacyView = 6; GridSize = 2; RowSize = 2; DefaultView = 'tiles' },
             @{ Name = 'content';      Kind = 7; LegacyView = 5; GridSize = 2; RowSize = 2; DefaultView = 'content' }
           )
 
@@ -182,6 +184,7 @@ jobs:
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type -Name ExplorerNativeWindow -Namespace Win32 -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);'
           $workspace = $env:GITHUB_WORKSPACE
           $modes = @(
             @{ Name = 'extra_large'; Key = 1 },
@@ -213,8 +216,16 @@ jobs:
           $shell = New-Object -ComObject WScript.Shell
 
           foreach ($mode in $modes) {
-            $shell.AppActivate('sample') | Out-Null
-            Start-Sleep -Milliseconds 500
+            $explorerWindow = Get-Process explorer -ErrorAction SilentlyContinue |
+              Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -like '*sample*' } |
+              Select-Object -First 1
+            if ($explorerWindow) {
+              [Win32.ExplorerNativeWindow]::ShowWindow($explorerWindow.MainWindowHandle, 9) | Out-Null
+              [Win32.ExplorerNativeWindow]::SetForegroundWindow($explorerWindow.MainWindowHandle) | Out-Null
+            } else {
+              $shell.AppActivate('sample') | Out-Null
+            }
+            Start-Sleep -Milliseconds 700
             $shell.SendKeys("^+${($mode.Key)}")
             Start-Sleep -Seconds 2
             Save-PrimaryScreen -Path (Join-Path $workspace "explorer-$($mode.Name).png")
