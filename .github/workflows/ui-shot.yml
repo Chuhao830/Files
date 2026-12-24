@@ -1,13 +1,10 @@
 name: UI shot
 
-# Builds the current main and shoots the Explorer-aligned Tiles layout plus
-# Appearance settings. Started by hand; nothing here is published.
+# Builds the current main and captures every one of the eight Explorer-style
+# layouts. Started by hand; nothing here is published.
 on:
   workflow_dispatch:
     inputs:
-      grid:
-        description: default_grid_size index (0 = smallest card, 4 = largest)
-        default: "2"
       extra:
         description: extra lines appended to settings.toml (use | for newlines)
         default: ""
@@ -31,7 +28,7 @@ jobs:
       - name: Portable copy
         shell: pwsh
         run: |
-          New-Item -ItemType Directory C:\shot\files\data | Out-Null
+          New-Item -ItemType Directory C:\shot\files | Out-Null
           Copy-Item target\release\files.exe, target\release\files_dialog.dll, target\release\files-elevated.exe, target\release\files-launcher.exe C:\shot\files\ -Force
       - name: Sample folder
         shell: pwsh
@@ -56,105 +53,181 @@ jobs:
           $bmp.Save("C:\shot\sample\Snipaste_2026.png")
           $bmp.Save("C:\shot\sample\Set.png")
           $g.Dispose(); $bmp.Dispose()
-      - name: Tiles settings
+      - name: Screenshot every Files layout
         shell: pwsh
         run: |
-          $lines = @(
-            'default_view = "tiles"',
-            "default_grid_size = ${{ inputs.grid }}",
-            'default_spacing = 2',
-            'tile_name_lines = 2',
-            'card_fact_type = true',
-            'card_fact_size = true',
-            'card_fact_date = true',
-            'card_fact_folder = false',
-            'explorer_defaults_version = 1',
-            'square_corners = true'
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type -Name NativeWindow -Namespace Win32 -MemberDefinition '[DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int nWidth, int nHeight, bool bRepaint); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);'
+
+          $sampleKey = 'c:\shot\sample'
+          $workspace = $env:GITHUB_WORKSPACE
+          $modes = @(
+            @{ Name = 'extra_large';  Kind = 0; LegacyView = 1; GridSize = 4; RowSize = 2; DefaultView = 'grid' },
+            @{ Name = 'large';        Kind = 1; LegacyView = 1; GridSize = 3; RowSize = 2; DefaultView = 'grid' },
+            @{ Name = 'medium';       Kind = 2; LegacyView = 1; GridSize = 2; RowSize = 2; DefaultView = 'grid' },
+            @{ Name = 'small';        Kind = 3; LegacyView = 1; GridSize = 1; RowSize = 2; DefaultView = 'grid' },
+            @{ Name = 'list';         Kind = 4; LegacyView = 4; GridSize = 2; RowSize = 2; DefaultView = 'list' },
+            @{ Name = 'details';      Kind = 5; LegacyView = 0; GridSize = 2; RowSize = 2; DefaultView = 'details' },
+            @{ Name = 'tiles';        Kind = 6; LegacyView = 6; GridSize = 2; RowSize = 2; DefaultView = 'tiles' },
+            @{ Name = 'content';      Kind = 7; LegacyView = 5; GridSize = 2; RowSize = 2; DefaultView = 'content' }
           )
-          $toml = ($lines -join "`n") + "`n" + ($env:EXTRA -replace "\|", "`n")
-          Set-Content C:\shot\files\data\settings.toml $toml -Encoding UTF8
-          Get-Content C:\shot\files\data\settings.toml
-        env:
-          EXTRA: ${{ inputs.extra }}
-      - name: Screenshot Files Tiles
-        shell: pwsh
-        run: |
-          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          Add-Type @'
-          using System;
-          using System.Runtime.InteropServices;
-          public static class WindowApi {
-            [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int nWidth, int nHeight, bool bRepaint);
-            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+
+          function Save-PrimaryScreen {
+            param([string]$Path)
+            $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bitmap = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+            $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+            try {
+              $graphics.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+              $bitmap.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
+            } finally {
+              $graphics.Dispose()
+              $bitmap.Dispose()
+            }
           }
-          '@
-          Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force
-          Start-Sleep -Seconds 1
-          $env:RUSTYFILES_CONFIG_DIR = 'C:\shot\files\data'
-          Start-Process C:\shot\files\Files.exe -ArgumentList 'C:\shot\sample'
-          Start-Sleep -Seconds 12
-          $p = Get-Process Files -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
-          if (-not $p) { throw 'Files main window was not found' }
-          [WindowApi]::MoveWindow($p.MainWindowHandle, 0, 0, 1400, 900, $true) | Out-Null
-          [WindowApi]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
-          Start-Sleep -Seconds 2
-          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-          $g = [System.Drawing.Graphics]::FromImage($bmp)
-          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-          $bmp.Save("$env:GITHUB_WORKSPACE\files_tiles.png")
-          $g.Dispose(); $bmp.Dispose()
-          Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force
-      - name: Screenshot Appearance settings
-        shell: pwsh
-        run: |
-          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          Add-Type @'
-          using System;
-          using System.Runtime.InteropServices;
-          public static class WindowApi2 {
-            [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int nWidth, int nHeight, bool bRepaint);
-            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+
+          foreach ($mode in $modes) {
+            $configDir = "C:\shot\files\data-$($mode.Name)"
+            New-Item -ItemType Directory -Path $configDir -Force | Out-Null
+
+            $settingsLines = @(
+              "default_view = `"$($mode.DefaultView)`"",
+              "default_grid_size = $($mode.GridSize)",
+              "default_row_size = $($mode.RowSize)",
+              'default_spacing = 2',
+              'tile_name_lines = 2',
+              'card_fact_type = true',
+              'card_fact_size = true',
+              'card_fact_date = true',
+              'card_fact_folder = false',
+              'explorer_defaults_version = 1',
+              'square_corners = true'
+            )
+            if ($env:EXTRA) {
+              $settingsLines += ($env:EXTRA -replace '\|', "`n")
+            }
+            Set-Content -Path "$configDir\settings.toml" -Value $settingsLines -Encoding UTF8
+
+            $viewPrefs = @(1..8 | ForEach-Object {
+              [pscustomobject]@{ text_px = 12; weight = 0 }
+            })
+            $layout = [ordered]@{
+              view = $mode.LegacyView
+              view_kind = $mode.Kind
+              sort = 'Name'
+              desc = $false
+              dirs_first = $true
+              files_first = $false
+              row_size = $mode.RowSize
+              grid_size = $mode.GridSize
+              spacing = 2
+              group = 0
+              then = @()
+              view_prefs = $viewPrefs
+              geometry_version = 1
+            }
+            $layoutMap = [ordered]@{ $sampleKey = $layout }
+            $layoutJson = $layoutMap | ConvertTo-Json -Depth 10
+            Set-Content -Path "$configDir\folder-layouts.json" -Value $layoutJson -Encoding UTF8
+            Copy-Item "$configDir\folder-layouts.json" "$workspace\files-$($mode.Name)-layout.json" -Force
+
+            Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Seconds 1
+
+            $env:RUSTYFILES_CONFIG_DIR = $configDir
+            $process = Start-Process C:\shot\files\Files.exe -ArgumentList 'C:\shot\sample' -PassThru
+            Start-Sleep -Seconds 12
+
+            $window = Get-Process Files -ErrorAction SilentlyContinue |
+              Where-Object { $_.MainWindowHandle -ne 0 } |
+              Select-Object -First 1
+            if (-not $window) {
+              $logPath = Join-Path $configDir 'files.log'
+              if (Test-Path $logPath) { Get-Content $logPath -Tail 120 }
+              throw "Files main window was not found for $($mode.Name)"
+            }
+            $window.Refresh()
+            if ($window.HasExited) {
+              $logPath = Join-Path $configDir 'files.log'
+              if (Test-Path $logPath) { Get-Content $logPath -Tail 120 }
+              throw "Files exited before screenshot for $($mode.Name)"
+            }
+
+            [Win32.NativeWindow]::MoveWindow($window.MainWindowHandle, 0, 0, 1400, 900, $true) | Out-Null
+            [Win32.NativeWindow]::SetForegroundWindow($window.MainWindowHandle) | Out-Null
+            Start-Sleep -Seconds 2
+
+            $shotPath = Join-Path $workspace "files-$($mode.Name).png"
+            Save-PrimaryScreen -Path $shotPath
+
+            $image = [System.Drawing.Image]::FromFile($shotPath)
+            try {
+              if ($image.Width -lt 1000 -or $image.Height -lt 600) {
+                throw "Screenshot for $($mode.Name) has unexpected size $($image.Width)x$($image.Height)"
+              }
+            } finally {
+              $image.Dispose()
+            }
+
+            $logPath = Join-Path $configDir 'files.log'
+            if (Test-Path $logPath) {
+              Copy-Item $logPath "$workspace\files-$($mode.Name).log" -Force
+            }
+
+            Stop-Process -Id $window.Id -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Seconds 1
+            Write-Host "Captured $($mode.Name) ($((Get-Item $shotPath).Length) bytes)"
           }
-          '@
-          $env:RUSTYFILES_CONFIG_DIR = 'C:\shot\files\data'
-          Start-Process C:\shot\files\Files.exe -ArgumentList '--settings=appearance','C:\shot\sample'
-          Start-Sleep -Seconds 12
-          $p = Get-Process Files -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
-          if (-not $p) { throw 'Files settings window was not found' }
-          [WindowApi2]::MoveWindow($p.MainWindowHandle, 0, 0, 1400, 900, $true) | Out-Null
-          [WindowApi2]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
-          Start-Sleep -Seconds 2
-          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-          $g = [System.Drawing.Graphics]::FromImage($bmp)
-          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-          $bmp.Save("$env:GITHUB_WORKSPACE\files_settings.png")
-          $g.Dispose(); $bmp.Dispose()
-          Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force
-      - name: Screenshot Explorer
+      - name: Screenshot Explorer every layout
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $workspace = $env:GITHUB_WORKSPACE
+          $modes = @(
+            @{ Name = 'extra_large'; Key = 1 },
+            @{ Name = 'large'; Key = 2 },
+            @{ Name = 'medium'; Key = 3 },
+            @{ Name = 'small'; Key = 4 },
+            @{ Name = 'list'; Key = 5 },
+            @{ Name = 'details'; Key = 6 },
+            @{ Name = 'tiles'; Key = 7 },
+            @{ Name = 'content'; Key = 8 }
+          )
+
+          function Save-PrimaryScreen {
+            param([string]$Path)
+            $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bitmap = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+            $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+            try {
+              $graphics.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+              $bitmap.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
+            } finally {
+              $graphics.Dispose()
+              $bitmap.Dispose()
+            }
+          }
+
           Start-Process explorer.exe "C:\shot\sample"
           Start-Sleep -Seconds 5
           $shell = New-Object -ComObject WScript.Shell
-          $shell.AppActivate('sample') | Out-Null
-          Start-Sleep -Milliseconds 500
-          $shell.SendKeys('^+7')
-          Start-Sleep -Seconds 2
-          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-          $g = [System.Drawing.Graphics]::FromImage($bmp)
-          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-          $bmp.Save("$env:GITHUB_WORKSPACE\explorer_tiles.png")
-          $g.Dispose(); $bmp.Dispose()
+
+          foreach ($mode in $modes) {
+            $shell.AppActivate('sample') | Out-Null
+            Start-Sleep -Milliseconds 500
+            $shell.SendKeys("^+${($mode.Key)}")
+            Start-Sleep -Seconds 2
+            Save-PrimaryScreen -Path (Join-Path $workspace "explorer-$($mode.Name).png")
+            Write-Host "Captured Explorer $($mode.Name)"
+          }
       - name: Upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: ui-shot-current
+          name: ui-layout-matrix
           path: |
-            files_tiles.png
-            files_settings.png
-            explorer_tiles.png
-          retention-days: 3
+            files-*.png
+            files-*.log
+            files-*-layout.json
+            explorer-*.png
+          if-no-files-found: warn
+          retention-days: 7
