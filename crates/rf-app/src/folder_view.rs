@@ -5601,9 +5601,19 @@ impl FolderView {
         let name_lines = crate::settings::tile_name_lines().clamp(1, 4) as f32;
         let facts = self.explorer_fact_lines() as f32;
         let gap = f32::from(self.spacing_step().line_gap);
-        let mut height = self.name_line_h * name_lines;
-        if facts > 0. {
-            height += facts * CARD_FACT_LINE + facts * gap;
+        Self::explorer_text_height(name_lines, facts, gap)
+    }
+
+    /// The text column's height matches `grid_cell`: the Explorer tile name uses
+    /// `CARD_NAME_LINE`, and the flex gap runs between every adjacent child.
+    const fn explorer_text_height(
+        name_lines: f32,
+        fact_lines: f32,
+        line_gap: f32,
+    ) -> f32 {
+        let mut height = CARD_NAME_LINE * name_lines;
+        if fact_lines > 0. {
+            height += fact_lines * CARD_FACT_LINE + fact_lines * line_gap;
         }
         height
     }
@@ -7155,7 +7165,9 @@ impl FolderView {
                                     .text_size(list_text)
                                     .font_weight(name_weight)
                                     .line_height(px(CARD_NAME_LINE))
-                                    .line_clamp(2)
+                                    .line_clamp(usize::from(
+                                        crate::settings::tile_name_lines().clamp(2, 4),
+                                    ))
                                     .overflow_hidden()
                                     .text_ellipsis()
                                     .when(dim, |d| d.opacity(0.6))
@@ -13685,6 +13697,20 @@ fn card_text_margin() -> f32 {
     (CARD_ROW_H - f32::from(GRID_GAP) - (CARD_NAME_LINE + 3. * CARD_FACT_LINE + 3. * CARD_LINE_GAP))
         / 2.
 }
+
+// The default Explorer tile has a two-line name and three metadata lines. The
+// height must use the same 20 px name line box and 2 px gaps as the renderer.
+const _: () = assert!(
+    FolderView::explorer_text_height(2., 3., 2.)
+        == 2. * CARD_NAME_LINE + 3. * CARD_FACT_LINE + 3. * 2.
+);
+const _: () = assert!(
+    FolderView::explorer_text_height(1., 3., 2.)
+        == CARD_NAME_LINE + 3. * CARD_FACT_LINE + 3. * 2.
+);
+const _: () = assert!(
+    FolderView::explorer_text_height(4., 0., 2.) == 4. * CARD_NAME_LINE
+);
 
 /// How much of a tile the picture's side is, of the thumbnail's pixels.
 const TILE_VISUAL: f32 = 0.75;
