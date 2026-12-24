@@ -180,6 +180,9 @@ jobs:
             Start-Sleep -Seconds 1
             Write-Host "Captured $($mode.Name) ($((Get-Item $shotPath).Length) bytes)"
           }
+      - name: Native color picker interaction
+        shell: pwsh
+        run: .github/scripts/color-picker-smoke.ps1
       - name: Screenshot Explorer every layout
         shell: pwsh
         run: |
@@ -284,5 +287,9 @@ jobs:
             files-*-layout.json
             explorer-*.png
             explorer-view.log
+            color-picker-*.png
+            color-picker.log
+            color-picker-files.log
+            color-settings-*.toml
           if-no-files-found: warn
           retention-days: 7
