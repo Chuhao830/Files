@@ -2507,7 +2507,7 @@ where
         .border_color(p.border)
         .bg(effective)
         .flex_shrink_0();
-    let pick = move |_, cx: &mut App| {
+    let pick = move |cx: &mut App| {
         // The modal Win32 dialog runs on the shell STA thread, matching the
         // file/folder dialogs. The result is applied back on the GPUI thread
         // after the user confirms, instead of re-entering GPUI from a modal
@@ -2562,7 +2562,7 @@ where
                 .items_center()
                 .gap_2()
                 .cursor_pointer()
-                .on_click(move |_, window, cx| pick(window, cx))
+                .on_click(move |_, _window, cx| pick(cx))
                 .child(swatch)
                 .child(
                     v_flex()
