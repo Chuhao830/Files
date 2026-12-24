@@ -1,0 +1,28 @@
+name: Explorer tile metrics
+
+# Manual Windows probe for Tiles metrics with long names and type/size/date
+# metadata. It does not build or publish Files; outputs are UIA rectangles plus
+# a screenshot for checking line wrapping.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  metrics:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Measure real Explorer tiles
+        shell: pwsh
+        run: pwsh -NoProfile -File .github/probe/tile-metrics.ps1
+
+      - name: Upload measurements
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: explorer-tile-metrics
+          path: tile-metrics-out
+          retention-days: 14
+          if-no-files-found: error
