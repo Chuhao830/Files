@@ -2334,6 +2334,15 @@ impl Settings {
         // the corners follow the system unless one of the two was picked by hand: Windows 11 rounds its windows and Windows 10 does
         // not. A file from an earlier build has no `corners` key, and starts on the system's look instead of the square default the
         // old migration wrote into it; a choice made in the settings is kept.
+        // Preserve an explicit legacy square-corner choice before deriving the new
+        // authoritative `corners` preference.
+        if self.corners.is_none() {
+            self.corners = Some(if self.square_corners {
+                CornersPref::Square
+            } else {
+                CornersPref::System
+            });
+        }
         let corners = self.corners.unwrap_or(CornersPref::System);
         self.corners = Some(corners);
         self.square_corners = corners.square();
@@ -2764,15 +2773,21 @@ mod tests {
     /// This fork's square-corners switch (in place of the upstream key that followed the system) survives a save and a load.
     #[test]
     fn square_corners_survive_a_save_and_a_load() {
-        let picked = Settings { square_corners: true, ..Settings::default() };
+        let picked = Settings { corners: None, square_corners: true, ..Settings::default() };
         let text = toml::to_string(&picked).unwrap();
         assert!(text.contains("square_corners = true"), "{text}");
-        assert!(Settings::parse_migrated(&text).unwrap().square_corners, "a choice survives");
+        let restored = Settings::parse_migrated(&text).unwrap();
+        assert_eq!(restored.corners, Some(CornersPref::Square));
+        assert!(restored.square_corners, "a legacy explicit choice survives");
         let rounded = Settings {
+            corners: Some(CornersPref::Round),
             square_corners: false,
             ..Settings::default()
         };
         assert!(!Settings::parse_migrated(&toml::to_string(&rounded).unwrap()).unwrap().square_corners);
+        let legacy_off = Settings::parse_migrated("square_corners = false\n").unwrap();
+        assert_eq!(legacy_off.corners, Some(CornersPref::System));
+        assert_eq!(legacy_off.square_corners, system_corners_are_square());
         assert_eq!(Settings::parse_migrated("theme = \"dark\"\n").unwrap().square_corners, Settings::default().square_corners);
     }
 

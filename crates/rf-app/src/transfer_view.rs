@@ -69,8 +69,13 @@ pub(crate) fn surface(mode: TransferProgress, status_bar_on: bool, picker: bool)
 /// centered dialog, as Explorer does, rather than the narrow strip at the bottom: the strip
 /// keeps the running transfer, the dialog answers the arriving versus the already-there file.
 /// With no window at all the dialog's code answers for itself.
-pub(crate) fn question_in_dialog(_mode: TransferProgress, any_window: bool) -> bool {
-    any_window
+pub(crate) fn question_in_dialog(mode: TransferProgress, any_window: bool) -> bool {
+    // A status strip/card cannot host a modal conflict answer when the main window is
+    // unavailable; the platform dialog has its own window and can still answer.
+    match mode {
+        TransferProgress::StatusCenter => any_window,
+        TransferProgress::StatusBar | TransferProgress::FloatingCard => true,
+    }
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -13617,7 +13617,7 @@ const LIST_WIDTHS: [f32; 6] = [160., 210., 260., 320., 380., 440.];
 /// Grid sizes (Ctrl+= / Ctrl+-): tile width, row height, thumbnail pixels. A row is high enough for the picture and two whole lines
 /// of the name (see `tile_name_room`).
 pub(crate) const GRID_SIZES: [(f32, f32, u32); 8] = [
-    (68., 92., 56),
+    (68., 96., 56),
     (92., 114., 80),
     (124., 150., 128),
     (172., 204., 192),

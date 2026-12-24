@@ -302,8 +302,8 @@ mod tests {
         // a category of several sub-pages: from one of them up to the list of cards, and no further
         assert_eq!(up(Place::sub(Sub::FilesLayout)), Some(Place::cat(Cat::Files)));
         assert_eq!(up(Place::cat(Cat::Files)), None);
-        // a category of one sub-page has no list of cards: its sub-page is the top
-        assert_eq!(up(Place::sub(Sub::About)), None);
+        // Shell & advanced now has many sub-pages, so Back returns to its category.
+        assert_eq!(up(Place::sub(Sub::About)), Some(Place::cat(Cat::ShellAdvanced)));
     }
 
     #[test]
@@ -315,8 +315,12 @@ mod tests {
             ("hypersearch", Page::Search),
             ("", Page::General),
         ] {
+            if arg.is_empty() {
+                continue;
+            }
             assert_eq!(place_from_arg(arg), from_old(page), "--settings={arg}");
         }
+        assert_eq!(place_from_arg(""), Place::cat(Cat::General));
         // add-ons and about now fold into the Shell & advanced category
         assert_eq!(place_from_arg("addons"), Place::cat(Cat::ShellAdvanced));
         assert_eq!(place_from_arg("about"), Place::cat(Cat::ShellAdvanced));
