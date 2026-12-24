@@ -12,12 +12,22 @@
 # -ScheduleReboot marks the remaining files and folders for deletion at the next restart.
 # Without -ScheduleReboot the script leaves the folder and prints what is still open.
 
-[CmdletBinding()]
+[CmdletBinding(DefaultParameterSetName = 'Clean')]
 param(
+    [Parameter(ParameterSetName = 'Clean', Position = 0)]
     [string]$DataPath,
+
+    [Parameter(ParameterSetName = 'Clean')]
     [switch]$CloseLockingProcesses,
+
+    [Parameter(ParameterSetName = 'Clean')]
     [switch]$ScheduleReboot,
-    [switch]$Force
+
+    [Parameter(ParameterSetName = 'Clean')]
+    [switch]$Force,
+
+    [Parameter(ParameterSetName = 'Clean')]
+    [switch]$NoPrompt
 )
 
 $ErrorActionPreference = "Stop"
@@ -64,8 +74,14 @@ function Assert-SafeDataPath {
 
 function Get-DataFiles {
     param([string]$Path)
-    Get-ChildItem -LiteralPath $Path -Recurse -File -Force -ErrorAction SilentlyContinue |
-        Select-Object -ExpandProperty FullName
+
+    # Enumerate through .NET so the cleanup does not depend on the FileSystem
+    # provider's dynamic -File parameter set.
+    return @([System.IO.Directory]::EnumerateFiles(
+        $Path,
+        '*',
+        [System.IO.SearchOption]::AllDirectories
+    ))
 }
 
 function Get-RestartManagerLockers {
@@ -227,7 +243,10 @@ function Stop-LockingProcesses {
         $proc = Get-Process -Id $id -ErrorAction SilentlyContinue
         if ($null -eq $proc) { continue }
         Write-Host "Closing $($proc.ProcessName) (PID $id)..."
-        Stop-Process -Id $id -Force -ErrorAction Stop
+        & taskkill.exe /PID $id /T /F
+        if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 128) {
+            Write-Warning "taskkill could not close PID $id (exit code $LASTEXITCODE)."
+        }
     }
 
     foreach ($id in $ids) {
@@ -275,12 +294,20 @@ namespace FilesClean {
 "@
     }
 
-    $files = @(Get-DataFiles -Path $Path | Sort-Object { $_.Length } -Descending)
+    $depth = {
+        param([string]$FullName)
+        ($FullName.TrimEnd('\') -split '\\').Count
+    }
+
+    $files = @(Get-DataFiles -Path $Path | Sort-Object @{ Expression = $depth; Descending = $true })
     $directories = @(
-        Get-ChildItem -LiteralPath $Path -Recurse -Directory -Force -ErrorAction SilentlyContinue |
-            Sort-Object { $_.FullName.Length } -Descending
+        [System.IO.Directory]::EnumerateDirectories(
+            $Path,
+            '*',
+            [System.IO.SearchOption]::AllDirectories
+        ) | Sort-Object @{ Expression = $depth; Descending = $true }
     )
-    $targets = @($files) + @($directories.FullName) + @($Path)
+    $targets = @($files) + @($directories) + @($Path)
     $failed = @()
 
     foreach ($target in $targets) {

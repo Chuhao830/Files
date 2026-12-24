@@ -36,9 +36,23 @@ jobs:
           try {
             Start-Sleep -Seconds 1
             & ./scripts/clean-portable-data.ps1 -DataPath $data -Force -CloseLockingProcesses
+            if ($LASTEXITCODE -ne 0) {
+              throw "cleanup script exited with code $LASTEXITCODE"
+            }
             if (Test-Path -LiteralPath $data) {
               throw "cleanup script left the locked portable data folder behind"
             }
+          }
+          catch {
+            Write-Host "::group::Portable cleanup diagnostic"
+            Write-Host "Exception: $($_.Exception.Message)"
+            Write-Host "Position: $($_.InvocationInfo.PositionMessage)"
+            Write-Host "StackTrace: $($_.ScriptStackTrace)"
+            if ($_.ErrorDetails.Message) {
+              Write-Host "ErrorDetails: $($_.ErrorDetails.Message)"
+            }
+            Write-Host "::endgroup::"
+            throw
           }
           finally {
             if ($holder -and -not $holder.HasExited) {
