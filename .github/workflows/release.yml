@@ -185,6 +185,16 @@ jobs:
           foreach ($e in $gone) { $e.Delete() }
           $marker = @($z.Entries | Where-Object { $_.FullName -eq '.portable' })
           foreach ($e in $marker) { $e.Delete() }
+          foreach ($item in @(
+            @{ Source = 'scripts/clean-portable-data.ps1'; Entry = 'clean-portable-data.ps1' },
+            @{ Source = 'scripts/clean-data.cmd'; Entry = 'clean-data.cmd' }
+          )) {
+            $source = (Resolve-Path $item.Source).Path
+            $oldEntry = $z.GetEntry($item.Entry)
+            if ($oldEntry) { $oldEntry.Delete() }
+            [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, $source, $item.Entry)
+            Write-Host "Added $($item.Entry) to the portable zip root"
+          }
           $z.Dispose()
           if (-not $gone) { Write-Host "${zip}: no Update.exe in the portable copy" }
           else { Write-Host "${zip}: $($gone.Count) Update.exe removed from the portable copy" }

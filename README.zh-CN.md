@@ -367,6 +367,8 @@ scoop install files/files
 **便携版或 ARM64：** 便携版 zip 和 ARM64 安装程序（`files-win-arm64-Setup.exe`）可在 [Releases](https://github.com/Chuhao830/Files/releases) 页面下载。
 需要 Windows 11（Windows 10 未经测试）。Linux 版已在计划中。
 
+删除便携版 `data` 时，如果提示 `files_dialog.dll` 正被 Office、CAD 等程序使用，先关闭对应的宿主程序；也可以运行便携包根目录的 `clean-data.cmd`。它会列出占用进程并询问是否关闭；仍无法删除时，可安排在下次重启后清理。Files 主程序退出不会卸载已经加载到其他进程中的 COM DLL。
+
 **在 files 中打开文件夹和 <kbd>Win</kbd>+<kbd>E</kbd>：** 开启 设置 › 高级 › 设为默认文件管理器。你可以随时关闭它。
 
 **卸载**：与其他应用一样，在 Windows 设置 › 应用 中卸载。files 所做的所有更改都会恢复为文件资源管理器。

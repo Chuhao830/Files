@@ -21,6 +21,31 @@ jobs:
       - name: Test
         run: cargo test --workspace
 
+      - name: Test portable data cleanup with a locked DLL
+        shell: pwsh
+        run: |
+          $data = Join-Path $env:RUNNER_TEMP "files-clean-data\data"
+          $dllDir = Join-Path $data "dialog\test-version"
+          New-Item -ItemType Directory -Path $dllDir -Force | Out-Null
+          $dll = Join-Path $dllDir "files_dialog.dll"
+          Set-Content -LiteralPath $dll -Value "locked by the test process"
+          $holder = Start-Process pwsh -PassThru -WindowStyle Hidden -ArgumentList @(
+            '-NoProfile', '-Command',
+            "`$stream = [System.IO.File]::Open('$dll', [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::None); Start-Sleep -Seconds 30"
+          )
+          try {
+            Start-Sleep -Seconds 1
+            & ./scripts/clean-portable-data.ps1 -DataPath $data -Force -CloseLockingProcesses
+            if (Test-Path -LiteralPath $data) {
+              throw "cleanup script left the locked portable data folder behind"
+            }
+          }
+          finally {
+            if ($holder -and -not $holder.HasExited) {
+              Stop-Process -Id $holder.Id -Force -ErrorAction SilentlyContinue
+            }
+          }
+
   build:
     # The release build on a runner of its own, beside the tests: after them on the same runner it added ~20 minutes to every run
     # (the tests' debug build is no help to it, the release profile compiles everything again).
