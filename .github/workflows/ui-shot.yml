@@ -201,9 +201,9 @@ jobs:
             @{ Name = 'large'; Fvm = 1; IconSize = 96 },
             @{ Name = 'medium'; Fvm = 1; IconSize = 48 },
             # Windows 11's user-visible "small icons" is still FVM_ICON; IconSize=16 is
-  # what the View panel reports. FVM_SMALLICON (2) is a separate legacy mode
-  # and the Shell COM setter leaves the folder in FVM_ICON on this runner.
-  @{ Name = 'small'; Fvm = 1; IconSize = 16 },
+            # what the View panel reports. FVM_SMALLICON (2) is a separate legacy mode
+            # and the Shell COM setter leaves the folder in FVM_ICON on this runner.
+            @{ Name = 'small'; Fvm = 1; IconSize = 16 },
             @{ Name = 'list'; Fvm = 3; IconSize = $null },
             @{ Name = 'details'; Fvm = 4; IconSize = $null },
             @{ Name = 'tiles'; Fvm = 6; IconSize = $null },
