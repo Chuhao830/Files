@@ -196,7 +196,7 @@ mod tests {
             user_profile: Some(PathBuf::from(r"C:\Users\Özge")),
             app_data: vec![PathBuf::from(r"C:\Users\Özge\AppData")],
             app_dirs: vec![PathBuf::from(r"C:\Users\Özge\AppData\Roaming\files"), PathBuf::from(r"D:\portable\files")],
-            app_files: vec![PathBuf::from(r"E:\Indirilenler\files.exe")],
+            app_files: vec![PathBuf::from(r"E:\Indirilenler\RUSTYFILES.EXE")],
         }
     }
 
