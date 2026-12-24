@@ -706,6 +706,11 @@ impl CornersPref {
     }
 }
 
+/// Missing `corners` must stay `None` long enough for old-file migration to read `square_corners`.
+fn missing_corners_pref() -> Option<CornersPref> {
+    None
+}
+
 /// Whether the Windows in use squares its windows (10 and earlier, so "same as system" is square there). A build number that cannot
 /// be read counts as Windows 11, the system the program is made for.
 pub fn system_corners_are_square() -> bool {
@@ -974,8 +979,8 @@ pub struct Settings {
     /// Fill color for the active tab as "#RRGGBB" or "#RRGGBBAA"; empty uses the Explorer default.
     pub tab_active_color: String,
     /// How the corners are chosen (Settings › Appearance › Theme): by the system, or square / round by hand. Written since this
-    /// build; a file without it takes the system's look (`migrate`).
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// build; a file without it is an older file and `migrate` derives it from `square_corners`.
+    #[serde(default = "missing_corners_pref", skip_serializing_if = "Option::is_none")]
     pub corners: Option<CornersPref>,
     /// Every corner of the interface square instead of round (Settings › Appearance › "Square corners"; off: the original look).
     /// Read at paint time through `crate::theme::corner`, the toolkit's own widgets through its `Theme::radius`, and the window

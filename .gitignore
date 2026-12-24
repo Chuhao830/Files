@@ -11,3 +11,5 @@
 /crates/rf-mac/target/
 /.agent-screenshots/
 /vendor/gpui-component/.cargo-*
+
+/vendor/gpui-component/.cargo_vcs_info.json
