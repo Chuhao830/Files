@@ -1131,6 +1131,40 @@ pub fn main() {
         if let Some(page) = &settings_arg {
             settings_view::open_place(settings_nav::place_from_arg(page), cx);
         }
+        // CI-only native color-dialog smoke hook. It exercises the same STA
+        // async path and Settings writer as clicking an Appearance color row,
+        // without depending on GPUI's custom control accessibility tree.
+        if let Ok(smoke_kind) = std::env::var("FILES_COLOR_PICKER_SMOKE") {
+            let initial = {
+                let settings = cx.global::<settings::Settings>();
+                let value = if smoke_kind == "tab" {
+                    settings.tab_active_color.clone()
+                } else {
+                    settings.selection_color.clone()
+                };
+                crate::themes::parse_hex(value.trim()).unwrap_or_default()
+            };
+            cx.spawn(async move |cx| {
+                match crate::color_picker::pick(initial).await {
+                    crate::color_picker::ColorPick::Picked(hex) => {
+                        let _ = cx.update(|cx| {
+                            settings::update(cx, move |settings| {
+                                if smoke_kind == "tab" {
+                                    settings.tab_active_color = hex;
+                                } else {
+                                    settings.selection_color = hex;
+                                }
+                            });
+                        });
+                    }
+                    crate::color_picker::ColorPick::Canceled => {}
+                    crate::color_picker::ColorPick::Unavailable => {
+                        log::error!("color picker smoke: unavailable");
+                    }
+                }
+            })
+            .detach();
+        }
         // copies and moves keep a crash-safe journal there (see rf_win::fastcopy)
         if let Some(d) = settings::app_dir() {
             rf_win::fastcopy::set_journal_dir(d.join("jobs"));

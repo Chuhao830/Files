@@ -245,20 +245,19 @@ jobs:
 
           foreach ($mode in $modes) {
             $document = $explorerWindow.Document
-            $view = $document.CurrentView
             $requestedIcon = if ($null -eq $mode.IconSize) { 'n/a' } else { [string]$mode.IconSize }
-            $view.ViewMode = [int]$mode.Fvm
+            $document.CurrentViewMode = [int]$mode.Fvm
             if ($null -ne $mode.IconSize) {
               try {
-                $view.IconSize = [int]$mode.IconSize
+                $document.IconSize = [int]$mode.IconSize
               } catch {
                 Add-Content $logPath "$($mode.Name): IconSize setter failed: $_"
               }
             }
             Start-Sleep -Seconds 2
-            $actualMode = [int]$view.ViewMode
+            $actualMode = [int]$document.CurrentViewMode
             $actualIcon = 'n/a'
-            try { $actualIcon = [string]$view.IconSize } catch { Add-Content $logPath "$($mode.Name): IconSize read failed: $_" }
+            try { $actualIcon = [string]$document.IconSize } catch { Add-Content $logPath "$($mode.Name): IconSize read failed: $_" }
             Add-Content $logPath "$($mode.Name): requested=FVM$($mode.Fvm),icon=$requestedIcon actual=FVM$actualMode,icon=$actualIcon"
 
             if ($actualMode -ne [int]$mode.Fvm) {
@@ -278,6 +277,7 @@ jobs:
             throw "Explorer matrix produced duplicate screenshots ($($screenshotHashes.Count)/$($modes.Count)); view switching is not visually distinct"
           }
       - name: Upload
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ui-layout-matrix
