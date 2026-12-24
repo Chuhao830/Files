@@ -2408,6 +2408,12 @@ impl Settings {
     fn parse_lenient(text: &str) -> Result<Settings, toml::de::Error> {
         let table: toml::Table = toml::from_str(text)?;
         let mut base = toml::Table::try_from(Settings::default()).unwrap_or_default();
+        // The struct default is `System`, but an old settings file has no `corners` key and must be
+        // migrated from `square_corners`. Remove the serialized default unless the file really
+        // supplies this key.
+        if !table.contains_key("corners") {
+            base.remove("corners");
+        }
         for (k, v) in table {
             let mut trial = base.clone();
             trial.insert(k.clone(), v);
@@ -2781,6 +2787,7 @@ mod tests {
         let picked = Settings { corners: None, square_corners: true, ..Settings::default() };
         let text = toml::to_string(&picked).unwrap();
         assert!(text.contains("square_corners = true"), "{text}");
+        assert!(!text.contains("corners"), "the legacy file must omit corners: {text}");
         let restored = Settings::parse_migrated(&text).unwrap();
         assert_eq!(restored.corners, Some(CornersPref::Square));
         assert!(restored.square_corners, "a legacy explicit choice survives");
