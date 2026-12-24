@@ -58,14 +58,18 @@ function Resolve-DataPath {
 function Assert-SafeDataPath {
     param([string]$Path)
 
-    $full = [System.IO.Path]::GetFullPath($Path).TrimEnd([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar)
-    $leaf = Split-Path -LiteralPath $full -Leaf
+    $separatorChars = @(
+        [System.IO.Path]::DirectorySeparatorChar,
+        [System.IO.Path]::AltDirectorySeparatorChar
+    )
+    $full = [System.IO.Path]::GetFullPath($Path).TrimEnd($separatorChars)
+    $leaf = [System.IO.Path]::GetFileName($full)
     if ($leaf -ne "data") {
         throw "Refusing to delete '$full': this script only removes a folder named 'data'."
     }
 
-    $root = [System.IO.Path]::GetPathRoot($full).TrimEnd([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar)
-    $parent = (Split-Path -LiteralPath $full -Parent).TrimEnd([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar)
+    $root = [System.IO.Path]::GetPathRoot($full).TrimEnd($separatorChars)
+    $parent = [System.IO.Path]::GetDirectoryName($full).TrimEnd($separatorChars)
     if ([string]::IsNullOrWhiteSpace($parent) -or $parent -eq $root) {
         throw "Refusing to delete a drive root or a top-level system folder: '$full'."
     }
