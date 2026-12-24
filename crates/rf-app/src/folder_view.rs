@@ -6938,7 +6938,8 @@ impl FolderView {
                 }
             })
             .filter(|s| !s.is_empty());
-        let date_fact = facts_on.then(|| format::datetime(e.modified_ms));
+        let date_fact = (facts_on && st.card_fact_date)
+            .then(|| format::datetime(e.modified_ms));
         let content_left = [type_fact.clone(), size_fact.clone()]
             .into_iter()
             .flatten()
