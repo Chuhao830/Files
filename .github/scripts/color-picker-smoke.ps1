@@ -77,6 +77,69 @@ function Wait-DialogGone {
   return $false
 }
 
+function Set-RgbValues {
+  param(
+    [System.Windows.Automation.AutomationElement]$Dialog,
+    [int[]]$Values
+  )
+  $editCondition = New-Object System.Windows.Automation.PropertyCondition(
+    [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+    [System.Windows.Automation.ControlType]::Edit)
+  $edits = $Dialog.FindAll([System.Windows.Automation.TreeScope]::Descendants, $editCondition)
+  $byId = @{}
+  $diagnostic = @()
+  foreach ($edit in $edits) {
+    $id = $edit.Current.AutomationId
+    $name = $edit.Current.Name
+    $value = ''
+    try {
+      $pattern = $edit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+      $value = $pattern.Current.Value
+    } catch {}
+    $diagnostic += "id='$id' name='$name' value='$value'"
+    if ($id -in @('701', '702', '703')) { $byId[$id] = $edit }
+  }
+
+  # The classic color dialog also exposes HSL fields. Prefer the stable Win32
+  # RGB control IDs; fall back to accessible names for localized runners.
+  if ($byId.Count -lt 3) {
+    foreach ($edit in $edits) {
+      $label = $edit.Current.Name
+      if ($label -match 'Red|红') { $byId['701'] = $edit }
+      elseif ($label -match 'Green|绿') { $byId['702'] = $edit }
+      elseif ($label -match 'Blue|蓝') { $byId['703'] = $edit }
+    }
+  }
+
+  if ($byId.Count -lt 3) {
+    throw "could not find RGB edits (found $($edits.Count)): $($diagnostic -join '; ')"
+  }
+
+  foreach ($pair in @(@('701', $Values[0]), @('702', $Values[1]), @('703', $Values[2]))) {
+    $edit = $byId[$pair[0]]
+    $pattern = $edit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+    $pattern.SetValue([string]$pair[1])
+    Write-Log "set RGB $($pair[0])=$($pair[1])"
+  }
+}
+
+function Invoke-ColorDialogButton {
+  param(
+    [System.Windows.Automation.AutomationElement]$Dialog,
+    [string]$Name
+  )
+  $condition = New-Object System.Windows.Automation.AndCondition(
+    (New-Object System.Windows.Automation.PropertyCondition(
+      [System.Windows.Automation.AutomationElement]::NameProperty, $Name)),
+    (New-Object System.Windows.Automation.PropertyCondition(
+      [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+      [System.Windows.Automation.ControlType]::Button)))
+  $button = $Dialog.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+  if (-not $button) { return $false }
+  $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+  return $true
+}
+
 function Initialize-Config {
   param([string]$Name)
   $dir = Join-Path $configRoot "data-color-$Name"
@@ -135,18 +198,12 @@ try {
   }
 
   [Win32.ColorSmokeNative]::SetForegroundWindow($dialog.Current.NativeWindowHandle) | Out-Null
-  Start-Sleep -Milliseconds 500
-  [System.Windows.Forms.SendKeys]::SendWait('%r')
-  Start-Sleep -Milliseconds 150
-  [System.Windows.Forms.SendKeys]::SendWait('10')
-  [System.Windows.Forms.SendKeys]::SendWait('%g')
-  Start-Sleep -Milliseconds 150
-  [System.Windows.Forms.SendKeys]::SendWait('20')
-  [System.Windows.Forms.SendKeys]::SendWait('%b')
-  Start-Sleep -Milliseconds 150
-  [System.Windows.Forms.SendKeys]::SendWait('30')
-  Start-Sleep -Milliseconds 200
-  [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+  Start-Sleep -Milliseconds 300
+  Set-RgbValues -Dialog $dialog -Values @(10, 20, 30)
+  Start-Sleep -Milliseconds 300
+  if (-not (Invoke-ColorDialogButton -Dialog $dialog -Name 'OK')) {
+    [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+  }
 
   if (-not (Wait-DialogGone -ProcessId $process.Id)) { throw 'color dialog did not close after Enter' }
   Start-Sleep -Seconds 1
