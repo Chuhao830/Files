@@ -5878,17 +5878,17 @@ impl FolderView {
             .font_family
             .clone();
         if family.starts_with("Segoe UI") {
-            // DirectWrite's "Segoe UI" family exposes four visually distinct weights here:
-            // Regular 400, SemiBold 600, Bold 700 and Black 900. Pass those numeric weights
-            // under the real family name; alias family names ("Segoe UI Semibold"/"Segoe UI
-            // Black") are not in the system collection and fell back to Regular on screen.
+            // Classic "Segoe UI" is the installed family that exposes four visually distinct
+            // DirectWrite weights: Regular 400, SemiBold 600, Bold 700 and Black 900.
+            // Win11's "Segoe UI Variable Text" stops at Bold, so requesting 900 there was
+            // identical to 700 (verified pixel-for-pixel on the Windows runner).
             let weight = match level {
                 1 => FontWeight::SEMIBOLD,
                 2 => FontWeight::BOLD,
                 3 => FontWeight::BLACK,
                 _ => FontWeight::NORMAL,
             };
-            (size, weight, family)
+            (size, weight, SharedString::from("Segoe UI"))
         } else {
             let weight = match level {
                 1 => FontWeight::SEMIBOLD,
