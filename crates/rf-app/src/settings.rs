@@ -1621,7 +1621,8 @@ impl Default for Settings {
             view_prefs: ViewPrefTable::default(),
             explorer_defaults_version: 1,
             show_hidden: false,
-            preview_open: true,
+            // New profiles start with the main-window preview pane closed.
+            preview_open: false,
             picker_preview_open: true,
             picker_sidebar_rail: true,
             picker_see_through: false,
