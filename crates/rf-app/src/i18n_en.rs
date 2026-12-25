@@ -3251,6 +3251,6 @@ pub const EN: &[(&str, &str)] = &[
     ("Kapalıyken orta tık klasörü şu anki sekmede açar; açıkken yeni sekmede açar.", "When off, middle-click opens a folder in the current tab; when on, it opens in a new tab."),
     ("Düzenle", "Edit"),
     ("Arşive çift tıklayınca Files içindeki arşiv görünümü yerine sistemle ilişkili dış programa gönderilir; dosya türü kurallarını tek tek düzenlemeye gerek kalmaz", "Double-clicking an archive opens it with the associated external program instead of Files' built-in archive view; no need to configure file-type rules one by one."),
-    ("关闭图标", "Hide icons"),
-    ("显示图标", "Show icons"),
+    ("Simgeleri gizle", "Hide icons"),
+    ("Simgeleri göster", "Show icons"),
 ];

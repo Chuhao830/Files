@@ -772,7 +772,7 @@ impl FolderView {
         });
         {
             let icons_on = cx.global::<crate::settings::Settings>().show_file_icons;
-            let label = if icons_on { t!("关闭图标").to_string() } else { t!("显示图标").to_string() };
+            let label = if icons_on { t!("Simgeleri gizle").to_string() } else { t!("Simgeleri göster").to_string() };
             v.push(Item::action(label, icon(if icons_on { L::EyeOff } else { L::Eye }), |_, cx| {
                 crate::settings::update(cx, |s| s.show_file_icons = !s.show_file_icons);
             }));
@@ -875,7 +875,7 @@ impl FolderView {
         }
         {
             let icons_on = cx.global::<crate::settings::Settings>().show_file_icons;
-            let label = if icons_on { t!("关闭图标").to_string() } else { t!("显示图标").to_string() };
+            let label = if icons_on { t!("Simgeleri gizle").to_string() } else { t!("Simgeleri göster").to_string() };
             v.push(Item::action(label, icon(if icons_on { L::EyeOff } else { L::Eye }), |_, cx| {
                 crate::settings::update(cx, |s| s.show_file_icons = !s.show_file_icons);
             }));

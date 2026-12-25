@@ -19552,15 +19552,15 @@
   "en": "Double-clicking an archive opens it with the associated external program instead of Files' built-in archive view; no need to configure file-type rules one by one."
  },
  {
-  "id": "2e0ea4f6",
-  "key": "关闭图标",
-  "tr": "关闭图标",
+  "id": "d32398df",
+  "key": "Simgeleri gizle",
+  "tr": "Simgeleri gizle",
   "en": "Hide icons"
  },
  {
-  "id": "09530b97",
-  "key": "显示图标",
-  "tr": "显示图标",
+  "id": "7c06fdc6",
+  "key": "Simgeleri göster",
+  "tr": "Simgeleri göster",
   "en": "Show icons"
  }
 ]
