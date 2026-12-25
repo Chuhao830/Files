@@ -13206,12 +13206,6 @@
   "en": "Start a selection box from a row's empty space"
  },
  {
-  "id": "1f5380d9",
-  "key": "Ayrıntılar ve Sütunlar görünümünde. Kapalıyken öğe, satırının neresinden tutulursa tutulsun sürüklenir.",
-  "tr": "Ayrıntılar ve Sütunlar görünümünde. Kapalıyken öğe, satırının neresinden tutulursa tutulsun sürüklenir.",
-  "en": "In the Details and Columns views. Off: an item is dragged from anywhere on its row."
- },
- {
   "id": "8f85e23e",
   "key": "Bağla",
   "tr": "Bağla",
@@ -13831,12 +13825,6 @@
   "en": "Ctrl+wheel changes the layout"
  },
  {
-  "id": "d68bc2da",
-  "key": "Açıkken Ctrl+tekerlek düzenler arasında gezer (Ayrıntılar, Liste, Kartlar, Izgara, Sütunlar), Ctrl+Shift+tekerlek o düzenin boyutunu değiştirir. Kapalıyken Explorer'daki gibi yakınlaştırır.",
-  "tr": "Açıkken Ctrl+tekerlek düzenler arasında gezer (Ayrıntılar, Liste, Kartlar, Izgara, Sütunlar), Ctrl+Shift+tekerlek o düzenin boyutunu değiştirir. Kapalıyken Explorer'daki gibi yakınlaştırır.",
-  "en": "When on, Ctrl+wheel steps through the layouts (Details, List, Cards, Grid, Columns) and Ctrl+Shift+wheel through the sizes of the one shown. When off, it zooms as in Explorer."
- },
- {
   "id": "8c378a6e",
   "key": "Sürükleyip bırakınca",
   "tr": "Sürükleyip bırakınca",
@@ -14012,12 +14000,6 @@
   "key": "Dönüşümlü satır renkleri",
   "tr": "Dönüşümlü satır renkleri",
   "en": "Alternating row colors"
- },
- {
-  "id": "c8425bb7",
-  "key": "Ayrıntılar, Liste ve Sütunlar görünümlerinde satırların biri açık biri koyu olur, yan yana satırlar daha kolay ayırt edilir.",
-  "tr": "Ayrıntılar, Liste ve Sütunlar görünümlerinde satırların biri açık biri koyu olur, yan yana satırlar daha kolay ayırt edilir.",
-  "en": "In Details, List and Columns, every other row is lightly shaded, so that rows next to each other are easier to tell apart."
  },
  {
   "id": "246e7853",
@@ -19562,5 +19544,23 @@
   "key": "Simgeleri göster",
   "tr": "Simgeleri göster",
   "en": "Show icons"
+ },
+ {
+  "id": "e6d44fb9",
+  "key": "Ayrıntılar ve Liste görünümlerinde satırların biri açık biri koyu olur, yan yana satırlar daha kolay ayırt edilir.",
+  "tr": "Ayrıntılar ve Liste görünümlerinde satırların biri açık biri koyu olur, yan yana satırlar daha kolay ayırt edilir.",
+  "en": "In Details and List, every other row is lightly shaded, so that rows next to each other are easier to tell apart."
+ },
+ {
+  "id": "b7e03266",
+  "key": "Ayrıntılar görünümünde. Kapalıyken öğe, satırının neresinden tutulursa tutulsun sürüklenir.",
+  "tr": "Ayrıntılar görünümünde. Kapalıyken öğe, satırının neresinden tutulursa tutulsun sürüklenir.",
+  "en": "In the Details view. Off: an item is dragged from anywhere on its row."
+ },
+ {
+  "id": "a6a7ae68",
+  "key": "Açıkken Ctrl+tekerlek sekiz görünüm arasında gezer (simge boyutları, Liste, Ayrıntılar, Döşeme, İçerik), Ctrl+Shift+tekerlek boyutunu değiştirir. Kapalıyken Explorer'daki gibi yakınlaştırır.",
+  "tr": "Açıkken Ctrl+tekerlek sekiz görünüm arasında gezer (simge boyutları, Liste, Ayrıntılar, Döşeme, İçerik), Ctrl+Shift+tekerlek boyutunu değiştirir. Kapalıyken Explorer'daki gibi yakınlaştırır.",
+  "en": "When on, Ctrl+wheel steps through the eight views (icon sizes, List, Details, Tiles, Content) and Ctrl+Shift+wheel changes the size. When off, it zooms as in Explorer."
  }
 ]
