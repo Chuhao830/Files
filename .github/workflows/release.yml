@@ -185,15 +185,19 @@ jobs:
           foreach ($e in $gone) { $e.Delete() }
           $marker = @($z.Entries | Where-Object { $_.FullName -eq '.portable' })
           foreach ($e in $marker) { $e.Delete() }
+          foreach ($legacy in @('clean-portable-data.ps1', 'clean-data.cmd')) {
+            $legacyEntry = $z.GetEntry($legacy)
+            if ($legacyEntry) { $legacyEntry.Delete() }
+          }
           foreach ($item in @(
-            @{ Source = 'scripts/clean-portable-data.ps1'; Entry = 'clean-portable-data.ps1' },
-            @{ Source = 'scripts/clean-data.cmd'; Entry = 'clean-data.cmd' }
+            @{ Source = 'scripts/clean-portable-data.ps1'; Entry = 'current/clean-portable-data.ps1' },
+            @{ Source = 'scripts/clean-data.cmd'; Entry = 'current/clean-data.cmd' }
           )) {
             $source = (Resolve-Path $item.Source).Path
             $oldEntry = $z.GetEntry($item.Entry)
             if ($oldEntry) { $oldEntry.Delete() }
             [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($z, $source, $item.Entry)
-            Write-Host "Added $($item.Entry) to the portable zip root"
+            Write-Host "Added $($item.Entry) to the portable zip current folder"
           }
           $z.Dispose()
           if (-not $gone) { Write-Host "${zip}: no Update.exe in the portable copy" }
@@ -214,6 +218,21 @@ jobs:
           $a = (Get-FileHash $tmp.FullName).Hash; $b = (Get-FileHash $our).Hash
           if ($a -ne $b) { throw "${zip}: the root files.exe is not our launcher" }
           Write-Host "${zip}: root files.exe is our launcher"
+      - name: Check portable cleanup scripts location
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = (Resolve-Path 'Releases/files-win-Portable.zip').Path
+          $z = [IO.Compression.ZipFile]::OpenRead($zip)
+          $names = @($z.Entries | ForEach-Object FullName)
+          $z.Dispose()
+          foreach ($required in @('current/clean-data.cmd', 'current/clean-portable-data.ps1')) {
+            if ($names -notcontains $required) { throw "${zip}: missing $required" }
+          }
+          foreach ($legacy in @('clean-data.cmd', 'clean-portable-data.ps1')) {
+            if ($names -contains $legacy) { throw "${zip}: $legacy must not be in the zip root" }
+          }
+          Write-Host "${zip}: cleanup scripts are in current/"
       # The installers are signed after packing (.signpath/installers.xml), as Velopack's own signing does it.
       - name: Stage installers for signing
         if: env.SIGNPATH_API_TOKEN != ''
