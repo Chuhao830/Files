@@ -212,6 +212,9 @@ pub struct Workspace {
     /// Set by `render` around the call that builds the sidebar: the selected row of that sidebar is a glass lens (the engine draws the
     /// pill behind the scene) instead of the Fluent fill. False for the rail and for the rail's peek over the content, which is opaque.
     sidebar_lens: bool,
+    /// Whether the sidebar still shows the filled selection of the current location. A press anywhere else in the window clears it;
+    /// pressing a sidebar row turns it on again before that row navigates.
+    sidebar_highlight: bool,
     /// The selected row of this frame's sidebar has claimed the lens (only the first of several selected rows does). A frame that ends
     /// without a claim takes the lens out.
     sidebar_lens_claimed: std::cell::Cell<bool>,
@@ -1352,6 +1355,7 @@ impl Workspace {
             glass_capture: rf_win::glass::CaptureMode::Off,
             glass_gen: 0,
             sidebar_lens: false,
+            sidebar_highlight: true,
             sidebar_lens_claimed: std::cell::Cell::new(false),
             tab_lens: false,
             tab_lens_claimed: false,
@@ -6050,8 +6054,9 @@ impl Workspace {
         // Over glass the selected row is a lens the engine draws behind the scene: no fill and no accent bar, but a probe that reports
         // the row's place on every paint (a scroll or a resize moves the lens with it). Two rows can be "selected" at once (a folder
         // that is pinned and also a library): the first gets the lens, the other keeps the Fluent selection.
-        let lens_key = (active && self.sidebar_lens && !self.sidebar_lens_claimed.replace(true)).then(|| crate::glass::key_of(&target));
-        let fluent = active && lens_key.is_none();
+        let highlighted = active && self.sidebar_highlight;
+        let lens_key = (highlighted && self.sidebar_lens && !self.sidebar_lens_claimed.replace(true)).then(|| crate::glass::key_of(&target));
+        let fluent = highlighted && lens_key.is_none();
         // drives look alike as bare icons: on the rail their letter sits in the icon's corner
         let letter = target3.path().filter(|_| rail).and_then(|p| {
             let s = p.to_str()?;
@@ -6168,7 +6173,7 @@ impl Workspace {
                 d.child(crate::glass::lens_stand_in(p.dark, if extra_compact { row_h } else { 32. }))
             })
             .when_some(lens_key, |d, key| d.child(crate::glass::lens_probe(crate::glass::SLOT_SIDEBAR, key)))
-            .when(!active, |d| d.hover(|s| s.bg(p.hover)))
+            .when(!highlighted, |d| d.hover(|s| s.bg(p.hover)))
             .child(
                 div()
                     .relative()
@@ -6264,6 +6269,15 @@ impl Workspace {
                         .child(Icon::new(L::Eject).size(px(14.)).text_color(p.text_tertiary)),
                 )
             })
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _: &MouseDownEvent, _, cx| {
+                    if !this.sidebar_highlight {
+                        this.sidebar_highlight = true;
+                        cx.notify();
+                    }
+                }),
+            )
             .on_click(cx.listener(move |this, _, window, cx| this.navigate(target.clone(), window, cx)))
             .when(recycle_icon_watch, |d| {
                 d.on_hover(cx.listener(|this, hovered: &bool, _, cx| {
@@ -9067,6 +9081,23 @@ impl Render for Workspace {
             .capture_key_up(cx.listener(|this, ev: &KeyUpEvent, _, _| this.parent_backspace.release(&ev.keystroke)))
             // (and on any click in the window: issue 80)
             .capture_any_mouse_down(|_, _, _| rf_win::dnd::sweep_drag_images())
+            // A left press anywhere clears the lasting selection fills: the sidebar's current-place card highlight and Home's picked
+            // tile. The pressed element (sidebar row / Home tile) sets its own fill again on the same press.
+            .capture_any_mouse_down(cx.listener(|this, ev: &MouseDownEvent, _, cx| {
+                if ev.button != MouseButton::Left {
+                    return;
+                }
+                let mut changed = false;
+                if this.sidebar_highlight {
+                    this.sidebar_highlight = false;
+                    changed = true;
+                }
+                let tab = this.active_tab().clone();
+                tab.update(cx, |view, cx| view.clear_home_selection(cx));
+                if changed {
+                    cx.notify();
+                }
+            }))
             // A press on the title bar starts a text selection (the toolkit's selection listens to every press of the window), and
             // Windows' own move loop then takes the release, so the selection went on with the button up: moving over Settings' text
             // selected it until the next click (a Discord report, 2026-12-10). A move with no button held ends such a selection; with

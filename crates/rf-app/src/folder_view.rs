@@ -9135,6 +9135,13 @@ impl FolderView {
         self.images.update(cx, |c, cx| c.icon(&d, e, cx))
     }
 
+    /// Drops the Home tile / recent item selection when the user presses somewhere else.
+    pub fn clear_home_selection(&mut self, cx: &mut Context<Self>) {
+        if self.home_selected.take().is_some() {
+            cx.notify();
+        }
+    }
+
     /// Item shown in the preview pane.
     pub fn preview_target(&self) -> Option<(PathBuf, Entry)> {
         // Home: the recent item a click selected (issue 440)
@@ -12547,8 +12554,8 @@ impl FolderView {
                     .items_center()
                     .rounded(crate::theme::radius_sm())
                     .text_size(px(12.))
-                    .when(selected, |d| d.bg(p.selection))
-                    .hover(|s| s.bg(p.hover))
+                    .when(selected, |d| d.bg(p.selection).hover(|s| s.bg(p.selection)))
+                    .when(!selected, |d| d.hover(|s| s.bg(p.hover)))
                     .cursor_pointer()
                     // (with Windows' icons, nothing of ours stands in for one still on its way)
                     .child(match picture {
