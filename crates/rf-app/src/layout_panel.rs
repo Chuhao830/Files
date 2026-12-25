@@ -111,7 +111,9 @@ fn render(
             v_flex()
                 .id(view.label_key())
                 .w(px(48.))
-                .h(px(54.))
+                // Three wrapped lines ("Extra large icons" in English) plus the 18 px icon
+                // need 70 px; a shorter tile lets the third line spill below its background.
+                .h(px(70.))
                 .gap_1()
                 .items_center()
                 .justify_center()
