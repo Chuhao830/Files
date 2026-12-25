@@ -63,7 +63,7 @@ jobs:
           if (-not $window) { throw 'Explorer sample window was not found' }
           [Win32.ProbeNative]::SetForegroundWindow([IntPtr]$window.HWND) | Out-Null
           Start-Sleep -Seconds 1
-          try { $window.Width = 1400; $window.Height = 900 } catch {}
+          try { $window.Width = 680; $window.Height = 760; $window.Left = 0; $window.Top = 0 } catch {}
 
           $AE = [System.Windows.Automation.AutomationElement]
           $CT = [System.Windows.Automation.ControlType]
