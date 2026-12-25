@@ -1,0 +1,133 @@
+name: Explorer layout probe
+
+# Fast, build-free probe: measures Windows Explorer's eight view layouts with
+# UI Automation using the same six-file sample as the Files screenshot matrix.
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: windows-latest
+    steps:
+      - name: Measure Explorer items in every view
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
+          Add-Type -Name ProbeNative -Namespace Win32 -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);'
+          [Win32.ProbeNative]::SetProcessDPIAware() | Out-Null
+
+          $sample = 'C:\probe\sample'
+          Remove-Item $sample -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Path $sample -Force | Out-Null
+          $files = @(
+            @{ Name = '21141-2TB1080 Slider Leg.PDF'; Length = 92570; Time = [datetime]'2026-12-24T10:05:00' },
+            @{ Name = 'CNC金属-21141-2TB1080 Slider Leg.x_t'; Length = 12083; Time = [datetime]'2026-12-24T07:12:00' },
+            @{ Name = 'cnc金属-21141-2tb1080_slider_leg.prt'; Length = 152576; Time = [datetime]'2026-12-24T07:18:00' },
+            @{ Name = 'PO261223-25876.pdf'; Length = 101171; Time = [datetime]'2026-12-24T09:42:00' }
+          )
+          foreach ($item in $files) {
+            $path = Join-Path $sample $item.Name
+            [IO.File]::WriteAllBytes($path, (New-Object byte[] $item.Length))
+            (Get-Item -LiteralPath $path).LastWriteTime = $item.Time
+          }
+          $bmp = New-Object System.Drawing.Bitmap 120, 90
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.Clear([System.Drawing.Color]::FromArgb(60, 120, 200))
+          $g.FillRectangle([System.Drawing.Brushes]::White, 10, 10, 40, 30)
+          $bmp.Save((Join-Path $sample 'Snipaste_2026.png'))
+          $bmp.Save((Join-Path $sample 'Set.png'))
+          $g.Dispose(); $bmp.Dispose()
+
+          $advanced = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+          Set-ItemProperty -Path $advanced -Name HideFileExt -Value 0 -Type DWord
+
+          $modes = @(
+            @{ Name = 'extra_large'; Fvm = 1; IconSize = 256; ReportFvm = 1 },
+            @{ Name = 'large'; Fvm = 1; IconSize = 96; ReportFvm = 1 },
+            @{ Name = 'medium'; Fvm = 1; IconSize = 48; ReportFvm = 1 },
+            @{ Name = 'small'; Fvm = 1; IconSize = 16; ReportFvm = 2 },
+            @{ Name = 'list'; Fvm = 3; IconSize = $null },
+            @{ Name = 'details'; Fvm = 4; IconSize = $null },
+            @{ Name = 'tiles'; Fvm = 6; IconSize = $null },
+            @{ Name = 'content'; Fvm = 8; IconSize = $null }
+          )
+
+          $shellApp = New-Object -ComObject Shell.Application
+          $shellApp.Open($sample)
+          $window = $null
+          for ($attempt = 0; $attempt -lt 20 -and -not $window; $attempt++) {
+            $window = $shellApp.Windows() | Where-Object { $_.LocationURL -like '*probe/sample*' } | Select-Object -First 1
+            if (-not $window) { Start-Sleep -Milliseconds 500 }
+          }
+          if (-not $window) { throw 'Explorer sample window was not found' }
+          [Win32.ProbeNative]::SetForegroundWindow([IntPtr]$window.HWND) | Out-Null
+          Start-Sleep -Seconds 1
+          try { $window.Width = 1400; $window.Height = 900 } catch {}
+
+          $AE = [System.Windows.Automation.AutomationElement]
+          $CT = [System.Windows.Automation.ControlType]
+          $results = @()
+          foreach ($mode in $modes) {
+            $document = $window.Document
+            $document.CurrentViewMode = [int]$mode.Fvm
+            if ($null -ne $mode.IconSize) { try { $document.IconSize = [int]$mode.IconSize } catch {} }
+            $expectedMode = if ($null -ne $mode.ReportFvm) { [int]$mode.ReportFvm } else { [int]$mode.Fvm }
+            $deadline = (Get-Date).AddSeconds(8)
+            do {
+              Start-Sleep -Milliseconds 500
+              $actualMode = -1; $actualIcon = -1
+              try { $actualMode = [int]$document.CurrentViewMode; $actualIcon = [int]$document.IconSize } catch {}
+              $iconReady = $null -eq $mode.IconSize -or $actualIcon -eq [int]$mode.IconSize
+            } while ((Get-Date) -lt $deadline -and ($actualMode -ne $expectedMode -or -not $iconReady))
+            Start-Sleep -Milliseconds 800
+
+            $root = $AE::FromHandle([IntPtr]$window.HWND)
+            $itemCond = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, $CT::ListItem)
+            $items = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $itemCond)
+            $itemRows = @()
+            foreach ($item in $items) {
+              $r = $item.Current.BoundingRectangle
+              if ($r.Width -le 0 -or $r.Height -le 0) { continue }
+              $texts = @()
+              $textCond = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, $CT::Text)
+              $textNodes = $item.FindAll([System.Windows.Automation.TreeScope]::Descendants, $textCond)
+              foreach ($tn in $textNodes) {
+                $tr = $tn.Current.BoundingRectangle
+                if ($tr.Width -le 0 -or $tr.Height -le 0) { continue }
+                $texts += [pscustomobject]@{ name = $tn.Current.Name; x = [math]::Round($tr.X,1); y = [math]::Round($tr.Y,1); w = [math]::Round($tr.Width,1); h = [math]::Round($tr.Height,1) }
+              }
+              $itemRows += [pscustomobject]@{
+                name = $item.Current.Name
+                x = [math]::Round($r.X,1); y = [math]::Round($r.Y,1); w = [math]::Round($r.Width,1); h = [math]::Round($r.Height,1)
+                texts = $texts
+              }
+            }
+            # cluster into visual rows by top coordinate
+            $sorted = $itemRows | Sort-Object y, x
+            $rows = @()
+            foreach ($it in $sorted) {
+              $cluster = $rows | Where-Object { [math]::Abs($_.top - $it.y) -le 4 } | Select-Object -First 1
+              if (-not $cluster) {
+                $cluster = [pscustomobject]@{ top = $it.y; items = @() }
+                $rows += $cluster
+              }
+              $cluster.items += $it
+            }
+            $summaryRows = @()
+            foreach ($row in ($rows | Sort-Object top)) {
+              $xs = @($row.items | Sort-Object x | ForEach-Object { $_.x })
+              $pitches = @()
+              for ($i=1; $i -lt $xs.Count; $i++) { $pitches += [math]::Round($xs[$i]-$xs[$i-1],1) }
+              $summaryRows += "$($row.items.Count) cols @ y=$($row.top) x=$($xs -join ',') pitch=$($pitches -join ',') w=$(@($row.items|%{$_.w}|sort -Unique)-join '/') h=$(@($row.items|%{$_.h}|sort -Unique)-join '/')"
+            }
+            Write-Host "MODE=$($mode.Name) view=$actualMode icon=$actualIcon items=$($itemRows.Count)"
+            $summaryRows | ForEach-Object { Write-Host "  $_" }
+            $itemRows | Select-Object -First 2 | ForEach-Object {
+              Write-Host "  ITEM name=$($_.name) rect=$($_.x),$($_.y),$($_.w),$($_.h) texts=$(($_.texts | ForEach-Object { "$($_.name)[$($_.x),$($_.y),$($_.w),$($_.h)]" }) -join '|')"
+            }
+            $results += [pscustomobject]@{ mode = $mode.Name; view = $actualMode; icon = $actualIcon; rows = $summaryRows; items = $itemRows }
+          }
+          $out = 'C:\probe\explorer-layout-probe.json'
+          $results | ConvertTo-Json -Depth 10 | Set-Content $out -Encoding UTF8
+          Write-Host "WROTE $out"
