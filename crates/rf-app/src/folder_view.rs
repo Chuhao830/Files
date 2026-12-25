@@ -6701,7 +6701,18 @@ impl FolderView {
                     // room the author left around the figure is Explorer's own. So the box follows the picture, by at most a few
                     // pixels, instead of the picture being squeezed into the box.
                     let scale = window.scale_factor();
-                    (px(iw / scale), px(ih / scale))
+                    let (w, h) = (px(iw / scale), px(ih / scale));
+                    if icon_grid_kind == Some(ViewKind::SmallIcons) {
+                        // Some shell icons (PDF, documents) have no 16 px bitmap and hand back
+                        // a 32 px one. Explorer's small-icon view draws them at 16 px; without
+                        // this clamp the picture overflows its 16 px slot and covers the name.
+                        let fit = (f32::from(visual_px) / f32::from(w).max(1.))
+                            .min(f32::from(visual_px) / f32::from(h).max(1.))
+                            .min(1.);
+                        (w * fit, h * fit)
+                    } else {
+                        (w, h)
+                    }
                 };
                 (
                     img(im)
