@@ -771,10 +771,10 @@ impl FolderView {
             click: None,
         });
         {
-            let icons_on = cx.global::<crate::settings::Settings>().show_file_icons;
+            let icons_on = cx.global::<crate::settings::Settings>().menu.context_icons;
             let label = if icons_on { t!("Simgeleri gizle").to_string() } else { t!("Simgeleri göster").to_string() };
             v.push(Item::action(label, icon(if icons_on { L::EyeOff } else { L::Eye }), |_, cx| {
-                crate::settings::update(cx, |s| s.show_file_icons = !s.show_file_icons);
+                crate::settings::update(cx, |s| s.menu.context_icons = !s.menu.context_icons);
             }));
         }
         if mp.properties {
@@ -874,10 +874,10 @@ impl FolderView {
             v.push(Item::action(t!("Gizli öğeleri göster"), icon(L::Eye), act(me, |v, _, cx| v.toggle_hidden(cx))).checked(show_hidden).hint(crate::keymap_editor::menu_keys("Ctrl+H", cx)));
         }
         {
-            let icons_on = cx.global::<crate::settings::Settings>().show_file_icons;
+            let icons_on = cx.global::<crate::settings::Settings>().menu.context_icons;
             let label = if icons_on { t!("Simgeleri gizle").to_string() } else { t!("Simgeleri göster").to_string() };
             v.push(Item::action(label, icon(if icons_on { L::EyeOff } else { L::Eye }), |_, cx| {
-                crate::settings::update(cx, |s| s.show_file_icons = !s.show_file_icons);
+                crate::settings::update(cx, |s| s.menu.context_icons = !s.menu.context_icons);
             }));
         }
         v.push(Item::Separator);
@@ -2466,7 +2466,7 @@ fn plain_title(s: &str) -> String {
 
 /// Order the basic context-menu commands: the keys listed in `order` come first, in the saved order; the rest follow in their
 /// default order.
-fn order_basic(order: &[String], items: Vec<(&str, crate::fluent_menu::Item)>) -> Vec<crate::fluent_menu::Item> {
+pub(crate) fn order_basic(order: &[String], items: Vec<(&str, crate::fluent_menu::Item)>) -> Vec<crate::fluent_menu::Item> {
     let mut used = vec![false; items.len()];
     let mut out: Vec<crate::fluent_menu::Item> = Vec::with_capacity(items.len());
     for key in order {

@@ -4268,13 +4268,56 @@ impl Workspace {
                     crate::open_main_window_in_front_at(Some(Location::Path(p)), Some(WindowBounds::Windowed(b)), cx);
                 });
             })),
-            Item::Separator,
-            if is_pinned {
-                Item::action(t!("Kenar çubuğundan kaldır"), MenuIcon::Lucide(L::PinOff), with(|ws, p, _, cx| ws.set_pinned(p, false, cx)))
-            } else {
-                Item::action(t!("Kenar çubuğuna sabitle"), MenuIcon::Lucide(L::Pin), with(|ws, p, _, cx| ws.set_pinned(p, true, cx)))
-            },
         ];
+        // The ordinary folder menu's named basic commands, with the same settings and order. They keep a sidebar folder's context
+        // menu in step with the menu shown when that folder is right-clicked inside the file list; a drive root cannot be cut,
+        // renamed or deleted, so those rows stay disabled just like the quick strip's icons.
+        {
+            let prefs = cx.global::<crate::settings::Settings>().menu.clone();
+            let mut basic: Vec<(&str, Item)> = Vec::new();
+            let clip_action = |kind: rf_win::fileops::Transfer, p: PathBuf| {
+                move |_: &mut Window, _: &mut App| {
+                    let p = p.clone();
+                    rf_win::sta::run(move |owner| {
+                        if let Err(e) = rf_win::clipboard::set_files(owner, &[p], kind) {
+                            log::warn!("clipboard: {e:#}");
+                        }
+                    });
+                }
+            };
+            if prefs.context_cut {
+                let p = path.clone();
+                basic.push(("cut", Item::action(t!("Kes"), MenuIcon::Lucide(L::Scissors), clip_action(rf_win::fileops::Transfer::Move, p)).enabled(!root).hint(crate::keymap_editor::menu_keys("Ctrl+X", cx))));
+            }
+            if prefs.context_copy {
+                let p = path.clone();
+                basic.push(("copy", Item::action(t!("Kopyala"), MenuIcon::Lucide(L::Copy), clip_action(rf_win::fileops::Transfer::Copy, p)).hint(crate::keymap_editor::menu_keys("Ctrl+C", cx))));
+            }
+            if prefs.context_paste && rf_win::clipboard::can_paste() {
+                let me_p = me.clone();
+                let p = path.clone();
+                basic.push(("paste", Item::action(t!("Yapıştır"), MenuIcon::Lucide(L::ClipboardPaste), move |w, cx| {
+                    let _ = me_p.update(cx, |ws, cx| ws.active_tab().clone().update(cx, |v, cx| v.paste_to(p.clone(), w, cx)));
+                }).hint(crate::keymap_editor::menu_keys("Ctrl+V", cx))));
+            }
+            if prefs.context_rename {
+                basic.push(("rename", Item::action(t!("Yeniden adlandır"), MenuIcon::Lucide(L::TextCursorInput), with(|ws, p, w, cx| ws.rename_place(p, w, cx))).enabled(!root).hint(crate::keymap_editor::menu_keys("F2", cx))));
+            }
+            if prefs.context_delete {
+                basic.push(("delete", Item::action(t!("Sil"), MenuIcon::Lucide(L::Trash), with(|ws, p, w, cx| {
+                    ws.active_tab().clone().update(cx, |v, cx| v.delete_paths(vec![p], false, w, cx));
+                })).enabled(!root).hint(crate::keymap_editor::menu_keys("Del", cx))));
+            }
+            for item in crate::ctx_menu::order_basic(&prefs.context_order, basic) {
+                items.push(item);
+            }
+        }
+        items.push(Item::Separator);
+        items.push(if is_pinned {
+            Item::action(t!("Kenar çubuğundan kaldır"), MenuIcon::Lucide(L::PinOff), with(|ws, p, _, cx| ws.set_pinned(p, false, cx)))
+        } else {
+            Item::action(t!("Kenar çubuğuna sabitle"), MenuIcon::Lucide(L::Pin), with(|ws, p, _, cx| ws.set_pinned(p, true, cx)))
+        });
         // a folder of the user's own in the Drives section (issue 408); a drive is there already
         if !root {
             let listed = cx.global::<crate::settings::Settings>().drive_places.contains(&path);
@@ -4392,7 +4435,7 @@ impl Workspace {
         }
         // the row of quick buttons the file list's menu has (issue 53: "Can't do basic functions like copy, cut, delete, rename for
         // the folders at the left pane"). A drive's root can be pasted into, not cut, renamed or deleted.
-        let quick = {
+        let mut quick = {
             use crate::fluent_menu::Quick;
             let clip = |kind: rf_win::fileops::Transfer| {
                 let p = path.clone();
@@ -4433,6 +4476,9 @@ impl Workspace {
                 ),
             ]
         };
+        if !cx.global::<crate::settings::Settings>().menu.context_quick {
+            quick.clear();
+        }
         // Explorer's access keys, as the file list's menu has them (issue 1456: R for Properties did nothing on a drive)
         crate::ctx_menu::own_access_keys(&mut items);
         let menu = if cx.global::<crate::settings::Settings>().windows_file_explorer_theme {

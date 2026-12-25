@@ -384,7 +384,10 @@ fn show_ex(
     if let Some(key) = hold {
         view.update(cx, |m, _| m.hold_back(key));
     }
-    if !cx.global::<crate::settings::Settings>().menu_side_buttons {
+    // With menu icons off, icon-only side buttons would still leave a leading icon in the menu. Expand those commands into
+    // ordinary text rows; their icons are hidden by the same setting, so no leading icons remain and every command stays reachable.
+    let icons_off = !cx.global::<crate::settings::Settings>().menu.context_icons;
+    if !cx.global::<crate::settings::Settings>().menu_side_buttons || icons_off {
         view.update(cx, |m, _| m.root = Rc::new(expand_sides((*m.root).clone())));
     }
 

@@ -2407,7 +2407,7 @@ impl FolderView {
                             })
                         })
                     })
-                    .when(cx.global::<crate::settings::Settings>().show_file_icons, |d| d.child(
+                    .when(true, |d| d.child(
                         div()
                             .flex_shrink_0()
                             .relative()
@@ -6847,10 +6847,9 @@ impl FolderView {
             link_marked(visual, visual_px, e.link, overlay),
             self.part_frac(ei),
         );
-        // Right-click "关闭图标": drop the picture itself. The List row also collapses its
-        // 16 px icon slot so the name starts at the row's left edge instead of an empty gap.
-        let show_file_icons = cx.global::<crate::settings::Settings>().show_file_icons;
-        let visual = if show_file_icons { visual } else { div().into_any_element() };
+        // File-list pictures are always kept: the right-click "关闭图标" option belongs to the context menu's icons.
+        let show_file_icons = true;
+        let visual = visual;
         let rename_input = self
             .renaming
             .as_ref()
@@ -11618,7 +11617,6 @@ impl FolderView {
                         }),
                     )
                     .relative()
-                    .children(self.render_marquee(p))
                     // Ctrl and the wheel change the size of the items, as in Explorer (issue 62: "make sure that the mouse wheel can
                     // adjust the size as it is done in windows explorer"); heard before the list, which would scroll instead
                     .child({
@@ -11839,6 +11837,8 @@ impl FolderView {
                         }
                     }))
                     .child(body)
+                    // The drag-selection band is painted after the items so it stays on top of every card it crosses.
+                    .children(self.render_marquee(p))
                     // the convert ring, over the list: it takes the drop (a folder's row under it must not), see `ring_drag_move`
                     .children(self.ring.open.as_ref().map(|r| {
                         // (the arrow turns, a held slice arms: drawn again every frame while it is open)
