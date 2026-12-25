@@ -8552,6 +8552,11 @@ impl FolderView {
         if w < px(3.) && h < px(3.) {
             return None;
         }
+        // The rubber band is a translucent tint, not a solid selected-item fill: Windows draws its band as a light wash over the
+        // empty content so the items underneath stay readable. The user's selection colour is often opaque, so derive a low-alpha
+        // version from it (and keep a visible floor in dark themes, where selection already starts translucent).
+        let mut band_fill = p.selection;
+        band_fill.a = (band_fill.a * 0.26).clamp(0.07, 0.24);
         // (cut at the list's edges: a box whose start has scrolled out of view was drawn on over the toolbar)
         Some(
             div()
@@ -8567,7 +8572,7 @@ impl FolderView {
                         .top(y0)
                         .w(w)
                         .h(h)
-                        .bg(p.selection)
+                        .bg(band_fill)
                         .border_1()
                         .border_color(p.selection_border),
                 )
