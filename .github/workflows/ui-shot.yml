@@ -292,7 +292,18 @@ jobs:
           Save-Screen (Join-Path $workspace 'files-home-selected-hover.png')
           [Win32.HomeMouse]::SetCursorPos(900, 650) | Out-Null
           Start-Sleep -Milliseconds 700
+          # moving away alone keeps the selection; a press on blank content must clear its fill
           Save-Screen (Join-Path $workspace 'files-home-selected-away.png')
+          Click-At 1150 360
+          Start-Sleep -Milliseconds 700
+          Save-Screen (Join-Path $workspace 'files-home-blank-click.png')
+          # the sidebar's current-location fill: shown after pressing its row, cleared by the next blank press
+          Click-At 60 106
+          Start-Sleep -Milliseconds 900
+          Save-Screen (Join-Path $workspace 'files-sidebar-selected.png')
+          Click-At 1150 360
+          Start-Sleep -Milliseconds 700
+          Save-Screen (Join-Path $workspace 'files-sidebar-blank-click.png')
           Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
           Start-Sleep -Seconds 1
       - name: Native color picker interaction
