@@ -1097,6 +1097,15 @@ pub fn main() {
     gpui_kit::application().with_assets(gpui_kit::assets::AllAssets).run(move |cx| {
         start_mark("app running");
         gpui_kit::init(cx);
+        // File-name weight offers four visibly distinct levels. Windows' CJK fallback
+        // (Microsoft YaHei) only has Regular and Bold, so bundle a compact Noto Sans SC
+        // Regular/Medium/Bold/Black set for file names and register it before the first window.
+        let _ = cx.text_system().add_fonts(vec![
+            std::borrow::Cow::Borrowed(include_bytes!("../assets/fonts/NotoSansSC-Regular.otf")),
+            std::borrow::Cow::Borrowed(include_bytes!("../assets/fonts/NotoSansSC-Medium.otf")),
+            std::borrow::Cow::Borrowed(include_bytes!("../assets/fonts/NotoSansSC-Bold.otf")),
+            std::borrow::Cow::Borrowed(include_bytes!("../assets/fonts/NotoSansSC-Black.otf")),
+        ]);
         ui_stall::start(cx);
         // (always on and cheap: a line in the log when the window stops answering for a second or more, issue 748)
         rf_win::ui_watch::start("file manager");

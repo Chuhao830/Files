@@ -5874,30 +5874,18 @@ impl FolderView {
             }
             _ => 0,
         };
-        let family = gpui_kit::component::theme::Theme::global(cx)
-            .font_family
-            .clone();
-        if family.starts_with("Segoe UI") {
-            // Classic "Segoe UI" is the installed family that exposes four visually distinct
-            // DirectWrite weights: Regular 400, SemiBold 600, Bold 700 and Black 900.
-            // Win11's "Segoe UI Variable Text" stops at Bold, so requesting 900 there was
-            // identical to 700 (verified pixel-for-pixel on the Windows runner).
-            let weight = match level {
-                1 => FontWeight::SEMIBOLD,
-                2 => FontWeight::BOLD,
-                3 => FontWeight::BLACK,
-                _ => FontWeight::NORMAL,
-            };
-            (size, weight, SharedString::from("Segoe UI"))
-        } else {
-            let weight = match level {
-                1 => FontWeight::SEMIBOLD,
-                2 => FontWeight::BOLD,
-                3 => FontWeight::BLACK,
-                _ => FontWeight::NORMAL,
-            };
-            (size, weight, family)
-        }
+        // File names use the bundled Noto Sans SC family: its Regular 400, Medium 500,
+        // Bold 700 and Black 900 faces cover Chinese as well as Latin. The Windows CJK
+        // fallback (Microsoft YaHei) only ships Regular/Bold, which made Chinese file
+        // names collapse the four choices into two visible weights even though Segoe UI
+        // itself has four Latin faces. The four faces are registered at app start.
+        let weight = match level {
+            1 => FontWeight::MEDIUM,
+            2 => FontWeight::BOLD,
+            3 => FontWeight::BLACK,
+            _ => FontWeight::NORMAL,
+        };
+        (size, weight, SharedString::from("Noto Sans SC"))
     }
 
     /// How many stops the layout panel's size slider shows for the layout on screen: one per size it has
@@ -12120,7 +12108,7 @@ impl FolderView {
                         (!windows_file_explorer_theme).then_some(p.accent),
                     ))
                     .child(div().text_size(px(12.)).child(labels[i].clone()))
-                    .when(picked(&path), |d| d.bg(p.selection).border_color(p.accent))
+                    .when(picked(&path), |d| d.bg(p.selection).border_color(p.accent).hover(|s| s.bg(p.selection).border_color(p.accent)))
                     .on_click(cx.listener(move |this, ev: &ClickEvent, _, cx| {
                         this.home_tile_click(path.clone(), ev, cx)
                     }))
@@ -12279,7 +12267,7 @@ impl FolderView {
                                     ),
                             ),
                     )
-                    .when(picked(&root), |d| d.bg(p.selection).border_color(p.accent))
+                    .when(picked(&root), |d| d.bg(p.selection).border_color(p.accent).hover(|s| s.bg(p.selection).border_color(p.accent)))
                     .on_click(cx.listener(move |this, ev: &ClickEvent, _, cx| {
                         this.home_tile_click(root.clone(), ev, cx)
                     }))
@@ -12452,7 +12440,9 @@ impl FolderView {
                             ),
                     )
                     .when(picked(&target), |d| {
-                        d.bg(p.selection).border_color(p.accent)
+                        d.bg(p.selection)
+                            .border_color(p.accent)
+                            .hover(|s| s.bg(p.selection).border_color(p.accent))
                     })
                     .on_click(cx.listener(move |this, ev: &ClickEvent, _, cx| {
                         this.home_tile_click(target.clone(), ev, cx)
