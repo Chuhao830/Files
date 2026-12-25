@@ -8552,11 +8552,11 @@ impl FolderView {
         if w < px(3.) && h < px(3.) {
             return None;
         }
-        // The rubber band is a translucent tint, not a solid selected-item fill: Windows draws its band as a light wash over the
-        // empty content so the items underneath stay readable. The user's selection colour is often opaque, so derive a low-alpha
-        // version from it (and keep a visible floor in dark themes, where selection already starts translucent).
-        let mut band_fill = p.selection;
-        band_fill.a = (band_fill.a * 0.26).clamp(0.07, 0.24);
+        // The rubber band is a translucent accent wash, not a solid selected-item fill: Windows draws its band as a light tint over
+        // the empty content so items underneath stay readable. The selection colour itself is already a pale opaque fill (or a
+        // translucent dark-theme wash), so deriving the band from it made it either a solid slab or almost invisible.
+        let mut band_fill = p.accent;
+        band_fill.a = if p.dark { 0.24 } else { 0.20 };
         // (cut at the list's edges: a box whose start has scrolled out of view was drawn on over the toolbar)
         Some(
             div()
