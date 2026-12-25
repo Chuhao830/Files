@@ -213,9 +213,10 @@ pub enum Pending {
     Failed,
 }
 
-/// The menu's width: narrower with compact menus, whose text is smaller.
+/// The menu's width: the menus now use the smaller 12 px text, so the old 300 px box left a wide empty strip on the right.
+/// Keep enough room for the seven-button quick strip and a shortcut column, but tighten the panel to its content.
 fn menu_w() -> f32 {
-    if crate::settings::compact_menus() { 280. } else { 300. }
+    if crate::settings::compact_menus() { 240. } else { 260. }
 }
 /// The quick bar's height: lower with compact menus.
 fn quick_h() -> f32 {
