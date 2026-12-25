@@ -7480,8 +7480,17 @@ impl FolderView {
             tile_w,
             row_h,
             hover,
+            style,
             ..
         } = *g;
+        let icon_grid = style == GridStyle::Tiles
+            && matches!(
+                self.view_kind(),
+                ViewKind::SmallIcons
+                    | ViewKind::MediumIcons
+                    | ViewKind::LargeIcons
+                    | ViewKind::ExtraLargeIcons
+            );
         let e = &self.entries[ei as usize];
         let selected = self.selected.contains(&ei);
         let is_cursor = self.cursor == Some(vi);
@@ -7506,7 +7515,7 @@ impl FolderView {
             .group("cellgrp")
             .relative()
             .w(tile_w)
-            .h(if icon_grid_kind.is_some() { row_h } else { row_h - px(4.) })
+            .h(if icon_grid { row_h } else { row_h - px(4.) })
             .when_some(corner_check, |d, c| {
                 d.relative()
                     .child(div().absolute().top(px(5.)).left(px(5.)).child(c))
