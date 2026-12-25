@@ -3245,6 +3245,12 @@ pub const EN: &[(&str, &str)] = &[
         "Dosya adı kalınlığı her görünüm için ayrı kaydedilir. Simge ve yazı boyutu seçili düzenden gelir; klasörün kendi ağırlığı sağ tıklama menüsündeki görünüm panelinden düzenlenir.",
         "File-name weight is remembered separately for each view. Icon and text size follow the selected layout; a folder's own weight is edited in the view panel from the right-click menu.",
     ),
-    ("Seçili öğe ve aktif sekme dolgu rengi. Boş bırakmak veya sıfırlamak Windows Gezgini varsayılanını geri yükler; #RRGGBB ve #RRGGBBAA desteklenir.", "Fill color for selected items and active tabs. Leave empty or reset to restore Windows Explorer defaults; #RRGGBB and #RRGGBBAA are supported."),
     ("Rengi #RRGGBB veya #RRGGBBAA biçiminde yazın, örneğin #F7630C veya #F7630CCC.", "Enter a color as #RRGGBB or #RRGGBBAA, for example #F7630C or #F7630CCC."),
+    ("Zaten açık olan bir sekme varsa, ona geçilir; ikinci bir sekme açılmaz.", "If a tab for the same folder is already open, switches to it; no second tab is opened."),
+    ("Ana sayfa zaten açıkken, ikinci bir ana sayfa sekmesi açılmaz; mevcut sekmeye geçilir.", "When a Home tab is already open, no second Home tab is opened; switches to the existing tab."),
+    ("Kapalıyken orta tık klasörü şu anki sekmede açar; açıkken yeni sekmede açar.", "When off, middle-click opens a folder in the current tab; when on, it opens in a new tab."),
+    ("Düzenle", "Edit"),
+    ("Arşive çift tıklayınca Files içindeki arşiv görünümü yerine sistemle ilişkili dış programa gönderilir; dosya türü kurallarını tek tek düzenlemeye gerek kalmaz", "Double-clicking an archive opens it with the associated external program instead of Files' built-in archive view; no need to configure file-type rules one by one."),
+    ("关闭图标", "Hide icons"),
+    ("显示图标", "Show icons"),
 ];

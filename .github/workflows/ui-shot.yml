@@ -72,6 +72,7 @@ jobs:
             @{ Name = 'medium';       Kind = 4; LegacyView = 1; GridSize = 2; RowSize = 2; DefaultView = 'grid' },
             @{ Name = 'small';        Kind = 3; LegacyView = 1; GridSize = 1; RowSize = 2; DefaultView = 'grid' },
             @{ Name = 'list';         Kind = 2; LegacyView = 4; GridSize = 2; RowSize = 2; DefaultView = 'list' },
+            @{ Name = 'list_noicons'; Kind = 2; LegacyView = 4; GridSize = 2; RowSize = 2; DefaultView = 'list'; HideIcons = $true },
             @{ Name = 'details';      Kind = 1; LegacyView = 0; GridSize = 2; RowSize = 2; DefaultView = 'details' },
             @{ Name = 'tiles';        Kind = 0; LegacyView = 6; GridSize = 2; RowSize = 2; DefaultView = 'tiles' },
             @{ Name = 'tiles_w0';     Kind = 0; LegacyView = 6; GridSize = 2; RowSize = 2; DefaultView = 'tiles'; Weight = 0 },
@@ -112,6 +113,7 @@ jobs:
               'explorer_defaults_version = 1',
               'square_corners = true'
             )
+            if ($mode.ContainsKey('HideIcons')) { $settingsLines += 'show_file_icons = false' }
             if ($env:EXTRA) {
               $settingsLines += ($env:EXTRA -replace '\|', "`n")
             }

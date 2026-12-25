@@ -19520,5 +19520,47 @@
   "key": "Seçili öğe ve sekme rengi",
   "tr": "Seçili öğe ve sekme rengi",
   "en": "Selected item and tab color"
+ },
+ {
+  "id": "4ff4b359",
+  "key": "Zaten açık olan bir sekme varsa, ona geçilir; ikinci bir sekme açılmaz.",
+  "tr": "Zaten açık olan bir sekme varsa, ona geçilir; ikinci bir sekme açılmaz.",
+  "en": "If a tab for the same folder is already open, switches to it; no second tab is opened."
+ },
+ {
+  "id": "c0477277",
+  "key": "Ana sayfa zaten açıkken, ikinci bir ana sayfa sekmesi açılmaz; mevcut sekmeye geçilir.",
+  "tr": "Ana sayfa zaten açıkken, ikinci bir ana sayfa sekmesi açılmaz; mevcut sekmeye geçilir.",
+  "en": "When a Home tab is already open, no second Home tab is opened; switches to the existing tab."
+ },
+ {
+  "id": "591d07b0",
+  "key": "Kapalıyken orta tık klasörü şu anki sekmede açar; açıkken yeni sekmede açar.",
+  "tr": "Kapalıyken orta tık klasörü şu anki sekmede açar; açıkken yeni sekmede açar.",
+  "en": "When off, middle-click opens a folder in the current tab; when on, it opens in a new tab."
+ },
+ {
+  "id": "1425847e",
+  "key": "Düzenle",
+  "tr": "Düzenle",
+  "en": "Edit"
+ },
+ {
+  "id": "0d3b444e",
+  "key": "Arşive çift tıklayınca Files içindeki arşiv görünümü yerine sistemle ilişkili dış programa gönderilir; dosya türü kurallarını tek tek düzenlemeye gerek kalmaz",
+  "tr": "Arşive çift tıklayınca Files içindeki arşiv görünümü yerine sistemle ilişkili dış programa gönderilir; dosya türü kurallarını tek tek düzenlemeye gerek kalmaz",
+  "en": "Double-clicking an archive opens it with the associated external program instead of Files' built-in archive view; no need to configure file-type rules one by one."
+ },
+ {
+  "id": "2e0ea4f6",
+  "key": "关闭图标",
+  "tr": "关闭图标",
+  "en": "Hide icons"
+ },
+ {
+  "id": "09530b97",
+  "key": "显示图标",
+  "tr": "显示图标",
+  "en": "Show icons"
  }
 ]

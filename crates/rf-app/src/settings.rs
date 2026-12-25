@@ -1054,6 +1054,8 @@ pub struct Settings {
     /// That turn happened and its notice (`notices`, a strip at the window's foot) is still to be shown.
     pub background_notice_due: bool,
     pub show_extensions: bool,
+    /// Show file/folder icons in folder views. Toggled from the right-click menu ("关闭图标").
+    pub show_file_icons: bool,
     /// Hide shortcut extensions (`.lnk`, `.url`, `.pif`, `.appref-ms`) in folder views even while `show_extensions` is on. Off by default.
     pub hide_shortcut_extensions: bool,
     /// Custom shortcuts: keystroke → action, e.g. `"ctrl-k" = "NewFolder"` (names as in the
@@ -1700,6 +1702,7 @@ impl Default for Settings {
             background_offered: false,
             background_notice_due: false,
             show_extensions: true,
+            show_file_icons: true,
             hide_shortcut_extensions: false,
             keybindings: Default::default(),
             dialog_folders: Default::default(),

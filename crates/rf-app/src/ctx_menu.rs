@@ -770,6 +770,13 @@ impl FolderView {
             items: Sub::Pending { key: "more", fallback: None },
             click: None,
         });
+        {
+            let icons_on = cx.global::<crate::settings::Settings>().show_file_icons;
+            let label = if icons_on { t!("关闭图标").to_string() } else { t!("显示图标").to_string() };
+            v.push(Item::action(label, icon(if icons_on { L::EyeOff } else { L::Eye }), |_, cx| {
+                crate::settings::update(cx, |s| s.show_file_icons = !s.show_file_icons);
+            }));
+        }
         if mp.properties {
             v.push(Item::action(t!("Özellikler"), icon(L::Wrench), act(me, |v, _, cx| v.properties(cx))).hint(crate::keymap_editor::menu_keys("Alt+Enter", cx)));
         }
@@ -865,6 +872,13 @@ impl FolderView {
         let show_hidden = self.filter.show_hidden;
         if mp.show_hidden {
             v.push(Item::action(t!("Gizli öğeleri göster"), icon(L::Eye), act(me, |v, _, cx| v.toggle_hidden(cx))).checked(show_hidden).hint(crate::keymap_editor::menu_keys("Ctrl+H", cx)));
+        }
+        {
+            let icons_on = cx.global::<crate::settings::Settings>().show_file_icons;
+            let label = if icons_on { t!("关闭图标").to_string() } else { t!("显示图标").to_string() };
+            v.push(Item::action(label, icon(if icons_on { L::EyeOff } else { L::Eye }), |_, cx| {
+                crate::settings::update(cx, |s| s.show_file_icons = !s.show_file_icons);
+            }));
         }
         v.push(Item::Separator);
         if can_open_terminal(dir) {

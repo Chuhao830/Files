@@ -2407,7 +2407,7 @@ impl FolderView {
                             })
                         })
                     })
-                    .child(
+                    .when(cx.global::<crate::settings::Settings>().show_file_icons, |d| d.child(
                         div()
                             .flex_shrink_0()
                             .relative()
@@ -2444,7 +2444,7 @@ impl FolderView {
                                     .and_then(|p| crate::tags::first_color(&p, cx)),
                                 |d, c| d.child(crate::tags::corner_dot(c, p.card_bg)),
                             ),
-                    )
+                    ))
                     .child(name_el)
                     .children(
                         compare_marks
@@ -6718,10 +6718,10 @@ impl FolderView {
                     // pixels, instead of the picture being squeezed into the box.
                     let scale = window.scale_factor();
                     let (w, h) = (px(iw / scale), px(ih / scale));
-                    if icon_grid_kind == Some(ViewKind::SmallIcons) {
+                    if icon_grid_kind == Some(ViewKind::SmallIcons) || style == GridStyle::List {
                         // Some shell icons (PDF, documents) have no 16 px bitmap and hand back
-                        // a 32 px one. Explorer's small-icon view draws them at 16 px; without
-                        // this clamp the picture overflows its 16 px slot and covers the name.
+                        // a 32 px one. Explorer's small-icon and List views draw them at 16 px;
+                        // without this clamp the picture overflows its 16 px slot and overlaps rows.
                         let fit = (f32::from(visual_px) / f32::from(w).max(1.))
                             .min(f32::from(visual_px) / f32::from(h).max(1.))
                             .min(1.);
@@ -6859,6 +6859,10 @@ impl FolderView {
             link_marked(visual, visual_px, e.link, overlay),
             self.part_frac(ei),
         );
+        // Right-click "关闭图标": drop the picture itself. The List row also collapses its
+        // 16 px icon slot so the name starts at the row's left edge instead of an empty gap.
+        let show_file_icons = cx.global::<crate::settings::Settings>().show_file_icons;
+        let visual = if show_file_icons { visual } else { div().into_any_element() };
         let rename_input = self
             .renaming
             .as_ref()
@@ -7425,12 +7429,12 @@ impl FolderView {
                 }
                 GridStyle::List => h_flex()
                     .px(self.spacing_pad())
-                    .gap_2()
+                    .when(show_file_icons, |d| d.gap_2())
                     .items_center()
                     .children(list_check)
                     .child(
                         div()
-                            .size(visual_px)
+                            .size(if show_file_icons { visual_px } else { px(0.) })
                             .flex_shrink_0()
                             .relative()
                             .flex()
