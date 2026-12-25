@@ -3313,7 +3313,7 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             p,
             L::Rows2,
             t!("Dönüşümlü satır renkleri"),
-            Some(t!("Ayrıntılar, Liste ve Sütunlar görünümlerinde satırların biri açık biri koyu olur, yan yana satırlar daha kolay ayırt edilir.")),
+            Some(t!("Ayrıntılar ve Liste görünümlerinde satırların biri açık biri koyu olur, yan yana satırlar daha kolay ayırt edilir.")),
             sw("alternating-rows", p, s.alternating_rows, |s, v| s.alternating_rows = v),
         )),
         (ag(AppearanceGroup::Files), card(
@@ -3323,58 +3323,6 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             Some(t!("Her öğenin kutusu ne kadar yakın zamanda değiştirildiğine göre hafifçe renklenir: en yeniler kırmızı, sonra turuncu, sarı, yeşil ve mavi; beş yıl ve daha eski olanlar mor. Sırala ve gruplandır menüsünden de açılıp kapatılır.")),
             sw("heatmap", p, s.heatmap, |s, v| s.heatmap = v),
         )),
-        (ag(AppearanceGroup::Files), card(
-            p,
-            L::LayoutGrid,
-            t!("Izgarada ad satırları"),
-            Some(t!("Uzun adlar simgenin altında en çok bu kadar satıra yayılır")),
-            dropdown("tile-name-lines", p, s.tile_name_lines.clamp(2, 4), vec![(2u8, "2".to_string()), (3, "3".to_string()), (4, "4".to_string())], |s, v| s.tile_name_lines = v),
-        )),
-        (ag(AppearanceGroup::Files), card(
-            p,
-            L::HardDrive,
-            t!("Izgarada adın altında boyut"),
-            Some(t!("Her öğenin altında boyutu yazar; klasörlerinki, boyutu biliniyorsa")),
-            sw("tile-size-line", p, s.tile_size_line, |s, v| s.tile_size_line = v),
-        )),
-        (ag(AppearanceGroup::Files), shell(p)
-            .child(
-                v_flex().px_4().py_3().gap_2()
-                    .child(
-                        h_flex().gap_4().items_center()
-                            .child(Icon::new(L::FileText).size(px(18.)).flex_shrink_0().text_color(p.text))
-                            .child(
-                                v_flex().flex_1().min_w_0().gap_0p5()
-                                    .child(div().text_size(px(12.)).child(t!("Kart altında tür / boyut / tarih")))
-                                    .child(desc_view(
-                                        p,
-                                        "Kart altında tür / boyut / tarih",
-                                        SharedString::from(t!("Kart görünümünde adın altında küçük yazılan tür, boyut ve değiştirme tarihi; kapatınca yalnız ad kalır.")),
-                                    )),
-                            ),
-                    )
-                    .child(
-                        h_flex().w_full().items_center().gap_3().py_1().pl_4()
-                            .child(div().flex_1().min_w_0().text_size(px(12.)).child(t!("Klasör")))
-                            .child(beside(sw("card-fact-folder", p, s.card_fact_folder, |s, v| s.card_fact_folder = v))),
-                    )
-                    .child(
-                        h_flex().w_full().items_center().gap_3().py_1().pl_4()
-                            .child(div().flex_1().min_w_0().text_size(px(12.)).child(t!("Tür")))
-                            .child(beside(sw("card-fact-type", p, s.card_fact_type, |s, v| s.card_fact_type = v))),
-                    )
-                    .child(
-                        h_flex().w_full().items_center().gap_3().py_1().pl_4()
-                            .child(div().flex_1().min_w_0().text_size(px(12.)).child(t!("Boyut")))
-                            .child(beside(sw("card-fact-size", p, s.card_fact_size, |s, v| s.card_fact_size = v))),
-                    )
-                    .child(
-                        h_flex().w_full().items_center().gap_3().py_1().pl_4()
-                            .child(div().flex_1().min_w_0().text_size(px(12.)).child(t!("Değiştirme tarihi")))
-                            .child(beside(sw("card-fact-date", p, s.card_fact_date, |s, v| s.card_fact_date = v))),
-                    ),
-            )
-            .into_any_element()),
         (ag(AppearanceGroup::Files), card(
             p,
             L::Play,
@@ -4258,7 +4206,7 @@ fn layout(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             p,
             L::MousePointer,
             t!("Ctrl+tekerlek düzeni değiştirsin"),
-            Some(t!("Açıkken Ctrl+tekerlek düzenler arasında gezer (Ayrıntılar, Liste, Kartlar, Izgara, Sütunlar), Ctrl+Shift+tekerlek o düzenin boyutunu değiştirir. Kapalıyken Explorer'daki gibi yakınlaştırır.")),
+            Some(t!("Açıkken Ctrl+tekerlek sekiz görünüm arasında gezer (simge boyutları, Liste, Ayrıntılar, Döşeme, İçerik), Ctrl+Shift+tekerlek boyutunu değiştirir. Kapalıyken Explorer'daki gibi yakınlaştırır.")),
             sw("ctrl-wheel-layouts", p, s.ctrl_wheel_layouts, |s, v| s.ctrl_wheel_layouts = v),
         ),
         card(
