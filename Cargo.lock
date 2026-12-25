@@ -3692,7 +3692,7 @@ checksum = "99b18b06f5026b3d312488eacfdddbe78f82b4bf32bb2d2bc3186e31e552b797"
 
 [[package]]
 name = "gpustress"
-version = "1.2.9"
+version = "1.2.10"
 dependencies = [
  "windows 0.62.2",
 ]
