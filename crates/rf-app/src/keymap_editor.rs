@@ -186,6 +186,7 @@ const MENU_KEYS: &[(&str, &str)] = &[
     ("Ctrl+Shift+4", "ViewCards"),
     ("Ctrl+Shift+5", "ViewList"),
     ("Ctrl+Shift+6", "ViewContent"),
+    ("Ctrl+Alt+L", "OpenViewAdjustments"),
 ];
 
 /// The keys a menu shows beside a command it lists with its built-in keys `built_in` ("Ctrl+Shift+C"): the user's own when Settings ›

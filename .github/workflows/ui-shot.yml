@@ -34,6 +34,9 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory C:\shot\sample | Out-Null
+          foreach ($folder in @('Caitu', 'File', 'Want')) {
+            New-Item -ItemType Directory (Join-Path 'C:\shot\sample' $folder) -Force | Out-Null
+          }
           $files = @(
             @{ Name = '21141-2TB1080 Slider Leg.PDF'; Length = 92570; Time = [datetime]'2026-12-24T10:05:00' },
             @{ Name = 'CNC金属-21141-2TB1080 Slider Leg.x_t'; Length = 12083; Time = [datetime]'2026-12-24T07:12:00' },
@@ -71,6 +74,10 @@ jobs:
             @{ Name = 'list';         Kind = 2; LegacyView = 4; GridSize = 2; RowSize = 2; DefaultView = 'list' },
             @{ Name = 'details';      Kind = 1; LegacyView = 0; GridSize = 2; RowSize = 2; DefaultView = 'details' },
             @{ Name = 'tiles';        Kind = 0; LegacyView = 6; GridSize = 2; RowSize = 2; DefaultView = 'tiles' },
+            @{ Name = 'tiles_w0';     Kind = 0; LegacyView = 6; GridSize = 2; RowSize = 2; DefaultView = 'tiles'; Weight = 0 },
+            @{ Name = 'tiles_w1';     Kind = 0; LegacyView = 6; GridSize = 2; RowSize = 2; DefaultView = 'tiles'; Weight = 1 },
+            @{ Name = 'tiles_w2';     Kind = 0; LegacyView = 6; GridSize = 2; RowSize = 2; DefaultView = 'tiles'; Weight = 2 },
+            @{ Name = 'tiles_w3';     Kind = 0; LegacyView = 6; GridSize = 2; RowSize = 2; DefaultView = 'tiles'; Weight = 3 },
             @{ Name = 'content';      Kind = 7; LegacyView = 5; GridSize = 2; RowSize = 2; DefaultView = 'content' }
           )
 
@@ -110,8 +117,9 @@ jobs:
             }
             Set-Content -Path "$configDir\settings.toml" -Value $settingsLines -Encoding UTF8
 
+            $viewWeight = if ($mode.ContainsKey('Weight')) { [int]$mode.Weight } else { 0 }
             $viewPrefs = @(1..8 | ForEach-Object {
-              [pscustomobject]@{ text_px = 12; weight = 0 }
+              [pscustomobject]@{ text_px = 12; weight = $viewWeight }
             })
             $layout = [ordered]@{
               view = $mode.LegacyView
@@ -180,6 +188,68 @@ jobs:
             Start-Sleep -Seconds 1
             Write-Host "Captured $($mode.Name) ($((Get-Item $shotPath).Length) bytes)"
           }
+      - name: Layout flyout interaction (four icon layouts)
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type @"
+          using System;
+          using System.Runtime.InteropServices;
+          public class LayoutMouse {
+            [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+            [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, int e);
+            public const uint LEFTDOWN = 0x0002, LEFTUP = 0x0004;
+          }
+          "@
+          Add-Type -Name LayoutWindow -Namespace Win32 -MemberDefinition '[DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int nWidth, int nHeight, bool bRepaint); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);'
+
+          function Save-Screen([string]$Path) {
+            $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bitmap = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+            $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+            try {
+              $graphics.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+              $bitmap.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
+            } finally { $graphics.Dispose(); $bitmap.Dispose() }
+          }
+          function Click-At([int]$X, [int]$Y) {
+            [LayoutMouse]::SetCursorPos($X, $Y) | Out-Null
+            Start-Sleep -Milliseconds 250
+            [LayoutMouse]::mouse_event([LayoutMouse]::LEFTDOWN, 0, 0, 0, 0)
+            [LayoutMouse]::mouse_event([LayoutMouse]::LEFTUP, 0, 0, 0, 0)
+          }
+
+          Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 1
+          $env:RUSTYFILES_CONFIG_DIR = 'C:\shot\files\data-tiles'
+          Start-Process C:\shot\files\Files.exe -ArgumentList 'C:\shot\sample' | Out-Null
+          Start-Sleep -Seconds 12
+          $window = Get-Process Files -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+          if (-not $window) { throw 'Files window missing for layout flyout test' }
+          [Win32.LayoutWindow]::MoveWindow($window.MainWindowHandle, 0, 0, 1400, 900, $true) | Out-Null
+          [Win32.LayoutWindow]::SetForegroundWindow($window.MainWindowHandle) | Out-Null
+          Start-Sleep -Seconds 2
+
+          # Place the pointer at the flyout's intended anchor, then open via Ctrl+Alt+L.
+          [LayoutMouse]::SetCursorPos(600, 100) | Out-Null
+          Start-Sleep -Milliseconds 300
+          [System.Windows.Forms.SendKeys]::SendWait('^%l')
+          Start-Sleep -Seconds 2
+          $workspace = $env:GITHUB_WORKSPACE
+          Save-Screen (Join-Path $workspace 'files-layout-panel.png')
+
+          # First row: Extra Large, Large, Medium, Small. Each click must move the
+          # selection and change the folder view behind the flyout.
+          $tileY = 155
+          $tileXs = @(636, 692, 748, 804)
+          $names = @('extra_large', 'large', 'medium', 'small')
+          for ($i = 0; $i -lt $tileXs.Count; $i++) {
+            Click-At $tileXs[$i] $tileY
+            Start-Sleep -Milliseconds 900
+            Save-Screen (Join-Path $workspace "files-panel-$($names[$i]).png")
+          }
+          Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 1
       - name: Native color picker interaction
         shell: pwsh
         run: .github/scripts/color-picker-smoke.ps1

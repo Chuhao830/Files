@@ -2243,7 +2243,7 @@ impl FolderView {
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
         let list_text = crate::settings::list_text_px(window);
-        let (name_text_px, name_weight) = self.name_text_style(window, cx, false);
+        let (name_text_px, name_weight, name_family) = self.name_text_style(window, cx, false);
         let hover_select = cx.global::<crate::settings::Settings>().select_on_hover;
         let ext = ExtDisplay::from_settings(cx.global::<crate::settings::Settings>());
         let alternating = cx.global::<crate::settings::Settings>().alternating_rows;
@@ -2339,6 +2339,7 @@ impl FolderView {
                             .text_size(name_text_px)
                             .line_height(px(self.name_line_h))
                             .font_weight(name_weight)
+                        .font_family(name_family.clone())
                             .px_0()
                             .mt(px(-RENAME_TEXT_LIFT)),
                     ))
@@ -2354,6 +2355,7 @@ impl FolderView {
                         .whitespace_nowrap()
                         .text_size(name_text_px)
                         .font_weight(name_weight)
+                        .font_family(name_family.clone())
                         .when(dim, |d| d.opacity(0.6))
                         .on_mouse_down(
                             MouseButton::Left,
@@ -5784,20 +5786,19 @@ impl FolderView {
         self.set_layout(m, s, cx);
         self.refresh_view_metrics(cx);
         self.remember_layout(cx);
+        // The four icon views share `(Grid, Tiles)`, so `set_layout` does not see a
+        // change between them and does not notify; repaint here so their own sizes apply.
+        cx.notify();
     }
 
-    /// Resolve the current view's cached geometry values. The folder's per-view overrides
-    /// win field by field over the global table; unset text keeps Explorer's 12 px baseline.
-    pub(crate) fn refresh_view_metrics(&mut self, cx: &Context<Self>) {
-        let global = cx.global::<crate::settings::Settings>();
+    /// Resolve the current view's cached geometry values. Icon and text sizes now follow
+    /// the layout itself (old per-view sliders are intentionally ignored); name weight
+    /// remains the one per-view typography choice.
+    pub(crate) fn refresh_view_metrics(&mut self, _cx: &Context<Self>) {
         let kind = self.view_kind();
-        let prefs = self.view_prefs.resolved(&global.view_prefs, kind as u8);
-        self.icon_size = prefs
-            .icon_px
-            .map(f32::from)
-            .unwrap_or_else(|| kind.default_icon_px());
-        self.name_text_px = prefs.text_px.map(f32::from).unwrap_or(12.);
-        self.name_line_h = (self.name_text_px * 4. / 3.).clamp(13., 24.);
+        self.icon_size = kind.default_icon_px();
+        self.name_text_px = 12.;
+        self.name_line_h = 16.;
     }
 
     /// The folder's raw overrides for the current view. An unset field means "use global default".
@@ -5851,37 +5852,48 @@ impl FolderView {
         cx.notify();
     }
 
-    /// File-name size and weight for the current view. A folder's per-view override wins
-    /// field-by-field over the global `Settings::view_prefs`; an unset weight keeps the legacy
-    /// card-name setting (and the Explorer-metrics regular weight). Secondary metadata is not
-    /// passed through this helper and keeps its own smaller text style.
+    /// File-name size and weight for the current view. Text always uses the unified 12 px
+    /// baseline; only name weight is remembered per layout. The four levels pick distinct
+    /// installed Segoe UI faces so every level actually changes on screen (Windows' normal
+    /// family lookup otherwise collapses Medium/SemiBold into the Regular/Bold pair).
     pub(crate) fn name_text_style(
         &self,
         window: &Window,
         cx: &Context<Self>,
         legacy_card_weight: bool,
-    ) -> (Pixels, FontWeight) {
-        let base = crate::settings::list_text_px(window);
+    ) -> (Pixels, FontWeight, SharedString) {
+        let size = crate::settings::list_text_px(window);
         let global = cx.global::<crate::settings::Settings>();
         let prefs = self
             .view_prefs
             .resolved(&global.view_prefs, self.view_kind() as u8);
-        let size = prefs.text_px.map(|v| px(f32::from(v))).unwrap_or(base);
-        let weight = match prefs.weight {
-            Some(0) => FontWeight::NORMAL,
-            Some(1) => FontWeight::MEDIUM,
-            Some(2) => FontWeight::SEMIBOLD,
-            Some(_) => FontWeight::BOLD,
+        let level = match prefs.weight {
+            Some(v) => v.min(3),
             None if legacy_card_weight && !crate::settings::explorer_metrics() => {
-                match crate::settings::card_name_weight() {
-                    0 => FontWeight::NORMAL,
-                    1 => FontWeight::MEDIUM,
-                    _ => FontWeight::BOLD,
-                }
+                crate::settings::card_name_weight().min(2)
             }
-            _ => FontWeight::NORMAL,
+            _ => 0,
         };
-        (size, weight)
+        let family = gpui_kit::component::theme::Theme::global(cx)
+            .font_family
+            .clone();
+        if family.starts_with("Segoe UI") {
+            let (weight, face) = match level {
+                1 => (FontWeight::NORMAL, "Segoe UI Semibold"),
+                2 => (FontWeight::BOLD, "Segoe UI"),
+                3 => (FontWeight::NORMAL, "Segoe UI Black"),
+                _ => (FontWeight::NORMAL, "Segoe UI"),
+            };
+            (size, weight, SharedString::from(face))
+        } else {
+            let weight = match level {
+                1 => FontWeight::MEDIUM,
+                2 => FontWeight::SEMIBOLD,
+                3 => FontWeight::BOLD,
+                _ => FontWeight::NORMAL,
+            };
+            (size, weight, family)
+        }
     }
 
     /// How many stops the layout panel's size slider shows for the layout on screen: one per size it has
@@ -6576,7 +6588,7 @@ impl FolderView {
                         | ViewKind::ExtraLargeIcons
                 )
             });
-        let (list_text, name_weight) = self.name_text_style(
+        let (list_text, name_weight, name_family) = self.name_text_style(
             window,
             cx,
             matches!(
@@ -6902,6 +6914,7 @@ impl FolderView {
                         .px_1()
                         .text_size(list_text)
                         .font_weight(name_weight)
+                        .font_family(name_family.clone())
                         .text_center()
                         .mt(px(-GRID_RENAME_LIFT)),
                 ))
@@ -6915,6 +6928,7 @@ impl FolderView {
                     .min_w_0()
                     .text_size(list_text)
                     .font_weight(name_weight)
+                        .font_family(name_family.clone())
                     .line_height(px(self.name_line_h))
                     .whitespace_nowrap()
                     .overflow_hidden()
@@ -6939,6 +6953,7 @@ impl FolderView {
                     .w_full()
                     .text_size(list_text)
                     .font_weight(name_weight)
+                        .font_family(name_family.clone())
                     .line_height(px(self.name_line_h))
                     .text_center()
                     .when(dim, |d| d.opacity(0.6))
@@ -6970,6 +6985,7 @@ impl FolderView {
                     .w_full()
                     .text_size(list_text)
                     .font_weight(name_weight)
+                        .font_family(name_family.clone())
                     .line_height(px(self.name_line_h))
                     .text_center()
                     .line_clamp(self.explorer_icon_grid_name_lines())
@@ -7162,6 +7178,7 @@ impl FolderView {
                                 .text_size(list_text)
                                 .line_height(px(self.name_line_h))
                                 .font_weight(name_weight)
+                        .font_family(name_family.clone())
                                 .px_0()
                                 .mt(px(-RENAME_TEXT_LIFT)),
                         )),
@@ -7282,6 +7299,9 @@ impl FolderView {
                             .flex_1()
                             .min_w_0()
                             .gap(self.spacing_step().line_gap)
+                            // A folder's one-line name is centred against the visible folder
+                            // glyph (whose shadow sits low in the 48 px shell bitmap).
+                            .when(explorer_tiles && e.is_dir(), |d| d.pb(px(4.)))
                             // (with Explorer's measures the name is in the list's 12 px and not heavier, as Explorer's Content and Tiles views write it)
                             .child({
                                 let card_tip = name_tip.clone();
@@ -7289,6 +7309,7 @@ impl FolderView {
                                     .id(("nm", vi))
                                     .text_size(list_text)
                                     .font_weight(name_weight)
+                        .font_family(name_family.clone())
                                     .line_height(px(self.name_line_h))
                                     .line_clamp(usize::from(
                                         crate::settings::tile_name_lines().clamp(2, 4),
@@ -7374,6 +7395,7 @@ impl FolderView {
                                         .id(("nm", vi))
                                         .text_size(list_text)
                                         .font_weight(name_weight)
+                        .font_family(name_family.clone())
                                         .line_height(px(self.name_line_h))
                                         .line_clamp(1)
                                         .overflow_hidden()
@@ -7427,6 +7449,7 @@ impl FolderView {
                             .min_w_0()
                             .text_size(list_text)
                             .font_weight(name_weight)
+                        .font_family(name_family.clone())
                             .whitespace_nowrap()
                             .when(dim, |d| d.opacity(0.6))
                             .on_mouse_down(
@@ -10741,7 +10764,7 @@ impl FolderView {
             .map(crate::status_center::arriving_names_in)
             .unwrap_or_default();
         let list_text = crate::settings::list_text_px(window);
-        let (name_text_px, name_weight) = self.name_text_style(window, cx, false);
+        let (name_text_px, name_weight, name_family) = self.name_text_style(window, cx, false);
         let search_mode = self.is_search();
         let prefs = cx.global::<crate::settings::Settings>();
         let ext = ExtDisplay::from_settings(prefs);
@@ -11108,6 +11131,7 @@ impl FolderView {
                             .text_size(name_text_px)
                             .line_height(px(self.name_line_h))
                             .font_weight(name_weight)
+                        .font_family(name_family.clone())
                             .px_0()
                             .mt(px(-RENAME_TEXT_LIFT)),
                     ))
@@ -11122,6 +11146,7 @@ impl FolderView {
                         .text_ellipsis()
                         .text_size(name_text_px)
                         .font_weight(name_weight)
+                        .font_family(name_family.clone())
                         .when(dim, |d| d.opacity(0.6))
                         .on_mouse_down(
                             MouseButton::Left,

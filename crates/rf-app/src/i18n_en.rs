@@ -3239,6 +3239,12 @@ pub const EN: &[(&str, &str)] = &[
     ("Dosya adı kalınlığı", "File-name weight"),
     ("Seçili öğe rengi", "Selected item color"),
     ("Aktif sekme rengi", "Active tab color"),
+    ("Seçili öğe ve sekme rengi", "Selected item and tab color"),
+    ("Seçili öğe ve aktif sekme dolgu rengi. Boş bırakmak veya sıfırlamak Windows Gezgini varsayılanını geri yükler; #RRGGBB ve #RRGGBBAA desteklenir.", "Fill color for selected items and active tabs. Leave empty or reset to restore Windows Explorer defaults; #RRGGBB and #RRGGBBAA are supported."),
+    (
+        "Dosya adı kalınlığı her görünüm için ayrı kaydedilir. Simge ve yazı boyutu seçili düzenden gelir; klasörün kendi ağırlığı sağ tıklama menüsündeki görünüm panelinden düzenlenir.",
+        "File-name weight is remembered separately for each view. Icon and text size follow the selected layout; a folder's own weight is edited in the view panel from the right-click menu.",
+    ),
     ("Seçili öğe ve aktif sekme dolgu rengi. Boş bırakmak veya sıfırlamak Windows Gezgini varsayılanını geri yükler; #RRGGBB ve #RRGGBBAA desteklenir.", "Fill color for selected items and active tabs. Leave empty or reset to restore Windows Explorer defaults; #RRGGBB and #RRGGBBAA are supported."),
     ("Rengi #RRGGBB veya #RRGGBBAA biçiminde yazın, örneğin #F7630C veya #F7630CCC.", "Enter a color as #RRGGBB or #RRGGBBAA, for example #F7630C or #F7630CCC."),
 ];

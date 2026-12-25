@@ -2598,7 +2598,7 @@ fn fill_colors_card(p: &Palette, s: &Settings) -> AnyElement {
         p,
         L::Paintbrush,
         t!("Seçili öğe ve sekme rengi"),
-        Some(t!("Dosya, klasör, liste satırı ve aktif sekmenin dolgu rengi. Boş bırakmak veya sıfırlamak Windows Gezgini varsayılanını geri yükler; #RRGGBB ve #RRGGBBAA desteklenir.")),
+        Some(t!("Seçili öğe ve aktif sekme dolgu rengi. Boş bırakmak veya sıfırlamak Windows Gezgini varsayılanını geri yükler; #RRGGBB ve #RRGGBBAA desteklenir.")),
         v_flex().gap_2().child(selection).child(tab_active).into_any_element(),
     )
 }
@@ -4172,48 +4172,15 @@ fn per_view_prefs_grid(p: &Palette, s: &Settings, cx: &mut App) -> AnyElement {
         .into_any_element()
 }
 
-fn per_view_prefs_card(p: &Palette, s: &Settings, kind: ViewKind, cx: &mut App) -> AnyElement {
+fn per_view_prefs_card(p: &Palette, s: &Settings, kind: ViewKind, _cx: &mut App) -> AnyElement {
     let index = kind as u8;
     let prefs = s.view_prefs.get(index);
-    let icon_value = u16::from(prefs.icon_px.unwrap_or_else(|| kind.default_icon_px() as u16));
-    let text_value = u16::from(prefs.text_px.unwrap_or(12));
     let weight_value = prefs.weight.unwrap_or(0);
-    let icon_id = 200 + index as usize * 3;
-    let text_id = icon_id + 1;
 
-    let change_icon = move |value: u16, app: &mut App| {
-        settings::update(app, |settings| {
-            let mut current = settings.view_prefs.get(index);
-            current.icon_px = Some(value);
-            settings.view_prefs.set(index, current);
-        });
-    };
-    let change_text = move |value: u16, app: &mut App| {
-        let value = value as u8;
-        settings::update(app, |settings| {
-            let mut current = settings.view_prefs.get(index);
-            current.text_px = Some(value);
-            settings.view_prefs.set(index, current);
-        });
-    };
     let change_weight = move |value: u8, _window: &mut Window, app: &mut App| {
         settings::update(app, |settings| {
             let mut current = settings.view_prefs.get(index);
             current.weight = Some(value);
-            settings.view_prefs.set(index, current);
-        });
-    };
-    let reset_icon = move |_window: &mut Window, app: &mut App| {
-        settings::update(app, |settings| {
-            let mut current = settings.view_prefs.get(index);
-            current.icon_px = None;
-            settings.view_prefs.set(index, current);
-        });
-    };
-    let reset_text = move |_window: &mut Window, app: &mut App| {
-        settings::update(app, |settings| {
-            let mut current = settings.view_prefs.get(index);
-            current.text_px = None;
             settings.view_prefs.set(index, current);
         });
     };
@@ -4238,29 +4205,28 @@ fn per_view_prefs_card(p: &Palette, s: &Settings, kind: ViewKind, cx: &mut App) 
                 .items_center()
                 .gap_2()
                 .child(Icon::new(kind.icon()).size(px(16.)))
-                .child(div().flex_1().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).text_color(p.text).child(crate::i18n::td(kind.label_key()))),
+                .child(
+                    div()
+                        .flex_1()
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(p.text)
+                        .child(crate::i18n::td(kind.label_key())),
+                ),
         )
-        .child(crate::layout_panel::pref_row(
-            p,
-            t!("Simge boyutu").to_string(),
-            format!("{icon_value} px"),
-            crate::layout_panel::reset_button(p, ("settings-reset-icon", index as usize), prefs.icon_px.is_some(), reset_icon),
-            crate::layout_panel::pref_slider(icon_id, p, icon_value, 16, 256, cx, change_icon),
-        ))
-        .child(crate::layout_panel::pref_row(
-            p,
-            t!("Metin boyutu").to_string(),
-            format!("{text_value} px"),
-            crate::layout_panel::reset_button(p, ("settings-reset-text", index as usize), prefs.text_px.is_some(), reset_text),
-            crate::layout_panel::pref_slider(text_id, p, text_value, 10, 24, cx, change_text),
-        ))
         .child(
             v_flex()
                 .gap_1()
                 .child(
                     h_flex()
                         .items_center()
-                        .child(div().flex_1().text_size(px(12.)).text_color(p.text_secondary).child(t!("Dosya adı kalınlığı")))
+                        .child(
+                            div()
+                                .flex_1()
+                                .text_size(px(12.))
+                                .text_color(p.text_secondary)
+                                .child(t!("Dosya adı kalınlığı")),
+                        )
                         .child(crate::layout_panel::reset_button(
                             p,
                             ("settings-reset-weight", index as usize),
@@ -4268,7 +4234,12 @@ fn per_view_prefs_card(p: &Palette, s: &Settings, kind: ViewKind, cx: &mut App) 
                             reset_weight,
                         )),
                 )
-                .child(crate::layout_panel::weight_segment(&format!("settings-weight-{index}"), p, weight_value, change_weight)),
+                .child(crate::layout_panel::weight_segment(
+                    &format!("settings-weight-{index}"),
+                    p,
+                    weight_value,
+                    change_weight,
+                )),
         )
         .into_any_element()
 }
@@ -4320,7 +4291,7 @@ fn layout(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             .text_size(px(12.))
             .text_color(p.text_secondary)
             .pb_2()
-            .child(t!("İkon, ad boyutu ve yazı ağırlığı her görünüm için ayrı kaydedilir. Klasörlerin kendi ayarları sağ tıklama menüsündeki görünüm panelinden düzenlenir."))
+            .child(t!("Dosya adı kalınlığı her görünüm için ayrı kaydedilir. Simge ve yazı boyutu seçili düzenden gelir; klasörün kendi ağırlığı sağ tıklama menüsündeki görünüm panelinden düzenlenir."))
         .into_any_element(),
         per_view_prefs_grid(p, s, cx),
         section(p, t!("Sıralama ve gruplama")),
