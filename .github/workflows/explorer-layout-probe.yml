@@ -63,7 +63,7 @@ jobs:
           if (-not $window) { throw 'Explorer sample window was not found' }
           [Win32.ProbeNative]::SetForegroundWindow([IntPtr]$window.HWND) | Out-Null
           Start-Sleep -Seconds 1
-          try { $window.Width = 500; $window.Height = 760; $window.Left = 0; $window.Top = 0 } catch {}
+          try { $window.Left = 0; $window.Top = 0; $window.Width = 1000; $window.Height = 700 } catch {}
 
           $AE = [System.Windows.Automation.AutomationElement]
           $CT = [System.Windows.Automation.ControlType]
@@ -131,3 +131,8 @@ jobs:
           $out = 'C:\probe\explorer-layout-probe.json'
           $results | ConvertTo-Json -Depth 10 | Set-Content $out -Encoding UTF8
           Write-Host "WROTE $out"
+      - name: Upload Explorer measurements
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: explorer-layout-probe
+          path: 'C:\probe\explorer-layout-probe.json'
