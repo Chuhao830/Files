@@ -11448,8 +11448,12 @@ impl FolderView {
                 self.list_size = size;
                 self.list_tile_w = self.list_cell_width(f32::from(avail), ext, window);
             }
-            let cols =
-                ((avail / (self.grid_tile_w() + self.grid_gap())).floor() as usize).max(1);
+            // n columns need n * cell + (n - 1) * gap, not n * (cell + gap): the
+            // difference matters for Extra large icons, whose measured gap is 125 px.
+            let gap = f32::from(self.grid_gap());
+            let cols = (((f32::from(avail) + gap) / (f32::from(self.grid_tile_w()) + gap)).floor()
+                as usize)
+                .max(1);
             self.grid_cols = cols;
             list_body = true;
             let rows = if self.grid_grouped() {
