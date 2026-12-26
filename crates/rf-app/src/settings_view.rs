@@ -2099,6 +2099,9 @@ fn general(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         ),
     ));
     v.push(hidden_commands_card(p, s));
+    if s.menu.shell_submenu {
+        v.push(shell_inline_card(p, s));
+    }
     v.push(card(
         p,
         L::Menu,
@@ -2323,6 +2326,63 @@ fn hidden_commands_card(p: &Palette, s: &Settings) -> AnyElement {
         L::EyeOff,
         t!("Gizlenen komutlar"),
         Some(t!("Bir komuta tıklayınca sağ tık menüsünde gösterilmez; yeniden tıklayınca yine gösterilir. Burada files açıldığından beri menülerde görülen komutlar ve gizlenenler var.")),
+        row.into_any_element(),
+    )
+}
+
+fn shell_inline_card(p: &Palette, s: &Settings) -> AnyElement {
+    use crate::ctx_menu::CommandOrigin;
+    let mut all: Vec<(String, String)> = crate::ctx_menu::seen_commands()
+        .into_iter()
+        .filter(|(_, _, o)| *o == CommandOrigin::Classic)
+        .map(|(k, shown, _)| (k, shown))
+        .collect();
+    for h in &s.menu.inline_shell_commands {
+        if !all.iter().any(|(k, _)| k == h) {
+            all.push((h.clone(), h.clone()));
+        }
+    }
+    all.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut row = h_flex().flex_wrap().gap_2().items_center().justify_end();
+    if all.is_empty() {
+        row = row.child(div().text_size(px(12.)).text_color(p.text_tertiary).child(t!("Henüz bir Shell uzantısı görülmedi")));
+    }
+    for (i, (key, shown)) in all.into_iter().enumerate() {
+        let on = s.menu.inline_shell_commands.contains(&key);
+        row = row.child(
+            h_flex()
+                .id(("shell-inline", i))
+                .h(px(28.))
+                .px_2p5()
+                .gap_1p5()
+                .items_center()
+                .rounded(crate::theme::radius_sm())
+                .border_1()
+                .border_color(if on { p.accent } else { p.border })
+                .bg(p.hover)
+                .text_size(px(12.))
+                .when(on, |d| d.text_color(p.accent))
+                .cursor_pointer()
+                .hover(|d| d.bg(p.pressed))
+                .child(Icon::new(L::Pin).size(px(14.)))
+                .child(div().max_w(px(260.)).overflow_hidden().text_ellipsis().whitespace_nowrap().child(shown))
+                .on_click(move |_, _, cx| {
+                    let key = key.clone();
+                    settings::update(cx, move |s| {
+                        if on {
+                            s.menu.inline_shell_commands.retain(|h| *h != key);
+                        } else if !s.menu.inline_shell_commands.contains(&key) {
+                            s.menu.inline_shell_commands.push(key);
+                        }
+                    })
+                }),
+        );
+    }
+    card(
+        p,
+        L::Pin,
+        t!("一级菜单中的 Shell 扩展"),
+        Some(t!("点击某个 Shell 扩展，把它直接放到右键一级菜单；未选中的仍收在“显示更多选项”中。")),
         row.into_any_element(),
     )
 }

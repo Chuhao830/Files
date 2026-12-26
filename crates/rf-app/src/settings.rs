@@ -482,6 +482,9 @@ pub struct MenuPrefs {
     /// Programs' commands left out one by one (Settings › Menu › "Hidden commands"), by name: without access keys, a trailing
     /// ellipsis or case, as `ctx_menu::plain_title` gives it.
     pub hidden_commands: Vec<String>,
+    /// Classic shell-extension commands pinned to the first-level context menu one by one (plain command keys). Empty: every
+    /// shell extension stays under "Show more options" while `shell_submenu` is on.
+    pub inline_shell_commands: Vec<String>,
     /// A right click opens Windows' classic menu (the one Shift+right-click gives) instead of ours: for those who set Windows 11 to
     /// the classic menu everywhere (Discord, 2026-11-29).
     pub always_classic: bool,
@@ -549,6 +552,7 @@ impl Default for MenuPrefs {
             prefer_classic_commands: false,
             program_commands: ProgramCommands::Both,
             hidden_commands: Vec::new(),
+            inline_shell_commands: Vec::new(),
             always_classic: false,
             shift_classic: false,
             home_recent_own_menu: false,

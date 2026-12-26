@@ -3253,4 +3253,7 @@ pub const EN: &[(&str, &str)] = &[
     ("Arşive çift tıklayınca Files içindeki arşiv görünümü yerine sistemle ilişkili dış programa gönderilir; dosya türü kurallarını tek tek düzenlemeye gerek kalmaz", "Double-clicking an archive opens it with the associated external program instead of Files' built-in archive view; no need to configure file-type rules one by one."),
     ("Simgeleri gizle", "Hide icons"),
     ("Simgeleri göster", "Show icons"),
+    ("Henüz bir Shell uzantısı görülmedi", "No shell extension has been seen yet"),
+    ("一级菜单中的 Shell 扩展", "Shell extensions in the main menu"),
+    ("点击某个 Shell 扩展，把它直接放到右键一级菜单；未选中的仍收在“显示更多选项”中。", "Click a shell extension to put it directly on the first-level context menu; unchecked ones stay under “Show more options”."),
 ];

@@ -19562,5 +19562,23 @@
   "key": "Açıkken Ctrl+tekerlek sekiz görünüm arasında gezer (simge boyutları, Liste, Ayrıntılar, Döşeme, İçerik), Ctrl+Shift+tekerlek boyutunu değiştirir. Kapalıyken Explorer'daki gibi yakınlaştırır.",
   "tr": "Açıkken Ctrl+tekerlek sekiz görünüm arasında gezer (simge boyutları, Liste, Ayrıntılar, Döşeme, İçerik), Ctrl+Shift+tekerlek boyutunu değiştirir. Kapalıyken Explorer'daki gibi yakınlaştırır.",
   "en": "When on, Ctrl+wheel steps through the eight views (icon sizes, List, Details, Tiles, Content) and Ctrl+Shift+wheel changes the size. When off, it zooms as in Explorer."
+ },
+ {
+  "id": "89e27819",
+  "key": "Henüz bir Shell uzantısı görülmedi",
+  "tr": "Henüz bir Shell uzantısı görülmedi",
+  "en": "No shell extension has been seen yet"
+ },
+ {
+  "id": "81ddcfd0",
+  "key": "一级菜单中的 Shell 扩展",
+  "tr": "一级菜单中的 Shell 扩展",
+  "en": "Shell extensions in the main menu"
+ },
+ {
+  "id": "bc364589",
+  "key": "点击某个 Shell 扩展，把它直接放到右键一级菜单；未选中的仍收在“显示更多选项”中。",
+  "tr": "点击某个 Shell 扩展，把它直接放到右键一级菜单；未选中的仍收在“显示更多选项”中。",
+  "en": "Click a shell extension to put it directly on the first-level context menu; unchecked ones stay under “Show more options”."
  }
 ]

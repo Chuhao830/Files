@@ -205,13 +205,14 @@ impl FolderView {
                     }
                 };
                 let (open_with, own_later) = if open_with_later.is_some() { (None, own) } else { (Some(with_own_programs(&me, own, open_with)), Vec::new()) };
-                let more = with_packaged(packaged, more, &cx.global::<crate::settings::Settings>().menu, &names);
+                let (more, inline_shell) = with_packaged(packaged, more, &cx.global::<crate::settings::Settings>().menu, &names);
                 if let Pending::Ready(v) = &more {
                     remember_more(more_key.clone(), v.is_empty());
                 }
                 let inline = !cx.global::<crate::settings::Settings>().menu.shell_submenu;
                 if let Some(m) = menu_weak.upgrade() {
                     m.update(cx, |m, cx| {
+                        m.add_inline_items(inline_shell, cx);
                         m.set_pending("more", more, cx);
                         if let Some(open_with) = open_with {
                             m.set_pending("openwith", open_with, cx);
@@ -2225,7 +2226,24 @@ fn packaged_items(cmds: Vec<Packaged>) -> Vec<Item> {
 ///
 /// Settings › Menu decides which of the two are listed (`program_commands`) and leaves out the commands hidden one by one
 /// (`hidden_commands`); the commands of both are noted for that list ([`seen_commands`]).
-fn with_packaged(packaged: Vec<Packaged>, rest: Pending, prefs: &crate::settings::MenuPrefs, names: &[String]) -> Pending {
+fn split_pinned_shell(classic: Vec<Item>, prefs: &crate::settings::MenuPrefs, names: &[String]) -> (Vec<Item>, Vec<Item>) {
+    if !prefs.shell_submenu || prefs.inline_shell_commands.is_empty() {
+        return (Vec::new(), classic);
+    }
+    let mut pinned = Vec::new();
+    let mut rest = Vec::new();
+    for it in classic {
+        let pins = item_title(&it).is_some_and(|t| prefs.inline_shell_commands.contains(&command_key(&t, names).0));
+        if pins {
+            pinned.push(it);
+        } else {
+            rest.push(it);
+        }
+    }
+    (tidy_separators(pinned), tidy_separators(rest))
+}
+
+fn with_packaged(packaged: Vec<Packaged>, rest: Pending, prefs: &crate::settings::MenuPrefs, names: &[String]) -> (Pending, Vec<Item>) {
     use crate::settings::ProgramCommands;
     let prefer_classic = prefs.prefer_classic_commands;
     let ready = matches!(rest, Pending::Ready(_));
@@ -2246,7 +2264,11 @@ fn with_packaged(packaged: Vec<Packaged>, rest: Pending, prefs: &crate::settings
     classic.retain(|it| !hidden(it));
     if items.is_empty() {
         // (what was not ready yet stays so: its rows come later)
-        return if ready { Pending::Ready(Rc::new(tidy_separators(classic))) } else { rest };
+        if !ready {
+            return (rest, Vec::new());
+        }
+        let (pinned, classic) = split_pinned_shell(classic, prefs, names);
+        return (Pending::Ready(Rc::new(tidy_separators(classic))), pinned);
     }
     if prefer_classic {
         inherit_twin_mnemonics(&mut classic, &items);
@@ -2268,13 +2290,14 @@ fn with_packaged(packaged: Vec<Packaged>, rest: Pending, prefs: &crate::settings
     let mut k = keep_classic.into_iter();
     classic.retain(|_| k.next().unwrap_or(true));
     let classic = tidy_separators(classic);
+    let (pinned, classic) = split_pinned_shell(classic, prefs, names);
     if !classic.is_empty() {
         if !items.is_empty() {
             items.push(Item::Separator);
         }
         items.extend(classic);
     }
-    Pending::Ready(Rc::new(items))
+    (Pending::Ready(Rc::new(items)), pinned)
 }
 
 /// Explorer's access keys on our own rows (Discussion 721: "delete with D, new with W"), the letters of Windows' English menu, which
@@ -2559,15 +2582,15 @@ mod program_commands_tests {
         let new = || vec![Packaged { id: 0, title: "Bandizip".into(), mnemonic: None, icon: None, enabled: true, sub: Vec::new() }];
         let classic = || Pending::Ready(Rc::new(vec![Item::action("&Hashes", MenuIcon::None, |_, _| {}), Item::action("Extract here...", MenuIcon::None, |_, _| {})]));
         let mut prefs = MenuPrefs::default();
-        assert_eq!(titles(&with_packaged(new(), classic(), &prefs, &[])), ["Bandizip", "-", "&Hashes", "Extract here..."]);
+        assert_eq!(titles(&with_packaged(new(), classic(), &prefs, &[]).0), ["Bandizip", "-", "&Hashes", "Extract here..."]);
         prefs.program_commands = ProgramCommands::NewMenu;
-        assert_eq!(titles(&with_packaged(new(), classic(), &prefs, &[])), ["Bandizip"]);
+        assert_eq!(titles(&with_packaged(new(), classic(), &prefs, &[]).0), ["Bandizip"]);
         prefs.program_commands = ProgramCommands::Classic;
-        assert_eq!(titles(&with_packaged(new(), classic(), &prefs, &[])), ["&Hashes", "Extract here..."]);
+        assert_eq!(titles(&with_packaged(new(), classic(), &prefs, &[]).0), ["&Hashes", "Extract here..."]);
         // hidden one by one, whatever their access keys and ellipsis
         prefs.program_commands = ProgramCommands::Both;
         prefs.hidden_commands = vec![plain_title("Hashes"), plain_title("bandizip")];
-        assert_eq!(titles(&with_packaged(new(), classic(), &prefs, &[])), ["Extract here..."]);
+        assert_eq!(titles(&with_packaged(new(), classic(), &prefs, &[]).0), ["Extract here..."]);
         assert_eq!(plain_title("E&xtract here…"), "extract here");
     }
 
@@ -3036,6 +3059,7 @@ impl FolderView {
                 };
                 if let Some(m) = menu_weak.upgrade() {
                     m.update(cx, |m, cx| {
+                        m.add_inline_items(inline_shell, cx);
                         m.set_pending("more", more, cx);
                         m.inline_pending("more", cx);
                     });

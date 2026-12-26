@@ -989,6 +989,34 @@ impl MenuView {
         cx.notify();
     }
 
+    /// Inserts shell-extension commands chosen in Settings directly into the first-level menu, just before the
+    /// "Show more options" placeholder, so only the pinned extensions leave the submenu.
+    pub fn add_inline_items(&mut self, items: Vec<Item>, cx: &mut Context<Self>) {
+        if items.is_empty() {
+            return;
+        }
+        let mut root: Vec<Item> = self.root.iter().cloned().collect();
+        if let Some(pos) = root.iter().position(|it| matches!(it, Item::Sub { items: Sub::Pending { key: "more", .. }, .. })) {
+            let mut insert = items;
+            insert.push(Item::Separator);
+            root.splice(pos..pos, insert);
+        } else {
+            while matches!(root.last(), Some(Item::Separator)) {
+                root.pop();
+            }
+            if !root.is_empty() {
+                root.push(Item::Separator);
+            }
+            root.extend(items);
+        }
+        self.root = Rc::new(without_stray_separators(root));
+        self.root_gen += 1;
+        self.open.clear();
+        self.hl = None;
+        self.glides.borrow_mut().clear();
+        cx.notify();
+    }
+
     /// Replaces the lazy submenu `key` in the top level by its (loaded) items.
     pub fn inline_pending(&mut self, key: &'static str, cx: &mut Context<Self>) {
         let Some(Pending::Ready(items)) = self.pending.get(key) else { return };
