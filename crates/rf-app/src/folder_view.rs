@@ -5734,7 +5734,10 @@ impl FolderView {
                 } else {
                     LIST_ROW
                 };
-                row + (icon - LIST_ICON_BASE).max(0.) + name_growth + 1.
+                // Explorer's List rows are 21 px apart at 100 % (screenshot: y = 289, 310, 331...).
+                // The tightest spacing stop must reach that, so offset its -4 px row_extra.
+                let spacing_extra = (f32::from(self.spacing_row_extra()) + 4.).max(0.);
+                row + spacing_extra + (icon - LIST_ICON_BASE).max(0.) + name_growth + 1.
             }
             }
         };
@@ -6207,14 +6210,15 @@ impl FolderView {
     }
 
     fn list_cell_chrome(&self) -> f32 {
-        // Explorer List: 16 px icon + its gaps and side padding. Calibrated against UIA item
-        // widths 102 px for T001.xlsx and 260 px for the long probe name.
-        self.icon_size + 30.
+        // Explorer List at 100 %: an 80 px cell for T001.xlsx (51 px text), i.e. the 16 px icon
+        // plus 13 px of gaps/padding. A long probe name caps the cell at 260 px.
+        self.icon_size + 13.
     }
 
-    /// Explorer List leaves 10 px between its auto-sized columns at the default spacing stop.
+    /// Explorer List leaves 10 px between its 80 px T001.xlsx columns at the tightest spacing
+    /// stop (pitch 90 px); looser stops add the spacing slider's increase on top of that.
     fn list_column_gap(&self) -> Pixels {
-        self.spacing_gap() + px(6.)
+        self.spacing_gap() + px(9.)
     }
 
     /// The shell/thumbnail request in physical pixels for the current logical icon size.
@@ -13787,7 +13791,7 @@ const LIST_PAD_LEFT: f32 = 6.;
 /// The List filled column by column: a column's narrowest and widest, what a cell adds to its name (the icon, the gaps and the
 /// padding), and the most items whose names are measured for the columns' widths.
 const LIST_COL_MIN: f32 = 80.;
-const LIST_COL_MAX: f32 = 460.;
+const LIST_COL_MAX: f32 = 260.;
 /// The list's icon is drawn at 20 CSS px in its compact row metrics.
 const LIST_ICON_BASE: f32 = 20.;
 /// Details rows are measured around a 16 px icon.
@@ -13915,8 +13919,8 @@ const EXPLORER_ROW_SIZES: [f32; 7] = [20., 24., 28., 34., 40., 46., 52.];
 /// What "Compact items" takes off a tile's height: the picture's 4 px frame, the 4 px gap under it and 4 of the cell's 8 px padding.
 const COMPACT_TILE_SAVE: f32 = 12.;
 /// A line of the List layout, and the same with compact spacing (8 px less, as a Details row of the middle size).
-const LIST_ROW: f32 = 32.;
-const LIST_ROW_COMPACT: f32 = 24.;
+const LIST_ROW: f32 = 20.;
+const LIST_ROW_COMPACT: f32 = 17.;
 const DEFAULT_ROW_SIZE: u8 = 1;
 
 const SLOW_LOAD: std::time::Duration = std::time::Duration::from_millis(400);

@@ -34,6 +34,10 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory C:\shot\sample | Out-Null
+          New-Item -ItemType Directory C:\shot\short | Out-Null
+          1..160 | ForEach-Object {
+            [IO.File]::WriteAllBytes((Join-Path 'C:\shot\short' ('T{0:D3}.xlsx' -f $_)), (New-Object byte[] 2048))
+          }
           foreach ($folder in @('Caitu', 'File', 'Want')) {
             New-Item -ItemType Directory (Join-Path 'C:\shot\sample' $folder) -Force | Out-Null
           }
@@ -62,7 +66,6 @@ jobs:
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           Add-Type -Name NativeWindow -Namespace Win32 -MemberDefinition '[DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int nWidth, int nHeight, bool bRepaint); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);'
 
-          $sampleKey = 'c:\shot\sample'
           $workspace = $env:GITHUB_WORKSPACE
           $modes = @(
             # FolderLayout.view_kind uses the persisted discriminant in ViewKind::from_discriminant:
@@ -72,6 +75,7 @@ jobs:
             @{ Name = 'medium';       Kind = 4; LegacyView = 1; GridSize = 2; RowSize = 2; DefaultView = 'grid' },
             @{ Name = 'small';        Kind = 3; LegacyView = 1; GridSize = 1; RowSize = 2; DefaultView = 'grid' },
             @{ Name = 'list';         Kind = 2; LegacyView = 4; GridSize = 2; RowSize = 2; DefaultView = 'list' },
+            @{ Name = 'list_short';   Kind = 2; LegacyView = 4; GridSize = 2; RowSize = 2; DefaultView = 'list'; Path = 'c:\shot\short'; Spacing = 0 },
             @{ Name = 'list_noicons'; Kind = 2; LegacyView = 4; GridSize = 2; RowSize = 2; DefaultView = 'list'; HideIcons = $true },
             @{ Name = 'details';      Kind = 1; LegacyView = 0; GridSize = 2; RowSize = 2; DefaultView = 'details' },
             @{ Name = 'tiles';        Kind = 0; LegacyView = 6; GridSize = 2; RowSize = 2; DefaultView = 'tiles' },
@@ -97,6 +101,9 @@ jobs:
           }
 
           foreach ($mode in $modes) {
+            $samplePath = if ($mode.ContainsKey('Path')) { $mode.Path } else { 'c:\shot\sample' }
+            $sampleKey = $samplePath.ToLower()
+            $spacing = if ($mode.ContainsKey('Spacing')) { [int]$mode.Spacing } else { 2 }
             $configDir = "C:\shot\files\data-$($mode.Name)"
             New-Item -ItemType Directory -Path $configDir -Force | Out-Null
 
@@ -104,7 +111,7 @@ jobs:
               "default_view = `"$($mode.DefaultView)`"",
               "default_grid_size = $($mode.GridSize)",
               "default_row_size = $($mode.RowSize)",
-              'default_spacing = 2',
+              "default_spacing = $spacing",
               'tile_name_lines = 2',
               'card_fact_type = true',
               'card_fact_size = true',
@@ -132,7 +139,7 @@ jobs:
               files_first = $false
               row_size = $mode.RowSize
               grid_size = $mode.GridSize
-              spacing = 2
+              spacing = $spacing
               group = 0
               then = @()
               view_prefs = $viewPrefs
@@ -147,7 +154,7 @@ jobs:
             Start-Sleep -Seconds 1
 
             $env:RUSTYFILES_CONFIG_DIR = $configDir
-            $process = Start-Process C:\shot\files\Files.exe -ArgumentList 'C:\shot\sample' -PassThru
+            $process = Start-Process C:\shot\files\Files.exe -ArgumentList $samplePath -PassThru
             Start-Sleep -Seconds 12
 
             $window = Get-Process Files -ErrorAction SilentlyContinue |
