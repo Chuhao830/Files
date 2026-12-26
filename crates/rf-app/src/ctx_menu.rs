@@ -3059,7 +3059,6 @@ impl FolderView {
                 };
                 if let Some(m) = menu_weak.upgrade() {
                     m.update(cx, |m, cx| {
-                        m.add_inline_items(inline_shell, cx);
                         m.set_pending("more", more, cx);
                         m.inline_pending("more", cx);
                     });
