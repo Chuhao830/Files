@@ -2218,6 +2218,17 @@ fn packaged_items(cmds: Vec<Packaged>) -> Vec<Item> {
         .collect()
 }
 
+/// Applies Settings › Menu to classic shell-extension commands (the ones "Show more options" lists): notes them for
+/// the settings list, leaves out commands hidden one by one, and splits out those pinned to the first-level menu.
+fn prepare_shell_classic(items: Vec<Item>, prefs: &crate::settings::MenuPrefs, names: &[String]) -> (Vec<Item>, Vec<Item>) {
+    note_seen(&items, CommandOrigin::Classic, names);
+    let items: Vec<Item> = items
+        .into_iter()
+        .filter(|it| !item_title(it).is_some_and(|t| prefs.hidden_commands.contains(&command_key(&t, names).0)))
+        .collect();
+    split_pinned_shell(items, prefs, names)
+}
+
 /// "Show more options" with the packaged apps' commands first, as Windows 11's own menu shows them (issue 107: "Edit with
 /// Notepad++", NanaZip, Terminal, ...), then the classic menu's items. They are there also when the classic part failed.
 ///
@@ -2881,6 +2892,12 @@ fn tidy(items: Vec<ShellItem>) -> Vec<ShellItem> {
 /// Fills the "more" submenu of an open menu with the shell's items for `target` (sidebar,
 /// drives…); `me` receives "Rename" if the shell asks for it.
 pub fn load_shell_more(menu: WeakEntity<fluent_menu::MenuView>, target: ShellTarget, me: Me, cx: &mut App) {
+    // Names a command may carry ("Compress to \"Song.zip\""), so hidden and pinned keys match the ordinary menu.
+    let names = match &target {
+        ShellTarget::Items(items) => variable_names(items, std::path::Path::new("")),
+        ShellTarget::One(path) => variable_names(std::slice::from_ref(path), path.parent().unwrap_or(path.as_path())),
+        ShellTarget::Background(dir) => variable_names(&[], dir),
+    };
     let (tx, rx) = oneshot::channel();
     rf_win::sta::run(move |owner| {
         let _ = tx.send(rf_win::ctxmenu::build(owner, &target, false).map_err(|e| format!("{e:#}")));
@@ -2888,19 +2905,28 @@ pub fn load_shell_more(menu: WeakEntity<fluent_menu::MenuView>, target: ShellTar
     cx.spawn(async move |cx| {
         let r = rx.await.unwrap_or_else(|_| Err("cancelled".into()));
         let _ = cx.update(|cx| {
-            let pending = match r {
+            let prefs = cx.global::<crate::settings::Settings>().menu.clone();
+            let (pending, pinned) = match r {
                 Ok((session, shell)) => {
                     let is_hidden = |it: &ShellItem| !it.verb.is_empty() && HIDDEN_VERBS.contains(&it.verb.to_ascii_lowercase().as_str());
                     let keep: Vec<ShellItem> = shell.into_iter().filter(|it| !is_hidden(it)).collect();
-                    Pending::Ready(Rc::new(to_items(&me, session, &tidy(keep), cx)))
+                    let items = to_items(&me, session, &tidy(keep), cx);
+                    let (pinned, rest) = prepare_shell_classic(items, &prefs, &names);
+                    (Pending::Ready(Rc::new(rest)), pinned)
                 }
                 Err(e) => {
                     log::warn!("shell menu: {e}");
-                    Pending::Failed
+                    (Pending::Failed, Vec::new())
                 }
             };
             if let Some(m) = menu.upgrade() {
-                m.update(cx, |m, cx| m.set_pending("more", pending, cx));
+                m.update(cx, |m, cx| {
+                    m.add_inline_items(pinned, cx);
+                    m.set_pending("more", pending, cx);
+                    if !prefs.shell_submenu {
+                        m.inline_pending("more", cx);
+                    }
+                });
             }
         });
     })
@@ -2995,10 +3021,17 @@ impl FolderView {
     /// own commands for the selection or the folder (found by parsing names, as they have no
     /// path). Shift gives the classic menu instead, like elsewhere.
     fn show_shell_fluent_menu(&mut self, background: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let Location::Shell { parsing, .. } = self.location().clone() else { return };
+        let Location::Shell { parsing, name: folder_name } = self.location().clone() else { return };
         let mut sel: Vec<u32> = self.selected.iter().copied().collect();
         sel.sort_unstable();
         let items: Vec<PathBuf> = if background { Vec::new() } else { sel.iter().filter_map(|&i| self.shell_items.get(i as usize)).map(|c| PathBuf::from(&c.parsing)).collect() };
+        let selected_names: Vec<PathBuf> = if items.is_empty() {
+            Vec::new()
+        } else {
+            sel.iter().filter_map(|&i| self.shell_items.get(i as usize)).map(|c| PathBuf::from(&c.name)).collect()
+        };
+        let folder_title = if folder_name.is_empty() { parsing.clone() } else { folder_name };
+        let names = variable_names(&selected_names, std::path::Path::new(&folder_title));
         let background = items.is_empty();
         let me = cx.entity().downgrade();
         let mut menu = Menu::default();
@@ -3050,17 +3083,25 @@ impl FolderView {
         cx.spawn(async move |_, cx| {
             let result = rx.await.unwrap_or_else(|_| Err("cancelled".into()));
             let _ = cx.update(|cx| {
-                let more = match result {
-                    Ok((session, shell)) => Pending::Ready(Rc::new(to_items(&me, session, &tidy(shell), cx))),
+                let prefs = cx.global::<crate::settings::Settings>().menu.clone();
+                let (more, pinned) = match result {
+                    Ok((session, shell)) => {
+                        let items = to_items(&me, session, &tidy(shell), cx);
+                        let (pinned, rest) = prepare_shell_classic(items, &prefs, &names);
+                        (Pending::Ready(Rc::new(rest)), pinned)
+                    }
                     Err(e) => {
                         log::info!("shell folder menu: {e}");
-                        Pending::Failed
+                        (Pending::Failed, Vec::new())
                     }
                 };
                 if let Some(m) = menu_weak.upgrade() {
                     m.update(cx, |m, cx| {
+                        m.add_inline_items(pinned, cx);
                         m.set_pending("more", more, cx);
-                        m.inline_pending("more", cx);
+                        if !prefs.shell_submenu {
+                            m.inline_pending("more", cx);
+                        }
                     });
                 }
             });
@@ -3145,6 +3186,47 @@ pub fn more_all_disabled(st: &crate::settings::Settings, can_undo: bool, can_red
         "selectnone" | "selectsame" => !any_selected,
         _ => false,
     })
+}
+
+#[cfg(test)]
+mod shell_classic_prefs_tests {
+    use super::{item_title, plain_title, prepare_shell_classic};
+    use crate::fluent_menu::{Item, MenuIcon};
+    use crate::settings::MenuPrefs;
+
+    fn action(title: &str) -> Item {
+        Item::action(title, MenuIcon::None, |_, _| {})
+    }
+
+    fn titles(items: &[Item]) -> Vec<String> {
+        items.iter().filter_map(item_title).collect()
+    }
+
+    #[test]
+    fn shell_folder_commands_follow_pin_and_hide_settings() {
+        let cmds = || {
+            vec![
+                Item::sub("解压到当前文件夹(X)", MenuIcon::None, vec![]),
+                action("固定到“开始”屏幕(P)"),
+                action("添加到压缩文件(A)..."),
+            ]
+        };
+        let mut prefs = MenuPrefs::default();
+        let (pinned, rest) = prepare_shell_classic(cmds(), &prefs, &[]);
+        assert!(pinned.is_empty(), "off by default: everything stays under Show more options");
+        assert_eq!(titles(&rest), ["解压到当前文件夹(X)", "固定到“开始”屏幕(P)", "添加到压缩文件(A)..."]);
+
+        prefs.inline_shell_commands = vec![plain_title("固定到“开始”屏幕")];
+        prefs.hidden_commands = vec![plain_title("添加到压缩文件(A)...")];
+        let (pinned, rest) = prepare_shell_classic(cmds(), &prefs, &[]);
+        assert_eq!(titles(&pinned), ["固定到“开始”屏幕(P)"]);
+        assert_eq!(titles(&rest), ["解压到当前文件夹(X)"]);
+
+        prefs.shell_submenu = false;
+        let (pinned, rest) = prepare_shell_classic(cmds(), &prefs, &[]);
+        assert!(pinned.is_empty());
+        assert_eq!(titles(&rest), ["解压到当前文件夹(X)", "固定到“开始”屏幕(P)"]);
+    }
 }
 
 #[cfg(test)]
