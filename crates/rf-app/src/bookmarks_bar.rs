@@ -491,7 +491,8 @@ impl Workspace {
                 if let Some(shift) = new_tab {
                     self.open_tab_as_set(loc, shift, window, cx);
                 } else {
-                    self.active_tab().clone().update(cx, |v, cx| v.navigate(loc, cx));
+                    // Workspace navigation reuses an already-open tab for this folder instead of duplicating it.
+                    self.navigate(loc, window, cx);
                 }
             }
             Some(path) => {

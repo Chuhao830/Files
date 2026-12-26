@@ -1742,6 +1742,7 @@ impl Workspace {
                     other.update(cx, |v, cx| v.navigate(loc.clone(), cx));
                 }
             }
+            FolderEvent::Navigate(loc) => this.navigate(loc.clone(), window, cx),
             FolderEvent::OpenInReuseableTab(loc) => {
                 let keep = this.active;
                 this.open_tab_reuse(loc.clone(), window, cx);
@@ -2819,6 +2820,15 @@ impl Workspace {
         // Settings always gets a single pane: asked for from a split tab, it opens in a tab of its own (issue 281).
         if matches!(loc, Location::Settings) && self.tabs[self.active].right.is_some() {
             self.open_tab(loc, window, cx);
+            return;
+        }
+        // Opening a favourite / pinned folder that is already shown in another tab switches to that tab
+        // instead of opening a second tab with the same folder.
+        if matches!(loc, Location::Path(_))
+            && let Some(ix) = self.tab_showing(&loc, cx)
+            && ix != self.active
+        {
+            self.activate(ix, window, cx);
             return;
         }
         self.active_tab().clone().update(cx, |v, cx| v.navigate(loc, cx));

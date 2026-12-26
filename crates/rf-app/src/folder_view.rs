@@ -735,6 +735,9 @@ struct Marquee {
 }
 
 pub enum FolderEvent {
+    /// Open a folder in the current tab from Home/Quick Access, letting the workspace switch to an
+    /// already-open tab for the same folder instead of creating a duplicate.
+    Navigate(Location),
     OpenInNewTab(Location),
     /// Open from the file list (a plain navigation): reuse a tab that already shows the location when the reuse setting is on;
     /// explicit new-tab actions (middle/Ctrl click, the menu) go through [`OpenInNewTab`] and bypass reuse.
@@ -5603,7 +5606,11 @@ impl FolderView {
         let name_lines = crate::settings::tile_name_lines().clamp(1, 4) as f32;
         let facts = self.explorer_fact_lines() as f32;
         let gap = f32::from(self.spacing_step().line_gap);
-        Self::explorer_text_height(name_lines, facts, self.name_line_h, gap)
+        let mut height = 12. * name_lines;
+        if facts > 0. {
+            height += facts * 12. + facts * gap;
+        }
+        height
     }
 
     /// The text column's height matches the flex column. Explorer's 12 px name and
@@ -5626,9 +5633,9 @@ impl FolderView {
     fn grid_gap(&self) -> Pixels {
         let base = match self.view_kind() {
             ViewKind::SmallIcons if self.grid_style == GridStyle::Tiles => 1.,
-            ViewKind::MediumIcons if self.grid_style == GridStyle::Tiles => 3.,
-            ViewKind::LargeIcons if self.grid_style == GridStyle::Tiles => 1.,
-            ViewKind::ExtraLargeIcons if self.grid_style == GridStyle::Tiles => 13.,
+            ViewKind::MediumIcons if self.grid_style == GridStyle::Tiles => 7.,
+            ViewKind::LargeIcons if self.grid_style == GridStyle::Tiles => 10.,
+            ViewKind::ExtraLargeIcons if self.grid_style == GridStyle::Tiles => 125.,
             _ => return self.spacing_gap(),
         };
         px((base + f32::from(self.spacing_gap()) - 4.).max(1.))
@@ -5647,13 +5654,19 @@ impl FolderView {
     fn explorer_icon_grid_height(&self) -> Option<f32> {
         let kind = self.view_kind();
         match kind {
-            ViewKind::SmallIcons => Some(EXPLORER_SMALL_ICON_ROW_H.max(self.name_line_h + 14.)),
+            ViewKind::SmallIcons => Some(EXPLORER_SMALL_ICON_ROW_H + EXPLORER_ICON_ROW_GAP),
             ViewKind::MediumIcons | ViewKind::LargeIcons | ViewKind::ExtraLargeIcons => {
-                // UIA: medium/large item heights grow by one 15 px line per wrapped name line,
-                // with a 48/96/256 px icon and a 4 px icon-to-label gap. Keep 16 px line boxes
-                // in Files so the last line is fully inside the cell, not clipped by its edge.
+                // UIA row pitches: medium 114 at 4 lines (48 px icon), large 147 at 3 lines
+                // (96 px), extra-large 277 at 1 line (256 px). The first text line is 16 px and
+                // every extra wrapped line adds 15 px, then the 1 px row gap.
                 let lines = self.explorer_icon_grid_name_lines() as f32;
-                Some(self.icon_size + EXPLORER_ICON_LABEL_GAP + lines * self.name_line_h + EXPLORER_ICON_ROW_GAP)
+                Some(
+                    self.icon_size
+                        + EXPLORER_ICON_LABEL_GAP
+                        + self.name_line_h
+                        + (lines - 1.).max(0.) * (self.name_line_h - 1.)
+                        + EXPLORER_ICON_ROW_GAP,
+                )
             }
             _ => None,
         }
@@ -5703,24 +5716,16 @@ impl FolderView {
                 icon_height
                     .max(text_height)
                     .max(EXPLORER_TILE_ICON_BASE + vertical_pad * 2.)
+                    + f32::from(self.spacing_gap())
             }
             GridStyle::Content => {
-                let metadata_lines = self.explorer_fact_lines() as f32;
-                let metadata = if metadata_lines > 0. {
-                    metadata_lines * CARD_FACT_LINE
-                        + (metadata_lines - 1.) * f32::from(self.spacing_step().line_gap)
-                } else {
-                    0.
-                };
-                let compact = crate::settings::compact_items();
-                let base = if compact {
+                // Explorer Content draws the name and one metadata line in a fixed 48 px row pitch
+                // (UIA item 810x49, rows every 48 px), however many facts the switches enable.
+                if crate::settings::compact_items() {
                     LIST_ROW_COMPACT
-                } else if metadata > 0. {
-                    EXPLORER_CONTENT_ROW_H - CARD_FACT_LINE - f32::from(self.spacing_step().line_gap)
                 } else {
-                    LIST_ROW
-                };
-                base + metadata + (icon - LIST_ICON_BASE).max(0.) + name_growth
+                    EXPLORER_CONTENT_ROW_H - 1.
+                }
             }
             // (Settings › Compact spacing: lower lines, as Details' rows are; it did not touch the List, a Discord report)
             GridStyle::List => {
@@ -5729,7 +5734,7 @@ impl FolderView {
                 } else {
                     LIST_ROW
                 };
-                row + (icon - LIST_ICON_BASE).max(0.) + name_growth
+                row + (icon - LIST_ICON_BASE).max(0.) + name_growth + 1.
             }
             }
         };
@@ -6063,11 +6068,10 @@ impl FolderView {
 
     /// Whether the folder shows the List layout filled column by column (Settings: `list_columns_first`; issue 170: "an optional
     /// Explorer-style List view that fills each column from top to bottom before starting the next column to the right").
-    fn column_list(&self, cx: &App) -> bool {
+    fn column_list(&self, _cx: &App) -> bool {
         self.view_mode == ViewMode::Grid
             && self.grid_style == GridStyle::List
             && !self.grid_grouped()
-            && cx.global::<crate::settings::Settings>().list_columns_first
     }
 
     /// The List filled column by column, as Explorer's List is: each column as many rows as the view is tall, the columns side by
@@ -6101,7 +6105,7 @@ impl FolderView {
             .iter()
             .map(|&w| {
                 let c = (x, w);
-                x += w + f32::from(self.spacing_gap());
+                x += w + f32::from(self.list_column_gap());
                 c
             })
             .collect();
@@ -6128,9 +6132,9 @@ impl FolderView {
             p: Palette::for_window(window),
             tile_w: px(LIST_COL_MIN),
             row_h,
-            thumb_px: picture_px(self.grid_thumb_px(), px(20.), window.scale_factor()),
+            thumb_px: picture_px(self.grid_thumb_px(), px(16.), window.scale_factor()),
             style: GridStyle::List,
-            visual_px: px(20.),
+            visual_px: px(16.),
             ext,
             renamed: self.renamed.clone(),
             hover: Palette::for_window(window).hover,
@@ -6203,8 +6207,14 @@ impl FolderView {
     }
 
     fn list_cell_chrome(&self) -> f32 {
-        // The old 56 px chrome was 8 + 20 icon + 8 + 8 + 12.
-        self.icon_size + 40.
+        // Explorer List: 16 px icon + its gaps and side padding. Calibrated against UIA item
+        // widths 102 px for T001.xlsx and 260 px for the long probe name.
+        self.icon_size + 30.
+    }
+
+    /// Explorer List leaves 10 px between its auto-sized columns at the default spacing stop.
+    fn list_column_gap(&self) -> Pixels {
+        self.spacing_gap() + px(6.)
     }
 
     /// The shell/thumbnail request in physical pixels for the current logical icon size.
@@ -6251,23 +6261,19 @@ impl FolderView {
             return w.clone();
         }
         let style = window.text_style();
-        let mut widths = Vec::with_capacity(cols);
-        for c in 0..cols {
-            let mut most = 0f32;
-            for vi in c * rows..((c + 1) * rows).min(count) {
-                let Some(&ei) = self.visible.get(vi) else {
-                    break;
-                };
-                let name = self.row_label(&self.entries[ei as usize], ext, self.renamed.as_ref());
-                let w = window
-                    .text_system()
-                    .layout_line(&name, font_px, &[style.to_run(name.len())], None)
-                    .width;
-                most = most.max(f32::from(w));
-            }
-            // icon 20, the gaps and padding around it and the name, and a little air
-            widths.push((most + self.list_cell_chrome()).clamp(LIST_COL_MIN, LIST_COL_MAX));
+        // Explorer's List view is one grid: every column is as wide as the folder's longest name,
+        // not a per-column staircase and not the old fixed 210 px row-major cell.
+        let mut most = 0f32;
+        for &ei in &self.visible {
+            let name = self.row_label(&self.entries[ei as usize], ext, self.renamed.as_ref());
+            let w = window
+                .text_system()
+                .layout_line(&name, font_px, &[style.to_run(name.len())], None)
+                .width;
+            most = most.max(f32::from(w));
         }
+        let w = (most + self.list_cell_chrome()).clamp(LIST_COL_MIN, LIST_COL_MAX);
+        let widths = vec![w; cols];
         self.list_widths = Some((key, widths.clone()));
         widths
     }
@@ -6850,6 +6856,7 @@ impl FolderView {
             .as_ref()
             .map(|inp| inp.read(cx).value().to_string());
         let label_text = self.row_label(e, ext_display, renamed.as_ref());
+        let label_line_h = if icon_grid_kind.is_some() { 15. } else { self.name_line_h };
         let label: AnyElement = match rename_input {
             // the text stays where the label was: centered, the label's size
             Some(inp) => div()
@@ -6915,7 +6922,7 @@ impl FolderView {
                     .text_size(list_text)
                     .font_weight(name_weight)
                         .font_family(name_family.clone())
-                    .line_height(px(self.name_line_h))
+                    .line_height(px(label_line_h))
                     .whitespace_nowrap()
                     .overflow_hidden()
                     .text_ellipsis()
@@ -6940,7 +6947,7 @@ impl FolderView {
                     .text_size(list_text)
                     .font_weight(name_weight)
                         .font_family(name_family.clone())
-                    .line_height(px(self.name_line_h))
+                    .line_height(px(label_line_h))
                     .text_center()
                     .when(dim, |d| d.opacity(0.6))
                     .on_mouse_down(
@@ -6972,7 +6979,7 @@ impl FolderView {
                     .text_size(list_text)
                     .font_weight(name_weight)
                         .font_family(name_family.clone())
-                    .line_height(px(self.name_line_h))
+                    .line_height(px(label_line_h))
                     .text_center()
                     .line_clamp(self.explorer_icon_grid_name_lines())
                     // a name longer than two lines ends in "…": without this the second line holds everything that is left and is
@@ -7296,7 +7303,7 @@ impl FolderView {
                                     .text_size(list_text)
                                     .font_weight(name_weight)
                         .font_family(name_family.clone())
-                                    .line_height(px(self.name_line_h))
+                                    .line_height(px(if explorer_tiles { 12. } else { self.name_line_h }))
                                     .line_clamp(usize::from(
                                         crate::settings::tile_name_lines().clamp(2, 4),
                                     ))
@@ -7318,7 +7325,7 @@ impl FolderView {
                             .children(facts.into_iter().map(|t| {
                                 div()
                                     .text_size(px(12.))
-                                    .line_height(px(CARD_FACT_LINE))
+                                    .line_height(px(if explorer_tiles { 12. } else { CARD_FACT_LINE }))
                                     .text_color(p.text_secondary)
                                     .whitespace_nowrap()
                                     .overflow_hidden()
@@ -11941,7 +11948,7 @@ impl FolderView {
             cx.notify();
             return;
         }
-        self.navigate(Location::Path(path), cx);
+        cx.emit(FolderEvent::Navigate(Location::Path(path)));
     }
 
     fn render_home(&mut self, p: &Palette, window: &Window, cx: &mut Context<Self>) -> AnyElement {
@@ -13775,7 +13782,7 @@ const LIST_PAD_TOP: f32 = 8.;
 const LIST_PAD_LEFT: f32 = 6.;
 /// The List filled column by column: a column's narrowest and widest, what a cell adds to its name (the icon, the gaps and the
 /// padding), and the most items whose names are measured for the columns' widths.
-const LIST_COL_MIN: f32 = 140.;
+const LIST_COL_MIN: f32 = 80.;
 const LIST_COL_MAX: f32 = 460.;
 /// The list's icon is drawn at 20 CSS px in its compact row metrics.
 const LIST_ICON_BASE: f32 = 20.;
@@ -13904,7 +13911,7 @@ const EXPLORER_ROW_SIZES: [f32; 7] = [20., 24., 28., 34., 40., 46., 52.];
 /// What "Compact items" takes off a tile's height: the picture's 4 px frame, the 4 px gap under it and 4 of the cell's 8 px padding.
 const COMPACT_TILE_SAVE: f32 = 12.;
 /// A line of the List layout, and the same with compact spacing (8 px less, as a Details row of the middle size).
-const LIST_ROW: f32 = 28.;
+const LIST_ROW: f32 = 32.;
 const LIST_ROW_COMPACT: f32 = 24.;
 const DEFAULT_ROW_SIZE: u8 = 1;
 
