@@ -31,22 +31,21 @@ jobs:
               Write-Output "$label $($_.Id) privateBytes=$([math]::Round($_.PrivateMemorySize64/1MB,1))MB ws=$([math]::Round($_.WorkingSet64/1MB,1))MB peak=$([math]::Round($_.PeakWorkingSet64/1MB,1))MB threads=$($_.Threads.Count)"
             }
           }
-          $p = Start-Process -FilePath $exe -WorkingDirectory $src -PassThru
+          function KillFiles { Get-Process files -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Seconds 2 }
+          Start-Process -FilePath $exe -WorkingDirectory $src
           Start-Sleep -Seconds 8
           Show "idle"
-          Stop-Process -Id $p.Id -Force
-          Start-Sleep -Seconds 2
-          $p = Start-Process -FilePath $exe -ArgumentList "C:\mem\pics" -WorkingDirectory $src -PassThru
+          KillFiles
+          Start-Process -FilePath $exe -ArgumentList "C:\mem\pics" -WorkingDirectory $src
           Start-Sleep -Seconds 12
           Show "pics"
-          Stop-Process -Id $p.Id -Force
-          Start-Sleep -Seconds 1
+          KillFiles
           $ws = New-Object -ComObject WScript.Shell
-          $p = Start-Process -FilePath $exe -ArgumentList "C:\mem\pics" -WorkingDirectory $src -PassThru
+          Start-Process -FilePath $exe -ArgumentList "C:\mem\pics" -WorkingDirectory $src
           Start-Sleep -Seconds 7
-          $ws.AppActivate($p.Id) | Out-Null
+          $ws.AppActivate("files") | Out-Null
           Start-Sleep -Milliseconds 500
           $ws.SendKeys("^+{1}")
-          Start-Sleep -Seconds 8
+          Start-Sleep -Seconds 10
           Show "xlarge"
-          Stop-Process -Id $p.Id -Force
+          KillFiles
