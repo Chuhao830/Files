@@ -333,7 +333,7 @@ mod tests {
         let entries = [("Büyük Simgeler", "Ctrl+Shift+2", "ViewLargeIcons".to_string()), ("Oturumu kaydet", "", "SaveSession".to_string())];
         let recorded = |a: &str| (a == "SaveSession").then(|| "ctrl-@".to_string());
         let c = super::conflicts_on(&entries, &recorded, &us);
-        assert_eq!(c.get("SaveSession"), Some(&"Kart görünümü"));
+        assert_eq!(c.get("SaveSession"), Some(&"Büyük Simgeler"));
         assert_eq!(c.get("ViewLargeIcons"), Some(&"Oturumu kaydet"));
     }
 
