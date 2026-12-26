@@ -19586,5 +19586,113 @@
   "key": "“将 shell 扩展移到子菜单”当前已关闭，所有 Shell 扩展已直接显示在一级菜单；重新开启后可用这里逐个选择。",
   "tr": "“将 shell 扩展移到子菜单”当前已关闭，所有 Shell 扩展已直接显示在一级菜单；重新开启后可用这里逐个选择。",
   "en": "“Move shell extensions to a submenu” is currently off, so every shell extension is already shown in the main menu; turn it back on to choose them here one by one."
+ },
+ {
+  "id": "4574828c",
+  "key": "en:The download is not the file the list names (its SHA-256 differs): it was not unpacked",
+  "tr": "İndirilen dosya listedeki dosyayla aynı değil (SHA-256 farklı): arşivden çıkarılmadı",
+  "en": "The download is not the file the list names (its SHA-256 differs): it was not unpacked"
+ },
+ {
+  "id": "5428a031",
+  "key": "en:manifest.json is not at the top of the extension's zip",
+  "tr": "Uzantı arşivinin en üstünde manifest.json yok",
+  "en": "manifest.json is not at the top of the extension's zip"
+ },
+ {
+  "id": "2f92c695",
+  "key": "en:{name} has no browser extension in the list",
+  "tr": "{name} için listede tarayıcı uzantısı yok",
+  "en": "{name} has no browser extension in the list"
+ },
+ {
+  "id": "9d56b08e",
+  "key": "en:no folder for add-ons",
+  "tr": "Eklentiler için klasör yok",
+  "en": "no folder for add-ons"
+ },
+ {
+  "id": "b0585903",
+  "key": "en:cancelled",
+  "tr": "İptal edildi",
+  "en": "cancelled"
+ },
+ {
+  "id": "9210716b",
+  "key": "en:the connection closed before the file was complete",
+  "tr": "Dosya tamamlanmadan bağlantı kapandı",
+  "en": "the connection closed before the file was complete"
+ },
+ {
+  "id": "4a050c1b",
+  "key": "en:no {arch} build of {name}",
+  "tr": "{name} için {arch} sürümü yok",
+  "en": "no {arch} build of {name}"
+ },
+ {
+  "id": "53ae5013",
+  "key": "en:the list names a version that is no plain version: {v:?}",
+  "tr": "Listedeki sürüm düzgün bir sürüm adı değil: {v:?}",
+  "en": "the list names a version that is no plain version: {v:?}"
+ },
+ {
+  "id": "f38ad1c3",
+  "key": "en:The download is not the file the list names (its SHA-256 differs): it was not installed",
+  "tr": "İndirilen dosya listedeki dosyayla aynı değil (SHA-256 farklı): kurulmadı",
+  "en": "The download is not the file the list names (its SHA-256 differs): it was not installed"
+ },
+ {
+  "id": "25f9a19e",
+  "key": "en:{exe} is not in the zip",
+  "tr": "{exe} arşivde yok",
+  "en": "{exe} is not in the zip"
+ },
+ {
+  "id": "108ed0b3",
+  "key": "en:no data folder",
+  "tr": "Veri klasörü yok",
+  "en": "no data folder"
+ },
+ {
+  "id": "0bf7051a",
+  "key": "en:HyperDownload did not start",
+  "tr": "HyperDownload başlamadı",
+  "en": "HyperDownload did not start"
+ },
+ {
+  "id": "9191d19f",
+  "key": "en:GitHub did not answer within 20 seconds; check the connection",
+  "tr": "GitHub 20 saniye içinde yanıt vermedi; bağlantıyı denetleyin",
+  "en": "GitHub did not answer within 20 seconds; check the connection"
+ },
+ {
+  "id": "27a19b0c",
+  "key": "en:Note",
+  "tr": "Not",
+  "en": "Note"
+ },
+ {
+  "id": "d9bf5a1d",
+  "key": "en:Tip",
+  "tr": "İpucu",
+  "en": "Tip"
+ },
+ {
+  "id": "0b620c3e",
+  "key": "en:Important",
+  "tr": "Önemli",
+  "en": "Important"
+ },
+ {
+  "id": "3919983c",
+  "key": "en:Warning",
+  "tr": "Uyarı",
+  "en": "Warning"
+ },
+ {
+  "id": "b1badb79",
+  "key": "en:Caution",
+  "tr": "Dikkat",
+  "en": "Caution"
  }
 ]

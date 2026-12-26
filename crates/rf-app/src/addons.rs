@@ -131,7 +131,10 @@ fn unpack_extension(dir: &Path, file: &FileRef, cancelled: &dyn Fn() -> bool) ->
     };
     if !sha.eq_ignore_ascii_case(file.sha256.trim()) {
         let _ = std::fs::remove_file(&zip);
-        return Err("the download is not the file the list names (its SHA-256 differs): it was not unpacked".into());
+        return Err(crate::i18n::tx(
+            "İndirilen dosya listedeki dosyayla aynı değil (SHA-256 farklı): arşivden çıkarılmadı",
+            "The download is not the file the list names (its SHA-256 differs): it was not unpacked",
+        ).into());
     }
     let staging = dir.join(".extension.tmp");
     let _ = std::fs::remove_dir_all(&staging);
@@ -143,7 +146,7 @@ fn unpack_extension(dir: &Path, file: &FileRef, cancelled: &dyn Fn() -> bool) ->
     }
     if !staging.join("manifest.json").is_file() {
         let _ = std::fs::remove_dir_all(&staging);
-        return Err("manifest.json is not at the top of the extension's zip".into());
+        return Err(crate::i18n::tx("Uzantı arşivinin en üstünde manifest.json yok", "manifest.json is not at the top of the extension's zip").into());
     }
     let target = dir.join(EXTENSION_DIR);
     if target.exists() {
@@ -155,8 +158,8 @@ fn unpack_extension(dir: &Path, file: &FileRef, cancelled: &dyn Fn() -> bool) ->
 
 /// Puts the browser extension of `info` ready in its folder ([`extension_dir`]): downloaded, checked, unpacked. Blocking.
 pub fn install_extension(info: &AddonInfo, cancelled: &dyn Fn() -> bool) -> Result<PathBuf, String> {
-    let file = info.extension.as_ref().ok_or_else(|| format!("{} has no browser extension in the list", info.name))?;
-    let dir = dir_of(&info.id).ok_or("no folder for add-ons")?;
+    let file = info.extension.as_ref().ok_or_else(|| crate::i18n::tx("{name} için listede tarayıcı uzantısı yok", "{name} has no browser extension in the list").replace("{name}", info.name.as_str()))?;
+    let dir = dir_of(&info.id).ok_or(crate::i18n::tx("Eklentiler için klasör yok", "no folder for add-ons"))?;
     unpack_extension(&dir, file, cancelled)
 }
 
@@ -315,7 +318,7 @@ fn fetch(url: &str, sink: &mut Sink, body_limit: std::time::Duration, cancelled:
     let mut buf = vec![0u8; 256 * 1024];
     loop {
         if cancelled() {
-            return Err("cancelled".into());
+            return Err(crate::i18n::tx("İptal edildi", "cancelled").into());
         }
         match reader.read(&mut buf) {
             Ok(0) => return Ok(Got::All),
@@ -349,7 +352,7 @@ fn download_within(body_limit: std::time::Duration, url: &str, to: &Path, total:
         let mut buf = vec![0u8; 256 * 1024];
         loop {
             if cancelled() {
-                return Err("cancelled".into());
+                return Err(crate::i18n::tx("İptal edildi", "cancelled").into());
             }
             let n = reader.read(&mut buf).map_err(|e| e.to_string())?;
             if n == 0 {
@@ -363,7 +366,7 @@ fn download_within(body_limit: std::time::Duration, url: &str, to: &Path, total:
             let before = sink.done;
             let why = match fetch(url, &mut sink, body_limit, cancelled)? {
                 Got::All if total == 0 || sink.done >= total => break,
-                Got::All => "the connection closed before the file was complete".to_string(),
+                Got::All => crate::i18n::tx("Dosya tamamlanmadan bağlantı kapandı", "the connection closed before the file was complete").to_string(),
                 Got::Cut(e) => e,
             };
             if sink.done > before {
@@ -384,11 +387,11 @@ fn download_within(body_limit: std::time::Duration, url: &str, to: &Path, total:
 /// Installs (or updates to) `info`'s version for this machine: download, SHA-256 check, unpack beside any older version, switch
 /// `installed.json`, remove the older versions. Blocking.
 pub fn install(info: &AddonInfo, progress: &dyn Fn(u64, u64), cancelled: &dyn Fn() -> bool) -> Result<Installed, String> {
-    let file = info.file().ok_or_else(|| format!("no {} build of {}", arch(), info.name))?;
+    let file = info.file().ok_or_else(|| crate::i18n::tx("{name} için {arch} sürümü yok", "no {arch} build of {name}").replace("{name}", info.name.as_str()).replace("{arch}", arch()))?;
     if !valid_version(&info.version) {
-        return Err(format!("the list names a version that is no plain version: {:?}", info.version));
+        return Err(crate::i18n::tx("Listedeki sürüm düzgün bir sürüm adı değil: {v:?}", "the list names a version that is no plain version: {v:?}").replace("{v:?}", &format!("{:?}", info.version)));
     }
-    let dir = dir_of(&info.id).ok_or("no folder for add-ons")?;
+    let dir = dir_of(&info.id).ok_or(crate::i18n::tx("Eklentiler için klasör yok", "no folder for add-ons"))?;
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let zip = dir.join(".download.zip");
     let total = file.size;
@@ -405,7 +408,7 @@ pub fn install(info: &AddonInfo, progress: &dyn Fn(u64, u64), cancelled: &dyn Fn
     };
     if !sha.eq_ignore_ascii_case(file.sha256.trim()) {
         let _ = std::fs::remove_file(&zip);
-        return Err("the download is not the file the list names (its SHA-256 differs): it was not installed".into());
+        return Err(crate::i18n::tx("İndirilen dosya listedeki dosyayla aynı değil (SHA-256 farklı): kurulmadı", "The download is not the file the list names (its SHA-256 differs): it was not installed").into());
     }
     let staging = dir.join(format!(".{}.tmp", info.version));
     let _ = std::fs::remove_dir_all(&staging);
@@ -418,7 +421,7 @@ pub fn install(info: &AddonInfo, progress: &dyn Fn(u64, u64), cancelled: &dyn Fn
     let exe = format!("{}.exe", info.id);
     if !staging.join(&exe).is_file() {
         let _ = std::fs::remove_dir_all(&staging);
-        return Err(format!("{exe} is not in the zip"));
+        return Err(crate::i18n::tx("{exe} arşivde yok", "{exe} is not in the zip").replace("{exe}", &exe));
     }
     let target = dir.join(&info.version);
     let _ = std::fs::remove_dir_all(&target);
@@ -448,7 +451,7 @@ pub fn install(info: &AddonInfo, progress: &dyn Fn(u64, u64), cancelled: &dyn Fn
 
 /// Removes `id` (its folder; its own data elsewhere stays).
 pub fn remove(id: &str) -> Result<(), String> {
-    let dir = dir_of(id).ok_or("no folder for add-ons")?;
+    let dir = dir_of(id).ok_or(crate::i18n::tx("Eklentiler için klasör yok", "no folder for add-ons"))?;
     let r = std::fs::remove_dir_all(&dir).map_err(|e| e.to_string());
     CHANGES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     r

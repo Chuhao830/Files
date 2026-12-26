@@ -574,9 +574,20 @@ fn confirm_shortcut_change(path: &Path, old_target: &str, old_args: &str, target
         IDYES, MB_DEFBUTTON2, MB_ICONWARNING, MB_SETFOREGROUND, MB_SYSTEMMODAL, MB_TOPMOST, MB_YESNO, MessageBoxW,
     };
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let turkish = unsafe { GetUserDefaultUILanguage() } & 0x3FF == 0x1F;
+    let ui = unsafe { GetUserDefaultUILanguage() } & 0x3FF;
+    let turkish = ui == 0x1F;
+    let chinese = ui == 0x04;
     let line = |t: &str, a: &str| if a.is_empty() { t.to_string() } else { format!("{t} {a}") };
-    let (title, text) = if turkish {
+    let (title, text) = if chinese {
+        (
+            "files 管理员助手",
+            format!(
+                "有程序想要修改所有用户共享的快捷方式 \"{name}\"。\n\n它现在启动：\n{}\n\n它之后将启动：\n{}\n起始位置：{dir}\n\n这是您本人做的更改吗？如果不确定，请选择“否”。",
+                line(old_target, old_args),
+                line(target, args)
+            ),
+        )
+    } else if turkish {
         (
             "files yönetici yardımcısı",
             format!(
@@ -624,12 +635,19 @@ fn confirm_shared_delete(names: &[String]) -> bool {
     use windows::Win32::UI::WindowsAndMessaging::{
         IDYES, MB_DEFBUTTON2, MB_ICONWARNING, MB_SETFOREGROUND, MB_SYSTEMMODAL, MB_TOPMOST, MB_YESNO, MessageBoxW,
     };
-    let turkish = unsafe { GetUserDefaultUILanguage() } & 0x3FF == 0x1F;
+    let ui = unsafe { GetUserDefaultUILanguage() } & 0x3FF;
+    let turkish = ui == 0x1F;
+    let chinese = ui == 0x04;
     let mut list: String = names.iter().take(12).map(|n| format!("\n  {n}")).collect();
     if names.len() > 12 {
         list.push_str(&format!("\n  … (+{})", names.len() - 12));
     }
-    let (title, text) = if turkish {
+    let (title, text) = if chinese {
+        (
+            "files 管理员助手",
+            format!("所有账户共享的桌面上的以下项目将被永久删除，对所有用户生效：\n{list}\n\n这是您本人要求的吗？如果不确定，请选择“否”。"),
+        )
+    } else if turkish {
         (
             "files yönetici yardımcısı",
             format!("Bütün hesapların masaüstündeki şu öğeler herkes için kalıcı olarak silinecek:\n{list}\n\nBunu siz mi istediniz? Emin değilseniz Hayır'a basın."),

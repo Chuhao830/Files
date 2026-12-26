@@ -285,7 +285,7 @@ pub fn ask_link(dir: PathBuf, window: &mut gpui_kit::Window, cx: &mut gpui_kit::
 
 /// The running add-on, started first when it is not running. Blocking (up to ~15 s the first time): call it off the UI thread.
 pub fn connect() -> Result<Rpc, Unavailable> {
-    let dir = data_dir().ok_or(Unavailable::NoAnswer("no data folder".into()))?;
+    let dir = data_dir().ok_or_else(|| Unavailable::NoAnswer(crate::i18n::tx("Veri klasörü yok", "no data folder").into()))?;
     if let Some(r) = read_rpc(&dir).filter(answers) {
         return Ok(r);
     }
@@ -315,7 +315,7 @@ pub fn connect() -> Result<Rpc, Unavailable> {
             return Ok(r);
         }
     }
-    Err(Unavailable::NoAnswer("HyperDownload did not start".into()))
+    Err(Unavailable::NoAnswer(crate::i18n::tx("HyperDownload başlamadı", "HyperDownload did not start").into()))
 }
 
 /// Downloads in progress by their unfinished file (`<file>.hdpart`): the share done, for that file's icon in its folder.

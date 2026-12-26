@@ -416,7 +416,7 @@ fn check_with(download: bool, quiet: bool) {
         }
         None => {
             if !keep_waiting("GitHub did not answer") {
-                set(State::Failed("GitHub did not answer within 20 seconds; check the connection".into()))
+                set(State::Failed(crate::i18n::tx("GitHub 20 saniye içinde yanıt vermedi; bağlantıyı denetleyin", "GitHub did not answer within 20 seconds; check the connection").into()))
             }
         }
     }
