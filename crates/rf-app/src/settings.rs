@@ -1409,7 +1409,7 @@ pub struct Settings {
     pub transfer_progress: TransferProgress,
     /// Finished operations leave the Status Center this many hours after they ended; 0: they stay until cleared (discussion 700).
     pub status_clear_hours: u32,
-    /// The thumbnail cache's limit in MB (the cache is in memory); `None` = the default, 64 MB, and no key in the file.
+    /// The thumbnail cache's limit in MB (the cache is in memory); `None` = the default, 32 MB, and no key in the file.
     pub thumb_cache_mb: Option<u32>,
     /// Thumbnails are also kept in files of our own under the data folder, so that a folder opened a second time (or after a restart)
     /// reads them instead of making them again (`rf_win::thumb_disk`). On by default: it changes nothing that can be seen but speed,

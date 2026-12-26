@@ -47,7 +47,7 @@ pub struct ImageCache {
     tick: u64,
     /// Evicted images whose GPU atlas tiles must be released (see `release_evicted`).
     evicted: Vec<Arc<RenderImage>>,
-    /// Pixel budget for thumbnails: Settings → Advanced → thumbnail cache (64 MB unless the user
+    /// Pixel budget for thumbnails: Settings → Advanced → thumbnail cache (32 MB unless the user
     /// chose another). By bytes, not count: a 4K screen of small tiles shows hundreds at once (a
     /// count cap would evict on-screen images every frame), large tiles cost ~300 KB each.
     budget: usize,
