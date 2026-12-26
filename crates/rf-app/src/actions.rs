@@ -71,8 +71,14 @@ gpui_kit::actions!(
         SelectRight,
         ExtendLeft,
         ExtendRight,
+        ViewExtraLargeIcons,
+        ViewLargeIcons,
+        ViewMediumIcons,
+        ViewSmallIcons,
+        ViewList,
         ViewDetails,
-        ViewGrid,
+        ViewTiles,
+        ViewContent,
         TogglePreview,
         ToggleSidebar,
         ToggleDualPane,
@@ -88,10 +94,6 @@ gpui_kit::actions!(
         SearchTabs,
         GoSettings,
         GoRecycleBin,
-        ViewColumns,
-        ViewCards,
-        ViewList,
-        ViewContent,
         OpenViewAdjustments,
         Undo,
         MapNetworkDrive,
@@ -373,12 +375,14 @@ fn bind(cx: &mut App) {
         // (the selection grows sideways in the grid, as Shift+Up / Down grow it by a row: issue 908)
         KeyBinding::new("shift-left", ExtendLeft, f),
         KeyBinding::new("shift-right", ExtendRight, f),
-        KeyBinding::new("ctrl-shift-1", ViewDetails, None),
-        KeyBinding::new("ctrl-shift-2", ViewGrid, None),
-        KeyBinding::new("ctrl-shift-3", ViewColumns, None),
-        KeyBinding::new("ctrl-shift-4", ViewCards, None),
+        KeyBinding::new("ctrl-shift-1", ViewExtraLargeIcons, None),
+        KeyBinding::new("ctrl-shift-2", ViewLargeIcons, None),
+        KeyBinding::new("ctrl-shift-3", ViewMediumIcons, None),
+        KeyBinding::new("ctrl-shift-4", ViewSmallIcons, None),
         KeyBinding::new("ctrl-shift-5", ViewList, None),
-        KeyBinding::new("ctrl-shift-6", ViewContent, None),
+        KeyBinding::new("ctrl-shift-6", ViewDetails, None),
+        KeyBinding::new("ctrl-shift-7", ViewTiles, None),
+        KeyBinding::new("ctrl-shift-8", ViewContent, None),
         KeyBinding::new("ctrl-z", Undo, f),
         KeyBinding::new("alt-p", TogglePreview, None),
         KeyBinding::new("ctrl-b", ToggleSidebar, None),
@@ -447,13 +451,15 @@ thread_local! {
 /// layout-specific form too. It is the form of the layout in use now: [`rebind`] runs this again when the layout changes.
 fn bind_layout_shifted(cx: &mut App) {
     // (virtual key, action)
-    let wanted: [(u16, Box<dyn Fn() -> Box<dyn Action>>); 7] = [
-        (0x31, Box::new(|| Box::new(ViewDetails))),
-        (0x32, Box::new(|| Box::new(ViewGrid))),
-        (0x33, Box::new(|| Box::new(ViewColumns))),
-        (0x34, Box::new(|| Box::new(ViewCards))),
+    let wanted: [(u16, Box<dyn Fn() -> Box<dyn Action>>); 9] = [
+        (0x31, Box::new(|| Box::new(ViewExtraLargeIcons))),
+        (0x32, Box::new(|| Box::new(ViewLargeIcons))),
+        (0x33, Box::new(|| Box::new(ViewMediumIcons))),
+        (0x34, Box::new(|| Box::new(ViewSmallIcons))),
         (0x35, Box::new(|| Box::new(ViewList))),
-        (0x36, Box::new(|| Box::new(ViewContent))),
+        (0x36, Box::new(|| Box::new(ViewDetails))),
+        (0x37, Box::new(|| Box::new(ViewTiles))),
+        (0x38, Box::new(|| Box::new(ViewContent))),
         (0xC0, Box::new(|| Box::new(OpenTerminal))), // VK_OEM_3 (` on US layouts)
     ];
     let mut bindings = Vec::new();

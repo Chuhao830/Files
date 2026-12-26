@@ -180,12 +180,14 @@ const MENU_KEYS: &[(&str, &str)] = &[
     ("Ctrl+H", "ToggleHidden"),
     ("Ctrl+A", "SelectAll"),
     ("Ctrl+,", "GoSettings"),
-    ("Ctrl+Shift+1", "ViewDetails"),
-    ("Ctrl+Shift+2", "ViewGrid"),
-    ("Ctrl+Shift+3", "ViewColumns"),
-    ("Ctrl+Shift+4", "ViewCards"),
+    ("Ctrl+Shift+1", "ViewExtraLargeIcons"),
+    ("Ctrl+Shift+2", "ViewLargeIcons"),
+    ("Ctrl+Shift+3", "ViewMediumIcons"),
+    ("Ctrl+Shift+4", "ViewSmallIcons"),
     ("Ctrl+Shift+5", "ViewList"),
-    ("Ctrl+Shift+6", "ViewContent"),
+    ("Ctrl+Shift+6", "ViewDetails"),
+    ("Ctrl+Shift+7", "ViewTiles"),
+    ("Ctrl+Shift+8", "ViewContent"),
     ("Ctrl+Alt+L", "OpenViewAdjustments"),
 ];
 
@@ -328,11 +330,11 @@ mod tests {
         // (Turkish Q: Shift+4 is "+", the zoom key: left as written, as it is left unbound)
         let tr = |d: u8| (d == 4).then(|| "+".to_string());
         assert_eq!(super::typed_form("ctrl+shift+4", &tr), "ctrl+shift+4");
-        let entries = [("Kart görünümü", "Ctrl+Shift+2", "ViewGrid".to_string()), ("Oturumu kaydet", "", "SaveSession".to_string())];
+        let entries = [("Büyük Simgeler", "Ctrl+Shift+2", "ViewLargeIcons".to_string()), ("Oturumu kaydet", "", "SaveSession".to_string())];
         let recorded = |a: &str| (a == "SaveSession").then(|| "ctrl-@".to_string());
         let c = super::conflicts_on(&entries, &recorded, &us);
         assert_eq!(c.get("SaveSession"), Some(&"Kart görünümü"));
-        assert_eq!(c.get("ViewGrid"), Some(&"Oturumu kaydet"));
+        assert_eq!(c.get("ViewLargeIcons"), Some(&"Oturumu kaydet"));
     }
 
     #[test]

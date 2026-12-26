@@ -9321,18 +9321,14 @@ impl Render for Workspace {
                 this.set_active_pane(r, cx);
                 this.focus_active(window, cx);
             }))
+            .on_action(cx.listener(|this, _: &ViewExtraLargeIcons, _, cx| this.with_tab(cx, |v, cx| v.set_view_kind(ViewKind::ExtraLargeIcons, cx))))
+            .on_action(cx.listener(|this, _: &ViewLargeIcons, _, cx| this.with_tab(cx, |v, cx| v.set_view_kind(ViewKind::LargeIcons, cx))))
+            .on_action(cx.listener(|this, _: &ViewMediumIcons, _, cx| this.with_tab(cx, |v, cx| v.set_view_kind(ViewKind::MediumIcons, cx))))
+            .on_action(cx.listener(|this, _: &ViewSmallIcons, _, cx| this.with_tab(cx, |v, cx| v.set_view_kind(ViewKind::SmallIcons, cx))))
+            .on_action(cx.listener(|this, _: &ViewList, _, cx| this.with_tab(cx, |v, cx| v.set_view_kind(ViewKind::List, cx))))
             .on_action(cx.listener(|this, _: &ViewDetails, _, cx| this.with_tab(cx, |v, cx| v.set_view_kind(ViewKind::Details, cx))))
-            .on_action(cx.listener(|this, _: &ViewGrid, _, cx| this.with_tab(cx, |v, cx| v.set_view_kind(ViewKind::Tiles, cx))))
-            .on_action(cx.listener(|this, _: &ViewColumns, _, cx| this.with_tab(cx, |v, cx| v.set_view_kind(ViewKind::Tiles, cx))))
-            .on_action(cx.listener(|this, _: &ViewCards, _, cx| {
-                this.with_tab(cx, |v, cx| v.set_view_kind(ViewKind::MediumIcons, cx))
-            }))
-            .on_action(cx.listener(|this, _: &ViewList, _, cx| {
-                this.with_tab(cx, |v, cx| v.set_view_kind(ViewKind::List, cx))
-            }))
-            .on_action(cx.listener(|this, _: &ViewContent, _, cx| {
-                this.with_tab(cx, |v, cx| v.set_view_kind(ViewKind::Content, cx))
-            }))
+            .on_action(cx.listener(|this, _: &ViewTiles, _, cx| this.with_tab(cx, |v, cx| v.set_view_kind(ViewKind::Tiles, cx))))
+            .on_action(cx.listener(|this, _: &ViewContent, _, cx| this.with_tab(cx, |v, cx| v.set_view_kind(ViewKind::Content, cx))))
             .on_action(cx.listener(|this, _: &OpenViewAdjustments, window, cx| {
                 let view = this.active_tab().downgrade();
                 let dual = this.tabs[this.active].right.is_some();

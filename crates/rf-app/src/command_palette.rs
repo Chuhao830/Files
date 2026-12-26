@@ -65,12 +65,14 @@ fn commands() -> Vec<Cmd> {
         cmd!("Ara", "Ctrl+F", L::Search, FocusSearch),
         cmd!("Bu klasörü filtrele", "Ctrl+Shift+F", L::ListFilter, ToggleFilter),
         cmd!("Gizli öğeleri göster/gizle", "Ctrl+H", L::Eye, ToggleHidden),
-        cmd!("Detay görünümü", "Ctrl+Shift+1", L::List, ViewDetails),
-        cmd!("Izgara görünümü", "Ctrl+Shift+2", L::LayoutGrid, ViewGrid),
-        cmd!("Sütun görünümü", "Ctrl+Shift+3", L::Columns3, ViewColumns),
-        cmd!("Kart görünümü", "Ctrl+Shift+4", L::LayoutList, ViewCards),
-        cmd!("Liste görünümü", "Ctrl+Shift+5", L::TextAlignJustify, ViewList),
-        cmd!("İçerik görünümü", "Ctrl+Shift+6", L::Rows3, ViewContent),
+        cmd!("Çok Büyük Simgeler", "Ctrl+Shift+1", L::Image, ViewExtraLargeIcons),
+        cmd!("Büyük Simgeler", "Ctrl+Shift+2", L::Image, ViewLargeIcons),
+        cmd!("Orta Simgeler", "Ctrl+Shift+3", L::Image, ViewMediumIcons),
+        cmd!("Küçük Simgeler", "Ctrl+Shift+4", L::Image, ViewSmallIcons),
+        cmd!("Liste", "Ctrl+Shift+5", L::TextAlignJustify, ViewList),
+        cmd!("Ayrıntılar", "Ctrl+Shift+6", L::List, ViewDetails),
+        cmd!("Döşeme", "Ctrl+Shift+7", L::LayoutGrid, ViewTiles),
+        cmd!("İçerik görünümü", "Ctrl+Shift+8", L::Rows3, ViewContent),
         cmd!("Simgeleri büyüt", "Ctrl+=", L::ZoomIn, ZoomIn),
         cmd!("Rafa ekle", "Ctrl+Shift+S", L::Inbox, AddToShelf),
         cmd!("Rafı göster/gizle", "", L::Inbox, ToggleShelf),
@@ -130,6 +132,7 @@ fn commands() -> Vec<Cmd> {
         cmd!("Birlikte aç…", "", L::AppWindow, OpenWith),
         cmd!("Özellikler", "Alt+Enter", L::Info, Properties),
         cmd!("Sağ tık menüsü", "Shift+F10", L::Menu, ShowContextMenu),
+        cmd!("Görüntü ayarları", "Ctrl+Alt+L", L::SlidersHorizontal, OpenViewAdjustments),
     ]
 }
 
