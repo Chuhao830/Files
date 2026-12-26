@@ -116,7 +116,8 @@ pub enum LensShape {
     /// strip) cuts the extra part off: the top corners are round and the bottom is flat, where the tab meets the toolbar. `radius` is the
     /// tab's corner radius in logical px.
     Tab { radius: f32 },
-    /// A circle as high as the box, centred on it (the round glass behind the "+" button).
+    /// A circle as high as the box, centred on it (the round glass behind the "+" button), squared off by Settings ›
+    /// "Square corners" like every other corner of the app.
     Circle,
 }
 
@@ -129,6 +130,11 @@ const TAB_MAX_RADIUS: f32 = 12.0;
 #[cfg(test)]
 pub(crate) fn lens_spec(key: u64, rect: [f32; 4], clip: [f32; 4], scale: f32) -> Option<LensSpec> {
     shape_spec(LensShape::Row, key, rect, clip, scale)
+}
+
+/// The "+" glass lens's corner radius: a circle, or square corners when the theme asks for them.
+fn circle_radius(height: f32, square: bool) -> f32 {
+    if square { 0.0 } else { height / 2.0 }
 }
 
 /// The lens for a box of the given shape (see [`LensShape`]); `rect` is the box, `clip` where the lens must stay, both in logical px.
@@ -150,7 +156,7 @@ pub(crate) fn shape_spec(shape: LensShape, key: u64, rect: [f32; 4], clip: [f32;
         }
         LensShape::Circle => {
             let d = rect[3];
-            ([rect[0] + (rect[2] - d) / 2.0, rect[1], d, d], d / 2.0)
+            ([rect[0] + (rect[2] - d) / 2.0, rect[1], d, d], circle_radius(d, crate::theme::square_corners()))
         }
     };
     let dev = |a: [f32; 4]| [a[0] * scale, a[1] * scale, a[2] * scale, a[3] * scale];
@@ -683,6 +689,9 @@ mod tests {
         assert_eq!(l.rect, [612.0, 16.0, 56.0, 56.0]);
         assert_eq!(l.radius, 28.0, "half the (device) height: a circle");
         assert_eq!(l.rect[2], l.rect[3]);
+        // square corners: the same square box, no corner radius (it used to stay a circle, the one piece the switch missed)
+        assert_eq!(super::circle_radius(28.0, true), 0.0);
+        assert_eq!(super::circle_radius(28.0, false), 14.0);
     }
 
     #[test]
