@@ -1,13 +1,19 @@
 //! Markdown text-cleaning helpers used by the retained preview pane.
 
+/// The title of a GitHub alert (`> [!NOTE]`); in the interface's language.
+fn alert_title(kind: &str) -> Option<&'static str> {
+    let kind = kind.to_ascii_uppercase();
+    match kind.as_str() {
+        "NOTE" => Some(crate::i18n::tx("Not", "Note")),
+        "TIP" => Some(crate::i18n::tx("İpucu", "Tip")),
+        "IMPORTANT" => Some(crate::i18n::tx("Önemli", "Important")),
+        "WARNING" => Some(crate::i18n::tx("Uyarı", "Warning")),
+        "CAUTION" => Some(crate::i18n::tx("Dikkat", "Caution")),
+        _ => None,
+    }
+}
+
 pub(crate) fn github_alerts(md: &str) -> String {
-    const KINDS: [(&str, &str); 5] = [
-        ("NOTE", crate::i18n::tx("Not", "Note")),
-        ("TIP", crate::i18n::tx("İpucu", "Tip")),
-        ("IMPORTANT", crate::i18n::tx("Önemli", "Important")),
-        ("WARNING", crate::i18n::tx("Uyarı", "Warning")),
-        ("CAUTION", crate::i18n::tx("Dikkat", "Caution")),
-    ];
     let mut out = String::with_capacity(md.len() + 64);
     let mut fence: Option<&str> = None;
     for line in md.lines() {
@@ -21,7 +27,7 @@ pub(crate) fn github_alerts(md: &str) -> String {
         } else if let Some(rest) = t.strip_prefix('>')
             && let Some(inner) = rest.trim_start().strip_prefix("[!")
             && let Some((kind, after)) = inner.split_once(']')
-            && let Some((_, title)) = KINDS.iter().find(|(k, _)| k.eq_ignore_ascii_case(kind))
+            && let Some(title) = alert_title(kind)
         {
             let indent = &line[..line.len() - t.len()];
             let after = after.trim();
