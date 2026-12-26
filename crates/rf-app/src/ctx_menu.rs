@@ -770,13 +770,6 @@ impl FolderView {
             items: Sub::Pending { key: "more", fallback: None },
             click: None,
         });
-        {
-            let icons_on = cx.global::<crate::settings::Settings>().menu.context_icons;
-            let label = if icons_on { t!("Simgeleri gizle").to_string() } else { t!("Simgeleri göster").to_string() };
-            v.push(Item::action(label, icon(if icons_on { L::EyeOff } else { L::Eye }), |_, cx| {
-                crate::settings::update(cx, |s| s.menu.context_icons = !s.menu.context_icons);
-            }));
-        }
         if mp.properties {
             v.push(Item::action(t!("Özellikler"), icon(L::Wrench), act(me, |v, _, cx| v.properties(cx))).hint(crate::keymap_editor::menu_keys("Alt+Enter", cx)));
         }
@@ -872,13 +865,6 @@ impl FolderView {
         let show_hidden = self.filter.show_hidden;
         if mp.show_hidden {
             v.push(Item::action(t!("Gizli öğeleri göster"), icon(L::Eye), act(me, |v, _, cx| v.toggle_hidden(cx))).checked(show_hidden).hint(crate::keymap_editor::menu_keys("Ctrl+H", cx)));
-        }
-        {
-            let icons_on = cx.global::<crate::settings::Settings>().menu.context_icons;
-            let label = if icons_on { t!("Simgeleri gizle").to_string() } else { t!("Simgeleri göster").to_string() };
-            v.push(Item::action(label, icon(if icons_on { L::EyeOff } else { L::Eye }), |_, cx| {
-                crate::settings::update(cx, |s| s.menu.context_icons = !s.menu.context_icons);
-            }));
         }
         v.push(Item::Separator);
         if can_open_terminal(dir) {
