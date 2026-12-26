@@ -2099,9 +2099,7 @@ fn general(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         ),
     ));
     v.push(hidden_commands_card(p, s));
-    if s.menu.shell_submenu {
-        v.push(shell_inline_card(p, s));
-    }
+    v.push(shell_inline_card(p, s));
     v.push(card(
         p,
         L::Menu,
@@ -2378,11 +2376,16 @@ fn shell_inline_card(p: &Palette, s: &Settings) -> AnyElement {
                 }),
         );
     }
+    let desc = if s.menu.shell_submenu {
+        t!("点击某个 Shell 扩展，把它直接放到右键一级菜单；未选中的仍收在“显示更多选项”中。")
+    } else {
+        t!("“将 shell 扩展移到子菜单”当前已关闭，所有 Shell 扩展已直接显示在一级菜单；重新开启后可用这里逐个选择。")
+    };
     card(
         p,
         L::Pin,
         t!("一级菜单中的 Shell 扩展"),
-        Some(t!("点击某个 Shell 扩展，把它直接放到右键一级菜单；未选中的仍收在“显示更多选项”中。")),
+        Some(desc),
         row.into_any_element(),
     )
 }
