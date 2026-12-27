@@ -52,7 +52,6 @@ jobs:
           $AE = [System.Windows.Automation.AutomationElement]
           $CT = [System.Windows.Automation.ControlType]
           $TP = [System.Windows.Automation.TextPattern]
-          $TA = [System.Windows.Automation.TextPatternAttribute]
 
           # One screenshot per view for visual cross-check.
           $shots = 'C:\probe\font-shots'
@@ -93,9 +92,9 @@ jobs:
                 try {
                   $pattern = $tn.GetCurrentPattern($TP.Pattern)
                   $range = $pattern.DocumentRange
-                  $fn = $range.GetAttributeValue($TA::FontNameAttribute)
-                  $fs = $range.GetAttributeValue($TA::FontSizeAttribute)
-                  $fw = $range.GetAttributeValue($TA::FontWeightAttribute)
+                  $fn = $range.GetAttributeValue($TP::FontNameAttribute)
+                  $fs = $range.GetAttributeValue($TP::FontSizeAttribute)
+                  $fw = $range.GetAttributeValue($TP::FontWeightAttribute)
                   $font = "font='$fn' size_pt=$fs weight=$fw"
                 } catch {
                   $font = "font_err='$($_.Exception.Message)'"
