@@ -5606,7 +5606,7 @@ impl FolderView {
         let name_lines = crate::settings::tile_name_lines().clamp(1, 4) as f32;
         let facts = self.explorer_fact_lines() as f32;
         let gap = f32::from(self.spacing_step().line_gap);
-        let mut height = 12. * name_lines;
+        let mut height = self.name_line_h * name_lines;
         if facts > 0. {
             height += facts * 12. + facts * gap;
         }
@@ -5807,8 +5807,13 @@ impl FolderView {
     pub(crate) fn refresh_view_metrics(&mut self, _cx: &Context<Self>) {
         let kind = self.view_kind();
         self.icon_size = kind.default_icon_px();
-        self.name_text_px = 12.;
-        self.name_line_h = 16.;
+        // Measured on Windows 11 Explorer at 96 DPI: every layout writes its item names in
+        // Segoe UI Regular 12 px, except Content, whose larger name text measures 15 px
+        // (ink 60x14 px, wrapped line box 20 px). Details/Tiles/List/icon grids all measure
+        // the same 47x12 px ink box for "Telegram".
+        let (text_px, line_h) = explorer_name_metrics(kind);
+        self.name_text_px = text_px;
+        self.name_line_h = line_h;
     }
 
     /// The folder's raw overrides for the current view. An unset field means "use global default".
@@ -5868,27 +5873,24 @@ impl FolderView {
     /// family lookup otherwise collapses Medium/SemiBold into the Regular/Bold pair).
     pub(crate) fn name_text_style(
         &self,
-        window: &Window,
+        _window: &Window,
         cx: &Context<Self>,
-        legacy_card_weight: bool,
+        _legacy_card_weight: bool,
     ) -> (Pixels, FontWeight, SharedString) {
-        let size = crate::settings::list_text_px(window);
+        let size = px(self.name_text_px);
         let global = cx.global::<crate::settings::Settings>();
         let prefs = self
             .view_prefs
             .resolved(&global.view_prefs, self.view_kind() as u8);
-        let level = match prefs.weight {
-            Some(v) => v.min(3),
-            None if legacy_card_weight && !crate::settings::explorer_metrics() => {
-                crate::settings::card_name_weight().min(2)
-            }
-            _ => 0,
-        };
-        // File names use the bundled Noto Sans SC family: its Regular 400, Medium 500,
-        // Bold 700 and Black 900 faces cover Chinese as well as Latin. The Windows CJK
-        // fallback (Microsoft YaHei) only ships Regular/Bold, which made Chinese file
-        // names collapse the four choices into two visible weights even though Segoe UI
-        // itself has four Latin faces. The four faces are registered at app start.
+        // Explorer's own default item-name face is the system IconFont (SPI_GETICONTITLELOGFONT):
+        // Segoe UI Regular 12 px at 96 DPI (Content 15 px), with Windows' normal CJK fallback.
+        // Keep that exact typeface for the default level; only an explicitly chosen heavier
+        // level switches to the bundled Noto Sans SC faces, whose Regular/Medium/Bold/Black
+        // cover Chinese as well as Latin so all four weight choices stay visibly distinct.
+        let level = prefs.weight.map(|v| v.min(3)).unwrap_or(0);
+        if level == 0 {
+            return (size, FontWeight::NORMAL, SharedString::from("Segoe UI"));
+        }
         let weight = match level {
             1 => FontWeight::MEDIUM,
             2 => FontWeight::BOLD,
@@ -7309,7 +7311,7 @@ impl FolderView {
                                     .text_size(list_text)
                                     .font_weight(name_weight)
                         .font_family(name_family.clone())
-                                    .line_height(px(if explorer_tiles { 12. } else { self.name_line_h }))
+                                    .line_height(px(self.name_line_h))
                                     .line_clamp(usize::from(
                                         crate::settings::tile_name_lines().clamp(2, 4),
                                     ))
@@ -13822,6 +13824,18 @@ pub(crate) const GRID_SIZES: [(f32, f32, u32); 8] = [
 /// The height of one line of a tile's name. It is set on the label instead of left to the toolkit's default (1.618 of the text size,
 /// 19.4 px): two such lines were higher than the room under the picture, and the second one was cut in half at the tile's edge
 /// with "Compact items" on (a Discord report).
+/// Item-name font size and line box measured from Windows 11 Explorer at 96 DPI.
+/// All layouts use Segoe UI Regular 12 px (ink 47x12 px for "Telegram", 48x12 for four CJK
+/// glyphs) except Content, which uses a larger 15 px face (ink 60x14 / 58x14) in a 20 px
+/// line box; its secondary metadata line stays 12 px.
+fn explorer_name_metrics(kind: ViewKind) -> (f32, f32) {
+    if kind == ViewKind::Content {
+        (15., 20.)
+    } else {
+        (12., 16.)
+    }
+}
+
 const TILE_NAME_LINE: f32 = 16.;
 
 /// The lines a tile's name has beyond its two, from Settings (issue 452).
@@ -16132,5 +16146,26 @@ mod heatmap_tests {
             heat_fill(now + 3_600_000, now, true).map(|c| c.h),
             heat_fill(now, now, true).map(|c| c.h)
         );
+    }
+}
+
+#[cfg(test)]
+mod explorer_name_font_tests {
+    use super::{ViewKind, explorer_name_metrics};
+
+    #[test]
+    fn every_layout_uses_measured_explorer_name_size() {
+        for kind in [
+            ViewKind::Tiles,
+            ViewKind::Details,
+            ViewKind::List,
+            ViewKind::SmallIcons,
+            ViewKind::MediumIcons,
+            ViewKind::LargeIcons,
+            ViewKind::ExtraLargeIcons,
+        ] {
+            assert_eq!(explorer_name_metrics(kind), (12., 16.), "{kind:?}");
+        }
+        assert_eq!(explorer_name_metrics(ViewKind::Content), (15., 20.));
     }
 }
