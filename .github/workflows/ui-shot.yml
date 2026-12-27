@@ -453,7 +453,8 @@ jobs:
           [System.Windows.Forms.SendKeys]::SendWait('^w')
           Start-Sleep -Seconds 1
           Save-Screen (Join-Path $workspace 'files-settings-03-folder-kept.png')
-          [System.Windows.Forms.SendKeys]::SendWait('%{HOME}')
+          # Click Home in the sidebar (Alt+Home can race with the tab switch after Ctrl+W).
+          Click-At 60 103
           Start-Sleep -Seconds 2
           Save-Screen (Join-Path $workspace 'files-home-menu-01-home.png')
           # Blank area to the right of the second row of Quick Access cards (the runner screen is 1024x768).
