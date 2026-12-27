@@ -829,8 +829,10 @@ impl FolderView {
         if mp.context_paste {
             v.push(Item::action(t!("Yapıştır"), icon(L::ClipboardPaste), |_, _| {}).enabled(false).hint(crate::keymap_editor::menu_keys("Ctrl+V", cx)));
         }
-        // Explorer's This PC menu always shows Paste shortcut, greyed out (there is no folder to put a shortcut in).
-        v.push(Item::action(t!("Kısayol yapıştır"), icon(L::ClipboardPaste), |_, _| {}).enabled(false));
+        // Follows the same "Paste shortcut" menu switch as folders; on Home it is greyed out (there is no folder to put a shortcut in).
+        if mp.paste_shortcut {
+            v.push(Item::action(t!("Kısayol yapıştır"), icon(L::ClipboardPaste), |_, _| {}).enabled(false));
+        }
         let (undo, redo) = crate::undo::next_labels();
         if undo.is_some() {
             v.push(Item::action(undo_text(undo), icon(L::Undo2), |_, cx| crate::undo::undo(cx)).hint(crate::keymap_editor::menu_keys("Ctrl+Z", cx)));

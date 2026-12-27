@@ -465,6 +465,27 @@ jobs:
           Start-Sleep -Milliseconds 500
           Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
           Start-Sleep -Seconds 1
+          # Same Home menu with menu.paste_shortcut switched on: the Paste shortcut row is shown (greyed, no folder to target).
+          $configOn = 'C:\shot\files\data-menu-on'
+          New-Item -ItemType Directory -Path $configOn -Force | Out-Null
+          Set-Content -Path "$configOn\settings.toml" -Value @('square_corners = true','single_click = "never"','[menu]','paste_shortcut = true') -Encoding UTF8
+          $env:RUSTYFILES_CONFIG_DIR = $configOn
+          Start-Process C:\shot\files\Files.exe -ArgumentList 'C:\shot\sample' | Out-Null
+          Start-Sleep -Seconds 12
+          $window = Get-Process Files -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+          if (-not $window) { throw 'Files window missing for Home paste-shortcut switch-on test' }
+          [Win32.MenuMouse]::MoveWindow($window.MainWindowHandle, 0, 0, 1400, 900, $true) | Out-Null
+          [Win32.MenuMouse]::SetForegroundWindow($window.MainWindowHandle) | Out-Null
+          Start-Sleep -Seconds 2
+          Click-At 60 103
+          Start-Sleep -Seconds 2
+          Click-At 850 285 0x0008 0x0010
+          Start-Sleep -Milliseconds 900
+          Save-Screen (Join-Path $workspace 'files-home-menu-03-switch-on-rightclick.png')
+          [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+          Start-Sleep -Milliseconds 500
+          Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 1
       - name: Screenshot Explorer every layout
         shell: pwsh
         run: |
