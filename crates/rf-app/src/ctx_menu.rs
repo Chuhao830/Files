@@ -813,6 +813,46 @@ impl FolderView {
         v
     }
 
+    /// Right-click on the empty part of Home: Windows' "This PC" background menu (View, Sort by, Group by, Refresh, Paste, Paste
+    /// shortcut, Undo, Add a network location, Properties).
+    pub(crate) fn show_home_context_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let me = cx.entity().downgrade();
+        let mp = cx.global::<crate::settings::Settings>().menu.clone();
+        let mut v: Vec<Item> = Vec::new();
+        v.push(Item::sub(t!("Görüntüle"), icon(L::Eye), home_view_items(cx)));
+        v.push(Item::sub(t!("Sıralama ölçütü"), icon(L::ArrowUpDown), sort_items(&me, self.sort, self.sort_offers(cx), self.property_sort_items(&me, cx))));
+        v.push(Item::sub(t!("Gruplandır"), icon(L::ListTree), home_group_items(cx)));
+        if mp.refresh {
+            v.push(Item::action(t!("Yenile"), icon(L::RotateCw), act(&me, |v, _, cx| v.refresh(cx))).hint(crate::keymap_editor::menu_keys("Ctrl+R", cx)));
+        }
+        v.push(Item::Separator);
+        if mp.context_paste {
+            v.push(Item::action(t!("Yapıştır"), icon(L::ClipboardPaste), |_, _| {}).enabled(false).hint(crate::keymap_editor::menu_keys("Ctrl+V", cx)));
+        }
+        if mp.paste_shortcut {
+            v.push(Item::action(t!("Kısayol yapıştır"), icon(L::ClipboardPaste), |_, _| {}).enabled(false));
+        }
+        let (undo, redo) = crate::undo::next_labels();
+        match undo {
+            Some(w) => v.push(Item::action(undo_text(w), icon(L::Undo2), |_, cx| crate::undo::undo(cx)).hint(crate::keymap_editor::menu_keys("Ctrl+Z", cx))),
+            None => v.push(Item::action(t!("Geri al"), icon(L::Undo2), |_, _| {}).enabled(false).hint(crate::keymap_editor::menu_keys("Ctrl+Z", cx))),
+        }
+        if redo.is_some() {
+            v.push(Item::action(redo_text(redo), icon(L::Redo2), |_, cx| crate::undo::redo(cx)).hint(crate::keymap_editor::menu_keys("Ctrl+Y", cx)));
+        }
+        v.push(Item::Separator);
+        v.push(Item::action(t!("Ağ konumu ekle"), icon(L::Network), |w, _| {
+            let owner = crate::win_hwnd::hwnd_of(w);
+            std::thread::spawn(move || rf_win::network::add_network_location_dialog(owner));
+        }));
+        v.push(Item::Separator);
+        v.push(Item::action(t!("Özellikler"), icon(L::Monitor), |_, _| {
+            let _ = rf_win::shell::open_system_properties();
+        }));
+        let menu = Menu { quick: Vec::new(), items: v };
+        fluent_menu::show_context(menu, window.mouse_position(), window, cx);
+    }
+
     fn background_menu(&self, me: &Me, dir: &std::path::Path, cx: &mut Context<Self>) -> Menu {
         let sort = self.sort;
         let group = self.group;
@@ -980,6 +1020,37 @@ fn layout_items(me: &Me, current: ViewKind, cx: &App) -> Vec<Item> {
         }),
     );
     items
+}
+
+/// Home sections that "View" shows or hides (`Settings::home_hidden`).
+fn home_view_items(cx: &App) -> Vec<Item> {
+    let hidden = cx.global::<crate::settings::Settings>().home_hidden.clone();
+    [("quick", t!("Hızlı Erişim")), ("drives", t!("Sürücüler")), ("devices", t!("Cihazlar")), ("network", t!("Ağ konumları")), ("tags", t!("Etiketler")), ("recent", t!("Son kullanılanlar"))]
+        .into_iter()
+        .map(|(key, label)| {
+            let on = !hidden.iter().any(|h| h == key);
+            let key = key.to_string();
+            Item::action(label, MenuIcon::None, move |_, cx| {
+                crate::settings::update(cx, |s| {
+                    if let Some(i) = s.home_hidden.iter().position(|h| h == &key) {
+                        s.home_hidden.remove(i);
+                    } else {
+                        s.home_hidden.push(key.clone());
+                    }
+                });
+            })
+            .checked(on)
+        })
+        .collect()
+}
+
+/// Home's "Group by": drives in one grid, or split into local and removable drives (`Settings::home_split_drives`).
+fn home_group_items(cx: &App) -> Vec<Item> {
+    let split = cx.global::<crate::settings::Settings>().home_split_drives;
+    vec![
+        Item::action(t!("Yok"), MenuIcon::None, |_, cx| crate::settings::update(cx, |s| s.home_split_drives = false)).checked(!split),
+        Item::action(t!("Tür"), MenuIcon::None, |_, cx| crate::settings::update(cx, |s| s.home_split_drives = true)).checked(split),
+    ]
 }
 
 fn sort_items(me: &Me, sort: rf_core::SortSpec, offers: crate::folder_view::sort_ext::SortOffers, props: (Vec<Item>, bool)) -> Vec<Item> {

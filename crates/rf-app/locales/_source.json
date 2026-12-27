@@ -19694,5 +19694,29 @@
   "key": "en:Caution",
   "tr": "Dikkat",
   "en": "Caution"
+ },
+ {
+  "id": "c10646de",
+  "key": "Görüntüle",
+  "tr": "Görüntüle",
+  "en": "View"
+ },
+ {
+  "id": "a84fa4b5",
+  "key": "Ağ konumu ekle",
+  "tr": "Ağ konumu ekle",
+  "en": "Add a network location"
+ },
+ {
+  "id": "05b0fe7c",
+  "key": "Geri Dönüşüm Kutusu yeni sekmede açılsın",
+  "tr": "Geri Dönüşüm Kutusu yeni sekmede açılsın",
+  "en": "Open Recycle Bin in a new tab"
+ },
+ {
+  "id": "ffce6e87",
+  "key": "Açık klasör yerinde kalır. Giriş sayfasından ya da bu sayfadan açılınca aynı sekmede açılır.",
+  "tr": "Açık klasör yerinde kalır. Giriş sayfasından ya da bu sayfadan açılınca aynı sekmede açılır.",
+  "en": "The open folder stays where it is. From Home or from this page itself, it opens in the same tab."
  }
 ]

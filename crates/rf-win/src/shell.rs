@@ -87,6 +87,11 @@ fn run_program_here(program: &Path, args: &str, dir: Option<&Path>) -> anyhow::R
     Ok(())
 }
 
+/// Opens Windows' System Properties (This PC → Properties on Explorer's background menu).
+pub fn open_system_properties() -> anyhow::Result<()> {
+    exec(Path::new("control.exe"), None, Some("sysdm.cpl,,0"))
+}
+
 /// Tells Windows that the user opened this file: it goes to Windows' recent items (Home, Start, the jump lists), as a file opened
 /// from Explorer does. Windows keeps that list for what Explorer and the file dialogs open; a file opened by another program is in it
 /// only when that program says so (issue 341). Nothing happens when the user switched the recent items off.

@@ -12378,7 +12378,8 @@ impl FolderView {
                                     .child(d.name),
                             ),
                     )
-                    .on_click(cx.listener(move |this, _, _, cx| this.navigate(loc.clone(), cx))),
+                    .on_click(cx.listener(move |this, _, _, cx| this.navigate(loc.clone(), cx)))
+                    .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation()),
             );
         }
 
@@ -12420,7 +12421,8 @@ impl FolderView {
                     )
                     .on_click(
                         cx.listener(move |this, _, _, cx| this.navigate(Location::Tag(id), cx)),
-                    ),
+                    )
+                    .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation()),
             );
         }
 
@@ -12473,7 +12475,8 @@ impl FolderView {
                     })
                     .on_click(cx.listener(move |this, ev: &ClickEvent, _, cx| {
                         this.home_tile_click(target.clone(), ev, cx)
-                    })),
+                    }))
+                    .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation()),
             );
         }
 
@@ -12738,6 +12741,15 @@ impl FolderView {
             .size_full()
             .relative()
             .overflow_y_scroll()
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(|this, _: &MouseDownEvent, window, cx| {
+                    cx.stop_propagation();
+                    this.clear_home_selection(cx);
+                    window.focus(&this.focus, cx);
+                    this.show_home_context_menu(window, cx);
+                }),
+            )
             .child(width_probe)
             .child(
                 v_flex()

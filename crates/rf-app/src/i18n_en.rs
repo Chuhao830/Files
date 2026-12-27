@@ -3257,4 +3257,8 @@ pub const EN: &[(&str, &str)] = &[
     ("一级菜单中的 Shell 扩展", "Shell extensions in the main menu"),
     ("点击某个 Shell 扩展，把它直接放到右键一级菜单；未选中的仍收在“显示更多选项”中。", "Click a shell extension to put it directly on the first-level context menu; unchecked ones stay under “Show more options”."),
     ("“将 shell 扩展移到子菜单”当前已关闭，所有 Shell 扩展已直接显示在一级菜单；重新开启后可用这里逐个选择。", "“Move shell extensions to a submenu” is currently off, so every shell extension is already shown in the main menu; turn it back on to choose them here one by one."),
+    ("Görüntüle", "View"),
+    ("Ağ konumu ekle", "Add a network location"),
+    ("Geri Dönüşüm Kutusu yeni sekmede açılsın", "Open Recycle Bin in a new tab"),
+    ("Açık klasör yerinde kalır. Giriş sayfasından ya da bu sayfadan açılınca aynı sekmede açılır.", "The open folder stays where it is. From Home or from this page itself, it opens in the same tab."),
 ];

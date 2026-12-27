@@ -658,6 +658,7 @@ pub mod network {
     pub fn network_shortcuts() -> Vec<(String, PathBuf)> { Vec::new() }
     pub fn map_drive_dialog(_owner: isize) {}
     pub fn disconnect_drive_dialog(_owner: isize) {}
+    pub fn add_network_location_dialog(_owner: isize) {}
 }
 
 pub mod overlays {

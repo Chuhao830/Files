@@ -2808,17 +2808,17 @@ impl Workspace {
             self.activate(ix, window, cx);
             return;
         }
-        // Settings and the Recycle Bin in a tab of their own when the setting says so, unless the tab in front shows nothing to keep:
-        // Home, or one of the two pages (issue 386: "prevent the user from losing their current position")
-        if matches!(loc, Location::Settings | Location::RecycleBin)
-            && cx.global::<crate::settings::Settings>().pages_in_new_tab
-            && !matches!(self.active_tab().read(cx).location(), Location::Home | Location::Settings | Location::RecycleBin)
-        {
+        // Settings always opens a tab of its own (or goes to the one Settings tab already open): the tab in front keeps what it shows.
+        if matches!(loc, Location::Settings) {
             self.open_tab(loc, window, cx);
             return;
         }
-        // Settings always gets a single pane: asked for from a split tab, it opens in a tab of its own (issue 281).
-        if matches!(loc, Location::Settings) && self.tabs[self.active].right.is_some() {
+        // The Recycle Bin in a tab of its own when the setting says so, unless the tab in front shows nothing to keep: Home, or the
+        // Recycle Bin itself (issue 386: "prevent the user from losing their current position")
+        if matches!(loc, Location::RecycleBin)
+            && cx.global::<crate::settings::Settings>().pages_in_new_tab
+            && !matches!(self.active_tab().read(cx).location(), Location::Home | Location::RecycleBin)
+        {
             self.open_tab(loc, window, cx);
             return;
         }

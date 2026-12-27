@@ -409,6 +409,60 @@ jobs:
           Save-Screen (Join-Path $workspace 'files-weight-08-other-folder-global-bold.png')
           Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
           Start-Sleep -Seconds 1
+      - name: Settings opens its own tab and Home blank context menu
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type -Name MenuMouse -Namespace Win32 -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, int e); [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int nWidth, int nHeight, bool bRepaint); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);'
+          function Save-Screen([string]$Path) {
+            $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bitmap = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+            $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+            try { $graphics.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size); $bitmap.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png) }
+            finally { $graphics.Dispose(); $bitmap.Dispose() }
+          }
+          function Click-At([int]$X, [int]$Y, [uint32]$Down = 0x0002, [uint32]$Up = 0x0004) {
+            [Win32.MenuMouse]::SetCursorPos($X, $Y) | Out-Null
+            Start-Sleep -Milliseconds 300
+            [Win32.MenuMouse]::mouse_event($Down, 0, 0, 0, 0)
+            [Win32.MenuMouse]::mouse_event($Up, 0, 0, 0, 0)
+          }
+          $workspace = $env:GITHUB_WORKSPACE
+          $configDir = 'C:\shot\files\data-menu'
+          New-Item -ItemType Directory -Path $configDir -Force | Out-Null
+          Set-Content -Path "$configDir\settings.toml" -Value @('square_corners = true','single_click = "never"') -Encoding UTF8
+          Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 1
+          $env:RUSTYFILES_CONFIG_DIR = $configDir
+          Start-Process C:\shot\files\Files.exe -ArgumentList 'C:\shot\sample' | Out-Null
+          Start-Sleep -Seconds 12
+          $window = Get-Process Files -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+          if (-not $window) { throw 'Files window missing for settings-tab test' }
+          [Win32.MenuMouse]::MoveWindow($window.MainWindowHandle, 0, 0, 1400, 900, $true) | Out-Null
+          [Win32.MenuMouse]::SetForegroundWindow($window.MainWindowHandle) | Out-Null
+          Start-Sleep -Seconds 2
+          # Ctrl+, from a folder: Settings must be a new tab next to the untouched folder tab, not replace it.
+          [System.Windows.Forms.SendKeys]::SendWait('^,')
+          Start-Sleep -Seconds 2
+          Save-Screen (Join-Path $workspace 'files-settings-01-new-tab.png')
+          # A second Ctrl+, goes to the existing Settings tab (still one Settings tab).
+          [System.Windows.Forms.SendKeys]::SendWait('^,')
+          Start-Sleep -Seconds 2
+          Save-Screen (Join-Path $workspace 'files-settings-02-same-tab.png')
+          # Close Settings and show the folder tab is still there; then go Home for its blank right-click menu.
+          [System.Windows.Forms.SendKeys]::SendWait('^w')
+          Start-Sleep -Seconds 1
+          Save-Screen (Join-Path $workspace 'files-settings-03-folder-kept.png')
+          [System.Windows.Forms.SendKeys]::SendWait('%{HOME}')
+          Start-Sleep -Seconds 2
+          Save-Screen (Join-Path $workspace 'files-home-menu-01-home.png')
+          Click-At 1280 780 0x0008 0x0010
+          Start-Sleep -Milliseconds 900
+          Save-Screen (Join-Path $workspace 'files-home-menu-02-blank-rightclick.png')
+          [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+          Start-Sleep -Milliseconds 500
+          Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 1
       - name: Screenshot Explorer every layout
         shell: pwsh
         run: |

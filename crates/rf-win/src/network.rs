@@ -282,6 +282,29 @@ pub fn disconnect_drive_dialog(owner: isize) {
     }
 }
 
+/// Windows' "Add a network location" wizard (the same shell command Explorer's This PC menu runs).
+pub fn add_network_location_dialog(owner: isize) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::Shell::{SEE_MASK_NOASYNC, SHELLEXECUTEINFOW, ShellExecuteExW};
+    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+    use windows::core::PCWSTR;
+    let file = crate::wide::wide("rundll32.exe");
+    let params = crate::wide::wide("shwebsvc.dll,AddNetPlaceRunDll");
+    let mut info = SHELLEXECUTEINFOW {
+        cbSize: std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,
+        fMask: SEE_MASK_NOASYNC,
+        hwnd: HWND(owner as *mut _),
+        lpFile: PCWSTR(file.as_ptr()),
+        lpParameters: PCWSTR(params.as_ptr()),
+        nShow: SW_SHOWNORMAL.0,
+        ..Default::default()
+    };
+    // SAFETY: the wide strings outlive the call; owner may be null.
+    unsafe {
+        let _ = ShellExecuteExW(&mut info);
+    }
+}
+
 
 /// What a network link is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

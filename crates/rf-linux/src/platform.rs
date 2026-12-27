@@ -1644,6 +1644,7 @@ pub mod shell {
         anyhow::bail!("open_with_dialog not implemented on Linux yet")
     }
     pub fn properties(_path: &Path) -> anyhow::Result<()> { Ok(()) }
+    pub fn open_system_properties() -> anyhow::Result<()> { Ok(()) }
     pub fn run_program(_program: &Path, _args: &str, _dir: Option<&Path>) -> anyhow::Result<()> {
         anyhow::bail!("run_program not implemented on Linux yet")
     }
