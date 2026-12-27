@@ -1,0 +1,59 @@
+name: Explorer font metrics
+on:
+  workflow_dispatch:
+jobs:
+  metrics:
+    runs-on: windows-latest
+    steps:
+      - shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName PresentationCore, WindowsBase, System.Drawing
+          # 1) System icon-title / message fonts Explorer's common controls use.
+          $icon = Get-ItemProperty 'HKCU:\Control Panel\Desktop\WindowMetrics' -Name IconFont
+          $msg = Get-ItemProperty 'HKCU:\Control Panel\Desktop\WindowMetrics' -Name MessageFont -ErrorAction SilentlyContinue
+          if ($icon) {
+            $b = $icon.IconFont
+            $h = [BitConverter]::ToInt32($b, 0)
+            $w = [BitConverter]::ToInt32($b, 16)
+            $face = [Text.Encoding]::Unicode.GetString($b, 28, 64).Split([char]0)[0]
+            Write-Host "ICONTITLE_LOGICAL_FONT face='$face' height=$h weight=$w"
+          }
+          if ($msg) {
+            $b = $msg.MessageFont
+            $h = [BitConverter]::ToInt32($b, 0)
+            $w = [BitConverter]::ToInt32($b, 16)
+            $face = [Text.Encoding]::Unicode.GetString($b, 28, 64).Split([char]0)[0]
+            Write-Host "MESSAGE_LOGICAL_FONT face='$face' height=$h weight=$w"
+          }
+          # 2) DirectWrite (WPF) text metrics for candidate sizes/families.
+          Add-Type -AssemblyName System.Drawing
+          $dpi = 96.0
+          foreach ($face in @('Segoe UI', 'Segoe UI Variable Text', 'Microsoft YaHei UI')) {
+            foreach ($px in @(11, 12, 13, 14, 15, 16)) {
+              $ft = New-Object System.Windows.Media.FormattedText(
+                'Telegram',
+                [Globalization.CultureInfo]::InvariantCulture,
+                [System.Windows.FlowDirection]::LeftToRight,
+                (New-Object System.Windows.Media.Typeface((New-Object System.Windows.Media.FontFamily($face)), [System.Windows.FontStyles]::Normal, [System.Windows.FontWeights]::Normal, [System.Windows.FontStretches]::Normal)),
+                ($px * 0.75), [System.Windows.Media.Brushes]::Black, $dpi)
+              Write-Host ("WPF face='{0}' px={1} width={2:N2} height={3:N2} baseline={4:N2}" -f $face, $px, $ft.Width, $ft.Height, $ft.Baseline)
+            }
+          }
+          # 3) Actual glyph ink box using a bitmap render + threshold scan for the same candidates.
+          foreach ($px in @(11, 12, 13, 14, 15, 16)) {
+            $bmp = New-Object System.Drawing.Bitmap 300, 60
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.Clear([System.Drawing.Color]::White)
+            $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::ClearTypeGridFit
+            $font = New-Object System.Drawing.Font('Segoe UI', $px, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
+            $g.DrawString('Telegram', $font, [System.Drawing.Brushes]::Black, 10, 10)
+            $g.Dispose()
+            $minx=999;$miny=999;$maxx=-1;$maxy=-1
+            for ($y=0; $y -lt 60; $y++) { for ($x=0; $x -lt 300; $x++) {
+              $p = $bmp.GetPixel($x,$y)
+              if ($p.R -lt 110 -and $p.G -lt 110 -and $p.B -lt 110) { if($x -lt $minx){$minx=$x}; if($x -gt $maxx){$maxx=$x}; if($y -lt $miny){$miny=$y}; if($y -gt $maxy){$maxy=$y} }
+            }}
+            Write-Host ("GDI Segoe UI px={0} ink={1}x{2}" -f $px, ($maxx-$minx+1), ($maxy-$miny+1))
+            $font.Dispose(); $bmp.Dispose()
+          }
