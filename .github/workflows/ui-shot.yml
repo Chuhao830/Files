@@ -468,7 +468,7 @@ jobs:
           # Same Home menu with menu.paste_shortcut switched on: the Paste shortcut row is shown (greyed, no folder to target).
           $configOn = 'C:\shot\files\data-menu-on'
           New-Item -ItemType Directory -Path $configOn -Force | Out-Null
-          Set-Content -Path "$configOn\settings.toml" -Value @('square_corners = true','single_click = "never"','[menu]','paste_shortcut = true') -Encoding UTF8
+          Set-Content -Path "$configOn\settings.toml" -Value @('square_corners = true','single_click = "never"','paste_shortcut_offered = true','[menu]','paste_shortcut = true') -Encoding UTF8
           $env:RUSTYFILES_CONFIG_DIR = $configOn
           Start-Process C:\shot\files\Files.exe -ArgumentList 'C:\shot\sample' | Out-Null
           Start-Sleep -Seconds 12
