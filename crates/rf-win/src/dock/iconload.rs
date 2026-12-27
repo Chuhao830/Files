@@ -236,6 +236,23 @@ fn ext_of(p: &Path) -> String {
 /// when the file has no icon resource we can read (the shell is asked then). Used by the folder views to resample a low-resolution
 /// icon (16/32 px only) up to the tile size with a proper filter instead of Windows' nearest-neighbour stretch.
 pub fn native_frame(p: &Path, index: i32, need: u32) -> Option<Bgra> {
+    if ext_of(p) == "lnk" {
+        // A shortcut's icon is its target's (or its own icon location, when set): follow one link, so a low-resolution program
+        // icon shown through a shortcut gets the same proper resampling as the .exe itself.
+        let info = crate::shortcut::resolve(p).ok()?;
+        let file = if info.icon.is_empty() {
+            info.target
+        } else {
+            let f = PathBuf::from(crate::folder_custom::expand_env(&info.icon));
+            if f.is_relative() {
+                p.parent().map(|d| d.join(&f)).unwrap_or(f)
+            } else {
+                f
+            }
+        };
+        let idx = if info.icon.is_empty() { 0 } else { info.icon_index };
+        return from_file(&file, idx, need).map(|(b, _)| b);
+    }
     from_file(p, index, need).map(|(b, _)| b)
 }
 
