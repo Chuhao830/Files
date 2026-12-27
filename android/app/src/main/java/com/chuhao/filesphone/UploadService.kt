@@ -1,0 +1,235 @@
+package com.chuhao.filesphone
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.net.Uri
+import android.net.wifi.WifiManager
+import android.os.Build
+import android.os.IBinder
+import android.os.PowerManager
+import org.json.JSONObject
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.net.HttpURLConnection
+import java.net.URL
+import java.nio.charset.StandardCharsets
+
+/**
+ * Sends queued files while the screen is locked: a foreground service with a Wi-Fi lock and a partial wake lock, one file at a
+ * time, chunks of 4 MiB, with the upload id and byte offset saved after every chunk so a dropped connection resumes where it
+ * stopped. Uses only the platform SDK (no AndroidX).
+ */
+class UploadService : Service() {
+    companion object {
+        const val ACTION_RUN = "com.chuhao.filesphone.RUN"
+        const val ACTION_STATE = "com.chuhao.filesphone.STATE"
+        const val EXTRA_TEXT = "text"
+        private const val CHANNEL = "files_phone_transfer"
+        private const val CHUNK = 4 * 1024 * 1024
+
+        fun start(ctx: Context) {
+            val i = Intent(ctx, UploadService::class.java).setAction(ACTION_RUN)
+            if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
+        }
+    }
+
+    @Volatile
+    private var working = false
+    private var wifiLock: WifiManager.WifiLock? = null
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var lastNotify = 0L
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, "手机传输", NotificationManager.IMPORTANCE_LOW))
+        val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        wifiLock = wifi.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "files-phone-upload").also { it.acquire() }
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "files-phone:upload").also { it.acquire(6 * 60 * 60 * 1000L) }
+        val n = Notification.Builder(this, CHANNEL)
+            .setSmallIcon(android.R.drawable.stat_sys_upload)
+            .setContentTitle("Files 手机传输")
+            .setContentText("正在后台传输，锁屏不会中断")
+            .setOngoing(true)
+            .build()
+        if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else startForeground(1, n)
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!working) {
+            working = true
+            Thread({ work() }, "files-phone-upload").start()
+        }
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        working = false
+        try {
+            wifiLock?.release()
+        } catch (_: Exception) {
+        }
+        try {
+            wakeLock?.release()
+        } catch (_: Exception) {
+        }
+        super.onDestroy()
+    }
+
+    private fun notifyText(text: String, share: Boolean = false) {
+        val n = Notification.Builder(this, CHANNEL)
+            .setSmallIcon(android.R.drawable.stat_sys_upload)
+            .setContentTitle("Files 手机传输")
+            .setContentText(text)
+            .setOngoing(true)
+            .build()
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.notify(1, n)
+        if (share) sendBroadcast(Intent(ACTION_STATE).setPackage(packageName).putExtra(EXTRA_TEXT, text))
+    }
+
+    private fun work() {
+        val prefs = getSharedPreferences("files_phone", Context.MODE_PRIVATE)
+        try {
+            while (working) {
+                val items = UploadQueue.load(applicationContext)
+                if (items.isEmpty()) break
+                val item = items[0]
+                val base = prefs.getString("server", "") ?: ""
+                val token = prefs.getString("token", "") ?: ""
+                if (base.isEmpty() || token.isEmpty()) {
+                    notifyText("尚未连接电脑，请先在 App 里输入地址并配对", true)
+                    break
+                }
+                try {
+                    uploadOne(base, token, item)
+                    val fresh = UploadQueue.load(applicationContext)
+                    if (fresh.isNotEmpty() && fresh[0].uri == item.uri && fresh[0].name == item.name) {
+                        fresh.removeAt(0)
+                        UploadQueue.save(applicationContext, fresh)
+                    }
+                    notifyText("已保存：${item.name} · 还剩 ${maxOf(0, UploadQueue.load(applicationContext).size)} 个", true)
+                } catch (e: Unauthorized) {
+                    notifyText("电脑已取消信任，请重新配对", true)
+                    break
+                } catch (e: Exception) {
+                    notifyText("${item.name} 传输失败，将重试：${e.message ?: "网络错误"}", true)
+                    Thread.sleep(4000)
+                }
+            }
+        } catch (_: InterruptedException) {
+        } finally {
+            working = false
+            val left = UploadQueue.load(applicationContext).size
+            notifyText(if (left == 0) "全部传输完成" else "还有 $left 个文件等待传输", true)
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        }
+    }
+
+    private class Unauthorized : Exception("unauthorized")
+
+    private fun uploadOne(base: String, token: String, item: QueueItem) {
+        val cr = contentResolver
+        val uri = Uri.parse(item.uri)
+        val root = base.trimEnd('/')
+        if (item.id.isEmpty()) {
+            val body = JSONObject().put("name", item.name).put("size", item.size).put("mtime", item.mtime).toString().toByteArray(StandardCharsets.UTF_8)
+            val (code, text) = request("POST", "$root/api/upload/start", token, "application/json", body, null)
+            if (code == 401) throw Unauthorized()
+            if (code != 200) throw RuntimeException("开始失败 $code")
+            item.id = JSONObject(text).getString("id")
+            item.offset = 0
+            updateTop(item)
+        }
+        var stall = 0
+        while (item.offset < item.size) {
+            val end = minOf(item.size, item.offset + CHUNK)
+            val want = (end - item.offset).toInt()
+            val buf = ByteArray(want)
+            var got = 0
+            cr.openInputStream(uri)?.use { input ->
+                var skip = item.offset
+                while (skip > 0) {
+                    val s = input.skip(skip)
+                    if (s <= 0) {
+                        if (input.read() < 0) break
+                        skip--
+                    } else skip -= s
+                }
+                while (got < want) {
+                    val n = input.read(buf, got, want - got)
+                    if (n < 0) break
+                    got += n
+                }
+            } ?: throw RuntimeException("无法读取文件")
+            if (got <= 0) {
+                stall++
+                if (stall > 2) throw RuntimeException("文件读取中断")
+                Thread.sleep(1000)
+                continue
+            }
+            val chunk = if (got == buf.size) buf else buf.copyOf(got)
+            val (code, text) = request("PUT", "$root/api/upload/${item.id}?offset=${item.offset}", token, "application/octet-stream", chunk, chunk.size.toLong())
+            if (code == 401) throw Unauthorized()
+            if (code == 409) {
+                val received = JSONObject(text).optLong("received", item.offset)
+                item.offset = received
+                updateTop(item)
+                continue
+            }
+            if (code != 200) throw RuntimeException("分片失败 $code")
+            item.offset = JSONObject(text).getLong("received")
+            updateTop(item)
+            notifyText("正在传 ${item.name}：${item.offset * 100 / maxOf(1L, item.size)}%", true)
+        }
+        val (code, _) = request("POST", "$root/api/upload/${item.id}/finish", token, null, ByteArray(0), 0L)
+        if (code == 401) throw Unauthorized()
+        if (code != 200) throw RuntimeException("完成失败 $code")
+    }
+
+    /** Saves the current upload id and offset so the next run resumes instead of starting over. */
+    private fun updateTop(item: QueueItem) {
+        val items = UploadQueue.load(applicationContext)
+        if (items.isNotEmpty() && items[0].uri == item.uri && items[0].name == item.name) {
+            items[0] = item
+            UploadQueue.save(applicationContext, items)
+        }
+    }
+
+    private fun request(method: String, url: String, token: String, contentType: String?, body: ByteArray, length: Long?): Pair<Int, String> {
+        val c = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = method
+            connectTimeout = 15000
+            readTimeout = 120000
+            useCaches = false
+            setRequestProperty("Authorization", "Bearer $token")
+            if (contentType != null) setRequestProperty("Content-Type", contentType)
+            if (method == "POST" || method == "PUT") {
+                doOutput = true
+                if (length != null) {
+                    setFixedLengthStreamingMode(length.toInt())
+                } else {
+                    setFixedLengthStreamingMode(body.size)
+                }
+            }
+        }
+        try {
+            if (c.doOutput) c.outputStream.use { it.write(body) }
+            val code = c.responseCode
+            val stream = if (code in 200..299) c.inputStream else c.errorStream
+            val text = stream?.use { s -> BufferedReader(InputStreamReader(s, StandardCharsets.UTF_8)).readText() } ?: ""
+            return Pair(code, text)
+        } finally {
+            c.disconnect()
+        }
+    }
+}

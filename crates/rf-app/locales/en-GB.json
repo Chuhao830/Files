@@ -3185,5 +3185,7 @@
  "dc095779": "Trusted devices",
  "d26002c9": "No trusted devices yet. A phone appears here after entering the pairing code for the first time.",
  "9643a25f": "Trusted; no need to pair again",
- "e5b16094": "Remove trust"
+ "e5b16094": "Remove trust",
+ "01ec631d": "Scan to pair",
+ "5369f784": "Scan this QR code with the phone camera or browser to open the pairing page with the code filled in (the phone and PC must be on the same Wi‑Fi). After pairing once the phone is a trusted device; next time just open the address, with no scan needed."
 }

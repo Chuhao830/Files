@@ -3283,4 +3283,6 @@ pub const EN: &[(&str, &str)] = &[
     ("还没有信任设备。手机第一次输入配对码后会出现在这里。", "No trusted devices yet. A phone appears here after entering the pairing code for the first time."),
     ("已信任，无需再次配对", "Trusted; no need to pair again"),
     ("移除信任", "Remove trust"),
+    ("扫码配对", "Scan to pair"),
+    ("手机相机或浏览器扫描二维码，会打开配对页并自动填入配对码（手机需与电脑在同一 Wi‑Fi）。配对一次后即成为信任设备，下次直接打开地址即可，无需再扫码。", "Scan this QR code with the phone camera or browser to open the pairing page with the code filled in (the phone and PC must be on the same Wi‑Fi). After pairing once the phone is a trusted device; next time just open the address, with no scan needed."),
 ];

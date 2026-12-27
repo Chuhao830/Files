@@ -206,6 +206,24 @@ pub(crate) fn page(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             })
             .into_any_element(),
     ));
+    // QR code for the phone camera: opens the page with the pairing code already filled in.
+    let qr_text = format!("{url}?code={code}");
+    let qr = rf_phone::qr_matrix(&qr_text);
+    let mut grid = v_flex().gap_0();
+    for row in &qr {
+        let mut line = h_flex().gap_0();
+        for &dark in row {
+            line = line.child(div().size(px(4.)).bg(if dark { rgb(0x111111) } else { rgb(0xffffff) }));
+        }
+        grid = grid.child(line);
+    }
+    v.push(card(
+        p,
+        L::QrCode,
+        t!("扫码配对"),
+        Some(t!("手机相机或浏览器扫描二维码，会打开配对页并自动填入配对码（手机需与电脑在同一 Wi‑Fi）。配对一次后即成为信任设备，下次直接打开地址即可，无需再扫码。")),
+        div().p_2().rounded(px(6.)).bg(rgb(0xffffff)).child(grid).into_any_element(),
+    ));
     let inbox = inbox_of(s).to_string_lossy().into_owned();
     let custom = !s.phone_inbox.trim().is_empty();
     v.push(card(

@@ -22,6 +22,9 @@ use chrono::{Datelike, Local, TimeZone};
 use ring::rand::{SecureRandom, SystemRandom};
 use serde::{Deserialize, Serialize};
 
+mod qr;
+pub use qr::qr_matrix;
+
 const MAX_BODY: usize = 64 * 1024 * 1024;
 
 #[derive(Clone, Debug)]
