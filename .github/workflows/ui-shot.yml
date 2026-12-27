@@ -456,7 +456,8 @@ jobs:
           [System.Windows.Forms.SendKeys]::SendWait('%{HOME}')
           Start-Sleep -Seconds 2
           Save-Screen (Join-Path $workspace 'files-home-menu-01-home.png')
-          Click-At 1280 780 0x0008 0x0010
+          # Blank area to the right of the second row of Quick Access cards (the runner screen is 1024x768).
+          Click-At 850 285 0x0008 0x0010
           Start-Sleep -Milliseconds 900
           Save-Screen (Join-Path $workspace 'files-home-menu-02-blank-rightclick.png')
           [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
