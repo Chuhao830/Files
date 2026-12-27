@@ -1,0 +1,126 @@
+name: Explorer font probe
+
+# Fast, build-free probe: reads the real font (family, size, weight, text-run height) that
+# Windows Explorer uses for item names in every view layout, through UI Automation TextPattern.
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: windows-latest
+    steps:
+      - name: Measure Explorer item-name fonts in every view
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
+          Add-Type -Name FontProbeNative -Namespace Win32 -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd); [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int nWidth, int nHeight, bool bRepaint);'
+          [Win32.FontProbeNative]::SetProcessDPIAware() | Out-Null
+
+          $sample = 'C:\probe\font-sample'
+          Remove-Item $sample -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Path $sample -Force | Out-Null
+          foreach ($d in @('Telegram', '中文资料', 'Auth')) { New-Item -ItemType Directory -Path (Join-Path $sample $d) -Force | Out-Null }
+          foreach ($name in @('T001.xlsx', 'Notes.txt', '报告文档.docx')) { [IO.File]::WriteAllBytes((Join-Path $sample $name), (New-Object byte[] 0)) }
+          $advanced = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+          Set-ItemProperty -Path $advanced -Name HideFileExt -Value 0 -Type DWord
+
+          $shellApp = New-Object -ComObject Shell.Application
+          $shellApp.Open($sample)
+          $window = $null
+          for ($attempt = 0; $attempt -lt 20 -and -not $window; $attempt++) {
+            $window = $shellApp.Windows() | Where-Object { $_.LocationURL -like '*font-sample*' } | Select-Object -First 1
+            if (-not $window) { Start-Sleep -Milliseconds 500 }
+          }
+          if (-not $window) { throw 'Explorer sample window was not found' }
+          $hwnd = [IntPtr]$window.HWND
+          [Win32.FontProbeNative]::MoveWindow($hwnd, 0, 0, 1200, 800, $true) | Out-Null
+          [Win32.FontProbeNative]::SetForegroundWindow($hwnd) | Out-Null
+          Start-Sleep -Seconds 1
+
+          $modes = @(
+            @{ Name = 'extra_large_icons'; Fvm = 1; IconSize = 256; ReportFvm = 1 },
+            @{ Name = 'large_icons';       Fvm = 1; IconSize = 96;  ReportFvm = 1 },
+            @{ Name = 'medium_icons';      Fvm = 1; IconSize = 48;  ReportFvm = 1 },
+            @{ Name = 'small_icons';       Fvm = 1; IconSize = 16;  ReportFvm = 2 },
+            @{ Name = 'list';              Fvm = 3; IconSize = $null },
+            @{ Name = 'details';           Fvm = 4; IconSize = $null },
+            @{ Name = 'tiles';             Fvm = 6; IconSize = $null },
+            @{ Name = 'content';           Fvm = 8; IconSize = $null }
+          )
+
+          $AE = [System.Windows.Automation.AutomationElement]
+          $CT = [System.Windows.Automation.ControlType]
+          $TP = [System.Windows.Automation.TextPattern]
+          $TA = [System.Windows.Automation.TextPatternAttribute]
+
+          # One screenshot per view for visual cross-check.
+          $shots = 'C:\probe\font-shots'
+          New-Item -ItemType Directory -Path $shots -Force | Out-Null
+
+          foreach ($mode in $modes) {
+            $document = $window.Document
+            $document.CurrentViewMode = [int]$mode.Fvm
+            if ($null -ne $mode.IconSize) { try { $document.IconSize = [int]$mode.IconSize } catch {} }
+            $expectedMode = if ($null -ne $mode.ReportFvm) { [int]$mode.ReportFvm } else { [int]$mode.Fvm }
+            $deadline = (Get-Date).AddSeconds(8)
+            do {
+              Start-Sleep -Milliseconds 400
+              $actualMode = -1; $actualIcon = -1
+              try { $actualMode = [int]$document.CurrentViewMode; $actualIcon = [int]$document.IconSize } catch {}
+              $iconReady = $null -eq $mode.IconSize -or $actualIcon -eq [int]$mode.IconSize
+            } while ((Get-Date) -lt $deadline -and ($actualMode -ne $expectedMode -or -not $iconReady))
+            Start-Sleep -Milliseconds 700
+
+            $root = $AE::FromHandle($hwnd)
+            $itemCond = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, $CT::ListItem)
+            $items = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $itemCond)
+            Write-Host "MODE=$($mode.Name) view=$actualMode icon=$actualIcon items=$($items.Count)"
+            $shown = 0
+            foreach ($item in $items) {
+              $r = $item.Current.BoundingRectangle
+              if ($r.Width -le 0 -or $r.Height -le 0) { continue }
+              $textCond = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, $CT::Text)
+              $textNodes = $item.FindAll([System.Windows.Automation.TreeScope]::Descendants, $textCond)
+              if ($textNodes.Count -eq 0) {
+                # fall back to the item's own TextPattern
+                $textNodes = @($item)
+              }
+              foreach ($tn in $textNodes) {
+                $tr = $tn.Current.BoundingRectangle
+                if ($tr.Width -le 0 -or $tr.Height -le 0) { continue }
+                $font = '(no TextPattern)'
+                try {
+                  $pattern = $tn.GetCurrentPattern($TP.Pattern)
+                  $range = $pattern.DocumentRange
+                  $fn = $range.GetAttributeValue($TA::FontNameAttribute)
+                  $fs = $range.GetAttributeValue($TA::FontSizeAttribute)
+                  $fw = $range.GetAttributeValue($TA::FontWeightAttribute)
+                  $font = "font='$fn' size_pt=$fs weight=$fw"
+                } catch {
+                  $font = "font_err='$($_.Exception.Message)'"
+                }
+                Write-Host ("  TEXT name='{0}' rect={1},{2},{3},{4} {5}" -f $tn.Current.Name, [math]::Round($tr.X,1), [math]::Round($tr.Y,1), [math]::Round($tr.Width,1), [math]::Round($tr.Height,1), $font)
+                $shown++
+                if ($shown -ge 8) { break }
+              }
+              Write-Host ("  ITEM name='{0}' rect={1},{2},{3},{4}" -f $item.Current.Name, [math]::Round($r.X,1), [math]::Round($r.Y,1), [math]::Round($r.Width,1), [math]::Round($r.Height,1))
+              if ($shown -ge 8) { break }
+            }
+            # whole-window screenshot
+            try {
+              $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+              $bmp = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+              $g = [System.Drawing.Graphics]::FromImage($bmp)
+              $g.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+              $bmp.Save((Join-Path $shots "$($mode.Name).png"), [System.Drawing.Imaging.ImageFormat]::Png)
+              $g.Dispose(); $bmp.Dispose()
+            } catch { Write-Host "  shot failed: $($_.Exception.Message)" }
+          }
+          Write-Host 'FONT PROBE DONE'
+      - name: Upload screenshots
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: explorer-font-shots
+          path: 'C:\probe\font-shots\*.png'
+          if-no-files-found: warn
