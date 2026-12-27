@@ -21,7 +21,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GetMessageW, GetSystemMetrics, HICON, IMAGE_ICON, LR_DEFAULTCOLOR, LoadImageW, MF_SEPARATOR, MF_STRING, MSG,
     PostMessageW, RegisterClassW, RegisterWindowMessageW, SM_CXSMICON, SM_CYSMICON, SetForegroundWindow,
     TPM_BOTTOMALIGN, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, TranslateMessage, WM_APP, WM_CONTEXTMENU,
-    WM_LBUTTONDBLCLK, WM_LBUTTONUP, WNDCLASSW, WS_EX_TOOLWINDOW, WS_POPUP,
+    WM_DESTROY, WM_LBUTTONDBLCLK, WM_LBUTTONUP, WNDCLASSW, WS_EX_TOOLWINDOW, WS_POPUP,
 };
 use windows::core::{PCWSTR, w};
 
@@ -49,6 +49,8 @@ pub struct Labels {
 enum Cmd {
     Show(Labels),
     Hide,
+    /// Hide synchronously, answering when the icon is gone (process exit paths).
+    HideNow(std::sync::mpsc::Sender<()>),
     Notify { title: String, body: String },
 }
 
@@ -114,6 +116,19 @@ pub fn show(labels: Labels) {
 /// Removes the icon (a notification still adds it for a moment).
 pub fn hide() {
     post(Cmd::Hide);
+}
+
+/// Removes the icon and waits (briefly) until the tray thread has done it. Used before the process ends: a plain `exit` skips
+/// `NIM_DELETE`, and Windows then keeps the dead process's icon in the hidden-icons panel until the pointer passes over it (a ghost
+/// second Files icon beside the new version's).
+pub fn hide_now() {
+    let Some(t) = TRAY.get() else { return };
+    let (tx, rx) = std::sync::mpsc::channel();
+    t.queue.lock().push_back(Cmd::HideNow(tx));
+    unsafe {
+        let _ = PostMessageW(Some(HWND(t.hwnd as *mut _)), WM_CMD, WPARAM(0), LPARAM(0));
+    }
+    let _ = rx.recv_timeout(std::time::Duration::from_millis(500));
 }
 
 /// A notification (toast) from files. Respects Focus Assist / quiet hours.
@@ -197,6 +212,11 @@ fn run_commands(hwnd: HWND) {
             Cmd::Hide => {
                 STATE.with(|s| s.borrow_mut().0 = None);
                 remove_icon(hwnd);
+            }
+            Cmd::HideNow(done) => {
+                STATE.with(|s| s.borrow_mut().0 = None);
+                remove_icon(hwnd);
+                let _ = done.send(());
             }
             Cmd::Notify { title, body } => {
                 let temporary = ensure_icon(hwnd, "files") && STATE.with(|s| s.borrow().0.is_none());
@@ -324,6 +344,11 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                 _ => {}
             }
             LRESULT(0)
+        }
+        WM_DESTROY => {
+            // fallback if the hidden tray window is destroyed while the process is still alive
+            remove_icon(hwnd);
+            unsafe { DefWindowProcW(hwnd, msg, wp, lp) }
         }
         m if m == taskbar_created && taskbar_created != 0 => {
             // Explorer restarted: the icon is gone, add it back if it should be there

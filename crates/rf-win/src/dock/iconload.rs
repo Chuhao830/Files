@@ -232,6 +232,13 @@ fn ext_of(p: &Path) -> String {
     p.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default()
 }
 
+/// The best native frame of a program's, library's or `.ico` file's own icon, as stored — NOT the shell's scaled bitmap. `None`
+/// when the file has no icon resource we can read (the shell is asked then). Used by the folder views to resample a low-resolution
+/// icon (16/32 px only) up to the tile size with a proper filter instead of Windows' nearest-neighbour stretch.
+pub fn native_frame(p: &Path, index: i32, need: u32) -> Option<Bgra> {
+    from_file(p, index, need).map(|(b, _)| b)
+}
+
 /// The icon of a program, a library or an `.ico` file at the frame that fits `need`; `None` when the file has no icon of its own that
 /// we can read (the shell is asked then).
 fn from_file(p: &Path, index: i32, need: u32) -> Option<(Bgra, Used)> {

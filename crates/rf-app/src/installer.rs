@@ -530,6 +530,8 @@ pub fn restart_to_update() {
         Ok(()) => {
             // a launch in the next moments must not be forwarded to a process that ends now (see rf_win::handover)
             rf_win::handover::GATE.leave_now();
+            // (the update replaces this process: delete the tray icon first, or Windows leaves a ghost beside the new version's)
+            rf_win::tray::hide_now();
             std::process::exit(0)
         }
         Err(e) => {

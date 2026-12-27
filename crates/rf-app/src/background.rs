@@ -135,6 +135,10 @@ fn on_tray(e: rf_win::tray::TrayEvent, cx: &mut App) {
 /// Explorer: it is the taskbar then, and quitting the file manager must not take the taskbar away.
 pub fn quit_all(cx: &mut App) {
     QUITTING.store(true, Ordering::Relaxed);
+    // (take the tray icon down before any waiting on running operations: once the process ends without NIM_DELETE Windows keeps a
+    // ghost Files icon in the hidden-icons panel beside the next start's)
+    rf_win::tray::hide_now();
+    TRAY_ON.store(false, Ordering::Relaxed);
     crate::workspace::save_all_sessions(cx);
     let windows = cx.windows();
     if !crate::workspace::any_main_window(cx) {

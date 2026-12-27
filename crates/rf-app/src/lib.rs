@@ -526,6 +526,9 @@ fn save_and_quit(cx: &mut App) {
         return;
     }
     rf_win::handover::trace("quit: leaving, requests are refused from now on");
+    // Remove the tray icon while the tray thread still exists: a process that ends with it still added leaves a ghost icon in
+    // Windows' hidden-icons panel until the pointer hovers over it.
+    rf_win::tray::hide_now();
     cx.global::<settings::Settings>().clone().save();
     // end the helper processes this process started, so none lingers and keeps the old folder locked
     crate::video_thumb::shutdown_helpers();

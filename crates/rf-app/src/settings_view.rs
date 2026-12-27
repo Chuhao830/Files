@@ -580,30 +580,44 @@ pub fn go_up(cx: &mut App) -> bool {
 /// (`liquid::switch_track`); the word and the click are the same.
 pub(crate) fn switch(id: impl Into<ElementId>, p: &Palette, on: bool, toggle: impl Fn(&mut Window, &mut App) + 'static) -> AnyElement {
     let id: ElementId = id.into();
-    let track: AnyElement = if p.liquid {
-        crate::liquid::switch_track(id, p, on, false, toggle)
-    } else {
-        let knob = if on { p.accent_text } else { p.text_secondary };
-        h_flex()
-            .id(id)
-            .w(px(40.))
-            .h(px(20.))
-            .px(px(3.))
-            .items_center()
-            .rounded(crate::theme::radius_full())
-            .border_1()
-            // Tab reaches the switch, Enter / Space flips it
-            .tab_index(0)
-            .when(on, |d| d.bg(p.accent).border_color(p.accent).justify_end())
-            .when(!on, |d| d.border_color(p.text_secondary).hover(|s| s.bg(p.hover)))
-            .child(div().size(px(12.)).rounded(crate::theme::radius_full()).bg(knob))
-            .on_click(move |_, window, cx| toggle(window, cx))
-            .into_any_element()
-    };
+    let toggle = std::rc::Rc::new(toggle);
+    let state = div()
+        .text_size(px(12.))
+        .text_color(p.text_secondary)
+        .child(if on { t!("Açık") } else { t!("Kapalı") });
+    if p.liquid {
+        // (the label is part of the switch's hit area too; the glass track keeps its own click and thumb animation)
+        let label_toggle = toggle.clone();
+        let label = div()
+            .cursor_pointer()
+            .on_click(move |_, window, cx| label_toggle(window, cx))
+            .child(state);
+        let track = crate::liquid::switch_track(id, p, on, false, move |window, cx| toggle(window, cx));
+        return h_flex().gap_3().items_center().child(label).child(track).into_any_element();
+    }
+    let knob = if on { p.accent_text } else { p.text_secondary };
+    let track = h_flex()
+        .w(px(40.))
+        .h(px(20.))
+        .px(px(3.))
+        .items_center()
+        .rounded(crate::theme::radius_full())
+        .border_1()
+        .when(on, |d| d.bg(p.accent).border_color(p.accent).justify_end())
+        .when(!on, |d| d.border_color(p.text_secondary))
+        .child(div().size(px(12.)).rounded(crate::theme::radius_full()).bg(knob));
+    // The whole control (state word + track) is the click target, not only the 40 px track: a click on "Kapalı"/"Açık" used to do
+    // nothing, which read as a switch that did not change.
     h_flex()
+        .id(id)
         .gap_3()
         .items_center()
-        .child(div().text_size(px(12.)).text_color(p.text_secondary).child(if on { t!("Açık") } else { t!("Kapalı") }))
+        .cursor_pointer()
+        // Tab reaches the switch, Enter / Space flips it
+        .tab_index(0)
+        .hover(|s| s.opacity(0.85))
+        .on_click(move |_, window, cx| toggle(window, cx))
+        .child(state)
         .child(track)
         .into_any_element()
 }

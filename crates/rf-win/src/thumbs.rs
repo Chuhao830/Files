@@ -225,6 +225,16 @@ pub fn get_image(path: &Path, size: u32, kind: Kind) -> anyhow::Result<Bgra> {
             return Ok(b);
         }
     }
+    // A program's or library's icon in a file with only a small frame (16/32 px) was stretched by the shell to 48 px with
+    // nearest-neighbour, giving hard stair-steps on tiles (SPlayer.exe and other old-delphi style programs). Read the largest native
+    // frame ourselves and resample it with the dock's Lanczos filter (alpha-aware), keeping the same square pixel size as the shell
+    // path below. Files without an icon resource (and shortcuts/places) still go to the shell.
+    let icon_px = icon_step(size);
+    if matches!(kind, Kind::Icon)
+        && let Some(native) = crate::dock::iconload::native_frame(path, 0, icon_px)
+    {
+        return Ok(crate::dock::resample::square(&native, icon_px));
+    }
     keep_gdiplus_alive();
     ensure_com();
     let w = wide(path);
@@ -233,7 +243,7 @@ pub fn get_image(path: &Path, size: u32, kind: Kind) -> anyhow::Result<Bgra> {
     // An icon asked at a size it has no image for (53, 105 px: a tile at 175 %) is stretched by the shell itself, with a dark rim
     // around its edges; it is asked at the next size icons are drawn at and brought down here with a proper filter (issue 253).
     // This is the shell's own way of drawing an icon in a list, and Explorer's, untouched.
-    let icon_px = icon_step(size) as i32;
+    let icon_px = icon_px as i32;
     let icon_sz = SIZE { cx: icon_px, cy: icon_px };
     let mut icon_drawn = matches!(kind, Kind::Icon);
     let hbmp = match kind {
@@ -250,7 +260,10 @@ pub fn get_image(path: &Path, size: u32, kind: Kind) -> anyhow::Result<Bgra> {
                     return Ok(b);
                 }
                 // (a type with no thumbnail to give: its icon, in the master size and set in the box like every other icon —
-                // this is the way most files come to the tile)
+                // this is the way most files come to the tile; use the native frame + proper resample for program icons too)
+                if let Some(native) = crate::dock::iconload::native_frame(path, 0, icon_px as u32) {
+                    return Ok(crate::dock::resample::square(&native, icon_px as u32));
+                }
                 icon_drawn = true;
                 unsafe { factory.GetImage(icon_sz, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK)? }
             }
