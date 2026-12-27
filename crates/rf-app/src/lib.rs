@@ -23,6 +23,7 @@ mod brand;
 mod settings_transfer;
 mod donate;
 mod ferry;
+mod phone;
 mod addons;
 mod addons_page;
 mod hyperdownload;
@@ -1283,6 +1284,8 @@ pub fn main() {
             organizer::init(cx);
             // Ferry (off until the user turns it on): only the main process listens
             ferry::init(cx);
+            // Phone over Wi-Fi (off until turned on): only the main process listens, only on a Wi-Fi network
+            phone::init(cx);
             // an administrator helper older than this build is updated through a notice (admin_helper::OUTDATED)
             cx.background_spawn(async { crate::admin_helper::check_version() }).detach();
         }

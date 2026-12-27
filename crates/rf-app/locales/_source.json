@@ -19718,5 +19718,137 @@
   "key": "Açık klasör yerinde kalır. Giriş sayfasından ya da bu sayfadan açılınca aynı sekmede açılır.",
   "tr": "Açık klasör yerinde kalır. Giriş sayfasından ya da bu sayfadan açılınca aynı sekmede açılır.",
   "en": "The open folder stays where it is. From Home or from this page itself, it opens in the same tab."
+ },
+ {
+  "id": "9c1bbf9b",
+  "key": "找不到应用数据目录",
+  "tr": "找不到应用数据目录",
+  "en": "The app data folder could not be found"
+ },
+ {
+  "id": "8999f852",
+  "key": "请先连接 Wi‑Fi（或手机热点），再开启手机传输；数据线 USB 传输不受影响。",
+  "tr": "请先连接 Wi‑Fi（或手机热点），再开启手机传输；数据线 USB 传输不受影响。",
+  "en": "Connect to Wi‑Fi (or a phone hotspot) before turning on phone transfer. USB cable transfer is not affected."
+ },
+ {
+  "id": "3394ef10",
+  "key": "找不到本机的 Wi‑Fi 地址",
+  "tr": "找不到本机的 Wi‑Fi 地址",
+  "en": "The PC's Wi‑Fi address could not be found"
+ },
+ {
+  "id": "f027eed2",
+  "key": "手机连接（Wi‑Fi）",
+  "tr": "手机连接（Wi‑Fi）",
+  "en": "Phone connection (Wi‑Fi)"
+ },
+ {
+  "id": "bad7bc42",
+  "key": "通过 Wi‑Fi 从手机传输文件",
+  "tr": "通过 Wi‑Fi 从手机传输文件",
+  "en": "Transfer files from your phone over Wi‑Fi"
+ },
+ {
+  "id": "334256b4",
+  "key": "手机和电脑连同一个 Wi‑Fi（或手机热点），用手机浏览器或 Android 伴侣 App 打开下面的地址即可传文件。传输不走移动数据、USB、蓝牙或云端；原有数据线 USB 传输继续保留。",
+  "tr": "手机和电脑连同一个 Wi‑Fi（或手机热点），用手机浏览器或 Android 伴侣 App 打开下面的地址即可传文件。传输不走移动数据、USB、蓝牙或云端；原有数据线 USB 传输继续保留。",
+  "en": "Connect the phone and PC to the same Wi‑Fi (or phone hotspot), then open the address below in the phone browser or the Android companion app to send files. Files stay on the local network: no mobile data, USB, Bluetooth or cloud is used, and existing USB cable transfer still works."
+ },
+ {
+  "id": "5d75ecf0",
+  "key": "手机传输尚未启动",
+  "tr": "手机传输尚未启动",
+  "en": "Phone transfer is not running yet"
+ },
+ {
+  "id": "4122f762",
+  "key": "正在检查网络…",
+  "tr": "正在检查网络…",
+  "en": "Checking the network…"
+ },
+ {
+  "id": "5885d41f",
+  "key": "手机访问地址",
+  "tr": "手机访问地址",
+  "en": "Phone address"
+ },
+ {
+  "id": "c8fc3439",
+  "key": "在手机浏览器里打开这个地址（手机需与电脑在同一 Wi‑Fi）。",
+  "tr": "在手机浏览器里打开这个地址（手机需与电脑在同一 Wi‑Fi）。",
+  "en": "Open this address in the phone browser (the phone must be on the same Wi‑Fi as the PC)."
+ },
+ {
+  "id": "8e679447",
+  "key": "复制地址",
+  "tr": "复制地址",
+  "en": "Copy address"
+ },
+ {
+  "id": "fe8506e1",
+  "key": "配对码",
+  "tr": "配对码",
+  "en": "Pairing code"
+ },
+ {
+  "id": "acd7ee50",
+  "key": "第一次连接时在手机上输入这 6 位数字。配对成功后该手机会成为信任设备，之后不用再扫码或输入配对码。",
+  "tr": "第一次连接时在手机上输入这 6 位数字。配对成功后该手机会成为信任设备，之后不用再扫码或输入配对码。",
+  "en": "Enter these 6 digits on the phone the first time you connect. Once paired, the phone becomes a trusted device and no longer needs a scan or pairing code."
+ },
+ {
+  "id": "56cb582e",
+  "key": "复制配对码",
+  "tr": "复制配对码",
+  "en": "Copy code"
+ },
+ {
+  "id": "1d0dc6d7",
+  "key": "手机文件保存位置",
+  "tr": "手机文件保存位置",
+  "en": "Where phone files are saved"
+ },
+ {
+  "id": "e29e32ff",
+  "key": "选择手机文件保存到的文件夹",
+  "tr": "选择手机文件保存到的文件夹",
+  "en": "Choose the folder phone files are saved to"
+ },
+ {
+  "id": "685eb125",
+  "key": "按日期分目录",
+  "tr": "按日期分目录",
+  "en": "Sort into date folders"
+ },
+ {
+  "id": "d9ae733a",
+  "key": "照片和视频按年 / 月 / 日期 归档到保存位置下，方便查找。",
+  "tr": "照片和视频按年 / 月 / 日期 归档到保存位置下，方便查找。",
+  "en": "Photos and videos are filed under year / month / date inside the save folder for easier browsing."
+ },
+ {
+  "id": "dc095779",
+  "key": "信任设备",
+  "tr": "信任设备",
+  "en": "Trusted devices"
+ },
+ {
+  "id": "d26002c9",
+  "key": "还没有信任设备。手机第一次输入配对码后会出现在这里。",
+  "tr": "还没有信任设备。手机第一次输入配对码后会出现在这里。",
+  "en": "No trusted devices yet. A phone appears here after entering the pairing code for the first time."
+ },
+ {
+  "id": "9643a25f",
+  "key": "已信任，无需再次配对",
+  "tr": "已信任，无需再次配对",
+  "en": "Trusted; no need to pair again"
+ },
+ {
+  "id": "e5b16094",
+  "key": "移除信任",
+  "tr": "移除信任",
+  "en": "Remove trust"
  }
 ]

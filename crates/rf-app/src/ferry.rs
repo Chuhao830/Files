@@ -1007,6 +1007,7 @@ pub(crate) fn page(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             ));
         }
     }
+    v.extend(crate::phone::page(p, s, cx));
     v
 }
 

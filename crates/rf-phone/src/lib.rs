@@ -1,0 +1,801 @@
+//! A tiny local HTTP server for the phone over Wi-Fi feature. Pure std networking and file I/O, so the crate also builds and is
+//! tested on the Linux CI without Windows.
+//!
+//! Flow:
+//! - The PC shows its Wi-Fi URL and a six-digit pairing code (Settings > Ferry > Phone over Wi-Fi).
+//! - A phone browser (or the Android companion app) posts the code to `/api/pair`; it gets a bearer token.
+//! - The token is remembered as a trusted device on the PC, so later visits skip the code/QR step. The PC can revoke it.
+//! - Uploads are resumable chunks: start -> PUT at offset (409 returns how much arrived) -> finish. Finished files go to the
+//!   chosen folder, optionally under `YYYY/MM/YYYY-MM-DD` based on the file's own last-modified time.
+
+use std::collections::HashMap;
+use std::fs::{self, File, OpenOptions};
+use std::io::{Read, Seek, SeekFrom, Write};
+use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use chrono::{Datelike, Local, TimeZone};
+use ring::rand::{SecureRandom, SystemRandom};
+use serde::{Deserialize, Serialize};
+
+const MAX_BODY: usize = 64 * 1024 * 1024;
+
+#[derive(Clone, Debug)]
+pub struct Config {
+    /// Name shown on the phone page.
+    pub name: String,
+    /// Address to listen on (the Wi-Fi IPv4 address, or 127.0.0.1 in tests). Port 0 picks a free port.
+    pub bind: SocketAddr,
+    /// Where finished files are placed.
+    pub save_dir: PathBuf,
+    /// Put files under YYYY/MM/YYYY-MM-DD.
+    pub date_folders: bool,
+    /// Directory for the trusted-device list.
+    pub state_dir: PathBuf,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct TrustedDevice {
+    pub id: String,
+    pub name: String,
+    pub token: String,
+    pub last_seen: u64,
+}
+
+#[derive(Default, Serialize, Deserialize)]
+struct TrustedFile {
+    devices: Vec<TrustedDevice>,
+}
+
+struct Upload {
+    name: String,
+    total: u64,
+    mtime_ms: u64,
+    temp: PathBuf,
+}
+
+struct Inner {
+    config: Config,
+    addr: SocketAddr,
+    pair_code: String,
+    trusted: Mutex<Vec<TrustedDevice>>,
+    uploads: Mutex<HashMap<String, Upload>>,
+}
+
+/// The running server. Dropping it stops the accept loop.
+pub struct PhoneServer {
+    inner: Arc<Inner>,
+    stop: Arc<AtomicBool>,
+    join: Option<JoinHandle<()>>,
+}
+
+impl Drop for PhoneServer {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(join) = self.join.take() {
+            let _ = join.join();
+        }
+    }
+}
+
+impl PhoneServer {
+    pub fn start(config: Config) -> std::io::Result<Self> {
+        fs::create_dir_all(&config.save_dir)?;
+        fs::create_dir_all(&config.state_dir)?;
+        fs::create_dir_all(config.save_dir.join(".files-phone-tmp"))?;
+        let trusted = load_trusted(&config.state_dir);
+        let listener = TcpListener::bind(config.bind)?;
+        let addr = listener.local_addr()?;
+        listener.set_nonblocking(true)?;
+        let inner = Arc::new(Inner {
+            config,
+            addr,
+            pair_code: six_digits(),
+            trusted: Mutex::new(trusted),
+            uploads: Mutex::new(HashMap::new()),
+        });
+        let stop = Arc::new(AtomicBool::new(false));
+        let loop_inner = inner.clone();
+        let loop_stop = stop.clone();
+        let join = thread::Builder::new().name("rf-phone-server".into()).spawn(move || {
+            while !loop_stop.load(Ordering::Relaxed) {
+                match listener.accept() {
+                    Ok((stream, _)) => {
+                        let inner = loop_inner.clone();
+                        thread::spawn(move || {
+                            let _ = handle_conn(stream, &inner);
+                        });
+                    }
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => thread::sleep(Duration::from_millis(30)),
+                    Err(e) => {
+                        log::warn!("phone: accept failed: {e}");
+                        thread::sleep(Duration::from_millis(200));
+                    }
+                }
+            }
+        })?;
+        Ok(Self { inner, stop, join: Some(join) })
+    }
+
+    pub fn addr(&self) -> SocketAddr {
+        self.inner.addr
+    }
+
+    pub fn url(&self) -> String {
+        format!("http://{}/", display_addr(self.inner.addr))
+    }
+
+    pub fn pair_code(&self) -> &str {
+        &self.inner.pair_code
+    }
+
+    pub fn trusted(&self) -> Vec<TrustedDevice> {
+        self.inner.trusted.lock().map(|v| v.clone()).unwrap_or_default()
+    }
+
+    pub fn revoke(&self, id: &str) {
+        if let Ok(mut v) = self.inner.trusted.lock() {
+            v.retain(|d| d.id != id);
+            save_trusted(&self.inner.config.state_dir, &v);
+        }
+    }
+
+    pub fn trusted_path(&self) -> PathBuf {
+        self.inner.config.state_dir.join("trusted.json")
+    }
+}
+
+fn display_addr(addr: SocketAddr) -> String {
+    match addr.ip() {
+        std::net::IpAddr::V4(v4) if v4.is_unspecified() => format!("127.0.0.1:{}", addr.port()),
+        ip => format!("{ip}:{}", addr.port()),
+    }
+}
+
+/// The IPv4 address this machine uses to reach the local network (the Wi-Fi adapter when Wi-Fi is the active route).
+/// A UDP socket connect only asks the routing table; no packet is sent.
+pub fn local_ipv4() -> Option<std::net::Ipv4Addr> {
+    let socket = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    socket.connect("8.8.8.8:80").ok()?;
+    match socket.local_addr().ok()?.ip() {
+        std::net::IpAddr::V4(v4) if !v4.is_loopback() && !v4.is_unspecified() => Some(v4),
+        _ => None,
+    }
+}
+
+fn six_digits() -> String {
+    let rng = SystemRandom::new();
+    let mut b = [0u8; 4];
+    let _ = rng.fill(&mut b);
+    let n = u32::from_le_bytes(b) % 1_000_000;
+    format!("{n:06}")
+}
+
+fn token_hex() -> String {
+    let rng = SystemRandom::new();
+    let mut b = [0u8; 32];
+    let _ = rng.fill(&mut b);
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+fn id_hex() -> String {
+    let rng = SystemRandom::new();
+    let mut b = [0u8; 12];
+    let _ = rng.fill(&mut b);
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+fn now_secs() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+fn load_trusted(dir: &Path) -> Vec<TrustedDevice> {
+    let path = dir.join("trusted.json");
+    let Ok(text) = fs::read_to_string(path) else { return Vec::new() };
+    serde_json::from_str::<TrustedFile>(&text).map(|f| f.devices).unwrap_or_default()
+}
+
+fn save_trusted(dir: &Path, devices: &[TrustedDevice]) {
+    let path = dir.join("trusted.json");
+    let file = TrustedFile { devices: devices.to_vec() };
+    match serde_json::to_string_pretty(&file) {
+        Ok(text) => {
+            let tmp = path.with_extension("json.tmp");
+            if fs::write(&tmp, text).is_ok() {
+                let _ = fs::rename(tmp, path);
+            }
+        }
+        Err(e) => log::warn!("phone: cannot encode trusted devices: {e}"),
+    }
+}
+
+fn sanitize_name(name: &str) -> String {
+    let base = name.rsplit(['/', '\\']).next().unwrap_or(name);
+    let mut out: String = base
+        .chars()
+        .map(|c| if c.is_control() || matches!(c, ':' | '*' | '?' | '"' | '<' | '>' | '|') { '_' } else { c })
+        .collect();
+    if out.trim().is_empty() || out == "." || out == ".." {
+        out = "phone-file".into();
+    }
+    let trimmed = out.trim_end_matches([' ', '.']);
+    if trimmed.is_empty() {
+        out = "phone-file".into();
+    } else {
+        out = trimmed.to_string();
+    }
+    // Windows reserved device names.
+    let stem = out.split('.').next().unwrap_or("").to_ascii_uppercase();
+    if matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL" | "COM1" | "COM2" | "COM3" | "COM4" | "COM5" | "COM6" | "COM7" | "COM8" | "COM9" | "LPT1" | "LPT2" | "LPT3" | "LPT4" | "LPT5" | "LPT6" | "LPT7" | "LPT8" | "LPT9") {
+        out = format!("_{out}");
+    }
+    out
+}
+
+fn unique_path(dir: &Path, name: &str) -> PathBuf {
+    let first = dir.join(name);
+    if !first.exists() {
+        return first;
+    }
+    let path = Path::new(name);
+    let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("file");
+    let ext = path.extension().and_then(|s| s.to_str());
+    for i in 1..10_000 {
+        let candidate = match ext {
+            Some(ext) => format!("{stem} ({i}).{ext}"),
+            None => format!("{stem} ({i})"),
+        };
+        let p = dir.join(candidate);
+        if !p.exists() {
+            return p;
+        }
+    }
+    dir.join(format!("{stem} ({})", now_secs()))
+}
+
+fn upload_dir(inner: &Inner, mtime_ms: u64) -> PathBuf {
+    if !inner.config.date_folders {
+        return inner.config.save_dir.clone();
+    }
+    let secs = if mtime_ms == 0 { now_secs() } else { mtime_ms / 1000 };
+    let dt = Local.timestamp_opt(secs as i64, 0).single().unwrap_or_else(Local::now);
+    inner.config.save_dir.join(format!("{:04}", dt.year())).join(format!("{:02}", dt.month())).join(format!("{:04}-{:02}-{:02}", dt.year(), dt.month(), dt.day()))
+}
+
+fn header_value<'a>(headers: &'a str, key: &str) -> Option<&'a str> {
+    headers.lines().find_map(|line| {
+        let (k, v) = line.split_once(':')?;
+        k.trim().eq_ignore_ascii_case(key).then(|| v.trim())
+    })
+}
+
+fn bearer(headers: &str, query: &str) -> Option<String> {
+    if let Some(h) = header_value(headers, "authorization") {
+        if let Some(tok) = h.strip_prefix("Bearer ").or_else(|| h.strip_prefix("bearer ")) {
+            return Some(tok.trim().to_string());
+        }
+    }
+    query_param(query, "token")
+}
+
+fn query_param(query: &str, key: &str) -> Option<String> {
+    query.split('&').find_map(|kv| {
+        let (k, v) = kv.split_once('=')?;
+        if k == key { Some(percent_decode(v)) } else { None }
+    })
+}
+
+fn percent_decode(s: &str) -> String {
+    let bytes = s.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'%' if i + 2 < bytes.len() => {
+                let hi = (bytes[i + 1] as char).to_digit(16);
+                let lo = (bytes[i + 2] as char).to_digit(16);
+                if let (Some(hi), Some(lo)) = (hi, lo) {
+                    out.push((hi * 16 + lo) as u8);
+                    i += 3;
+                } else {
+                    out.push(bytes[i]);
+                    i += 1;
+                }
+            }
+            b'+' => {
+                out.push(b' ');
+                i += 1;
+            }
+            b => {
+                out.push(b);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn handle_conn(mut stream: TcpStream, inner: &Arc<Inner>) -> std::io::Result<()> {
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(30)));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(60)));
+    let mut buf = Vec::with_capacity(8192);
+    let mut tmp = [0u8; 4096];
+    let head_end;
+    loop {
+        let n = stream.read(&mut tmp)?;
+        if n == 0 {
+            return Ok(());
+        }
+        buf.extend_from_slice(&tmp[..n]);
+        if let Some(pos) = find_subslice(&buf, b"\r\n\r\n") {
+            head_end = pos;
+            break;
+        }
+        if buf.len() > 64 * 1024 {
+            return respond_json(&mut stream, 431, serde_json::json!({"error": "headers too large"}));
+        }
+    }
+    let head = String::from_utf8_lossy(&buf[..head_end]).into_owned();
+    let mut lines = head.lines();
+    let Some(first) = lines.next() else { return Ok(()) };
+    let mut parts = first.split_whitespace();
+    let method = parts.next().unwrap_or("").to_ascii_uppercase();
+    let target = parts.next().unwrap_or("/");
+    let (path, query) = target.split_once('?').unwrap_or((target, ""));
+    let headers = lines.collect::<Vec<_>>().join("\n");
+    let content_length = header_value(&headers, "content-length").and_then(|v| v.parse::<usize>().ok()).unwrap_or(0);
+    if content_length > MAX_BODY {
+        return respond_json(&mut stream, 413, serde_json::json!({"error": "body too large"}));
+    }
+    let mut body = buf[head_end + 4..].to_vec();
+    while body.len() < content_length {
+        let need = (content_length - body.len()).min(tmp.len());
+        let n = stream.read(&mut tmp[..need])?;
+        if n == 0 {
+            break;
+        }
+        body.extend_from_slice(&tmp[..n]);
+    }
+    body.truncate(content_length);
+
+    match (method.as_str(), path) {
+        ("GET", "/") | ("GET", "/index.html") => respond_html(&mut stream, page_html(inner)),
+        ("GET", "/favicon.ico") => respond(&mut stream, 204, "text/plain", &[]),
+        ("GET", "/api/me") => match auth(inner, &headers, query) {
+            Some(dev) => respond_json(&mut stream, 200, serde_json::json!({"name": inner.config.name, "device": dev.name, "date_folders": inner.config.date_folders})),
+            None => respond_json(&mut stream, 401, serde_json::json!({"error": "pair first"})),
+        },
+        ("POST", "/api/pair") => handle_pair(&mut stream, inner, &body),
+        ("POST", "/api/upload/start") => match auth(inner, &headers, query) {
+            Some(_) => handle_start(&mut stream, inner, &body),
+            None => respond_json(&mut stream, 401, serde_json::json!({"error": "pair first"})),
+        },
+        _ if path.starts_with("/api/upload/") => {
+            let rest = &path["/api/upload/".len()..];
+            let (id, action) = match rest.split_once('/') {
+                Some((id, action)) => (id, Some(action)),
+                None => (rest, None),
+            };
+            let authed = auth(inner, &headers, query).is_some();
+            if !authed {
+                return respond_json(&mut stream, 401, serde_json::json!({"error": "pair first"}));
+            }
+            match (method.as_str(), action) {
+                ("GET", None) => handle_status(&mut stream, inner, id),
+                ("PUT", None) => {
+                    let offset = query_param(query, "offset").and_then(|v| v.parse::<u64>().ok()).unwrap_or(0);
+                    handle_put(&mut stream, inner, id, offset, &body)
+                }
+                ("POST", Some("finish")) => handle_finish(&mut stream, inner, id),
+                ("POST", Some("abort")) => {
+                    if let Ok(mut uploads) = inner.uploads.lock() {
+                        if let Some(u) = uploads.remove(id) {
+                            let _ = fs::remove_file(u.temp);
+                        }
+                    }
+                    respond_json(&mut stream, 200, serde_json::json!({"ok": true}))
+                }
+                _ => respond_json(&mut stream, 404, serde_json::json!({"error": "not found"})),
+            }
+        }
+        _ => respond_json(&mut stream, 404, serde_json::json!({"error": "not found"})),
+    }
+}
+
+fn auth(inner: &Inner, headers: &str, query: &str) -> Option<TrustedDevice> {
+    let token = bearer(headers, query)?;
+    inner.trusted.lock().ok()?.iter().find(|d| d.token == token).cloned()
+}
+
+fn handle_pair(stream: &mut TcpStream, inner: &Inner, body: &[u8]) -> std::io::Result<()> {
+    #[derive(Deserialize)]
+    struct Req {
+        code: String,
+        name: Option<String>,
+        device_id: Option<String>,
+    }
+    let Ok(req) = serde_json::from_slice::<Req>(body) else {
+        return respond_json(stream, 400, serde_json::json!({"error": "bad json"}));
+    };
+    if req.code.trim() != inner.pair_code {
+        return respond_json(stream, 403, serde_json::json!({"error": "wrong code"}));
+    }
+    let id = req.device_id.filter(|s| !s.trim().is_empty()).unwrap_or_else(id_hex);
+    let name = req.name.unwrap_or_else(|| "Android 手机".into()).trim().chars().take(64).collect::<String>();
+    let mut devices = inner.trusted.lock().unwrap();
+    let token = if let Some(d) = devices.iter_mut().find(|d| d.id == id) {
+        d.name = if name.is_empty() { d.name.clone() } else { name.clone() };
+        d.last_seen = now_secs();
+        d.token.clone()
+    } else {
+        let d = TrustedDevice { id: id.clone(), name: name.clone(), token: token_hex(), last_seen: now_secs() };
+        let token = d.token.clone();
+        devices.push(d);
+        token
+    };
+    save_trusted(&inner.config.state_dir, &devices);
+    respond_json(stream, 200, serde_json::json!({"token": token, "device_id": id, "name": name}))
+}
+
+fn handle_start(stream: &mut TcpStream, inner: &Inner, body: &[u8]) -> std::io::Result<()> {
+    #[derive(Deserialize)]
+    struct Req {
+        name: String,
+        size: u64,
+        mtime: Option<u64>,
+    }
+    let Ok(req) = serde_json::from_slice::<Req>(body) else {
+        return respond_json(stream, 400, serde_json::json!({"error": "bad json"}));
+    };
+    let name = sanitize_name(&req.name);
+    let id = id_hex();
+    let temp = inner.config.save_dir.join(".files-phone-tmp").join(format!("{id}.part"));
+    if let Err(e) = File::create(&temp) {
+        log::warn!("phone: cannot create upload temp: {e}");
+        return respond_json(stream, 500, serde_json::json!({"error": "cannot create temp file"}));
+    }
+    inner.uploads.lock().unwrap().insert(id.clone(), Upload { name, total: req.size, mtime_ms: req.mtime.unwrap_or(0), temp });
+    respond_json(stream, 200, serde_json::json!({"id": id, "received": 0}))
+}
+
+fn handle_status(stream: &mut TcpStream, inner: &Inner, id: &str) -> std::io::Result<()> {
+    let uploads = inner.uploads.lock().unwrap();
+    let Some(u) = uploads.get(id) else {
+        return respond_json(stream, 404, serde_json::json!({"error": "unknown upload"}));
+    };
+    let received = fs::metadata(&u.temp).map(|m| m.len()).unwrap_or(0);
+    respond_json(stream, 200, serde_json::json!({"received": received, "total": u.total}))
+}
+
+fn handle_put(stream: &mut TcpStream, inner: &Inner, id: &str, offset: u64, body: &[u8]) -> std::io::Result<()> {
+    let upload = {
+        let uploads = inner.uploads.lock().unwrap();
+        let Some(u) = uploads.get(id) else {
+            return respond_json(stream, 404, serde_json::json!({"error": "unknown upload"}));
+        };
+        Upload { name: u.name.clone(), total: u.total, mtime_ms: u.mtime_ms, temp: u.temp.clone() }
+    };
+    let mut file = match OpenOptions::new().read(true).write(true).open(&upload.temp) {
+        Ok(f) => f,
+        Err(_) => return respond_json(stream, 404, serde_json::json!({"error": "unknown upload"})),
+    };
+    let received = file.metadata().map(|m| m.len()).unwrap_or(0);
+    if offset != received {
+        return respond_json(stream, 409, serde_json::json!({"received": received, "total": upload.total}));
+    }
+    if upload.total > 0 && offset.saturating_add(body.len() as u64) > upload.total {
+        return respond_json(stream, 413, serde_json::json!({"error": "chunk exceeds declared size", "received": received}));
+    }
+    let _ = file.seek(SeekFrom::Start(offset));
+    if let Err(e) = file.write_all(body) {
+        log::warn!("phone: write chunk failed: {e}");
+        return respond_json(stream, 500, serde_json::json!({"error": "write failed", "received": received}));
+    }
+    let received = offset + body.len() as u64;
+    respond_json(stream, 200, serde_json::json!({"received": received}))
+}
+
+fn handle_finish(stream: &mut TcpStream, inner: &Inner, id: &str) -> std::io::Result<()> {
+    let upload = inner.uploads.lock().unwrap().remove(id);
+    let Some(upload) = upload else {
+        return respond_json(stream, 404, serde_json::json!({"error": "unknown upload"}));
+    };
+    let dir = upload_dir(inner, upload.mtime_ms);
+    if let Err(e) = fs::create_dir_all(&dir) {
+        log::warn!("phone: cannot make upload dir: {e}");
+        return respond_json(stream, 500, serde_json::json!({"error": "cannot create folder"}));
+    }
+    let dest = unique_path(&dir, &upload.name);
+    if let Err(e) = fs::rename(&upload.temp, &dest) {
+        log::warn!("phone: cannot finish upload: {e}");
+        return respond_json(stream, 500, serde_json::json!({"error": "cannot move file"}));
+    }
+    if upload.mtime_ms > 0 {
+        if let Ok(file) = OpenOptions::new().write(true).open(&dest) {
+            let _ = file.set_modified(UNIX_EPOCH + Duration::from_millis(upload.mtime_ms));
+        }
+    }
+    respond_json(stream, 200, serde_json::json!({"path": dest.to_string_lossy(), "name": upload.name}))
+}
+
+fn find_subslice(hay: &[u8], needle: &[u8]) -> Option<usize> {
+    hay.windows(needle.len()).position(|w| w == needle)
+}
+
+fn respond(stream: &mut TcpStream, status: u16, content_type: &str, body: &[u8]) -> std::io::Result<()> {
+    let reason = match status {
+        200 => "OK",
+        204 => "No Content",
+        400 => "Bad Request",
+        401 => "Unauthorized",
+        403 => "Forbidden",
+        404 => "Not Found",
+        409 => "Conflict",
+        413 => "Payload Too Large",
+        431 => "Request Header Fields Too Large",
+        500 => "Internal Server Error",
+        _ => "OK",
+    };
+    let head = format!("HTTP/1.1 {status} {reason}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n", body.len());
+    stream.write_all(head.as_bytes())?;
+    stream.write_all(body)?;
+    stream.flush()
+}
+
+fn respond_json(stream: &mut TcpStream, status: u16, value: serde_json::Value) -> std::io::Result<()> {
+    let body = serde_json::to_vec(&value).unwrap_or_else(|_| b"{}".to_vec());
+    respond(stream, status, "application/json; charset=utf-8", &body)
+}
+
+fn respond_html(stream: &mut TcpStream, html: String) -> std::io::Result<()> {
+    respond(stream, 200, "text/html; charset=utf-8", html.as_bytes())
+}
+
+fn html_escape(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+}
+
+fn page_html(inner: &Inner) -> String {
+    let name = html_escape(&inner.config.name);
+    let template = r##"<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Files · 手机传输</title>
+<style>
+:root{color-scheme:light dark}body{margin:0;font-family:system-ui,"Segoe UI",sans-serif;background:#f3f5f9;color:#1b1f27}
+main{max-width:560px;margin:0 auto;padding:22px 18px 40px}
+h1{font-size:22px;margin:0 0 6px}p{line-height:1.55;color:#5a6473}
+.card{background:#fff;border:1px solid #dfe4ee;border-radius:14px;padding:18px;margin:14px 0;box-shadow:0 2px 8px #0000000d}
+label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+input[type=text],input[type=password]{width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #cfd6e3;border-radius:9px;font-size:16px}
+button{border:0;border-radius:9px;padding:11px 16px;font-size:15px;font-weight:600;background:#2563eb;color:#fff;cursor:pointer}
+button.secondary{background:#e8edf7;color:#243044}button:disabled{opacity:.5}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.grow{flex:1}
+.file{border:1px solid #e2e7f0;border-radius:10px;padding:10px 12px;margin-top:9px;font-size:13px}
+.bar{height:6px;border-radius:99px;background:#e7ecf5;overflow:hidden;margin-top:7px}.bar>div{height:100%;background:#2563eb;width:0}
+.small{font-size:12px;color:#778295}.ok{color:#15803d}.err{color:#b91c1c}
+@media(prefers-color-scheme:dark){body{background:#0e1116;color:#e7ebf2}.card{background:#161b23;border-color:#28303d;box-shadow:none}p,.small{color:#9aa6b8}input{background:#0e1116;color:#e7ebf2;border-color:#344052}button.secondary{background:#232c39;color:#dce4f2}.file{border-color:#2a3340}.bar{background:#273140}}
+</style></head><body><main>
+<h1>Files · 手机传输</h1>
+<p id="hint">正在连接 <b>__PC_NAME__</b> …</p>
+<div id="pairCard" class="card" style="display:none">
+  <p>第一次连接需要输入电脑上显示的 6 位配对码。配对成功后，这台手机会被记住为信任设备，以后不用再输入。</p>
+  <label>配对码</label><input id="code" type="password" inputmode="numeric" maxlength="6" placeholder="6 位数字">
+  <label>设备名称</label><input id="deviceName" type="text" placeholder="例如：我的 Android 手机">
+  <div class="row" style="margin-top:14px"><button id="pairBtn">配对并信任</button><span id="pairMsg" class="small"></span></div>
+</div>
+<div id="uploadCard" class="card" style="display:none">
+  <div class="row"><span class="grow" id="who"></span><button class="secondary" id="forgetBtn" style="padding:7px 11px;font-size:13px">取消信任</button></div>
+  <div class="row" style="margin-top:14px">
+    <button id="pickBtn">选择文件发送到电脑</button>
+    <input id="picker" type="file" multiple style="display:none">
+  </div>
+  <p class="small" style="margin:10px 0 0">可以一次选择照片、视频或任意文件。传输中锁屏或切换应用也会继续，失败后重新打开可续传。</p>
+  <div id="list"></div>
+</div>
+</main>
+<script>
+const pcName = "__PC_NAME__";
+const CHUNK = 4 * 1024 * 1024;
+let token = localStorage.getItem('filesPhoneToken') || '';
+const $ = id => document.getElementById(id);
+function setToken(t){ token = t || ''; if(token) localStorage.setItem('filesPhoneToken', token); else localStorage.removeItem('filesPhoneToken'); }
+async function api(path, opts={}){
+  opts.headers = Object.assign({}, opts.headers || {}, token ? {Authorization: 'Bearer ' + token} : {});
+  const r = await fetch(path, opts);
+  if (r.status === 401) { setToken(''); showPair(); throw new Error('需要重新配对'); }
+  return r;
+}
+function showPair(){ $('pairCard').style.display='block'; $('uploadCard').style.display='none'; $('hint').textContent='请先配对。电脑上：设置 → Ferry → 手机连接（Wi‑Fi）。'; }
+async function boot(){
+  const params = new URLSearchParams(location.search);
+  if(params.get('code')) $('code').value = params.get('code');
+  $('deviceName').value = localStorage.getItem('filesPhoneDeviceName') || 'Android 手机';
+  if(!token){ showPair(); return; }
+  try {
+    const r = await fetch('/api/me', {headers:{Authorization:'Bearer '+token}});
+    if(!r.ok) throw new Error();
+    const me = await r.json();
+    $('hint').textContent = '已连接 ' + me.name + '，文件会保存到电脑的「手机传输」目录。';
+    $('who').textContent = '信任设备：' + (me.device || 'Android 手机');
+    $('pairCard').style.display='none'; $('uploadCard').style.display='block';
+  } catch(e) { setToken(''); showPair(); }
+}
+$('pairBtn').onclick = async () => {
+  $('pairMsg').textContent = '正在配对…';
+  try {
+    const name = $('deviceName').value.trim() || 'Android 手机';
+    const r = await fetch('/api/pair', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({code: $('code').value.trim(), name, device_id: localStorage.getItem('filesPhoneDeviceId') || (localStorage.setItem('filesPhoneDeviceId', crypto.randomUUID ? crypto.randomUUID() : String(Date.now())), localStorage.getItem('filesPhoneDeviceId'))})});
+    const j = await r.json();
+    if(!r.ok) throw new Error(j.error || '配对失败');
+    setToken(j.token); localStorage.setItem('filesPhoneDeviceId', j.device_id); localStorage.setItem('filesPhoneDeviceName', name);
+    $('pairMsg').textContent = '配对成功';
+    await boot();
+  } catch(e) { $('pairMsg').textContent = e.message || '配对失败'; }
+};
+$('forgetBtn').onclick = () => { setToken(''); location.reload(); };
+$('pickBtn').onclick = () => $('picker').click();
+$('picker').onchange = async e => {
+  const files = Array.from(e.target.files || []);
+  $('picker').value = '';
+  for (const file of files) { await uploadOne(file); }
+};
+function itemEl(file){
+  const d = document.createElement('div'); d.className = 'file';
+  d.innerHTML = '<div class="row"><span class="grow"></span><span class="small pct">0%</span></div><div class="bar"><div></div></div><div class="small status">准备中…</div>';
+  d.querySelector('.grow').textContent = file.name;
+  $('list').prepend(d); return d;
+}
+function showProgress(el, got, total){
+  const pct = total ? Math.min(100, Math.round(got * 100 / total)) : 0;
+  el.querySelector('.pct').textContent = pct + '%';
+  el.querySelector('.bar>div').style.width = pct + '%';
+}
+async function uploadOne(file){
+  const el = itemEl(file), status = el.querySelector('.status');
+  try {
+    let start;
+    if (file.size === 0) {
+      const r = await api('/api/upload/start', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name:file.name, size:0, mtime:file.lastModified})});
+      start = await r.json(); if(!r.ok) throw new Error(start.error || '开始失败');
+    } else {
+      const r = await api('/api/upload/start', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name:file.name, size:file.size, mtime:file.lastModified})});
+      start = await r.json(); if(!r.ok) throw new Error(start.error || '开始失败');
+    }
+    const id = start.id;
+    let offset = 0;
+    while (offset < file.size) {
+      const end = Math.min(file.size, offset + CHUNK);
+      const chunk = file.slice(offset, end);
+      const r = await api('/api/upload/' + id + '?offset=' + offset, {method:'PUT', body: chunk});
+      const j = await r.json();
+      if (r.status === 409 && typeof j.received === 'number') { offset = j.received; showProgress(el, offset, file.size); continue; }
+      if (!r.ok) throw new Error(j.error || '传输失败');
+      offset = j.received; showProgress(el, offset, file.size);
+    }
+    const fin = await api('/api/upload/' + id + '/finish', {method:'POST'});
+    const fj = await fin.json(); if(!fin.ok) throw new Error(fj.error || '完成失败');
+    status.textContent = '已保存：' + fj.path; status.className = 'small status ok';
+    el.querySelector('.pct').textContent = '完成';
+  } catch(e) { status.textContent = e.message || '传输失败'; status.className = 'small status err'; }
+}
+boot();
+</script></body></html>"##;
+    template.replace("__PC_NAME__", &name)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::BufRead;
+    use std::net::TcpStream;
+
+    fn call(addr: SocketAddr, method: &str, path: &str, token: Option<&str>, body: &[u8]) -> (u16, String, Vec<u8>) {
+        let mut s = TcpStream::connect(addr).unwrap();
+        let mut req = format!("{method} {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\nContent-Length: {}\r\n", body.len());
+        if let Some(t) = token {
+            req.push_str(&format!("Authorization: Bearer {t}\r\n"));
+        }
+        if !body.is_empty() {
+            req.push_str("Content-Type: application/octet-stream\r\n");
+        }
+        req.push_str("\r\n");
+        s.write_all(req.as_bytes()).unwrap();
+        s.write_all(body).unwrap();
+        let mut reader = std::io::BufReader::new(s);
+        let mut line = String::new();
+        reader.read_line(&mut line).unwrap();
+        let status = line.split_whitespace().nth(1).unwrap().parse::<u16>().unwrap();
+        let mut headers = String::new();
+        let mut len = 0usize;
+        loop {
+            line.clear();
+            reader.read_line(&mut line).unwrap();
+            if line == "\r\n" || line.is_empty() { break; }
+            headers.push_str(&line);
+            if let Some((k, v)) = line.split_once(':') {
+                if k.eq_ignore_ascii_case("content-length") { len = v.trim().parse().unwrap_or(0); }
+            }
+        }
+        let mut body = vec![0u8; len];
+        reader.read_exact(&mut body).unwrap();
+        (status, headers, body)
+    }
+
+    fn config(dir: &Path) -> Config {
+        Config {
+            name: "Test PC".into(),
+            bind: "127.0.0.1:0".parse().unwrap(),
+            save_dir: dir.join("save"),
+            date_folders: true,
+            state_dir: dir.join("state"),
+        }
+    }
+
+    #[test]
+    fn pair_remember_upload_resume_and_trusted_persists() {
+        let tmp = tempfile::tempdir().unwrap();
+        let server = PhoneServer::start(config(tmp.path())).unwrap();
+        let addr = server.addr();
+        let code = server.pair_code().to_string();
+        let body = br#"{"code":"000000","name":"Phone"}"#;
+        let (st, _, _) = call(addr, "POST", "/api/pair", None, body);
+        assert_eq!(st, 403);
+        let good = format!(r#"{{"code":"{code}","name":"Android 手机","device_id":"phone-1"}}"#);
+        let (st, _, body) = call(addr, "POST", "/api/pair", None, good.as_bytes());
+        assert_eq!(st, 200);
+        let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        let token = v["token"].as_str().unwrap().to_string();
+        assert_eq!(server.trusted().len(), 1);
+
+        // Trusted token works without the code.
+        let (st, _, _) = call(addr, "GET", "/api/me", Some(&token), &[]);
+        assert_eq!(st, 200);
+
+        // Chunked upload, a repeated offset returns 409 with how much arrived, then finishes in date folders.
+        let start = format!(r#"{{"name":"photo.jpg","size":5,"mtime":1767000000000}}"#);
+        let (st, _, body) = call(addr, "POST", "/api/upload/start", Some(&token), start.as_bytes());
+        assert_eq!(st, 200);
+        let id = serde_json::from_slice::<serde_json::Value>(&body).unwrap()["id"].as_str().unwrap().to_string();
+        let (st, _, body) = call(addr, "PUT", &format!("/api/upload/{id}?offset=0"), Some(&token), b"abc");
+        assert_eq!(st, 200);
+        assert_eq!(serde_json::from_slice::<serde_json::Value>(&body).unwrap()["received"], 3);
+        let (st, _, body) = call(addr, "PUT", &format!("/api/upload/{id}?offset=0"), Some(&token), b"abc");
+        assert_eq!(st, 409);
+        assert_eq!(serde_json::from_slice::<serde_json::Value>(&body).unwrap()["received"], 3);
+        let (st, _, _) = call(addr, "PUT", &format!("/api/upload/{id}?offset=3"), Some(&token), b"de");
+        assert_eq!(st, 200);
+        let (st, _, body) = call(addr, "POST", &format!("/api/upload/{id}/finish"), Some(&token), &[]);
+        assert_eq!(st, 200);
+        let path = serde_json::from_slice::<serde_json::Value>(&body).unwrap()["path"].as_str().unwrap().to_string();
+        assert_eq!(fs::read(&path).unwrap(), b"abcde");
+        assert!(Path::new(&path).starts_with(tmp.path().join("save")));
+        assert!(path.contains("photo.jpg"));
+        drop(server);
+
+        // The trusted device survives a restart and still needs no pairing.
+        let server = PhoneServer::start(config(tmp.path())).unwrap();
+        assert_eq!(server.trusted().len(), 1);
+        let (st, _, _) = call(server.addr(), "GET", "/api/me", Some(&token), &[]);
+        assert_eq!(st, 200);
+        server.revoke("phone-1");
+        assert!(server.trusted().is_empty());
+        let (st, _, _) = call(server.addr(), "GET", "/api/me", Some(&token), &[]);
+        assert_eq!(st, 401);
+    }
+
+    #[test]
+    fn page_has_pair_and_upload_controls() {
+        let tmp = tempfile::tempdir().unwrap();
+        let server = PhoneServer::start(config(tmp.path())).unwrap();
+        let (st, _, body) = call(server.addr(), "GET", "/", None, &[]);
+        assert_eq!(st, 200);
+        let html = String::from_utf8_lossy(&body);
+        assert!(html.contains("配对并信任"));
+        assert!(html.contains("选择文件发送到电脑"));
+        assert!(html.contains("filesPhoneToken"));
+    }
+}

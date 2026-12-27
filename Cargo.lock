@@ -7347,6 +7347,7 @@ dependencies = [
  "rf-dialog",
  "rf-elevate",
  "rf-nearby",
+ "rf-phone",
  "rf-win",
  "rustdecoder",
  "serde",
@@ -7515,6 +7516,18 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "unicode-normalization",
+]
+
+[[package]]
+name = "rf-phone"
+version = "1.2.30"
+dependencies = [
+ "chrono",
+ "log",
+ "ring",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

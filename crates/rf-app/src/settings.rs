@@ -1555,6 +1555,12 @@ pub struct Settings {
     pub hd_downloads: String,
     /// Files from a trusted device are taken without asking, into the folder above (on).
     pub ferry_auto_accept_trusted: bool,
+    /// Phone over Wi-Fi: the phone (browser or Android app) sends files to this PC on the same Wi-Fi network (off by default).
+    pub phone_enabled: bool,
+    /// Where files from the phone go; empty: Downloads\手机传输.
+    pub phone_inbox: String,
+    /// Put phone files under year/month/date folders (on).
+    pub phone_date_folders: bool,
 }
 
 /// Settings -> General: closing the window's only tab.
@@ -1911,6 +1917,9 @@ impl Default for Settings {
             ferry_inbox: String::new(),
             hd_downloads: String::new(),
             ferry_auto_accept_trusted: true,
+            phone_enabled: false,
+            phone_inbox: String::new(),
+            phone_date_folders: true,
         }
     }
 }
@@ -2726,6 +2735,7 @@ pub fn update(cx: &mut App, f: impl FnOnce(&mut Settings)) {
     });
     // (Ferry follows its settings: started, stopped, started anew, or shown to others differently)
     crate::ferry::apply(cx);
+    crate::phone::apply(cx);
     if icon_pack_changed || theme_changed {
         // A newly installed pack must be visible without a restart, and a system-theme switch must pick the other variant.
         crate::icon_theme::clear_caches();
