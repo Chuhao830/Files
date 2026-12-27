@@ -589,6 +589,7 @@ pub(crate) fn switch(id: impl Into<ElementId>, p: &Palette, on: bool, toggle: im
         // (the label is part of the switch's hit area too; the glass track keeps its own click and thumb animation)
         let label_toggle = toggle.clone();
         let label = div()
+            .id(ElementId::from((id.clone(), "label")))
             .cursor_pointer()
             .on_click(move |_, window, cx| label_toggle(window, cx))
             .child(state);
