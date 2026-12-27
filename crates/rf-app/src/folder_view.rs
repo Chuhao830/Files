@@ -4686,6 +4686,7 @@ impl FolderView {
             spacing: self.spacing,
             view_prefs: self.view_prefs.clone(),
             geometry_version: crate::layouts::GEOMETRY_VERSION,
+            view_prefs_version: crate::layouts::VIEW_PREFS_VERSION,
             group: self.group.index(),
             then: self.sort_then,
         }
@@ -4971,6 +4972,7 @@ fn folder_layout_for(
                     then: SortThen::NONE,
                     view_prefs: Default::default(),
                     geometry_version: crate::layouts::GEOMETRY_VERSION,
+                    view_prefs_version: crate::layouts::VIEW_PREFS_VERSION,
                 },
                 false,
             )
@@ -5001,6 +5003,7 @@ fn folder_layout_for(
                     then: SortThen::NONE,
                     view_prefs: Default::default(),
                     geometry_version: crate::layouts::GEOMETRY_VERSION,
+                    view_prefs_version: crate::layouts::VIEW_PREFS_VERSION,
                 },
                 s.default_view == crate::settings::DefaultView::Adaptive,
             )

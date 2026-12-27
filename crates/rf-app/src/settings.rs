@@ -779,14 +779,10 @@ impl<'de> Deserialize<'de> for ViewPrefTable {
 
 impl Default for ViewPrefTable {
     fn default() -> Self {
-        // Explorer's file-name baseline is 9 pt / 12 CSS px regular in every layout. Icon
-        // size keeps the view-specific built-in value until the user changes it.
-        let prefs = ViewPrefs {
-            text_px: Some(12),
-            weight: Some(0),
-            ..ViewPrefs::default()
-        };
-        Self([prefs; 8])
+        // No explicit override in any slot. Explorer's file-name baseline (Segoe UI Regular,
+        // 12 px; Content 15 px) is built into the view renderer; keeping the slots empty is
+        // what lets Settings > Files apply globally until a folder sets its own override.
+        Self([ViewPrefs::default(); 8])
     }
 }
 
@@ -1623,7 +1619,7 @@ impl Default for Settings {
             default_grid_size: 2,
             default_spacing: 2,
             view_prefs: ViewPrefTable::default(),
-            explorer_defaults_version: 1,
+            explorer_defaults_version: 2,
             show_hidden: false,
             // New profiles start with the main-window preview pane closed.
             preview_open: false,
@@ -2319,6 +2315,20 @@ impl Settings {
             }
             self.explorer_defaults_version = 1;
         }
+        if self.explorer_defaults_version < 2 {
+            // v1 wrote an explicit regular weight (Some(0)) into every slot. A folder copied
+            // that table as its own override, so Settings > Files could never change any
+            // folder's weight. Regular is the built-in default: store it as "no override" so
+            // global changes propagate, while an explicit non-regular choice is preserved.
+            for kind in 0..8u8 {
+                let mut prefs = self.view_prefs.get(kind);
+                if prefs.weight == Some(0) {
+                    prefs.weight = None;
+                }
+                self.view_prefs.set(kind, prefs);
+            }
+            self.explorer_defaults_version = 2;
+        }
         // This build opens square by default. A file saved by an earlier build of this fork carries the `false` its rounded default
         // wrote into it, so the look would never change on an update; the switch is turned on once here, and turning it back off in
         // the settings is kept.
@@ -2761,6 +2771,37 @@ pub fn update_live(cx: &mut App, f: impl FnOnce(&mut Settings)) {
 #[cfg(test)]
 mod tests {
     use super::{CornersPref, system_corners_are_square};
+
+    #[test]
+    fn legacy_regular_weight_migrates_to_absent_override_and_global_resolves_into_folders() {
+        let mut legacy = super::Settings::default();
+        assert_eq!(legacy.view_prefs.get(0).weight, None, "default table has no explicit override");
+        legacy.explorer_defaults_version = 1;
+        for kind in 0..8u8 {
+            let mut prefs = legacy.view_prefs.get(kind);
+            prefs.weight = Some(0);
+            legacy.view_prefs.set(kind, prefs);
+        }
+        let mut chosen = legacy.view_prefs.get(2);
+        chosen.weight = Some(3);
+        legacy.view_prefs.set(2, chosen);
+        legacy.migrate();
+        assert_eq!(legacy.view_prefs.get(0).weight, None, "automatic regular weight is cleared");
+        assert_eq!(legacy.view_prefs.get(2).weight, Some(3), "an explicit heavier global choice stays");
+
+        let folder = super::ViewPrefTable::default();
+        let mut global = super::ViewPrefTable::default();
+        let mut gp = global.get(0);
+        gp.weight = Some(2);
+        global.set(0, gp);
+        assert_eq!(folder.resolved(&global, 0).weight, Some(2), "folder without override follows the global setting");
+
+        let mut own = super::ViewPrefTable::default();
+        let mut op = own.get(0);
+        op.weight = Some(0);
+        own.set(0, op);
+        assert_eq!(own.resolved(&global, 0).weight, Some(0), "an explicit per-folder regular override still wins");
+    }
 
     #[test]
     fn hypersearch_file_result_limit_defaults_and_survives_save_and_load() {

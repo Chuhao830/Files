@@ -165,7 +165,7 @@ fn render(
             } else {
                 crate::settings::update(app, |settings| {
                     let mut prefs = settings.view_prefs.get(view as u8);
-                    prefs.weight = Some(0);
+                    prefs.weight = None;
                     settings.view_prefs.set(view as u8, prefs);
                 });
                 let _ = w.update(app, |v, cx| v.refresh_view_metrics(cx));

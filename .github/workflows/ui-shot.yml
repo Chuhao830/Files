@@ -316,6 +316,99 @@ jobs:
       - name: Native color picker interaction
         shell: pwsh
         run: .github/scripts/color-picker-smoke.ps1
+      - name: Name weight global propagation and folder override
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type -Name WeightMouse -Namespace Win32 -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, int e); [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int nWidth, int nHeight, bool bRepaint); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);'
+          function Save-Screen([string]$Path) {
+            $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bitmap = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+            $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+            try { $graphics.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size); $bitmap.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png) }
+            finally { $graphics.Dispose(); $bitmap.Dispose() }
+          }
+          function Click-At([int]$X, [int]$Y) {
+            [Win32.WeightMouse]::SetCursorPos($X, $Y) | Out-Null
+            Start-Sleep -Milliseconds 250
+            [Win32.WeightMouse]::mouse_event(0x0002, 0, 0, 0, 0)
+            [Win32.WeightMouse]::mouse_event(0x0004, 0, 0, 0, 0)
+            Start-Sleep -Milliseconds 600
+          }
+          $workspace = $env:GITHUB_WORKSPACE
+          $configDir = 'C:\shot\files\data-weight'
+          New-Item -ItemType Directory -Path $configDir -Force | Out-Null
+          Set-Content -Path "$configDir\settings.toml" -Value @(
+            'default_view = "tiles"',
+            'default_grid_size = 2',
+            'default_row_size = 2',
+            'default_spacing = 2',
+            'tile_name_lines = 2',
+            'explorer_defaults_version = 2',
+            'square_corners = true'
+          ) -Encoding UTF8
+          # Legacy folder layout: every slot stored automatic "regular" weight 0 without a version.
+          $legacyLayout = '{"c:\\shot\\sample":{"view":6,"view_kind":0,"sort":"Name","desc":false,"dirs_first":true,"files_first":false,"row_size":2,"grid_size":2,"spacing":2,"group":0,"then":[],"view_prefs":[{"weight":0},{},{"weight":0},{},{"weight":0},{},{"weight":0},{}],"geometry_version":1}}'
+          Set-Content -Path "$configDir\folder-layouts.json" -Value $legacyLayout -Encoding UTF8
+          $other = 'C:\shot\weight-other'
+          New-Item -ItemType Directory -Path $other -Force | Out-Null
+          Set-Content -Path "$other\Alpha.txt" -Value 'a' -Encoding UTF8
+          Set-Content -Path "$other\Beta.txt" -Value 'b' -Encoding UTF8
+
+          Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 1
+          $env:RUSTYFILES_CONFIG_DIR = $configDir
+          Start-Process C:\shot\files\Files.exe -ArgumentList 'C:\shot\sample' | Out-Null
+          Start-Sleep -Seconds 12
+          $window = Get-Process Files -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+          if (-not $window) { throw 'Files window missing for name weight test' }
+          [Win32.WeightMouse]::MoveWindow($window.MainWindowHandle, 0, 0, 1400, 900, $true) | Out-Null
+          [Win32.WeightMouse]::SetForegroundWindow($window.MainWindowHandle) | Out-Null
+          Start-Sleep -Seconds 2
+          Save-Screen (Join-Path $workspace 'files-weight-01-start.png')
+
+          # Open the layout flyout over known coordinates and switch to the global scope.
+          [Win32.WeightMouse]::SetCursorPos(600, 100) | Out-Null
+          Start-Sleep -Milliseconds 300
+          [System.Windows.Forms.SendKeys]::SendWait('^%l')
+          Start-Sleep -Seconds 2
+          Save-Screen (Join-Path $workspace 'files-weight-02-folder-normal.png')
+          Click-At 905 323
+          Save-Screen (Join-Path $workspace 'files-weight-03-global-scope.png')
+          Click-At 940 380
+          Start-Sleep -Milliseconds 700
+          Save-Screen (Join-Path $workspace 'files-weight-04-global-bold.png')
+          # Folder-specific override: pick Normal for this folder only.
+          Click-At 695 323
+          Click-At 655 380
+          Start-Sleep -Milliseconds 800
+          Save-Screen (Join-Path $workspace 'files-weight-05-folder-normal.png')
+          Click-At 905 323
+          Save-Screen (Join-Path $workspace 'files-weight-06-global-still-bold.png')
+          [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+          Start-Sleep -Milliseconds 700
+          Save-Screen (Join-Path $workspace 'files-weight-07-folder-override-stays.png')
+          Start-Sleep -Seconds 2
+
+          Copy-Item "$configDir\settings.toml" (Join-Path $workspace 'files-weight-settings.toml') -Force
+          Copy-Item "$configDir\folder-layouts.json" (Join-Path $workspace 'files-weight-layout.json') -Force
+          $savedLayout = Get-Content "$configDir\folder-layouts.json" -Raw
+          if ($savedLayout -notmatch '"view_prefs_version":\s*1') { throw "folder layout was not migrated/persisted: $savedLayout" }
+          if ($savedLayout -notmatch '"weight":\s*0') { throw "folder regular override was not persisted: $savedLayout" }
+
+          # A different folder has no override and must inherit the global bold weight.
+          Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 2
+          Start-Process C:\shot\files\Files.exe -ArgumentList $other | Out-Null
+          Start-Sleep -Seconds 12
+          $window = Get-Process Files -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+          if (-not $window) { throw 'Files window missing for other-folder weight test' }
+          [Win32.WeightMouse]::MoveWindow($window.MainWindowHandle, 0, 0, 1400, 900, $true) | Out-Null
+          [Win32.WeightMouse]::SetForegroundWindow($window.MainWindowHandle) | Out-Null
+          Start-Sleep -Seconds 2
+          Save-Screen (Join-Path $workspace 'files-weight-08-other-folder-global-bold.png')
+          Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 1
       - name: Screenshot Explorer every layout
         shell: pwsh
         run: |

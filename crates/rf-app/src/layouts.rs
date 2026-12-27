@@ -50,6 +50,10 @@ pub struct FolderLayout {
     /// once while sorting, columns, names and per-view appearance remain.
     #[serde(default = "geometry_version")]
     pub geometry_version: u8,
+    /// Version of the per-folder name-weight override rules. Older files stored an automatic
+    /// `weight = 0` in every folder slot, which hid the global Settings weight.
+    #[serde(default)]
+    pub view_prefs_version: u8,
 }
 
 /// The shape in the file. `sort` is always a key every build knows; `sort_x` names a newer one.
@@ -82,6 +86,8 @@ struct FolderLayoutFile {
     // default this field to the current version, otherwise old explicit geometry indexes survive.
     #[serde(default)]
     geometry_version: u8,
+    #[serde(default)]
+    view_prefs_version: u8,
 }
 
 impl From<FolderLayout> for FolderLayoutFile {
@@ -102,6 +108,7 @@ impl From<FolderLayout> for FolderLayoutFile {
             then: l.then.to_list(),
             view_prefs: l.view_prefs,
             geometry_version: l.geometry_version,
+            view_prefs_version: l.view_prefs_version,
         }
     }
 }
@@ -116,6 +123,20 @@ impl From<FolderLayoutFile> for FolderLayout {
             f.grid_size = default_grid();
             f.spacing = default_spacing();
             f.geometry_version = GEOMETRY_VERSION;
+        }
+        if f.view_prefs_version < VIEW_PREFS_VERSION {
+            // Legacy folder layouts carried the old automatic regular weight as Some(0) in every
+            // slot, which overrode the global setting. Clear only those automatic regular slots;
+            // an explicitly chosen heavier folder weight stays. Once upgraded, a folder's own
+            // explicit "常规" (Some(0)) is preserved.
+            for kind in 0..8u8 {
+                let mut prefs = f.view_prefs.get(kind);
+                if prefs.weight == Some(0) {
+                    prefs.weight = None;
+                }
+                f.view_prefs.set(kind, prefs);
+            }
+            f.view_prefs_version = VIEW_PREFS_VERSION;
         }
         let sort = rf_core::SortKey::from_stored(f.sort, f.sort_x.as_deref());
         FolderLayout {
@@ -132,11 +153,13 @@ impl From<FolderLayoutFile> for FolderLayout {
             group: f.group,
             view_prefs: f.view_prefs,
             geometry_version: f.geometry_version,
+            view_prefs_version: f.view_prefs_version,
         }
     }
 }
 
 pub(crate) const GEOMETRY_VERSION: u8 = 1;
+pub(crate) const VIEW_PREFS_VERSION: u8 = 1;
 
 fn legacy_view_kind() -> u8 {
     u8::MAX
@@ -243,7 +266,9 @@ fn load_layouts(
                 let mut needs_write = false;
                 let mut map = HashMap::with_capacity(raw.len());
                 for (key, file) in raw {
-                    needs_write |= file.geometry_version < GEOMETRY_VERSION;
+                    needs_write |=
+                        file.geometry_version < GEOMETRY_VERSION
+                            || file.view_prefs_version < VIEW_PREFS_VERSION;
                     map.insert(key, FolderLayout::from(file));
                 }
                 // Persist the one-time geometry migration before a folder can save another
@@ -401,12 +426,12 @@ mod tests {
 
     // (not `use super::*`: that brings gpui's `test` attribute macro into scope and #[test] then loops)
     use super::{
-        FolderLayout, GEOMETRY_VERSION, WriteJob, default_grid, default_row, load_layouts,
-        write_job, write_jobs,
+        FolderLayout, GEOMETRY_VERSION, VIEW_PREFS_VERSION, WriteJob, default_grid, default_row,
+        load_layouts, write_job, write_jobs,
     };
 
     fn layout(sort: SortKey) -> FolderLayout {
-        FolderLayout { view: 0, view_kind: u8::MAX, sort, desc: true, dirs_first: true, files_first: false, row_size: 2, grid_size: 2, spacing: 2, group: 0, then: rf_core::SortThen::NONE, view_prefs: Default::default(), geometry_version: GEOMETRY_VERSION }
+        FolderLayout { view: 0, view_kind: u8::MAX, sort, desc: true, dirs_first: true, files_first: false, row_size: 2, grid_size: 2, spacing: 2, group: 0, then: rf_core::SortThen::NONE, view_prefs: Default::default(), geometry_version: GEOMETRY_VERSION, view_prefs_version: VIEW_PREFS_VERSION }
     }
 
     #[test]
@@ -426,6 +451,25 @@ mod tests {
         assert!(write_job(WriteJob::Layouts(file.join("invalid.json"), HashMap::new())).is_err());
         std::fs::remove_file(file).unwrap();
         std::fs::remove_dir(dir).unwrap();
+    }
+
+    #[test]
+    fn legacy_automatic_folder_weight_is_migrated_but_explicit_overrides_survive() {
+        let old = r#"{"c:\\a":{"view":0,"view_kind":0,"sort":"Name","desc":false,"dirs_first":true,"row_size":2,"grid_size":2,"spacing":2,"group":0,"geometry_version":1,"view_prefs":[{"weight":0},{},{"weight":0},{},{"weight":0},{},{"weight":3},{}]}}"#;
+        let map: HashMap<String, FolderLayout> = serde_json::from_str(old).expect("old layout parses");
+        let migrated = map["c:\\a"];
+        assert_eq!(migrated.view_prefs.get(0).weight, None, "legacy automatic regular weight is cleared");
+        assert_eq!(migrated.view_prefs.get(6).weight, Some(3), "explicit heavier folder weight stays");
+        assert_eq!(migrated.view_prefs_version, VIEW_PREFS_VERSION);
+
+        // After the one-time migration, an explicit per-folder "regular" override must persist.
+        let mut own = layout(SortKey::Name);
+        let mut prefs = own.view_prefs.get(0);
+        prefs.weight = Some(0);
+        own.view_prefs.set(0, prefs);
+        let text = serde_json::to_string(&HashMap::from([("c:\\a".to_string(), own)])).unwrap();
+        let back: HashMap<String, FolderLayout> = serde_json::from_str(&text).unwrap();
+        assert_eq!(back["c:\\a"].view_prefs.get(0).weight, Some(0));
     }
 
     #[test]
