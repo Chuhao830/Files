@@ -833,9 +833,10 @@ impl FolderView {
             v.push(Item::action(t!("Kısayol yapıştır"), icon(L::ClipboardPaste), |_, _| {}).enabled(false));
         }
         let (undo, redo) = crate::undo::next_labels();
-        match undo {
-            Some(w) => v.push(Item::action(undo_text(w), icon(L::Undo2), |_, cx| crate::undo::undo(cx)).hint(crate::keymap_editor::menu_keys("Ctrl+Z", cx))),
-            None => v.push(Item::action(t!("Geri al"), icon(L::Undo2), |_, _| {}).enabled(false).hint(crate::keymap_editor::menu_keys("Ctrl+Z", cx))),
+        if undo.is_some() {
+            v.push(Item::action(undo_text(undo), icon(L::Undo2), |_, cx| crate::undo::undo(cx)).hint(crate::keymap_editor::menu_keys("Ctrl+Z", cx)));
+        } else {
+            v.push(Item::action(t!("Geri al"), icon(L::Undo2), |_, _| {}).enabled(false).hint(crate::keymap_editor::menu_keys("Ctrl+Z", cx)));
         }
         if redo.is_some() {
             v.push(Item::action(redo_text(redo), icon(L::Redo2), |_, cx| crate::undo::redo(cx)).hint(crate::keymap_editor::menu_keys("Ctrl+Y", cx)));
