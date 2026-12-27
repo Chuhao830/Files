@@ -10,7 +10,6 @@ use std::time::Duration;
 
 use gpui_kit::assets::IconName as L;
 use gpui_kit::component::{Icon, h_flex};
-use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use rf_phone::{Config, PhoneServer};
 
@@ -58,7 +57,7 @@ pub fn init(cx: &mut App) {
                 cx.global_mut::<Phone>().signature = sig;
                 true
             });
-            if let Ok(true) = changed {
+            if changed {
                 cx.update(|cx| cx.refresh_windows());
             }
         }
@@ -109,7 +108,7 @@ fn start(w: Started, cx: &mut App) {
         return;
     };
     // The phone feature is Wi-Fi only: the server never starts on Ethernet, mobile or loopback-only links.
-    let link = cx.background_executor().spawn(async { rf_win::network::lan_link() }).await;
+    let link = rf_win::network::lan_link();
     if !matches!(link, Some((rf_win::network::LinkType::Wifi, _))) {
         let problem = t!("请先连接 Wi‑Fi（或手机热点），再开启手机传输；数据线 USB 传输不受影响。").to_string();
         cx.global_mut::<Phone>().problem = Some(problem);
