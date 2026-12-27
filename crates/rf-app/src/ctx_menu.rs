@@ -814,7 +814,7 @@ impl FolderView {
     }
 
     /// Right-click on the empty part of Home: Windows' "This PC" background menu (View, Sort by, Group by, Refresh, Paste, Paste
-    /// shortcut, Undo, Add a network location, Properties).
+    /// shortcut, Undo, Add a network location, Control Panel, Properties).
     pub(crate) fn show_home_context_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let me = cx.entity().downgrade();
         let mp = cx.global::<crate::settings::Settings>().menu.clone();
@@ -844,6 +844,9 @@ impl FolderView {
         v.push(Item::action(t!("Ağ konumu ekle"), icon(L::Network), |w, _| {
             let owner = crate::win_hwnd::hwnd_of(w);
             std::thread::spawn(move || rf_win::network::add_network_location_dialog(owner));
+        }));
+        v.push(Item::action(t!("Denetim Masası"), icon(L::SlidersHorizontal), |_, _| {
+            let _ = rf_win::shell::open_control_panel();
         }));
         v.push(Item::Separator);
         v.push(Item::action(t!("Özellikler"), icon(L::Monitor), |_, _| {
