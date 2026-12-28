@@ -160,13 +160,9 @@ fn report(checks: &[Check], log: &[String]) -> String {
 
 /// Runs the checks in the background and shows the report in a notice.
 pub fn run(window: &mut Window, cx: &mut App) {
-    let snap = snapshot(cx);
-    cx.spawn_in(window, async move |_, cx| {
-        let checks = cx.background_spawn(async move { check(snap) }).await;
-        let text = report(&checks, &[]);
-        let _ = cx.update(|window, cx| crate::prompt::notice(t!("Windows 集成自检"), text, window, cx));
-    })
-    .detach();
+    let checks = check(snapshot(cx));
+    let text = report(&checks, &[]);
+    crate::prompt::notice(t!("Windows 集成自检"), text, window, cx);
 }
 
 /// Repairs what can be repaired in one go, repeats the checks and shows the report.
@@ -175,11 +171,8 @@ pub fn repair(window: &mut Window, cx: &mut App) {
     if !snap.run_in_background {
         settings::update(cx, |s| s.run_in_background = true);
     }
-    cx.spawn_in(window, async move |_, cx| {
-        let log = cx.background_spawn(async move { repair_blocking(snap) }).await;
-        let checks = cx.background_spawn(async move { check(Snapshot { run_in_background: true }) }).await;
-        let text = report(&checks, &log);
-        let _ = cx.update(|window, cx| crate::prompt::notice(t!("Windows 集成自检与一键修复"), text, window, cx));
-    })
-    .detach();
+    let log = repair_blocking(snap);
+    let checks = check(Snapshot { run_in_background: true });
+    let text = report(&checks, &log);
+    crate::prompt::notice(t!("Windows 集成自检与一键修复"), text, window, cx);
 }

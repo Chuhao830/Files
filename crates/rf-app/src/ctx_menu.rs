@@ -318,7 +318,8 @@ impl FolderView {
         }
         let prefs = cx.global::<crate::settings::Settings>().menu.clone();
         let selected = self.selection_paths();
-        let quick_compress_pref = prefs.quick_compress;
+        let quick_compress_shown = prefs.quick_compress;
+        let quick_compress_pref = cx.global::<crate::settings::Settings>().quick_compress;
         // (id, shown, enabled, key, button) — only the chosen ones are kept, in `quick_order`
         let mut all: Vec<(&'static str, bool, Quick)> = vec![
             ("cut", prefs.context_cut, Quick::new(L::Scissors, t!("Kes  (Ctrl+X)"), true, act(me, |v, w, cx| v.copy_to_clipboard(Transfer::Move, w, cx))).key('t')),
@@ -361,7 +362,7 @@ impl FolderView {
                     open_terminal(d);
                 }
             }))),
-            ("compress", quick_compress_pref, Quick::new(L::FileArchive, t!("压缩"), true, move |_, cx| {
+            ("compress", quick_compress_shown, Quick::new(L::FileArchive, t!("压缩"), true, move |_, cx| {
                 if let Some(format) = quick_compress_format(quick_compress_pref) {
                     quick_compress(cx, selected.clone(), format);
                 }

@@ -190,9 +190,10 @@ impl VaultView {
                 v.busy = true;
                 cx.notify();
             });
+            let dir_work = dir.clone();
             let work = cx.background_spawn(async move {
                 for f in &vault.files {
-                    vault.extract(&f.name, &dir)?;
+                    vault.extract(&f.name, &dir_work)?;
                 }
                 Ok::<usize, anyhow::Error>(vault.files.len())
             });
@@ -222,8 +223,9 @@ impl VaultView {
         let Some(mut vault) = self.vault.take() else { return };
         self.busy = true;
         cx.notify();
+        let name_work = name.clone();
         let work = cx.background_spawn(async move {
-            let r = vault.remove(&name);
+            let r = vault.remove(&name_work);
             (vault, r)
         });
         cx.spawn(async move |this, cx| {
@@ -248,7 +250,7 @@ pub fn open(cx: &mut App) {
         window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(720.), px(560.)), cx))),
         window_min_size: Some(size(px(520.), px(380.))),
         window_background: crate::theme::cleartype_material(WindowBackgroundAppearance::MicaBackdrop),
-        ..TitleBar::window_options()
+        ..gpui_kit::component::TitleBar::window_options()
     };
     match gpui_kit::open_window(options, cx, |window, cx| cx.new(|cx| VaultView::new(window, cx))) {
         Ok(_) => {}
@@ -317,11 +319,12 @@ impl Render for VaultView {
             } else {
                 files
                     .into_iter()
-                    .map(|f| {
+                    .enumerate()
+                    .map(|(ix, f)| {
                         let name = f.name.clone();
                         let on = selected.as_deref() == Some(name.as_str());
                         h_flex()
-                            .id(("vault-file", name.clone()))
+                            .id(("vault-file", ix))
                             .w_full()
                             .px_3()
                             .py_2()

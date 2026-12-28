@@ -48,7 +48,7 @@ pub fn open(cx: &mut App) {
         ))),
         window_min_size: Some(size(px(560.), px(400.))),
         window_background: crate::theme::cleartype_material(WindowBackgroundAppearance::MicaBackdrop),
-        ..TitleBar::window_options()
+        ..gpui_kit::component::TitleBar::window_options()
     };
     match gpui_kit::open_window(options, cx, |window, cx| {
         cx.new(|cx| HistoryView::new(window, cx))
