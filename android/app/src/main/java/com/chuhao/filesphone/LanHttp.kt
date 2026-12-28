@@ -3,6 +3,8 @@ package com.chuhao.filesphone
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -101,6 +103,59 @@ object LanHttp {
                 socket.close()
             } catch (_: Exception) {
             }
+        }
+    }
+
+    /** Downloads a binary response straight to [dest] (used by "下载到手机"); returns the number of bytes written. */
+    @Throws(IOException::class)
+    fun download(urlText: String, token: String?, dest: File): Long {
+        val url = URL(urlText)
+        if (!url.protocol.equals("http", ignoreCase = true)) throw IOException("只支持局域网 http 地址")
+        val host = url.host
+        val port = if (url.port > 0) url.port else 80
+        val path = (url.path.ifEmpty { "/" }) + (if (url.query != null) "?" + url.query else "")
+        val socket = Socket()
+        try {
+            socket.connect(InetSocketAddress(host, port), 12000)
+            socket.soTimeout = 300000
+            val out = BufferedOutputStream(socket.getOutputStream())
+            val head = StringBuilder()
+            head.append("GET ").append(path).append(" HTTP/1.1\r\n")
+            head.append("Host: ").append(host).append(':').append(port).append("\r\n")
+            head.append("Connection: close\r\n")
+            if (!token.isNullOrEmpty()) head.append("Authorization: Bearer ").append(token).append("\r\n")
+            head.append("\r\n")
+            out.write(head.toString().toByteArray(StandardCharsets.US_ASCII))
+            out.flush()
+            val input = BufferedInputStream(socket.getInputStream())
+            var code = 0
+            while (true) {
+                val status = readLine(input) ?: throw IOException("电脑没有返回 HTTP 状态行")
+                val parts = status.split(' ', limit = 3)
+                code = parts.getOrNull(1)?.toIntOrNull() ?: throw IOException("电脑返回了无效状态行：$status")
+                while (true) {
+                    val line = readLine(input) ?: break
+                    if (line.isEmpty()) break
+                }
+                if (code in 100..199) continue
+                break
+            }
+            if (code == 401) throw IOException("电脑已取消信任，请重新配对")
+            if (code != 200) throw IOException("下载失败（HTTP $code）")
+            dest.parentFile?.mkdirs()
+            var total = 0L
+            FileOutputStream(dest).use { f ->
+                val buf = ByteArray(64 * 1024)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    f.write(buf, 0, n)
+                    total += n
+                }
+            }
+            return total
+        } finally {
+            try { socket.close() } catch (_: Exception) {}
         }
     }
 

@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 
 use gpui_kit::assets::IconName as L;
-use gpui_kit::component::input::InputState;
+use gpui_kit::component::input::{InputState, TextareaState};
 use gpui_kit::component::{Icon, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -25,6 +25,7 @@ pub struct PhoneTransferView {
     edit_open: bool,
     host_input: Entity<InputState>,
     port_input: Entity<InputState>,
+    board_input: Entity<TextareaState>,
 }
 
 impl PhoneTransferView {
@@ -37,7 +38,8 @@ impl PhoneTransferView {
         let port_input = cx.new(|cx| {
             InputState::new(window, cx).placeholder("默认 53369").default_value(if port == 0 { String::new() } else { port.to_string() })
         });
-        Self { info_open: None, edit_open: false, host_input, port_input }
+        let board_input = cx.new(|cx| TextareaState::new(window, cx).auto_grow(3, 8));
+        Self { info_open: None, edit_open: false, host_input, port_input, board_input }
     }
 
     fn address_editor(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
@@ -318,6 +320,8 @@ fn devices(p: &Palette, snap: &PhoneSnapshot) -> Vec<AnyElement> {
         let id_files = dev.id.clone();
         let id_folder = dev.id.clone();
         let id_revoke = dev.id.clone();
+        let id_browse = dev.id.clone();
+        let browse_name = dev.name.clone();
         let host_text = match (&dev.host, dev.recv_port) {
             (Some(h), Some(port)) => format!("{h}:{port}"),
             _ => "尚未上报接收端口".into(),
@@ -340,6 +344,7 @@ fn devices(p: &Palette, snap: &PhoneSnapshot) -> Vec<AnyElement> {
                         .child(button(("pt-select", i), p, if selected { "已设为发送目标" } else { "设为发送目标" }, move |_, cx| phone::select_device(cx, &id_sel)))
                         .child(button(("pt-send-files", i), p, "发送文件…", move |_, cx| pick_and_send(id_files.clone(), false, cx)))
                         .child(button(("pt-send-folder", i), p, "发送文件夹…", move |_, cx| pick_and_send(id_folder.clone(), true, cx)))
+                        .when(is_online, |d| d.child(button(("pt-browse-phone", i), p, "浏览手机文件", move |_, cx| phone::remote_open(cx, &id_browse, &browse_name))))
                         .child(button(("pt-revoke", i), p, t!("移除信任"), move |_, cx| phone::revoke(cx, &id_revoke))),
                 ),
         );
@@ -401,6 +406,9 @@ fn incoming(p: &Palette, snap: &PhoneSnapshot) -> Vec<AnyElement> {
             }));
             meta = meta.child(div().text_size(px(11.)).text_color(p.text_tertiary).child(format!("剩余 {}", format::size(item.total.saturating_sub(item.received)))));
         }
+        if item.elapsed_ms > 0 {
+            meta = meta.child(div().text_size(px(11.)).text_color(p.text_secondary).child(format!("耗时 {} · 平均 {}/s", fmt_elapsed(item.elapsed_ms), format::size(item.avg_bps))));
+        }
         if !item.rel.is_empty() {
             meta = meta.child(div().text_size(px(11.)).text_color(p.text_tertiary).child(format!("目录：{}", item.rel)));
         }
@@ -452,6 +460,7 @@ fn queue(p: &Palette, snap: &PhoneSnapshot) -> Vec<AnyElement> {
         row = row.child(
             h_flex().gap_2().items_center().flex_wrap()
                 .child(div().text_size(px(11.)).text_color(p.text_tertiary).child(format!("{} / {}", format::size(j.sent), format::size(j.total))))
+                .when(j.elapsed_ms > 0, |d| d.child(div().text_size(px(11.)).text_color(p.text_secondary).child(format!("耗时 {} · 平均 {}/s", fmt_elapsed(j.elapsed_ms), format::size(j.avg_bps)))))
                 .children((!j.rel.is_empty()).then(|| div().text_size(px(11.)).text_color(p.text_tertiary).child(format!("目录：{}", j.rel))))
                 .child(div().flex_1())
                 .when(matches!(j.state, SendState::Queued | SendState::Sending), |d| d.child(button(("pt-pause", j.id), p, "暂停", move |_, cx| phone::pause_job(cx, id_pause))))
@@ -469,6 +478,121 @@ fn queue(p: &Palette, snap: &PhoneSnapshot) -> Vec<AnyElement> {
     }
     out.push(card.into_any_element());
     out
+}
+
+fn fmt_elapsed(ms: u64) -> String {
+    let secs = ms as f64 / 1000.0;
+    if secs < 60.0 {
+        format!("{secs:.1} 秒")
+    } else {
+        format!("{} 分 {:.0} 秒", ms / 60000, (ms % 60000) as f64 / 1000.0)
+    }
+}
+
+fn whiteboard(p: &Palette, snap: &PhoneSnapshot, input: &Entity<TextareaState>, cx: &mut App) -> AnyElement {
+    let board = snap.board.clone().unwrap_or_default();
+    let copy_text = board.text.clone();
+    let display = if board.text.is_empty() { "（白板还是空的：在下面输入或把剪贴板内容粘进来，然后发送到白板）".to_string() } else { board.text.clone() };
+    let meta = if board.updated_by.is_empty() {
+        "电脑和手机共享这一块白板；任一端修改后，另一端会自动刷新。".to_string()
+    } else {
+        format!("{}刚刚更新 · 版本 {}", board.updated_by, board.version)
+    };
+    let input_for_paste = input.clone();
+    let input_for_send = input.clone();
+    panel(p)
+        .child(h_flex().w_full().items_center().gap_2().child(Icon::new(L::ClipboardCopy).size(px(16.)).text_color(p.accent)).child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child("内容白板")))
+        .child(div().w_full().min_h(px(54.)).rounded(corner(px(6.))).border_1().border_color(p.border).bg(p.hover.opacity(0.35)).px_3().py_2().text_size(px(13.)).text_color(if board.text.is_empty() { p.text_tertiary } else { p.text }).child(display))
+        .child(h_flex().gap_2().items_center()
+            .child(Icon::new(L::CircleCheck).size(px(13.)).text_color(p.accent))
+            .child(div().text_size(px(11.)).text_color(p.text_secondary).child(meta)))
+        .child(div().w_full().rounded(corner(px(6.))).border_1().border_color(p.border).bg(p.card_bg).px_2().py_1().child(crate::text_menu::textarea(input)))
+        .child(h_flex().gap_2().items_center().flex_wrap()
+            .child(button("pt-board-copy", p, "复制白板内容", move |_, cx| {
+                cx.write_to_clipboard(ClipboardItem::new_string(copy_text.clone()));
+            }))
+            .child(button("pt-board-paste", p, "把剪贴板内容填入输入框", move |window, cx| {
+                if let Some(text) = cx.read_from_clipboard().and_then(|c| c.text()) {
+                    input_for_paste.update(cx, |s, cx| s.set_value(text, window, cx));
+                }
+            }))
+            .child(button("pt-board-send", p, "发送到白板", move |_, cx| {
+                let text = input_for_send.read(cx).value().to_string();
+                if text.trim().is_empty() {
+                    phone::set_notice(cx, "白板内容为空：请先输入文字或网址".to_string());
+                } else {
+                    phone::set_board(cx, &text);
+                    phone::set_notice(cx, "已发送到内容白板，手机上会自动看到".to_string());
+                }
+            })))
+        .into_any_element()
+}
+
+fn remote_browser(p: &Palette, snap: &PhoneSnapshot, cx: &mut App) -> Option<AnyElement> {
+    let r = &snap.remote;
+    if r.device_id.is_empty() {
+        return None;
+    }
+    let dir_label = if r.dir.is_empty() { "电脑：手机共享目录".to_string() } else { r.dir.clone() };
+    let mut list = v_flex().w_full().gap_1();
+    for (i, e) in r.entries.iter().enumerate() {
+        let selected = r.selected.contains(&e.path);
+        let mark = if e.is_dir { "📁" } else if selected { "☑" } else { "☐" };
+        let size = if e.is_dir { String::new() } else { format!("  {}", format::size(e.size)) };
+        let label = format!("{mark} {}{size}", e.name);
+        let path = e.path.clone();
+        let is_dir = e.is_dir;
+        list = list.child(h_flex().w_full().child(button(("pt-remote-entry", i), p, label, move |_, cx| {
+            if is_dir {
+                phone::remote_load(cx, &path);
+            } else {
+                phone::remote_select(cx, &path);
+            }
+        })));
+    }
+    if r.loaded && r.entries.is_empty() && !r.busy {
+        list = list.child(div().text_size(px(12.)).text_color(p.text_tertiary).child(if r.dir.is_empty() { "手机没有共享目录" } else { "这个文件夹是空的" }));
+    }
+    let parent = r.parent.clone();
+    let has_dir = !r.dir.is_empty();
+    let clip_hint = match &r.clipboard {
+        Some(c) => format!("剪贴板：{} {} 项", if c.cut { "已剪切" } else { "已复制" }, c.paths.len()),
+        None => "剪贴板：空".to_string(),
+    };
+    Some(
+        panel(p)
+            .child(h_flex().w_full().items_center().gap_2()
+                .child(Icon::new(L::Smartphone).size(px(16.)).text_color(p.accent))
+                .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child(format!("浏览手机文件 · {}", r.device_name)))
+                .child(div().flex_1())
+                .child(div().text_size(px(11.)).text_color(p.text_tertiary).child(clip_hint))
+                .child(button("pt-remote-close", p, "关闭", |_, cx| phone::remote_close(cx))))
+            .child(div().w_full().text_size(px(12.)).text_color(p.text_secondary).child(dir_label))
+            .child(h_flex().gap_2().items_center().flex_wrap()
+                .child(button("pt-remote-up", p, "上一级", move |_, cx| {
+                    if let Some(parent) = parent.clone() {
+                        phone::remote_load(cx, &parent);
+                    } else if has_dir {
+                        phone::remote_load(cx, "");
+                    }
+                }))
+                .child(button("pt-remote-refresh", p, "刷新", move |_, cx| {
+                    let dir = {
+                        let d = cx.try_global::<Phone>().and_then(|f| f.remote.lock().ok().map(|r| r.dir.clone())).unwrap_or_default();
+                        d
+                    };
+                    phone::remote_load(cx, &dir);
+                }))
+                .child(button("pt-remote-copy", p, "复制", |_, cx| phone::remote_copy(cx, false)))
+                .child(button("pt-remote-cut", p, "剪切", |_, cx| phone::remote_copy(cx, true)))
+                .child(button("pt-remote-paste", p, "粘贴到手机当前目录", |_, cx| phone::remote_paste(cx)))
+                .child(button("pt-remote-download", p, "下载所选到电脑", |_, cx| phone::remote_download(cx)))
+                .child(button("pt-remote-upload", p, "上传电脑文件…", |_, cx| phone::remote_upload_pick(cx)))
+                .child(button("pt-remote-delete", p, "删除所选", |_, cx| phone::remote_delete(cx))))
+            .child(div().text_size(px(11.)).text_color(if r.busy { p.accent } else { p.text_secondary }).child(r.status.clone()))
+            .child(list)
+            .into_any_element(),
+    )
 }
 
 fn pick_and_send(device_id: String, folder: bool, cx: &mut App) {

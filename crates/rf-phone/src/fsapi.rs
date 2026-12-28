@@ -1,0 +1,233 @@
+//! Remote file browsing API, served on both the PC and the phone. Every path is resolved inside the configured shared
+//! roots; requests that try to escape them (`..`, another drive, a symlink pointing outside) are rejected.
+
+use std::fs;
+use std::io::{self, Read, Write};
+use std::path::{Path, PathBuf};
+use std::time::{UNIX_EPOCH};
+
+use serde::Deserialize;
+use serde_json::json;
+
+use super::{Inner, FsEntry, FsListing, query_param, respond_json, sanitize_name, unique_path};
+
+pub(crate) fn roots(inner: &Inner) -> Vec<PathBuf> {
+    let configured: Vec<PathBuf> = if inner.config.shared_roots.is_empty() {
+        std::env::var_os("USERPROFILE")
+            .or_else(|| std::env::var_os("HOME"))
+            .map(PathBuf::from)
+            .into_iter()
+            .collect()
+    } else {
+        inner.config.shared_roots.clone()
+    };
+    configured.into_iter().filter_map(|p| fs::canonicalize(p).ok()).filter(|p| p.is_dir()).collect()
+}
+
+pub(crate) fn resolve_existing(inner: &Inner, raw: &str) -> Option<PathBuf> {
+    if raw.trim().is_empty() {
+        return None;
+    }
+    let path = fs::canonicalize(PathBuf::from(raw)).ok()?;
+    roots(inner).iter().any(|r| path.starts_with(r)).then_some(path)
+}
+
+pub(crate) fn resolve_dir(inner: &Inner, raw: &str) -> Option<PathBuf> {
+    let path = resolve_existing(inner, raw)?;
+    path.is_dir().then_some(path)
+}
+
+fn modified_ms(meta: &fs::Metadata) -> u64 {
+    meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
+fn entry_of(path: &Path) -> Option<FsEntry> {
+    let meta = fs::metadata(path).ok()?;
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.display().to_string());
+    Some(FsEntry { name, path: path.to_string_lossy().into_owned(), is_dir: meta.is_dir(), size: if meta.is_dir() { 0 } else { meta.len() }, modified_ms: modified_ms(&meta) })
+}
+
+fn root_entry(path: &Path) -> FsEntry {
+    let fallback = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = if cfg!(windows) { path.display().to_string() } else if fallback.is_empty() { path.display().to_string() } else { fallback };
+    FsEntry { name, path: path.to_string_lossy().into_owned(), is_dir: true, size: 0, modified_ms: 0 }
+}
+
+fn listing(inner: &Inner, raw_path: &str) -> Option<FsListing> {
+    let all_roots = roots(inner);
+    if raw_path.trim().is_empty() {
+        let entries = all_roots.iter().map(|r| root_entry(r)).collect();
+        return Some(FsListing { path: String::new(), parent: None, entries });
+    }
+    let dir = resolve_existing(inner, raw_path)?;
+    if !dir.is_dir() {
+        return None;
+    }
+    let root = all_roots.iter().filter(|r| dir.starts_with(r)).max_by_key(|r| r.components().count())?;
+    let parent = if &dir == root {
+        None
+    } else {
+        dir.parent().filter(|p| p.starts_with(root)).map(|p| p.to_string_lossy().into_owned())
+    };
+    let mut entries: Vec<FsEntry> = fs::read_dir(&dir).ok()?.filter_map(|e| e.ok()).filter_map(|e| entry_of(&e.path())).collect();
+    entries.sort_by(|a, b| b.is_dir.cmp(&a.is_dir).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+    Some(FsListing { path: dir.to_string_lossy().into_owned(), parent, entries })
+}
+
+fn safe_component(name: &str) -> Option<String> {
+    let trimmed = name.trim();
+    if trimmed.is_empty() || trimmed == "." || trimmed == ".." || trimmed.contains('/') || trimmed.contains('\\') || trimmed.contains(':') {
+        return None;
+    }
+    let clean = sanitize_name(trimmed);
+    (clean != "." && clean != "..").then_some(clean)
+}
+
+fn unique_dest(dir: &Path, name: &str) -> PathBuf {
+    unique_path(dir, name)
+}
+
+fn copy_tree(from: &Path, to: &Path) -> io::Result<()> {
+    let meta = fs::metadata(from)?;
+    if meta.is_dir() {
+        fs::create_dir_all(to)?;
+        for ent in fs::read_dir(from)? {
+            let ent = ent?;
+            copy_tree(&ent.path(), &to.join(ent.file_name()))?;
+        }
+        Ok(())
+    } else {
+        fs::copy(from, to).map(|_| ())
+    }
+}
+
+fn remove_any(path: &Path) -> io::Result<()> {
+    let meta = fs::symlink_metadata(path)?;
+    if meta.is_dir() {
+        fs::remove_dir_all(path)
+    } else {
+        fs::remove_file(path)
+    }
+}
+
+pub(crate) fn handle(method: &str, path: &str, query: &str, body: &[u8], stream: &mut std::net::TcpStream, inner: &Inner) -> io::Result<()> {
+    match (method, path) {
+        ("GET", "/api/fs/roots") => {
+            let entries: Vec<FsEntry> = roots(inner).iter().map(|r| root_entry(r)).collect();
+            respond_json(stream, 200, json!({"roots": entries}))
+        }
+        ("GET", "/api/fs/list") => {
+            let raw = query_param(query, "path").unwrap_or_default();
+            // An empty path is valid (list roots); a non-empty path that cannot be resolved is forbidden, not "empty".
+            match listing(inner, &raw) {
+                Some(list) => respond_json(stream, 200, serde_json::to_value(list).unwrap_or_default()),
+                None if raw.trim().is_empty() => respond_json(stream, 200, serde_json::to_value(FsListing { path: String::new(), parent: None, entries: roots(inner).iter().map(|r| root_entry(r)).collect() }).unwrap_or_default()),
+                None => respond_json(stream, 403, json!({"error": "folder is outside the shared folders"})),
+            }
+        }
+        ("GET", "/api/fs/download") => {
+            let raw = query_param(query, "path").unwrap_or_default();
+            let Some(file) = resolve_existing(inner, &raw).filter(|p| p.is_file()) else {
+                return respond_json(stream, 404, json!({"error": "file not found"}));
+            };
+            let mut f = match fs::File::open(&file) {
+                Ok(f) => f,
+                Err(_) => return respond_json(stream, 404, json!({"error": "cannot open file"})),
+            };
+            let len = f.metadata().map(|m| m.len()).unwrap_or(0);
+            let head = format!("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: {len}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n");
+            stream.write_all(head.as_bytes())?;
+            let mut buf = [0u8; 64 * 1024];
+            loop {
+                let n = f.read(&mut buf)?;
+                if n == 0 {
+                    break;
+                }
+                stream.write_all(&buf[..n])?;
+            }
+            stream.flush()
+        }
+        ("POST", "/api/fs/mkdir") => {
+            #[derive(Deserialize)]
+            struct Req { dir: String, name: String }
+            let Ok(req) = serde_json::from_slice::<Req>(body) else {
+                return respond_json(stream, 400, json!({"error": "bad json"}));
+            };
+            let Some(dir) = resolve_dir(inner, &req.dir) else {
+                return respond_json(stream, 403, json!({"error": "folder is outside the shared folders"}));
+            };
+            let Some(name) = safe_component(&req.name) else {
+                return respond_json(stream, 400, json!({"error": "invalid name"}));
+            };
+            let target = dir.join(&name);
+            if target.exists() {
+                return respond_json(stream, 409, json!({"error": "already exists"}));
+            }
+            match fs::create_dir(&target) {
+                Ok(()) => respond_json(stream, 200, json!({"entry": entry_of(&target)})),
+                Err(e) => respond_json(stream, 500, json!({"error": e.to_string()})),
+            }
+        }
+        ("POST", "/api/fs/delete") => {
+            #[derive(Deserialize)]
+            struct Req { paths: Vec<String> }
+            let Ok(req) = serde_json::from_slice::<Req>(body) else {
+                return respond_json(stream, 400, json!({"error": "bad json"}));
+            };
+            let all_roots = roots(inner);
+            let mut deleted = 0usize;
+            let mut failed = Vec::new();
+            for raw in req.paths {
+                let Some(p) = resolve_existing(inner, &raw) else {
+                    failed.push(raw);
+                    continue;
+                };
+                if all_roots.iter().any(|r| &p == r) {
+                    failed.push(raw);
+                    continue;
+                }
+                match remove_any(&p) {
+                    Ok(()) => deleted += 1,
+                    Err(_) => failed.push(raw),
+                }
+            }
+            respond_json(stream, 200, json!({"deleted": deleted, "failed": failed}))
+        }
+        ("POST", "/api/fs/transfer") => {
+            #[derive(Deserialize)]
+            struct Req { paths: Vec<String>, to_dir: String, #[serde(default)] cut: bool }
+            let Ok(req) = serde_json::from_slice::<Req>(body) else {
+                return respond_json(stream, 400, json!({"error": "bad json"}));
+            };
+            let Some(to_dir) = resolve_dir(inner, &req.to_dir) else {
+                return respond_json(stream, 403, json!({"error": "folder is outside the shared folders"}));
+            };
+            let mut done = Vec::new();
+            let mut failed = Vec::new();
+            for raw in req.paths {
+                let Some(from) = resolve_existing(inner, &raw) else {
+                    failed.push(raw);
+                    continue;
+                };
+                if from.is_dir() && to_dir.starts_with(&from) {
+                    failed.push(raw);
+                    continue;
+                }
+                let name = from.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "file".into());
+                let dest = unique_dest(&to_dir, &name);
+                let ok = if req.cut {
+                    fs::rename(&from, &dest).or_else(|_| copy_tree(&from, &dest).and_then(|_| remove_any(&from)))
+                } else {
+                    copy_tree(&from, &dest)
+                };
+                if ok.is_ok() {
+                    done.push(dest.to_string_lossy().into_owned());
+                } else {
+                    failed.push(raw);
+                }
+            }
+            respond_json(stream, 200, json!({"ok": failed.is_empty(), "done": done, "failed": failed}))
+        }
+        _ => respond_json(stream, 404, json!({"error": "not found"})),
+    }
+}

@@ -4,6 +4,8 @@ import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.Context
@@ -17,10 +19,14 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.Settings
+import android.text.Editable
 import android.text.InputType
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
@@ -75,6 +81,18 @@ class MainActivity : Activity() {
     private lateinit var logView: TextView
     private lateinit var queueLabel: TextView
     private lateinit var historyBox: LinearLayout
+    private lateinit var boardEdit: EditText
+    private lateinit var boardStatus: TextView
+    private var boardVersion = -1L
+    private var boardApplyingRemote = false
+    private val boardHandler = Handler(Looper.getMainLooper())
+    private val boardTicker = object : Runnable {
+        override fun run() {
+            refreshBoard()
+            boardHandler.postDelayed(this, 2500)
+        }
+    }
+    private val boardSendDebounce = Runnable { sendBoardEdit() }
     private var trusted = false
     private var pendingAlbum = false
     private var pendingQr = false
@@ -139,6 +157,63 @@ class MainActivity : Activity() {
             setPadding(dp(12), dp(10), dp(12), dp(10))
         }
         root.addView(status, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
+
+        // Shared text board card: text typed or pasted on one side appears on the other side.
+        val boardCard = card()
+        boardCard.addView(cardTitle("内容白板"))
+        boardEdit = EditText(this).apply {
+            hint = "在这里输入或粘贴文字、网址，电脑和手机会自动同步"
+            textSize = 14f
+            setTextColor(Color.rgb(27, 31, 39))
+            setHintTextColor(Color.rgb(130, 140, 155))
+            minLines = 3
+            maxLines = 8
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            background = rounded(Color.rgb(250, 251, 253), 6)
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+        }
+        boardCard.addView(boardEdit, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+        boardStatus = TextView(this).apply {
+            text = "连接电脑后会自动同步白板内容"
+            textSize = 11f
+            setTextColor(Color.rgb(100, 110, 126))
+            setPadding(0, dp(6), 0, dp(8))
+        }
+        boardCard.addView(boardStatus)
+        val boardButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val copyBoardBtn = styledButton("复制白板内容", true)
+        val pasteBoardBtn = styledButton("把剪贴板内容发到白板", true)
+        boardButtons.addView(copyBoardBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
+        boardButtons.addView(pasteBoardBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        boardCard.addView(boardButtons)
+        root.addView(boardCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
+        boardEdit.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                if (boardApplyingRemote) return
+                boardHandler.removeCallbacks(boardSendDebounce)
+                boardHandler.postDelayed(boardSendDebounce, 900)
+            }
+        })
+        copyBoardBtn.setOnClickListener {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("Files 白板", boardEdit.text.toString()))
+            boardStatus.text = "已复制白板内容到剪贴板"
+            Toast.makeText(this, "已复制白板内容", Toast.LENGTH_SHORT).show()
+        }
+        pasteBoardBtn.setOnClickListener {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            val clip = cm.primaryClip
+            val text = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(this).toString() else ""
+            if (text.isEmpty()) {
+                boardStatus.text = "剪贴板里没有文字"
+            } else {
+                boardEdit.setText(text)
+                boardEdit.setSelection(boardEdit.text.length)
+                sendBoardEdit()
+            }
+        }
 
         // File access permission card
         val permissionCard = card()
@@ -226,6 +301,7 @@ class MainActivity : Activity() {
         actionsCard.addView(folderBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
         actionsCard.addView(albumBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
         actionsCard.addView(safBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+        actionsCard.addView(remoteBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
         actionsCard.addView(TextView(this).apply {
             text = "内置文件浏览器可一次勾选多个文件，也可发送整个文件夹并保留子目录结构；不用系统文件选择器（部分机型上它会闪退，例如微信里点「选择文件」也会退出）。传输中锁屏或切到后台会继续，失败自动重试 3 次，也能在下方记录里手动重试。"
             textSize = 12f
@@ -297,6 +373,7 @@ class MainActivity : Activity() {
         folderBtn.setOnClickListener { openBrowser() }
         albumBtn.setOnClickListener { ensureAlbumPermissionThenImport() }
         safBtn.setOnClickListener { pickFilesSaf() }
+        remoteBtn.setOnClickListener { startActivity(Intent(this, RemoteFilesActivity::class.java)) }
         recvPickBtn.setOnClickListener { pickReceiveFolder() }
         recvResetBtn.setOnClickListener { resetReceiveFolder() }
         removeTrustBtn.setOnClickListener { removeTrust() }
@@ -321,6 +398,75 @@ class MainActivity : Activity() {
         updatePermissionUi()
         if (trusted) ReceiveService.start(applicationContext)
         renderHistory()
+        boardHandler.removeCallbacks(boardTicker)
+        if (trusted) boardHandler.post(boardTicker)
+    }
+
+    override fun onPause() {
+        boardHandler.removeCallbacks(boardTicker)
+        boardHandler.removeCallbacks(boardSendDebounce)
+        super.onPause()
+    }
+
+    // ---------------------------------------------------------------- whiteboard
+
+    private fun refreshBoard() {
+        val b = base(); val token = prefs.getString("token", "") ?: ""
+        if (b.isEmpty() || token.isEmpty()) return
+        Thread {
+            try {
+                val r = LanHttp.request("$b/api/board", "GET", token, null, null)
+                if (r.code != 200) return@Thread
+                val j = JSONObject(r.body)
+                val version = j.optLong("version", 0)
+                val text = j.optString("text", "")
+                val by = j.optString("updated_by", "")
+                if (version <= boardVersion) return@Thread
+                boardVersion = version
+                runOnUiThread {
+                    if (!boardEdit.hasFocus() && boardEdit.text.toString() != text) {
+                        boardApplyingRemote = true
+                        boardEdit.setText(text)
+                        boardEdit.setSelection(boardEdit.text.length)
+                        boardApplyingRemote = false
+                    }
+                    val who = if (by.isEmpty()) "已同步" else "${by}刚刚更新"
+                    boardStatus.text = "$who · 版本 $version"
+                }
+            } catch (_: Exception) {
+            }
+        }.start()
+    }
+
+    private fun sendBoardEdit() {
+        val b = base(); val token = prefs.getString("token", "") ?: ""
+        if (b.isEmpty() || token.isEmpty()) return
+        val text = boardEdit.text.toString()
+        boardStatus.text = "正在同步到电脑…"
+        Thread {
+            try {
+                val body = JSONObject().put("text", text).toString().toByteArray(StandardCharsets.UTF_8)
+                val r = LanHttp.request("$b/api/board", "PUT", token, "application/json", body)
+                runOnUiThread {
+                    if (r.code == 200) {
+                        val j = JSONObject(r.body)
+                        boardVersion = j.optLong("version", boardVersion)
+                        boardStatus.text = "已同步到电脑 · 版本 $boardVersion"
+                    } else if (r.code == 401) {
+                        boardStatus.text = "电脑已取消信任，请重新配对"
+                    } else {
+                        boardStatus.text = "同步失败（HTTP ${r.code}）"
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread { boardStatus.text = "暂时连不到电脑，稍后会自动重试" }
+            }
+        }.start()
+    }
+
+    private fun fmtDuration(ms: Long): String {
+        val s = (ms / 1000.0)
+        return if (s < 60) String.format(Locale.getDefault(), "%.1f 秒", s) else String.format(Locale.getDefault(), "%d 分 %.0f 秒", (ms / 60000), ((ms % 60000) / 1000.0))
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
@@ -350,7 +496,7 @@ class MainActivity : Activity() {
         isAllCaps = false
         textSize = 14f
         stateListAnimator = null
-        background = rounded(if (primary) Color.rgb(37, 99, 235) else Color.rgb(232, 237, 247), 10)
+        background = rounded(if (primary) Color.rgb(37, 99, 235) else Color.rgb(232, 237, 247), 0)
         setTextColor(if (primary) Color.WHITE else Color.rgb(36, 48, 68))
         setPadding(dp(12), dp(10), dp(12), dp(10))
         minHeight = 0
@@ -1040,8 +1186,9 @@ class MainActivity : Activity() {
                     setTextColor(if (h.ok) Color.rgb(21, 128, 61) else Color.rgb(185, 28, 28))
                 })
                 row.addView(top)
+                val perf = if (h.elapsedMs > 0) " · 耗时 ${fmtDuration(h.elapsedMs)} · 平均 ${sizeText(h.avgBps)}/s" else ""
                 row.addView(TextView(this).apply {
-                    text = "${fmt.format(Date(h.time))} · ${sizeText(h.size)} · ${h.detail}"
+                    text = "${fmt.format(Date(h.time))} · ${sizeText(h.size)} · ${h.detail}$perf"
                     textSize = 11f
                     setTextColor(Color.rgb(95, 106, 122))
                     setPadding(0, dp(3), 0, 0)

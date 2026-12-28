@@ -25,6 +25,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".FileBrowserActivity" android:exported="false" />
+        <activity android:name=".RemoteFilesActivity" android:exported="false" />
         <activity android:name=".QrScanActivity" android:exported="false" android:screenOrientation="portrait" />
         <service android:name=".UploadService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name=".ReceiveService" android:exported="false" android:foregroundServiceType="connectedDevice" />

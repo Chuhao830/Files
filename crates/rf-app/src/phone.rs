@@ -7,12 +7,12 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use gpui_kit::assets::IconName as L;
 use gpui_kit::component::{Icon, h_flex, v_flex};
 use gpui_kit::*;
-use rf_phone::{Config, IncomingTransfer, PhoneServer, TrustedDevice};
+use rf_phone::{Board, Config, FsEntry, IncomingTransfer, PhoneServer, TrustedDevice};
 
 use crate::settings::{self, Settings};
 use crate::t;
@@ -53,11 +53,12 @@ impl SendState {
 pub(crate) struct JobControl {
     pub(crate) paused: Arc<AtomicBool>,
     pub(crate) cancel: Arc<AtomicBool>,
+    pub(crate) started: Arc<Mutex<Option<Instant>>>,
 }
 
 impl JobControl {
     fn new() -> Self {
-        Self { paused: Arc::new(AtomicBool::new(false)), cancel: Arc::new(AtomicBool::new(false)) }
+        Self { paused: Arc::new(AtomicBool::new(false)), cancel: Arc::new(AtomicBool::new(false)), started: Arc::new(Mutex::new(None)) }
     }
 }
 
@@ -75,6 +76,8 @@ pub(crate) struct SendJob {
     pub(crate) error: String,
     pub(crate) remote: String,
     pub(crate) created: u64,
+    pub(crate) elapsed_ms: u64,
+    pub(crate) avg_bps: u64,
     pub(crate) control: JobControl,
 }
 
@@ -88,6 +91,26 @@ impl SendJob {
     }
 }
 
+#[derive(Clone, Default)]
+pub(crate) struct RemoteClipboard {
+    pub(crate) paths: Vec<String>,
+    pub(crate) cut: bool,
+}
+
+#[derive(Clone, Default)]
+pub(crate) struct RemoteUi {
+    pub(crate) device_id: String,
+    pub(crate) device_name: String,
+    pub(crate) dir: String,
+    pub(crate) parent: Option<String>,
+    pub(crate) entries: Vec<FsEntry>,
+    pub(crate) selected: Vec<String>,
+    pub(crate) clipboard: Option<RemoteClipboard>,
+    pub(crate) status: String,
+    pub(crate) busy: bool,
+    pub(crate) loaded: bool,
+}
+
 /// The running phone server and what it was started with.
 pub struct Phone {
     server: Option<PhoneServer>,
@@ -98,6 +121,7 @@ pub struct Phone {
     pub(crate) jobs: Arc<Mutex<Vec<SendJob>>>,
     pub(crate) selected: Option<String>,
     pub(crate) notice: Option<String>,
+    pub(crate) remote: Arc<Mutex<RemoteUi>>,
     next_job: u64,
 }
 
@@ -113,6 +137,7 @@ impl Default for Phone {
             jobs: Arc::new(Mutex::new(Vec::new())),
             selected: None,
             notice: None,
+            remote: Arc::new(Mutex::new(RemoteUi::default())),
             next_job: 1,
         }
     }
@@ -128,6 +153,8 @@ pub(crate) struct PhoneSnapshot {
     pub(crate) inbox_custom: bool,
     pub(crate) selected: Option<String>,
     pub(crate) notice: Option<String>,
+    pub(crate) board: Option<Board>,
+    pub(crate) remote: RemoteUi,
 }
 
 fn now_secs() -> u64 {
@@ -144,12 +171,14 @@ pub(crate) fn snapshot(cx: &App) -> PhoneSnapshot {
     let inbox = inbox_of(s).to_string_lossy().into_owned();
     let inbox_custom = !s.phone_inbox.trim().is_empty();
     let Some(f) = cx.try_global::<Phone>() else {
-        return PhoneSnapshot { enabled, problem: None, info: None, jobs: Vec::new(), incoming: Vec::new(), inbox, inbox_custom, selected: None, notice: None };
+        return PhoneSnapshot { enabled, problem: None, info: None, jobs: Vec::new(), incoming: Vec::new(), inbox, inbox_custom, selected: None, notice: None, board: None, remote: RemoteUi::default() };
     };
     let info = f.server.as_ref().map(|srv| (srv.url(), srv.pair_code().to_string(), srv.trusted()));
     let jobs = f.jobs.lock().map(|v| v.clone()).unwrap_or_default();
     let incoming = f.server.as_ref().map(|srv| srv.incoming()).unwrap_or_default();
-    PhoneSnapshot { enabled, problem: f.problem.clone(), info, jobs, incoming, inbox, inbox_custom, selected: f.selected.clone(), notice: f.notice.clone() }
+    let board = f.server.as_ref().map(|srv| srv.board());
+    let remote = f.remote.lock().map(|r| r.clone()).unwrap_or_default();
+    PhoneSnapshot { enabled, problem: f.problem.clone(), info, jobs, incoming, inbox, inbox_custom, selected: f.selected.clone(), notice: f.notice.clone(), board, remote }
 }
 
 fn job_sig(jobs: &[SendJob]) -> String {
@@ -157,7 +186,7 @@ fn job_sig(jobs: &[SendJob]) -> String {
 }
 
 fn incoming_sig(incoming: &[IncomingTransfer]) -> String {
-    incoming.iter().map(|i| format!("{}:{}:{}:{}:{}", i.id, i.state, i.received, i.speed, i.path)).collect::<Vec<_>>().join("|")
+    incoming.iter().map(|i| format!("{}:{}:{}:{}:{}:{}:{}", i.id, i.state, i.received, i.speed, i.elapsed_ms, i.avg_bps, i.path)).collect::<Vec<_>>().join("|")
 }
 
 /// At start, in the main process only.
@@ -167,6 +196,7 @@ pub fn init(cx: &mut App) {
     cx.spawn(async move |cx| {
         let mut last_jobs = String::new();
         let mut last_incoming = String::new();
+        let mut last_board = String::new();
         loop {
             cx.background_executor().timer(Duration::from_millis(300)).await;
             let changed = cx.update(|cx| {
@@ -174,6 +204,7 @@ pub fn init(cx: &mut App) {
                 let server_sig = f.server.as_ref().map(|s| signature(&s.trusted())).unwrap_or_default();
                 let jobs = f.jobs.lock().map(|v| job_sig(&v)).unwrap_or_default();
                 let incoming = f.server.as_ref().map(|s| incoming_sig(&s.incoming())).unwrap_or_default();
+                let board = f.server.as_ref().map(|s| { let b = s.board(); format!("{}:{}:{}:{}", b.version, b.updated_ms, b.updated_by, b.text.len()) }).unwrap_or_default();
                 let sig_changed = server_sig != f.signature;
                 if sig_changed {
                     cx.global_mut::<Phone>().signature = server_sig;
@@ -186,7 +217,11 @@ pub fn init(cx: &mut App) {
                 if incoming_changed {
                     last_incoming = incoming;
                 }
-                sig_changed || job_changed || incoming_changed
+                let board_changed = board != last_board;
+                if board_changed {
+                    last_board = board;
+                }
+                sig_changed || job_changed || incoming_changed || board_changed
             });
             if changed {
                 cx.update(|cx| cx.refresh_windows());
@@ -257,6 +292,11 @@ fn claim_next_job(cx: &mut App) -> Option<(SendJob, TrustedDevice)> {
     job.state = SendState::Sending;
     job.sent = 0;
     job.error.clear();
+    job.elapsed_ms = 0;
+    job.avg_bps = 0;
+    if let Ok(mut started) = job.control.started.lock() {
+        *started = Some(Instant::now());
+    }
     Some((job.clone(), device))
 }
 
@@ -274,6 +314,12 @@ fn finish_job(cx: &mut App, id: u64, result: Result<rf_phone::SendOutcome, Strin
             job.sent = job.total;
             job.remote = path;
             job.error.clear();
+            let started = job.control.started.lock().ok().and_then(|g| *g);
+            if let Some(start) = started {
+                let elapsed = start.elapsed();
+                job.elapsed_ms = (elapsed.as_millis() as u64).max(1);
+                job.avg_bps = (job.total as f64 / elapsed.as_secs_f64().max(0.001)) as u64;
+            }
         }
         Ok(rf_phone::SendOutcome::Paused) => {
             job.state = SendState::Paused;
@@ -326,6 +372,8 @@ impl Phone {
                 error: String::new(),
                 remote: String::new(),
                 created,
+                elapsed_ms: 0,
+                avg_bps: 0,
                 control: JobControl::new(),
             });
             next += 1;
@@ -487,6 +535,385 @@ pub(crate) fn remove_job(cx: &mut App, id: u64) {
         list.retain(|j| j.id != id);
     }
     cx.refresh_windows();
+}
+
+/// Folders the phone may browse on this PC: the user's home folder (Desktop, Documents, Downloads live inside it).
+fn shared_roots() -> Vec<PathBuf> {
+    let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(PathBuf::from);
+    home.into_iter().filter(|p| p.is_dir()).collect()
+}
+
+
+// ---------------------------------------------------------------- shared whiteboard
+
+/// Replaces this PC's whiteboard text; the phone sees it on its next poll (and right after its next request).
+pub(crate) fn set_board(cx: &mut App, text: &str) {
+    if let Some(f) = cx.try_global::<Phone>() {
+        if let Some(srv) = f.server.as_ref() {
+            srv.set_board(text, "电脑");
+        }
+    }
+    cx.refresh_windows();
+}
+
+// ---------------------------------------------------------------- remote file browser (PC browses the phone)
+
+fn remote_device(cx: &App) -> Option<TrustedDevice> {
+    let f = cx.try_global::<Phone>()?;
+    let id = f.remote.lock().ok()?.device_id.clone();
+    if id.is_empty() {
+        return None;
+    }
+    f.server.as_ref()?.device(&id)
+}
+
+pub(crate) fn remote_open(cx: &mut App, device_id: &str, device_name: &str) {
+    if let Some(f) = cx.try_global::<Phone>() {
+        if let Ok(mut r) = f.remote.lock() {
+            *r = RemoteUi { device_id: device_id.to_string(), device_name: device_name.to_string(), status: "正在连接手机…".into(), ..RemoteUi::default() };
+        }
+    }
+    remote_load(cx, "");
+}
+
+pub(crate) fn remote_close(cx: &mut App) {
+    if let Some(f) = cx.try_global::<Phone>() {
+        if let Ok(mut r) = f.remote.lock() {
+            *r = RemoteUi::default();
+        }
+    }
+    cx.refresh_windows();
+}
+
+pub(crate) fn remote_load(cx: &mut App, path: &str) {
+    let Some(device) = remote_device(cx) else {
+        if let Some(f) = cx.try_global::<Phone>() {
+            if let Ok(mut r) = f.remote.lock() {
+                r.status = "这台手机已离线或不在信任设备里".into();
+                r.busy = false;
+            }
+        }
+        cx.refresh_windows();
+        return;
+    };
+    let Some(phone) = cx.try_global::<Phone>() else { return };
+    let remote_arc = phone.remote.clone();
+    let id = remote_arc.lock().ok().map(|r| r.device_id.clone()).unwrap_or_default();
+    if let Ok(mut r) = remote_arc.lock() {
+        r.busy = true;
+        r.status = "正在读取手机文件夹…".into();
+    }
+    cx.refresh_windows();
+    let path_for_call = path.to_string();
+    let path_for_state = path.to_string();
+    cx.spawn(async move |cx| {
+        let result = cx.background_executor().spawn(async move { rf_phone::fs_list(&device, &path_for_call) }).await;
+        cx.update(|cx| {
+            if let Some(f) = cx.try_global::<Phone>() {
+                if let Ok(mut r) = f.remote.lock() {
+                    if r.device_id == id {
+                        r.busy = false;
+                        match result {
+                            Ok(list) => {
+                                r.dir = if path_for_state.is_empty() { String::new() } else { list.path.clone() };
+                                r.parent = list.parent;
+                                r.entries = list.entries;
+                                r.selected.clear();
+                                r.loaded = true;
+                                r.status = if r.dir.is_empty() { "手机共享目录".into() } else { format!("{} 项", r.entries.len()) };
+                            }
+                            Err(e) => {
+                                r.status = format!("读取失败：{e}");
+                            }
+                        }
+                    }
+                }
+            }
+            cx.refresh_windows();
+        });
+    })
+    .detach();
+}
+
+pub(crate) fn remote_select(cx: &mut App, path: &str) {
+    if let Some(f) = cx.try_global::<Phone>() {
+        if let Ok(mut r) = f.remote.lock() {
+            if let Some(pos) = r.selected.iter().position(|p| p == path) {
+                r.selected.remove(pos);
+            } else {
+                r.selected.push(path.to_string());
+            }
+        }
+    }
+    cx.refresh_windows();
+}
+
+pub(crate) fn remote_copy(cx: &mut App, cut: bool) {
+    if let Some(f) = cx.try_global::<Phone>() {
+        if let Ok(mut r) = f.remote.lock() {
+            if r.selected.is_empty() {
+                r.status = "请先点选要复制或剪切的文件/文件夹".into();
+            } else {
+                let count = r.selected.len();
+                r.clipboard = Some(RemoteClipboard { paths: r.selected.clone(), cut });
+                r.status = format!("已{} {} 项，进入目标文件夹后点「粘贴到手机当前目录」", if cut { "剪切" } else { "复制" }, count);
+            }
+        }
+    }
+    cx.refresh_windows();
+}
+
+pub(crate) fn remote_paste(cx: &mut App) {
+    let Some(device) = remote_device(cx) else { return };
+    let Some(phone) = cx.try_global::<Phone>() else { return };
+    let remote_arc = phone.remote.clone();
+    let (id, dir, clip) = {
+        let Ok(r) = remote_arc.lock() else { return };
+        (r.device_id.clone(), r.dir.clone(), r.clipboard.clone())
+    };
+    let Some(clip) = clip else {
+        if let Ok(mut r) = remote_arc.lock() {
+            r.status = "剪贴板为空：请先点选手机文件并点「复制」或「剪切」".into();
+        }
+        cx.refresh_windows();
+        return;
+    };
+    if dir.is_empty() {
+        if let Ok(mut r) = remote_arc.lock() {
+            r.status = "请先进入目标文件夹再粘贴".into();
+        }
+        cx.refresh_windows();
+        return;
+    }
+    if let Ok(mut r) = remote_arc.lock() {
+        r.busy = true;
+        r.status = "正在粘贴…".into();
+    }
+    cx.refresh_windows();
+    let paths = clip.paths.clone();
+    let cut = clip.cut;
+    cx.spawn(async move |cx| {
+        let dest = dir.clone();
+        let result = cx.background_executor().spawn(async move { rf_phone::fs_transfer(&device, &paths, &dest, cut) }).await;
+        cx.update(|cx| {
+            if let Some(f) = cx.try_global::<Phone>() {
+                if let Ok(mut r) = f.remote.lock() {
+                    if r.device_id == id {
+                        match result {
+                            Ok(()) => {
+                                r.clipboard = None;
+                                r.status = "已粘贴完成".into();
+                            }
+                            Err(e) => {
+                                r.status = e;
+                            }
+                        }
+                    }
+                }
+            }
+            remote_load(cx, &dir);
+        });
+    })
+    .detach();
+}
+
+fn unique_local(dir: &Path, name: &str) -> PathBuf {
+    let first = dir.join(name);
+    if !first.exists() {
+        return first;
+    }
+    let p = Path::new(name);
+    let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or("file");
+    let ext = p.extension().and_then(|s| s.to_str());
+    for i in 1..10_000 {
+        let candidate = match ext {
+            Some(ext) => format!("{stem} ({i}).{ext}"),
+            None => format!("{stem} ({i})"),
+        };
+        let path = dir.join(candidate);
+        if !path.exists() {
+            return path;
+        }
+    }
+    dir.join(format!("{stem}-{}", now_secs()))
+}
+
+pub(crate) fn remote_download(cx: &mut App) {
+    let Some(device) = remote_device(cx) else { return };
+    let Some(phone) = cx.try_global::<Phone>() else { return };
+    let remote_arc = phone.remote.clone();
+    let targets: Vec<FsEntry> = {
+        let Ok(r) = remote_arc.lock() else { return };
+        r.entries.iter().filter(|e| !e.is_dir && r.selected.contains(&e.path)).cloned().collect()
+    };
+    if targets.is_empty() {
+        if let Ok(mut r) = remote_arc.lock() {
+            r.status = "请先点选要下载到电脑的文件".into();
+        }
+        cx.refresh_windows();
+        return;
+    }
+    let dest_dir = inbox_of(cx.global::<Settings>());
+    let id = remote_arc.lock().ok().map(|r| r.device_id.clone()).unwrap_or_default();
+    if let Ok(mut r) = remote_arc.lock() {
+        r.busy = true;
+        r.status = format!("正在下载 {} 个文件到电脑…", targets.len());
+    }
+    cx.refresh_windows();
+    let dest_dir_for_call = dest_dir.clone();
+    cx.spawn(async move |cx| {
+        let (ok, total, last_err) = cx
+            .background_executor()
+            .spawn(async move {
+                let _ = std::fs::create_dir_all(&dest_dir_for_call);
+                let mut ok = 0usize;
+                let mut last_err = String::new();
+                for t in &targets {
+                    let dest = unique_local(&dest_dir_for_call, &t.name);
+                    match rf_phone::get_to_file(&device, &t.path, &dest) {
+                        Ok(_) => ok += 1,
+                        Err(e) => last_err = e,
+                    }
+                }
+                (ok, targets.len(), last_err)
+            })
+            .await;
+        cx.update(|cx| {
+            if let Some(f) = cx.try_global::<Phone>() {
+                if let Ok(mut r) = f.remote.lock() {
+                    if r.device_id == id {
+                        r.busy = false;
+                        r.status = if ok == total {
+                            format!("已下载 {ok} 个文件到电脑：{}", dest_dir.display())
+                        } else {
+                            format!("已下载 {ok}/{total} 个文件" + if last_err.is_empty() { String::new() } else { format!("：{last_err}") })
+                        };
+                        r.selected.clear();
+                    }
+                }
+            }
+            cx.refresh_windows();
+        });
+    })
+    .detach();
+}
+
+pub(crate) fn remote_delete(cx: &mut App) {
+    let Some(device) = remote_device(cx) else { return };
+    let Some(phone) = cx.try_global::<Phone>() else { return };
+    let remote_arc = phone.remote.clone();
+    let (id, dir, paths) = {
+        let Ok(r) = remote_arc.lock() else { return };
+        (r.device_id.clone(), r.dir.clone(), r.selected.clone())
+    };
+    if paths.is_empty() {
+        if let Ok(mut r) = remote_arc.lock() {
+            r.status = "请先点选要删除的文件/文件夹".into();
+        }
+        cx.refresh_windows();
+        return;
+    }
+    if let Ok(mut r) = remote_arc.lock() {
+        r.busy = true;
+        r.status = "正在删除…".into();
+    }
+    cx.refresh_windows();
+    let dir_after = dir.clone();
+    cx.spawn(async move |cx| {
+        let result = cx.background_executor().spawn(async move { rf_phone::fs_delete(&device, &paths) }).await;
+        cx.update(|cx| {
+            if let Some(f) = cx.try_global::<Phone>() {
+                if let Ok(mut r) = f.remote.lock() {
+                    if r.device_id == id {
+                        match result {
+                            Ok(()) => r.status = "已删除".into(),
+                            Err(e) => r.status = e,
+                        }
+                    }
+                }
+            }
+            remote_load(cx, &dir_after);
+        });
+    })
+    .detach();
+}
+
+pub(crate) fn remote_upload(cx: &mut App, files: Vec<PathBuf>) {
+    let Some(device) = remote_device(cx) else { return };
+    let Some(phone) = cx.try_global::<Phone>() else { return };
+    let remote_arc = phone.remote.clone();
+    let (id, dir) = {
+        let Ok(r) = remote_arc.lock() else { return };
+        (r.device_id.clone(), r.dir.clone())
+    };
+    if dir.is_empty() {
+        if let Ok(mut r) = remote_arc.lock() {
+            r.status = "请先进入目标文件夹，再上传电脑文件".into();
+        }
+        cx.refresh_windows();
+        return;
+    }
+    let files: Vec<PathBuf> = files.into_iter().filter(|p| p.is_file()).collect();
+    if files.is_empty() {
+        return;
+    }
+    if let Ok(mut r) = remote_arc.lock() {
+        r.busy = true;
+        r.status = format!("正在上传 {} 个文件到手机当前目录…", files.len());
+    }
+    cx.refresh_windows();
+    let dir_after = dir.clone();
+    cx.spawn(async move |cx| {
+        let (ok, total, last_err) = cx
+            .background_executor()
+            .spawn(async move {
+                let mut ok = 0usize;
+                let mut last_err = String::new();
+                for file in &files {
+                    let keep = || true;
+                    let mut noop = |_: u64, _: u64| {};
+                    match rf_phone::send_file_into(&device, file, &dir_after, &keep, &mut noop) {
+                        Ok(rf_phone::SendOutcome::Done { .. }) => ok += 1,
+                        Ok(rf_phone::SendOutcome::Paused) => last_err = "已暂停".into(),
+                        Err(e) => last_err = e,
+                    }
+                }
+                (ok, files.len(), last_err)
+            })
+            .await;
+        cx.update(|cx| {
+            if let Some(f) = cx.try_global::<Phone>() {
+                if let Ok(mut r) = f.remote.lock() {
+                    if r.device_id == id {
+                        r.status = if ok == total {
+                            format!("已上传 {ok} 个文件到手机当前目录")
+                        } else {
+                            format!("已上传 {ok}/{total} 个文件" + if last_err.is_empty() { String::new() } else { format!("：{last_err}") })
+                        };
+                    }
+                }
+            }
+            remote_load(cx, &dir_after);
+        });
+    })
+    .detach();
+}
+
+pub(crate) fn remote_upload_pick(cx: &mut App) {
+    let (tx, rx) = futures::channel::oneshot::channel::<Vec<PathBuf>>();
+    let title = "选择要上传到手机当前目录的文件（可多选）".to_string();
+    rf_win::sta::run(move |owner| {
+        let paths = rf_win::dialogs::pick_many(owner, &title, &[("所有文件", "*.*")]);
+        let _ = tx.send(paths);
+    });
+    cx.spawn(async move |cx| {
+        let Ok(paths) = rx.await else { return };
+        if paths.is_empty() {
+            return;
+        }
+        cx.update(|cx| remote_upload(cx, paths));
+    })
+    .detach();
 }
 
 fn signature(devices: &[TrustedDevice]) -> String {
@@ -652,6 +1079,7 @@ fn start(w: Started, cx: &mut App) {
                 date_folders: w.date_folders,
                 flat_inbox: w.flat_inbox,
                 state_dir: state_dir.clone(),
+                shared_roots: shared_roots(),
             };
             match PhoneServer::start(config) {
                 Ok(server) => {

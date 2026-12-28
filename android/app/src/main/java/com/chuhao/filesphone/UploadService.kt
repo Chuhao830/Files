@@ -109,6 +109,7 @@ class UploadService : Service() {
                 var unauthorized = false
                 var lastError = ""
                 var attempt = 0
+                val startedAt = android.os.SystemClock.elapsedRealtime()
                 while (working && !done && !unauthorized && attempt < 3) {
                     attempt++
                     try {
@@ -125,16 +126,18 @@ class UploadService : Service() {
                         }
                     }
                 }
+                val elapsed = (android.os.SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(1)
+                val avg = (item.size * 1000L / elapsed).coerceAtLeast(0)
                 if (done) {
                     removeItem(item)
-                    TransferHistory.record(applicationContext, HistoryItem("send", item.name, item.size, true, "已保存到电脑", item.uri, item.rel, System.currentTimeMillis()))
+                    TransferHistory.record(applicationContext, HistoryItem("send", item.name, item.size, true, "已保存到电脑", item.uri, item.rel, System.currentTimeMillis(), elapsed, avg))
                     notifyText("已保存：${item.name} · 还剩 ${UploadQueue.load(applicationContext).size} 个", true)
                 } else if (unauthorized) {
                     notifyText("${item.name}：电脑已取消信任，请重新配对", true)
                     break
                 } else {
                     removeItem(item)
-                    TransferHistory.record(applicationContext, HistoryItem("send", item.name, item.size, false, "重试 3 次失败：$lastError", item.uri, item.rel, System.currentTimeMillis()))
+                    TransferHistory.record(applicationContext, HistoryItem("send", item.name, item.size, false, "重试 3 次失败：$lastError", item.uri, item.rel, System.currentTimeMillis(), elapsed, avg))
                     notifyText("${item.name} 发送失败，可在传输记录里点重试", true)
                 }
             }

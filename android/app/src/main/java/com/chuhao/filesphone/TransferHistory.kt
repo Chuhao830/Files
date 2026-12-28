@@ -14,6 +14,8 @@ data class HistoryItem(
     val uri: String = "",
     val rel: String = "",
     val time: Long = System.currentTimeMillis(),
+    val elapsedMs: Long = 0,
+    val avgBps: Long = 0,
 )
 
 object TransferHistory {
@@ -37,6 +39,8 @@ object TransferHistory {
                         o.optString("uri", ""),
                         o.optString("rel", ""),
                         o.optLong("time", 0),
+                        o.optLong("elapsedMs", 0),
+                        o.optLong("avgBps", 0),
                     )
                 )
             }
@@ -56,6 +60,7 @@ object TransferHistory {
                 JSONObject()
                     .put("direction", h.direction).put("name", h.name).put("size", h.size).put("ok", h.ok)
                     .put("detail", h.detail).put("uri", h.uri).put("rel", h.rel).put("time", h.time)
+                    .put("elapsedMs", h.elapsedMs).put("avgBps", h.avgBps)
             )
         }
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, arr.toString()).commit()

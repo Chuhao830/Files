@@ -52,6 +52,29 @@ pub fn send_file(
     should_continue: &dyn Fn() -> bool,
     progress: &mut dyn FnMut(u64, u64),
 ) -> Result<SendOutcome, String> {
+    send_file_inner(device, file, rel, None, should_continue, progress)
+}
+
+/// Sends one file into an absolute folder on the phone (used by the remote browser's paste). The phone only accepts
+/// folders inside its shared storage root.
+pub fn send_file_into(
+    device: &TrustedDevice,
+    file: &Path,
+    dest_dir: &str,
+    should_continue: &dyn Fn() -> bool,
+    progress: &mut dyn FnMut(u64, u64),
+) -> Result<SendOutcome, String> {
+    send_file_inner(device, file, "", Some(dest_dir), should_continue, progress)
+}
+
+fn send_file_inner(
+    device: &TrustedDevice,
+    file: &Path,
+    rel: &str,
+    dest_dir: Option<&str>,
+    should_continue: &dyn Fn() -> bool,
+    progress: &mut dyn FnMut(u64, u64),
+) -> Result<SendOutcome, String> {
     let host = device.host.as_deref().filter(|h| !h.trim().is_empty()).ok_or_else(|| "还没有这台手机的局域网地址，请让手机打开一次 Files 闪传 App".to_string())?;
     let port = device.recv_port.ok_or_else(|| "手机端还没有开启接收服务，请在手机上打开最新版 Files 闪传 App".to_string())?;
     let meta = std::fs::metadata(file).map_err(|e| format!("无法读取文件：{e}"))?;
@@ -61,7 +84,11 @@ pub fn send_file(
     let size = meta.len();
     let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).ok_or_else(|| "文件名无效".to_string())?;
     let mtime = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis() as u64).unwrap_or(0);
-    let start_body = serde_json::json!({"name": name, "size": size, "mtime": mtime, "rel": rel}).to_string();
+    let mut start = serde_json::json!({"name": name, "size": size, "mtime": mtime, "rel": rel});
+    if let Some(dir) = dest_dir {
+        start["dest_dir"] = serde_json::Value::String(dir.to_string());
+    }
+    let start_body = start.to_string();
     let (status, text) = request(host, port, "POST", "/api/recv/start", Some(&device.token), Some("application/json"), start_body.as_bytes())?;
     if status == 401 {
         return Err("手机已取消信任这台电脑，请在手机上重新配对".into());

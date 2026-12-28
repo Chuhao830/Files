@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.Environment
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.SystemClock
 import org.json.JSONObject
 import java.io.BufferedInputStream
 import java.io.File
@@ -23,6 +24,7 @@ import java.io.RandomAccessFile
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -53,7 +55,7 @@ class ReceiveService : Service() {
         }
     }
 
-    private data class Pending(val name: String, val rel: String, val size: Long, val mtime: Long, val temp: File, var received: Long)
+    private data class Pending(val name: String, val rel: String, val size: Long, val mtime: Long, val temp: File, var received: Long, val dest: File? = null, val startedAt: Long = SystemClock.elapsedRealtime())
 
     @Volatile private var running = false
     @Volatile private var port = 0
@@ -224,8 +226,25 @@ class ReceiveService : Service() {
                 if (token.isEmpty() || supplied != token) return respond(out, 401, JSONObject().put("error", "pair first").toString())
                 return respond(out, 200, JSONObject().put("ok", true).put("name", Build.MODEL ?: "Android 手机").toString())
             }
-            if (!path.startsWith("/api/recv/")) return respond(out, 404, JSONObject().put("error", "not found").toString())
             if (token.isEmpty() || supplied != token) return respond(out, 401, JSONObject().put("error", "pair first").toString())
+            if (path == "/api/board") {
+                if (method == "GET") return respond(out, 200, loadBoard().toString())
+                if (method == "PUT" || method == "POST") {
+                    return try {
+                        val text = JSONObject(String(body, StandardCharsets.UTF_8)).optString("text", "")
+                        val b = saveBoard(text, "手机")
+                        respond(out, 200, b.toString())
+                    } catch (e: Exception) {
+                        respond(out, 400, JSONObject().put("error", "bad json").toString())
+                    }
+                }
+                return respond(out, 405, JSONObject().put("error", "method not allowed").toString())
+            }
+            if (path.startsWith("/api/fs/")) {
+                handleFs(method, path, query, body, out)
+                return
+            }
+            if (!path.startsWith("/api/recv/")) return respond(out, 404, JSONObject().put("error", "not found").toString())
             when {
                 method == "POST" && path == "/api/recv/start" -> startReceive(out, String(body, StandardCharsets.UTF_8))
                 path.startsWith("/api/recv/") -> {
@@ -252,6 +271,179 @@ class ReceiveService : Service() {
         }
     }
 
+    private fun loadBoard(): JSONObject {
+        val p = getSharedPreferences("files_phone", Context.MODE_PRIVATE)
+        return JSONObject()
+            .put("text", p.getString("board_text", "") ?: "")
+            .put("updated_ms", p.getLong("board_updated_ms", 0))
+            .put("updated_by", p.getString("board_by", "") ?: "")
+            .put("version", p.getLong("board_version", 0))
+    }
+
+    private fun saveBoard(text: String, by: String): JSONObject {
+        val p = getSharedPreferences("files_phone", Context.MODE_PRIVATE)
+        val version = p.getLong("board_version", 0) + 1
+        val now = System.currentTimeMillis()
+        p.edit().putString("board_text", text).putLong("board_updated_ms", now).putString("board_by", by).putLong("board_version", version).commit()
+        return JSONObject().put("text", text).put("updated_ms", now).put("updated_by", by).put("version", version)
+    }
+
+    // ------------------------------------------------------------ remote file browser (PC browses the phone)
+
+    private fun fsRoot(): File {
+        val root = if (Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager()) Environment.getExternalStorageDirectory()
+        else (getExternalFilesDir(null) ?: filesDir)
+        if (!root.exists()) root.mkdirs()
+        return root
+    }
+
+    private fun fsRootEntry(): JSONObject = JSONObject()
+        .put("name", "手机存储").put("path", fsRoot().canonicalPath).put("is_dir", true).put("size", 0).put("modified_ms", 0)
+
+    private fun fsResolve(raw: String): File? {
+        if (raw.isBlank()) return null
+        return try {
+            val root = fsRoot().canonicalFile
+            val f = File(raw).canonicalFile
+            if (f == root || f.path.startsWith(root.path + File.separator)) f else null
+        } catch (_: Exception) { null }
+    }
+
+    private fun fsEntry(f: File): JSONObject? {
+        return try {
+            JSONObject().put("name", f.name).put("path", f.canonicalPath).put("is_dir", f.isDirectory)
+                .put("size", if (f.isDirectory) 0 else f.length()).put("modified_ms", f.lastModified())
+        } catch (_: Exception) { null }
+    }
+
+    private fun fsListing(raw: String): JSONObject? {
+        val root = fsRoot().canonicalFile
+        if (raw.isBlank()) {
+            val arr = org.json.JSONArray().put(fsRootEntry())
+            return JSONObject().put("path", "").put("parent", JSONObject.NULL).put("entries", arr)
+        }
+        val dir = fsResolve(raw) ?: return null
+        if (!dir.isDirectory) return null
+        val files = (dir.listFiles() ?: emptyArray()).filter { it.exists() && it.name != "." && it.name != ".." }
+        val sorted = files.sortedWith(compareBy<File> { if (it.isDirectory) 0 else 1 }.thenBy { it.name.lowercase() })
+        val arr = org.json.JSONArray()
+        for (f in sorted) fsEntry(f)?.let { arr.put(it) }
+        val parent: Any = if (dir == root) JSONObject.NULL else (dir.parentFile?.canonicalPath ?: JSONObject.NULL)
+        return JSONObject().put("path", dir.canonicalPath).put("parent", parent).put("entries", arr)
+    }
+
+    private fun queryParam(query: String, key: String): String {
+        for (kv in query.split('&')) {
+            val ix = kv.indexOf('=')
+            if (ix <= 0) continue
+            if (kv.substring(0, ix) == key) {
+                return try { URLDecoder.decode(kv.substring(ix + 1), "UTF-8") } catch (_: Exception) { "" }
+            }
+        }
+        return ""
+    }
+
+    private fun safeName(name: String): String? {
+        val t = name.trim()
+        if (t.isEmpty() || t == "." || t == ".." || t.contains('/') || t.contains('\\') || t.contains(':')) return null
+        return t
+    }
+
+    private fun deleteAny(f: File): Boolean = try { if (f.isDirectory) f.deleteRecursively() else f.delete() } catch (_: Exception) { false }
+
+    private fun copyTree(from: File, to: File): Boolean {
+        return try {
+            if (from.isDirectory) {
+                if (!to.exists() && !to.mkdirs()) return false
+                (from.listFiles() ?: emptyArray()).all { copyTree(it, File(to, it.name)) }
+            } else {
+                from.inputStream().use { inp -> to.outputStream().use { o -> inp.copyTo(o) } }
+                to.setLastModified(from.lastModified())
+                true
+            }
+        } catch (_: Exception) { false }
+    }
+
+    private fun handleFs(method: String, path: String, query: String, body: ByteArray, out: OutputStream) {
+        val root = fsRoot().canonicalFile
+        when {
+            method == "GET" && path == "/api/fs/roots" -> respond(out, 200, JSONObject().put("roots", org.json.JSONArray().put(fsRootEntry())).toString())
+            method == "GET" && path == "/api/fs/list" -> {
+                val list = fsListing(queryParam(query, "path"))
+                if (list == null) respond(out, 403, JSONObject().put("error", "folder is outside shared storage").toString())
+                else respond(out, 200, list.toString())
+            }
+            method == "GET" && path == "/api/fs/download" -> {
+                val f = fsResolve(queryParam(query, "path"))
+                if (f == null || !f.isFile) return respond(out, 404, JSONObject().put("error", "file not found").toString())
+                try {
+                    val head = "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: ${f.length()}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
+                    out.write(head.toByteArray(StandardCharsets.UTF_8))
+                    f.inputStream().use { inp -> inp.copyTo(out, 64 * 1024) }
+                    out.flush()
+                } catch (_: Exception) {}
+            }
+            method == "POST" && path == "/api/fs/mkdir" -> {
+                try {
+                    val j = JSONObject(String(body, StandardCharsets.UTF_8))
+                    val dir = fsResolve(j.optString("dir", ""))
+                    val name = safeName(j.optString("name", ""))
+                    if (dir == null || !dir.isDirectory) return respond(out, 403, JSONObject().put("error", "outside shared storage").toString())
+                    if (name == null) return respond(out, 400, JSONObject().put("error", "invalid name").toString())
+                    val target = File(dir, name)
+                    if (target.exists()) return respond(out, 409, JSONObject().put("error", "already exists").toString())
+                    if (target.mkdir()) respond(out, 200, JSONObject().put("entry", fsEntry(target)).toString())
+                    else respond(out, 500, JSONObject().put("error", "cannot create folder").toString())
+                } catch (e: Exception) {
+                    respond(out, 400, JSONObject().put("error", e.message ?: "bad json").toString())
+                }
+            }
+            method == "POST" && path == "/api/fs/delete" -> {
+                try {
+                    val arr = JSONObject(String(body, StandardCharsets.UTF_8)).optJSONArray("paths") ?: org.json.JSONArray()
+                    val failed = org.json.JSONArray()
+                    var deleted = 0
+                    for (i in 0 until arr.length()) {
+                        val raw = arr.optString(i, "")
+                        val f = fsResolve(raw)
+                        if (f == null || f == root || !deleteAny(f)) failed.put(raw) else deleted++
+                    }
+                    respond(out, 200, JSONObject().put("deleted", deleted).put("failed", failed).toString())
+                } catch (e: Exception) {
+                    respond(out, 400, JSONObject().put("error", e.message ?: "bad json").toString())
+                }
+            }
+            method == "POST" && path == "/api/fs/transfer" -> {
+                try {
+                    val j = JSONObject(String(body, StandardCharsets.UTF_8))
+                    val toDir = fsResolve(j.optString("to_dir", ""))
+                    if (toDir == null || !toDir.isDirectory) return respond(out, 403, JSONObject().put("error", "outside shared storage").toString())
+                    val cut = j.optBoolean("cut", false)
+                    val arr = j.optJSONArray("paths") ?: org.json.JSONArray()
+                    val done = org.json.JSONArray()
+                    val failed = org.json.JSONArray()
+                    for (i in 0 until arr.length()) {
+                        val raw = arr.optString(i, "")
+                        val from = fsResolve(raw)
+                        if (from == null || from == root || (from.isDirectory && (toDir == from || toDir.path.startsWith(from.path + File.separator)))) {
+                            failed.put(raw)
+                            continue
+                        }
+                        val dest = uniqueFile(toDir, from.name)
+                        var ok = if (cut) {
+                            if (from.renameTo(dest)) true else copyTree(from, dest) && deleteAny(from)
+                        } else copyTree(from, dest)
+                        if (ok) done.put(dest.canonicalPath) else failed.put(raw)
+                    }
+                    respond(out, 200, JSONObject().put("ok", failed.length() == 0).put("done", done).put("failed", failed).toString())
+                } catch (e: Exception) {
+                    respond(out, 400, JSONObject().put("error", e.message ?: "bad json").toString())
+                }
+            }
+            else -> respond(out, 404, JSONObject().put("error", "not found").toString())
+        }
+    }
+
     private fun startReceive(out: OutputStream, text: String) {
         try {
             val j = JSONObject(text)
@@ -259,11 +451,20 @@ class ReceiveService : Service() {
             val rel = sanitizeRel(j.optString("rel", ""))
             val size = j.optLong("size", 0)
             val mtime = j.optLong("mtime", 0)
+            val destRaw = j.optString("dest_dir", "").trim()
+            var dest: File? = null
+            if (destRaw.isNotEmpty()) {
+                val resolved = fsResolve(destRaw)
+                if (resolved == null || !resolved.isDirectory) {
+                    return respond(out, 403, JSONObject().put("error", "folder is outside the shared storage").toString())
+                }
+                dest = resolved
+            }
             val id = UUID.randomUUID().toString().replace("-", "").take(16)
             val dir = File(cacheDir, "incoming").apply { mkdirs() }
             val temp = File(dir, "$id.part")
             FileOutputStream(temp).use { }
-            pending[id] = Pending(name, rel, size, mtime, temp, 0)
+            pending[id] = Pending(name, rel, size, mtime, temp, 0, dest)
             respond(out, 200, JSONObject().put("id", id).put("received", 0).toString())
         } catch (e: Exception) {
             respond(out, 400, JSONObject().put("error", e.message ?: "bad request").toString())
@@ -299,7 +500,7 @@ class ReceiveService : Service() {
             // User picked a receive folder: save directly in it, no extra date / sender subfolders.
             val custom = customRecvDir()
             val root = custom ?: saveRoot()
-            val dir = if (custom != null || p.rel.isEmpty()) root else File(root, p.rel)
+            val dir = p.dest ?: (if (custom != null || p.rel.isEmpty()) root else File(root, p.rel))
             if (!dir.exists() && !dir.mkdirs()) throw RuntimeException("无法创建保存目录")
             val dest = uniqueFile(dir, p.name)
             if (!p.temp.renameTo(dest)) {
@@ -307,7 +508,9 @@ class ReceiveService : Service() {
                 p.temp.delete()
             }
             if (p.mtime > 0) dest.setLastModified(p.mtime)
-            TransferHistory.record(applicationContext, HistoryItem("receive", dest.name, dest.length(), true, dest.absolutePath, "", p.rel, System.currentTimeMillis()))
+            val elapsed = (SystemClock.elapsedRealtime() - p.startedAt).coerceAtLeast(1)
+            val avg = (dest.length() * 1000L / elapsed).coerceAtLeast(0)
+            TransferHistory.record(applicationContext, HistoryItem("receive", dest.name, dest.length(), true, dest.absolutePath, "", p.rel, System.currentTimeMillis(), elapsed, avg))
             showState("已收到：${dest.name}")
             uploadState("已收到：${dest.name}")
             respond(out, 200, JSONObject().put("path", dest.absolutePath).put("name", dest.name).toString())

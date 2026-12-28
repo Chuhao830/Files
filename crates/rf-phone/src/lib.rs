@@ -22,10 +22,13 @@ use chrono::{Datelike, Local, TimeZone};
 use ring::rand::{SecureRandom, SystemRandom};
 use serde::{Deserialize, Serialize};
 
+mod client;
+mod fsapi;
 mod qr;
 mod send;
+pub use client::{board_get, board_set, fs_delete, fs_list, fs_roots, fs_transfer, get_to_file};
 pub use qr::qr_matrix;
-pub use send::{SendOutcome, send_file};
+pub use send::{SendOutcome, send_file, send_file_into};
 
 const MAX_BODY: usize = 64 * 1024 * 1024;
 
@@ -43,6 +46,8 @@ pub struct Config {
     pub flat_inbox: bool,
     /// Directory for the trusted-device list.
     pub state_dir: PathBuf,
+    /// Folders this device shares for remote browsing. Empty shares the user's home directory.
+    pub shared_roots: Vec<PathBuf>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -70,6 +75,35 @@ struct Upload {
     total: u64,
     mtime_ms: u64,
     temp: PathBuf,
+    /// Absolute destination folder when the file is written into a shared folder chosen by remote browsing.
+    dest: Option<PathBuf>,
+}
+
+/// The shared text board shown on both the PC and the phone.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Board {
+    pub text: String,
+    pub updated_ms: u64,
+    pub updated_by: String,
+    pub version: u64,
+}
+
+/// One entry in the remote file browser.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct FsEntry {
+    pub name: String,
+    pub path: String,
+    pub is_dir: bool,
+    pub size: u64,
+    pub modified_ms: u64,
+}
+
+/// The contents of one remote folder. `path` is empty when listing the shared roots.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct FsListing {
+    pub path: String,
+    pub parent: Option<String>,
+    pub entries: Vec<FsEntry>,
 }
 
 /// One transfer received from a phone, shown live on the PC's phone-transfer page.
@@ -86,6 +120,10 @@ pub struct IncomingTransfer {
     pub path: String,
     /// Bytes per second, refreshed as chunks arrive.
     pub speed: u64,
+    /// Total transfer time in milliseconds, filled in when the transfer finishes.
+    pub elapsed_ms: u64,
+    /// Average bytes per second over the whole transfer, filled in when it finishes.
+    pub avg_bps: u64,
     /// Unix seconds of the last change.
     pub updated: u64,
 }
@@ -93,11 +131,12 @@ pub struct IncomingTransfer {
 struct IncomingTracker {
     list: Vec<IncomingTransfer>,
     samples: HashMap<String, (Instant, u64)>,
+    started: HashMap<String, Instant>,
 }
 
 impl Default for IncomingTracker {
     fn default() -> Self {
-        Self { list: Vec::new(), samples: HashMap::new() }
+        Self { list: Vec::new(), samples: HashMap::new(), started: HashMap::new() }
     }
 }
 
@@ -111,6 +150,7 @@ struct Inner {
     trusted: Mutex<Vec<TrustedDevice>>,
     uploads: Mutex<HashMap<String, Upload>>,
     incoming: Mutex<IncomingTracker>,
+    board: Mutex<Board>,
 }
 
 /// The running server. Dropping it stops the accept loop.
@@ -154,6 +194,24 @@ fn save_pair_code(state_dir: &Path, code: &str) {
     let _ = fs::write(state_dir.join("pair-code.txt"), code);
 }
 
+fn now_millis() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
+fn load_board(state_dir: &Path) -> Board {
+    fs::read_to_string(state_dir.join("board.json")).ok().and_then(|t| serde_json::from_str::<Board>(&t).ok()).unwrap_or_default()
+}
+
+fn save_board(state_dir: &Path, board: &Board) {
+    if let Ok(text) = serde_json::to_string_pretty(board) {
+        let path = state_dir.join("board.json");
+        let tmp = path.with_extension("json.tmp");
+        if fs::write(&tmp, text).is_ok() {
+            let _ = fs::rename(tmp, path);
+        }
+    }
+}
+
 impl PhoneServer {
     pub fn start(config: Config) -> std::io::Result<Self> {
         fs::create_dir_all(&config.save_dir)?;
@@ -162,6 +220,7 @@ impl PhoneServer {
         fs::create_dir_all(config.state_dir.join("uploads"))?;
         let trusted = load_trusted(&config.state_dir);
         let pair_code = load_pair_code(&config.state_dir);
+        let board = load_board(&config.state_dir);
         let listener = TcpListener::bind(config.bind)?;
         let addr = listener.local_addr()?;
         listener.set_nonblocking(true)?;
@@ -172,6 +231,7 @@ impl PhoneServer {
             trusted: Mutex::new(trusted),
             uploads: Mutex::new(HashMap::new()),
             incoming: Mutex::new(IncomingTracker::default()),
+            board: Mutex::new(board),
         });
         let stop = Arc::new(AtomicBool::new(false));
         let loop_inner = inner.clone();
@@ -255,12 +315,29 @@ impl PhoneServer {
         self.inner.incoming.lock().map(|t| t.list.clone()).unwrap_or_default()
     }
 
+    /// The current shared whiteboard text.
+    pub fn board(&self) -> Board {
+        self.inner.board.lock().map(|b| b.clone()).unwrap_or_default()
+    }
+
+    /// Replaces the shared whiteboard text and persists it. `by` is the device name shown on the other side.
+    pub fn set_board(&self, text: &str, by: &str) -> Board {
+        let mut b = self.inner.board.lock().unwrap();
+        b.text = text.to_string();
+        b.updated_ms = now_millis();
+        b.updated_by = by.to_string();
+        b.version = b.version.saturating_add(1);
+        save_board(&self.inner.config.state_dir, &b);
+        b.clone()
+    }
+
     /// Removes finished/failed receive records; active transfers stay.
     pub fn clear_finished_incoming(&self) {
         if let Ok(mut t) = self.inner.incoming.lock() {
             t.list.retain(|x| x.state == "receiving");
             let alive: std::collections::HashSet<String> = t.list.iter().map(|x| x.id.clone()).collect();
             t.samples.retain(|id, _| alive.contains(id));
+            t.started.retain(|id, _| alive.contains(id));
         }
     }
 
@@ -623,11 +700,35 @@ fn handle_conn(mut stream: TcpStream, inner: &Arc<Inner>) -> std::io::Result<()>
             Some(dev) => handle_device(&mut stream, inner, &dev.id, peer_ip.as_deref(), &body),
             None => respond_json(&mut stream, 401, serde_json::json!({"error": "pair first"})),
         },
+        ("GET", "/api/board") => match auth(inner, &headers, query) {
+            Some(_) => respond_json(&mut stream, 200, serde_json::to_value(inner.board()).unwrap_or_default()),
+            None => respond_json(&mut stream, 401, serde_json::json!({"error": "pair first"})),
+        },
+        ("PUT", "/api/board") | ("POST", "/api/board") => match auth(inner, &headers, query) {
+            Some(dev) => {
+                #[derive(Deserialize)]
+                struct Req { text: String }
+                match serde_json::from_slice::<Req>(&body) {
+                    Ok(req) => {
+                        let b = inner.set_board(&req.text, &dev.name);
+                        respond_json(&mut stream, 200, serde_json::to_value(b).unwrap_or_default())
+                    }
+                    Err(_) => respond_json(&mut stream, 400, serde_json::json!({"error": "bad json"})),
+                }
+            }
+            None => respond_json(&mut stream, 401, serde_json::json!({"error": "pair first"})),
+        },
         ("POST", "/api/pair") => handle_pair(&mut stream, inner, peer_ip.as_deref(), &body),
         ("POST", "/api/upload/start") => match auth(inner, &headers, query) {
             Some(_) => handle_start(&mut stream, inner, &body),
             None => respond_json(&mut stream, 401, serde_json::json!({"error": "pair first"})),
         },
+        _ if path.starts_with("/api/fs/") => {
+            if auth(inner, &headers, query).is_none() {
+                return respond_json(&mut stream, 401, serde_json::json!({"error": "pair first"}));
+            }
+            fsapi::handle(&method, path, query, &body, &mut stream, inner)
+        }
         _ if path.starts_with("/api/upload/") => {
             let rest = &path["/api/upload/".len()..];
             let (id, action) = match rest.split_once('/') {
@@ -667,6 +768,20 @@ fn auth(inner: &Inner, headers: &str, query: &str) -> Option<TrustedDevice> {
 }
 
 impl Inner {
+    pub(crate) fn board(&self) -> Board {
+        self.board.lock().map(|b| b.clone()).unwrap_or_default()
+    }
+
+    pub(crate) fn set_board(&self, text: &str, by: &str) -> Board {
+        let mut b = self.board.lock().unwrap();
+        b.text = text.to_string();
+        b.updated_ms = now_millis();
+        b.updated_by = by.to_string();
+        b.version = b.version.saturating_add(1);
+        save_board(&self.config.state_dir, &b);
+        b.clone()
+    }
+
     fn incoming_start(&self, id: &str, name: &str, rel: &str, total: u64) {
         if let Ok(mut t) = self.incoming.lock() {
             while t.list.len() >= MAX_INCOMING_RECORDS {
@@ -674,6 +789,7 @@ impl Inner {
                 if let Some(pos) = t.list.iter().rposition(|x| x.state != "receiving") {
                     let removed = t.list.remove(pos);
                     t.samples.remove(&removed.id);
+                    t.started.remove(&removed.id);
                 } else {
                     break;
                 }
@@ -687,9 +803,13 @@ impl Inner {
                 state: "receiving".into(),
                 path: String::new(),
                 speed: 0,
+                elapsed_ms: 0,
+                avg_bps: 0,
                 updated: now_secs(),
             });
-            t.samples.insert(id.to_string(), (Instant::now(), 0));
+            let started = Instant::now();
+            t.samples.insert(id.to_string(), (started, 0));
+            t.started.insert(id.to_string(), started);
         }
     }
 
@@ -726,6 +846,7 @@ impl Inner {
 
     fn incoming_finish(&self, id: &str, path: &str, total: u64, ok: bool) {
         if let Ok(mut t) = self.incoming.lock() {
+            let started = t.started.get(id).copied();
             if let Some(item) = t.list.iter_mut().find(|x| x.id == id) {
                 if ok {
                     item.state = "done".into();
@@ -734,10 +855,16 @@ impl Inner {
                 } else {
                     item.state = "failed".into();
                 }
+                if let Some(start) = started {
+                    let elapsed = start.elapsed();
+                    item.elapsed_ms = (elapsed.as_millis() as u64).max(1);
+                    item.avg_bps = (item.received as f64 / elapsed.as_secs_f64().max(0.001)) as u64;
+                }
                 item.speed = 0;
                 item.updated = now_secs();
             }
             t.samples.remove(id);
+            t.started.remove(id);
         }
     }
 
@@ -749,6 +876,7 @@ impl Inner {
                 item.updated = now_secs();
             }
             t.samples.remove(id);
+            t.started.remove(id);
         }
     }
 
@@ -826,11 +954,19 @@ fn handle_start(stream: &mut TcpStream, inner: &Inner, body: &[u8]) -> std::io::
         size: u64,
         mtime: Option<u64>,
         rel: Option<String>,
+        dest_dir: Option<String>,
     }
     let Ok(req) = serde_json::from_slice::<Req>(body) else {
         return respond_json(stream, 400, serde_json::json!({"error": "bad json"}));
     };
     let name = sanitize_name(&req.name);
+    let dest = match req.dest_dir.as_deref().filter(|d| !d.trim().is_empty()) {
+        Some(dir) => match fsapi::resolve_dir(inner, dir) {
+            Some(path) => Some(path),
+            None => return respond_json(stream, 403, serde_json::json!({"error": "folder is outside the shared folders"})),
+        },
+        None => None,
+    };
     let id = id_hex();
     let temp = inner.config.state_dir.join("uploads").join(format!("{id}.part"));
     if let Err(e) = File::create(&temp) {
@@ -839,7 +975,7 @@ fn handle_start(stream: &mut TcpStream, inner: &Inner, body: &[u8]) -> std::io::
     }
     let rel = sanitize_rel(req.rel.as_deref().unwrap_or(""));
     inner.incoming_start(&id, &name, &rel, req.size);
-    inner.uploads.lock().unwrap().insert(id.clone(), Upload { name, rel, total: req.size, mtime_ms: req.mtime.unwrap_or(0), temp });
+    inner.uploads.lock().unwrap().insert(id.clone(), Upload { name, rel, total: req.size, mtime_ms: req.mtime.unwrap_or(0), temp, dest });
     respond_json(stream, 200, serde_json::json!({"id": id, "received": 0}))
 }
 
@@ -858,7 +994,7 @@ fn handle_put(stream: &mut TcpStream, inner: &Inner, id: &str, offset: u64, body
         let Some(u) = uploads.get(id) else {
             return respond_json(stream, 404, serde_json::json!({"error": "unknown upload"}));
         };
-        Upload { name: u.name.clone(), rel: u.rel.clone(), total: u.total, mtime_ms: u.mtime_ms, temp: u.temp.clone() }
+        Upload { name: u.name.clone(), rel: u.rel.clone(), total: u.total, mtime_ms: u.mtime_ms, temp: u.temp.clone(), dest: u.dest.clone() }
     };
     let mut file = match OpenOptions::new().read(true).write(true).open(&upload.temp) {
         Ok(f) => f,
@@ -887,7 +1023,9 @@ fn handle_finish(stream: &mut TcpStream, inner: &Inner, id: &str) -> std::io::Re
         return respond_json(stream, 404, serde_json::json!({"error": "unknown upload"}));
     };
     let rel_parent = Path::new(&upload.rel).parent().map(Path::to_path_buf).unwrap_or_default();
-    let dir = if inner.config.flat_inbox || upload.rel.is_empty() || rel_parent.as_os_str().is_empty() {
+    let dir = if let Some(dest) = upload.dest.clone() {
+        dest
+    } else if inner.config.flat_inbox || upload.rel.is_empty() || rel_parent.as_os_str().is_empty() {
         upload_dir(inner, upload.mtime_ms)
     } else {
         inner.config.save_dir.join(rel_parent)
@@ -1135,6 +1273,7 @@ mod tests {
             date_folders: true,
             flat_inbox: false,
             state_dir: dir.join("state"),
+            shared_roots: vec![dir.to_path_buf()],
         }
     }
 
