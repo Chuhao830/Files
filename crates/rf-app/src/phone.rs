@@ -864,6 +864,7 @@ pub(crate) fn remote_upload(cx: &mut App, files: Vec<PathBuf>) {
     cx.refresh_windows();
     let dir_after = dir.clone();
     cx.spawn(async move |cx| {
+        let dir_call = dir_after.clone();
         let (ok, total, last_err) = cx
             .background_executor()
             .spawn(async move {
@@ -872,7 +873,7 @@ pub(crate) fn remote_upload(cx: &mut App, files: Vec<PathBuf>) {
                 for file in &files {
                     let keep = || true;
                     let mut noop = |_: u64, _: u64| {};
-                    match rf_phone::send_file_into(&device, file, &dir_after, &keep, &mut noop) {
+                    match rf_phone::send_file_into(&device, file, &dir_call, &keep, &mut noop) {
                         Ok(rf_phone::SendOutcome::Done { .. }) => ok += 1,
                         Ok(rf_phone::SendOutcome::Paused) => last_err = "已暂停".into(),
                         Err(e) => last_err = e,
