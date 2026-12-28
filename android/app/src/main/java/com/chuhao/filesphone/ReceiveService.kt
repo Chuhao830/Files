@@ -310,11 +310,17 @@ class ReceiveService : Service() {
             uploadState("已收到：${dest.name}")
             respond(out, 200, JSONObject().put("path", dest.absolutePath).put("name", dest.name).toString())
         } catch (e: Exception) {
+            try { p.temp.delete() } catch (_: Exception) {}
             respond(out, 500, JSONObject().put("error", e.message ?: "save failed").toString())
         }
     }
 
     private fun saveRoot(): File {
+        val custom = getSharedPreferences("files_phone", Context.MODE_PRIVATE).getString("recv_dir", "")?.trim() ?: ""
+        if (custom.isNotEmpty()) {
+            val chosen = File(custom)
+            if (chosen.isDirectory && chosen.canWrite()) return chosen
+        }
         val base = if (Build.VERSION.SDK_INT >= 30) {
             if (Environment.isExternalStorageManager()) Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
             else getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: filesDir

@@ -103,26 +103,14 @@ fn run_control(args: Option<&str>) -> anyhow::Result<()> {
     cmd.spawn().map(|_| ()).map_err(|e| anyhow::anyhow!("{}: {e}", exe.display()))
 }
 
-/// Opens Windows' System > About (This PC → Properties on Windows 11's Explorer), with the classic System Properties applet as fallback.
-///
-/// The URI is handed to a separate `cmd /C start` process instead of calling ShellExecuteW in-process: ShellExecuteW on the
-/// GPUI thread pumped its message loop and crashed the app when the menu handler was still borrowing state, and even on a
-/// worker thread the shell extension path could take the process down. Spawning has no in-process COM/shell hooks.
+/// Opens the classic Control Panel System page (`Control Panel\System and Security\System`), not the newer Settings > About page.
+/// Uses `control.exe /name Microsoft.System`; if that cannot start, falls back to the `system` applet.
 pub fn open_system_properties() -> anyhow::Result<()> {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    let root = std::env::var_os("SystemRoot").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
-    let cmd_exe = root.join("System32").join("cmd.exe");
-    let program = if cmd_exe.exists() { cmd_exe } else { PathBuf::from("cmd.exe") };
-    match std::process::Command::new(&program)
-        .args(["/C", "start", "", "ms-settings:about"])
-        .creation_flags(CREATE_NO_WINDOW)
-        .spawn()
-    {
-        Ok(_) => Ok(()),
+    match run_control(Some("/name Microsoft.System")) {
+        Ok(()) => Ok(()),
         Err(e) => {
-            log::warn!("properties: cmd start ms-settings:about failed: {e}");
-            run_control(Some("sysdm.cpl,,0"))
+            log::warn!("properties: control /name Microsoft.System failed: {e}");
+            run_control(Some("system"))
         }
     }
 }

@@ -121,6 +121,8 @@ pub(crate) struct PhoneSnapshot {
     pub(crate) info: Option<(String, String, Vec<TrustedDevice>)>,
     pub(crate) jobs: Vec<SendJob>,
     pub(crate) incoming: Vec<IncomingTransfer>,
+    pub(crate) inbox: String,
+    pub(crate) inbox_custom: bool,
     pub(crate) selected: Option<String>,
     pub(crate) notice: Option<String>,
 }
@@ -136,13 +138,15 @@ pub(crate) fn online(dev: &TrustedDevice) -> bool {
 pub(crate) fn snapshot(cx: &App) -> PhoneSnapshot {
     let s = cx.global::<Settings>();
     let enabled = s.phone_enabled;
+    let inbox = inbox_of(s).to_string_lossy().into_owned();
+    let inbox_custom = !s.phone_inbox.trim().is_empty();
     let Some(f) = cx.try_global::<Phone>() else {
-        return PhoneSnapshot { enabled, problem: None, info: None, jobs: Vec::new(), incoming: Vec::new(), selected: None, notice: None };
+        return PhoneSnapshot { enabled, problem: None, info: None, jobs: Vec::new(), incoming: Vec::new(), inbox, inbox_custom, selected: None, notice: None };
     };
     let info = f.server.as_ref().map(|srv| (srv.url(), srv.pair_code().to_string(), srv.trusted()));
     let jobs = f.jobs.lock().map(|v| v.clone()).unwrap_or_default();
     let incoming = f.server.as_ref().map(|srv| srv.incoming()).unwrap_or_default();
-    PhoneSnapshot { enabled, problem: f.problem.clone(), info, jobs, incoming, selected: f.selected.clone(), notice: f.notice.clone() }
+    PhoneSnapshot { enabled, problem: f.problem.clone(), info, jobs, incoming, inbox, inbox_custom, selected: f.selected.clone(), notice: f.notice.clone() }
 }
 
 fn job_sig(jobs: &[SendJob]) -> String {
@@ -502,6 +506,21 @@ pub fn inbox_of(s: &Settings) -> PathBuf {
     dirs::download_dir().or_else(|| dirs::home_dir().map(|h| h.join("Downloads"))).unwrap_or_default().join("手机传输")
 }
 
+/// Opens the folder picker and saves the chosen default receive folder for phone -> PC transfers.
+pub(crate) fn pick_inbox(cx: &mut App) {
+    let (tx, rx) = futures::channel::oneshot::channel::<Option<PathBuf>>();
+    let title = t!("选择手机文件保存到的文件夹");
+    rf_win::sta::run(move |owner| {
+        let _ = tx.send(rf_win::dialogs::pick(owner, title, rf_win::dialogs::Pick::Folder));
+    });
+    cx.spawn(async move |cx| {
+        if let Ok(Some(path)) = rx.await {
+            let _ = cx.update(|cx| settings::update(cx, |s| s.phone_inbox = path.to_string_lossy().into_owned()));
+        }
+    })
+    .detach();
+}
+
 /// Follows the settings: starts, stops, or restarts when the name, folder or date-folder choice changed.
 pub fn apply(cx: &mut App) {
     if cx.try_global::<Phone>().is_none() {
@@ -668,20 +687,8 @@ pub(crate) fn page(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         Some(inbox.as_str()),
         h_flex()
             .gap_2()
-            .children(custom.then(|| button("phone-inbox-reset", p, t!("Varsayılan"), |_, cx| settings::update(cx, |s| s.phone_inbox.clear()))))
-            .child(button("phone-inbox", p, t!("Değiştir…"), |_, cx| {
-                let (tx, rx) = futures::channel::oneshot::channel::<Option<PathBuf>>();
-                let title = t!("选择手机文件保存到的文件夹");
-                rf_win::sta::run(move |owner| {
-                    let _ = tx.send(rf_win::dialogs::pick(owner, title, rf_win::dialogs::Pick::Folder));
-                });
-                cx.spawn(async move |cx| {
-                    if let Ok(Some(path)) = rx.await {
-                        let _ = cx.update(|cx| settings::update(cx, |s| s.phone_inbox = path.to_string_lossy().into_owned()));
-                    }
-                })
-                .detach();
-            }))
+            .children(custom.then(|| button("phone-inbox-reset", p, "恢复默认", |_, cx| settings::update(cx, |s| s.phone_inbox.clear()))))
+            .child(button("phone-inbox", p, "更改文件夹…", |_, cx| pick_inbox(cx)))
             .into_any_element(),
     ));
     let date = s.phone_date_folders;

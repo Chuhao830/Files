@@ -2,6 +2,7 @@ package com.chuhao.filesphone
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.BroadcastReceiver
 import android.content.ContentResolver
 import android.content.ContentUris
@@ -69,6 +70,8 @@ class MainActivity : Activity() {
     private lateinit var folderBtn: Button
     private lateinit var albumBtn: Button
     private lateinit var safBtn: Button
+    private lateinit var recvDirLabel: TextView
+    private lateinit var recvResetBtn: Button
     private lateinit var logView: TextView
     private lateinit var queueLabel: TextView
     private lateinit var historyBox: LinearLayout
@@ -232,6 +235,31 @@ class MainActivity : Activity() {
         })
         root.addView(actionsCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
 
+        // Receive folder card: PC -> phone files are saved here.
+        val recvCard = card()
+        recvCard.addView(cardTitle("接收文件保存位置"))
+        recvDirLabel = TextView(this).apply {
+            textSize = 12f
+            setTextColor(Color.rgb(60, 72, 90))
+            setPadding(0, dp(6), 0, dp(8))
+            setLineSpacing(dp(2).toFloat(), 1f)
+        }
+        recvCard.addView(recvDirLabel)
+        val recvButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val recvPickBtn = styledButton("更改接收文件夹…", false)
+        recvResetBtn = styledButton("恢复默认", false)
+        recvButtons.addView(recvPickBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
+        recvButtons.addView(recvResetBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        recvCard.addView(recvButtons)
+        recvCard.addView(TextView(this).apply {
+            text = "电脑发到手机的文件默认保存到「下载/Files闪传」。也可以点上方按钮从内置文件夹选择器里选手机中的任意文件夹（需要所有文件访问权限）；选好后会记住，重启 App 后仍然有效。"
+            textSize = 11f
+            setTextColor(Color.rgb(120, 130, 145))
+            setPadding(0, dp(8), 0, 0)
+            setLineSpacing(dp(2).toFloat(), 1f)
+        })
+        root.addView(recvCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
+
         // Transfer history card
         val historyCard = card()
         historyCard.addView(cardTitle("传输记录"))
@@ -269,10 +297,13 @@ class MainActivity : Activity() {
         folderBtn.setOnClickListener { openBrowser() }
         albumBtn.setOnClickListener { ensureAlbumPermissionThenImport() }
         safBtn.setOnClickListener { pickFilesSaf() }
+        recvPickBtn.setOnClickListener { pickReceiveFolder() }
+        recvResetBtn.setOnClickListener { resetReceiveFolder() }
         removeTrustBtn.setOnClickListener { removeTrust() }
         rePairBtn.setOnClickListener { rePair() }
 
         updatePermissionUi()
+        updateRecvDirUi()
         renderHistory()
         val hasToken = (prefs.getString("server", "") ?: "").isNotEmpty() && (prefs.getString("token", "") ?: "").isNotEmpty()
         setTrustedUi(hasToken)
@@ -324,6 +355,106 @@ class MainActivity : Activity() {
         setPadding(dp(12), dp(10), dp(12), dp(10))
         minHeight = 0
         minimumHeight = 0
+    }
+
+    // ---------------------------------------------------------------- receive folder
+
+    private fun pickReceiveFolder() {
+        if (!hasAllFiles()) {
+            status.text = "需要「所有文件访问权限」才能选择任意接收文件夹，请先授权。"
+            Toast.makeText(this, "请先授权所有文件访问权限", Toast.LENGTH_SHORT).show()
+            openAllFilesSettings()
+            return
+        }
+        var current = File(prefs.getString("recv_dir", "") ?: "").takeIf { it.isDirectory }
+            ?: Environment.getExternalStorageDirectory()
+        val dialog = AlertDialog.Builder(this).setTitle("选择默认接收文件夹").setNegativeButton("取消", null).create()
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(8), dp(18), dp(8))
+        }
+        val pathView = TextView(this).apply {
+            textSize = 12f
+            setTextColor(Color.rgb(36, 48, 68))
+            setPadding(0, dp(4), 0, dp(8))
+        }
+        val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val upBtn = styledButton("上一级", false)
+        val chooseBtn = styledButton("选择当前文件夹", true)
+        buttons.addView(upBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
+        buttons.addView(chooseBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        box.addView(pathView)
+        box.addView(buttons, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) })
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val scroll = ScrollView(this).apply { addView(list) }
+        box.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(340)))
+        fun render() {
+            pathView.text = current.absolutePath
+            val parent = current.parentFile
+            upBtn.isEnabled = parent != null
+            upBtn.alpha = if (parent != null) 1f else 0.4f
+            upBtn.setOnClickListener { parent?.let { current = it; render() } }
+            list.removeAllViews()
+            val dirs = try {
+                current.listFiles()?.filter { it.isDirectory && !it.isHidden }?.sortedBy { it.name.lowercase() } ?: emptyList()
+            } catch (_: Exception) { emptyList() }
+            if (dirs.isEmpty()) {
+                list.addView(TextView(this@MainActivity).apply {
+                    text = "（没有子文件夹）"
+                    textSize = 12f
+                    setTextColor(Color.rgb(120, 130, 145))
+                    setPadding(dp(4), dp(10), dp(4), dp(10))
+                })
+            }
+            for (d in dirs) {
+                list.addView(TextView(this@MainActivity).apply {
+                    text = "📁  ${d.name}"
+                    textSize = 14f
+                    setTextColor(Color.rgb(36, 48, 68))
+                    setPadding(dp(4), dp(11), dp(4), dp(11))
+                    setOnClickListener { current = d; render() }
+                })
+            }
+        }
+        chooseBtn.setOnClickListener {
+            val target = current
+            val probe = try {
+                val f = File(target, ".filesphone-write-test-${System.currentTimeMillis()}")
+                val ok = (target.exists() || target.mkdirs()) && f.createNewFile()
+                try { f.delete() } catch (_: Exception) {}
+                ok
+            } catch (_: Exception) { false }
+            if (!probe) {
+                Toast.makeText(this, "这个文件夹不可写，请换一个文件夹", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            prefs.edit().putString("recv_dir", target.absolutePath).apply()
+            updateRecvDirUi()
+            dialog.dismiss()
+            status.text = "默认接收文件夹已改为：${target.absolutePath}"
+            Toast.makeText(this, "已设为默认接收文件夹", Toast.LENGTH_SHORT).show()
+        }
+        render()
+        dialog.setView(box)
+        dialog.show()
+    }
+
+    private fun resetReceiveFolder() {
+        prefs.edit().remove("recv_dir").apply()
+        updateRecvDirUi()
+        status.text = "已恢复默认接收文件夹：下载/Files闪传"
+        Toast.makeText(this, "已恢复默认接收文件夹", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun updateRecvDirUi() {
+        val custom = (prefs.getString("recv_dir", "") ?: "").trim()
+        if (custom.isNotEmpty() && File(custom).isDirectory) {
+            recvDirLabel.text = "当前：$custom（自定义文件夹）"
+            recvResetBtn.visibility = View.VISIBLE
+        } else {
+            recvDirLabel.text = "当前：下载/Files闪传（默认；若未授予所有文件访问权限则使用应用专属目录）"
+            recvResetBtn.visibility = View.GONE
+        }
     }
 
     // ---------------------------------------------------------------- permissions

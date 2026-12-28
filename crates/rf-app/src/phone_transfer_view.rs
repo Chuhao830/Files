@@ -16,11 +16,14 @@ use crate::t;
 use crate::settings_view::button;
 use crate::theme::Palette;
 
-pub struct PhoneTransferView;
+pub struct PhoneTransferView {
+    /// `None` follows the default: collapsed once a phone has been paired, expanded before that.
+    info_open: Option<bool>,
+}
 
 impl PhoneTransferView {
     pub fn new(_cx: &mut Context<Self>) -> Self {
-        Self
+        Self { info_open: None }
     }
 }
 
@@ -28,8 +31,32 @@ impl Render for PhoneTransferView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = Palette::for_window(window);
         let snap = phone::snapshot(cx);
+        let trusted_count = snap.info.as_ref().map(|i| i.2.len()).unwrap_or(0);
+        let info_open = self.info_open.unwrap_or(trusted_count == 0);
+        let has_info = snap.enabled && snap.problem.is_none() && snap.info.is_some();
+        let toggle = has_info.then(|| {
+            div()
+                .id("pt-toggle-info")
+                .h(px(28.))
+                .px_3()
+                .flex()
+                .items_center()
+                .rounded(crate::theme::radius_sm())
+                .bg(p.hover)
+                .border_1()
+                .border_color(p.border)
+                .text_size(px(11.))
+                .text_color(p.text_secondary)
+                .cursor_pointer()
+                .child(if info_open { "收起" } else { "展开" })
+                .on_click(cx.listener(move |this: &mut Self, _, _, cx| {
+                    this.info_open = Some(!info_open);
+                    cx.notify();
+                }))
+                .into_any_element()
+        });
         let mut page = v_flex().id("phone-transfer-page").size_full().overflow_y_scroll().child(
-            v_flex().w_full().max_w(px(1080.)).px_6().py_5().gap_4().child(header(&p)).children(connection_or_warnings(&p, &snap)).children(devices(&p, &snap)).children(incoming(&p, &snap)).children(queue(&p, &snap)),
+            v_flex().w_full().max_w(px(1080.)).px_6().py_5().gap_4().child(header(&p)).children(connection_or_warnings(&p, &snap, info_open, toggle)).children(devices(&p, &snap)).children(incoming(&p, &snap)).children(queue(&p, &snap)),
         );
         // A small top-right action to dismiss a transient notice, kept out of the content flow.
         if let Some(notice) = &snap.notice {
@@ -60,7 +87,7 @@ fn panel(p: &Palette) -> Div {
     v_flex().w_full().rounded(corner(px(10.))).border_1().border_color(p.border).bg(p.tile_bg).p_4().gap_3()
 }
 
-fn connection_or_warnings(p: &Palette, snap: &PhoneSnapshot) -> Vec<AnyElement> {
+fn connection_or_warnings(p: &Palette, snap: &PhoneSnapshot, info_open: bool, toggle: Option<AnyElement>) -> Vec<AnyElement> {
     let mut out = Vec::new();
     if !snap.enabled {
         out.push(
@@ -85,7 +112,16 @@ fn connection_or_warnings(p: &Palette, snap: &PhoneSnapshot) -> Vec<AnyElement> 
         return out;
     };
     let mut info = panel(p);
-    info = info.child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child("连接信息"));
+    let mut info_head = h_flex().w_full().items_center().gap_2().child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child("连接信息"));
+    if let Some(toggle) = toggle {
+        info_head = info_head.child(div().flex_1()).child(toggle);
+    }
+    info = info.child(info_head);
+    if !info_open {
+        info = info.child(div().text_size(px(11.)).text_color(p.text_tertiary).child("已配对过手机，连接信息已收起以节省空间；需要查看地址、配对码或二维码时点右上角「展开」。"));
+        out.push(info.into_any_element());
+        return out;
+    }
     let url2 = url.clone();
     info = info.child(
         h_flex().gap_3().items_center().flex_wrap()
@@ -179,6 +215,14 @@ fn incoming(p: &Palette, snap: &PhoneSnapshot) -> Vec<AnyElement> {
             .child(div().text_size(px(11.)).text_color(p.text_tertiary).child(format!("{} 项", snap.incoming.len())))
             .child(div().flex_1())
             .when(finished > 0, |d| d.child(button("pt-clear-finished-incoming", p, t!("清除已完成/失败"), |_, cx| phone::clear_finished_incoming(cx)))),
+    );
+    card = card.child(
+        h_flex().w_full().items_center().gap_2().flex_wrap()
+            .child(Icon::new(L::FolderDown).size(px(14.)).text_color(p.text_tertiary))
+            .child(div().text_size(px(11.)).text_color(p.text_tertiary).child("默认接收文件夹"))
+            .child(div().min_w_0().flex_1().text_size(px(12.)).text_color(p.text).child(snap.inbox.clone()))
+            .when(snap.inbox_custom, |d| d.child(button("pt-inbox-reset", p, "恢复默认", |_, cx| crate::settings::update(cx, |s| s.phone_inbox.clear()))))
+            .child(button("pt-inbox-change", p, "更改文件夹…", |_, cx| phone::pick_inbox(cx))),
     );
     if snap.incoming.is_empty() {
         card = card.child(div().text_size(px(12.)).text_color(p.text_secondary).child("还没有接收任务。在手机上选择文件发送到电脑后，这里会实时显示传输进度、速度和保存位置。"));
