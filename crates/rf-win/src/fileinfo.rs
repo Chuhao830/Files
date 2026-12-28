@@ -197,7 +197,7 @@ pub fn set_times_ms(path: &Path, created_ms: Option<i64>, modified_ms: Option<i6
     }
     .map_err(os_err)?;
     if h == HANDLE::default() || h.is_invalid() {
-        let _ = CloseHandle(h);
+        let _ = unsafe { CloseHandle(h) };
         return Err(std::io::Error::last_os_error());
     }
     let c = created_ms.map(ft);
