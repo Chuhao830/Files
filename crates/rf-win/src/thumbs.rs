@@ -231,6 +231,7 @@ pub fn get_image(path: &Path, size: u32, kind: Kind) -> anyhow::Result<Bgra> {
     // path below. Files without an icon resource (and shortcuts/places) still go to the shell.
     let icon_px = icon_step(size);
     if matches!(kind, Kind::Icon)
+        && embedded_icon_allowed(path)
         && let Some(native) = crate::dock::iconload::native_frame(path, 0, icon_px)
     {
         return Ok(crate::dock::resample::square(&native, icon_px));
@@ -261,7 +262,9 @@ pub fn get_image(path: &Path, size: u32, kind: Kind) -> anyhow::Result<Bgra> {
                 }
                 // (a type with no thumbnail to give: its icon, in the master size and set in the box like every other icon —
                 // this is the way most files come to the tile; use the native frame + proper resample for program icons too)
-                if let Some(native) = crate::dock::iconload::native_frame(path, 0, icon_px as u32) {
+                if embedded_icon_allowed(path)
+                    && let Some(native) = crate::dock::iconload::native_frame(path, 0, icon_px as u32)
+                {
                     return Ok(crate::dock::resample::square(&native, icon_px as u32));
                 }
                 icon_drawn = true;
@@ -525,6 +528,14 @@ pub fn folder_has_own_icon(attrs: u32) -> bool {
 }
 
 /// Extensions whose icon differs per file (must not be cached by extension).
+/// Whether a file's own embedded icon resource (resource 0) should be shown. Programs and shortcuts carry their own picture;
+/// DLLs, system drivers and OCX controls often carry an old 16/32 px program icon that Explorer does not use — Explorer draws
+/// the generic DLL/type icon from the shell, so extracting resource 0 here made e.g. `Backplot.dll` look like an antique app.
+fn embedded_icon_allowed(path: &Path) -> bool {
+    let ext = path.extension().and_then(|e| e.to_str()).map(|s| s.to_ascii_lowercase()).unwrap_or_default();
+    !matches!(ext.as_str(), "dll" | "sys" | "ocx" | "drv" | "cpl")
+}
+
 pub fn has_unique_icon(ext: &str) -> bool {
     matches!(ext, "exe" | "lnk" | "ico" | "url" | "cur" | "ani" | "scr" | "cpl" | "msc" | "appref-ms" | "website")
 }
@@ -1135,6 +1146,15 @@ mod tests {
         let (i_plain, i_recycle) = (get_image(&plain, 32, Kind::Icon).unwrap(), get_image(&recycle, 32, Kind::Icon).unwrap());
         let _ = std::fs::remove_dir_all(&base);
         assert!(i_plain.data == i_recycle.data, "an unmarked folder took the icon its desktop.ini names");
+    }
+
+    #[test]
+    fn dll_uses_generic_type_icon_not_embedded_legacy_resource() {
+        assert!(super::embedded_icon_allowed(Path::new(r"C:\Windows\explorer.exe")));
+        assert!(super::embedded_icon_allowed(Path::new(r"C:\Windows\a.lnk")));
+        assert!(!super::embedded_icon_allowed(Path::new(r"C:\work\Backplot.dll")));
+        assert!(!super::embedded_icon_allowed(Path::new(r"C:\Windows\System32\driver.sys")));
+        assert!(!super::embedded_icon_allowed(Path::new(r"C:\Windows\System32\app.ocx")));
     }
 
     #[test]
