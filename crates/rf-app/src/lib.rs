@@ -24,6 +24,7 @@ mod settings_transfer;
 mod donate;
 mod ferry;
 mod phone;
+mod phone_transfer_view;
 mod recycle_clean;
 mod integration_check;
 mod op_history;

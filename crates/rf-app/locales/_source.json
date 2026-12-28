@@ -20564,5 +20564,47 @@
   "key": "默认文件管理器接管",
   "tr": "默认文件管理器接管",
   "en": "Default file manager takeover"
+ },
+ {
+  "id": "361cc8b7",
+  "key": "关闭",
+  "tr": "关闭",
+  "en": "Close"
+ },
+ {
+  "id": "5e6a20cc",
+  "key": "手机传输尚未开启",
+  "tr": "手机传输尚未开启",
+  "en": "Phone transfer is off"
+ },
+ {
+  "id": "f24a5693",
+  "key": "开启后电脑会在当前 Wi‑Fi 启动接收与发送服务，并显示手机配对码。手机和电脑需在同一 Wi‑Fi 或手机热点。",
+  "tr": "开启后电脑会在当前 Wi‑Fi 启动接收与发送服务，并显示手机配对码。手机和电脑需在同一 Wi‑Fi 或手机热点。",
+  "en": "When on, the PC starts sending and receiving on the current Wi‑Fi and shows the phone pairing code. The phone and PC must be on the same Wi‑Fi or phone hotspot."
+ },
+ {
+  "id": "f045c417",
+  "key": "开启手机传输",
+  "tr": "开启手机传输",
+  "en": "Turn on phone transfer"
+ },
+ {
+  "id": "3161da01",
+  "key": "重新检查",
+  "tr": "重新检查",
+  "en": "Check again"
+ },
+ {
+  "id": "a6edc6bf",
+  "key": "清除已完成/失败",
+  "tr": "清除已完成/失败",
+  "en": "Clear finished/failed"
+ },
+ {
+  "id": "c7ee2329",
+  "key": "发送到手机",
+  "tr": "发送到手机",
+  "en": "Send to phone"
  }
 ]

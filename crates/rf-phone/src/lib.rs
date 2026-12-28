@@ -23,7 +23,9 @@ use ring::rand::{SecureRandom, SystemRandom};
 use serde::{Deserialize, Serialize};
 
 mod qr;
+mod send;
 pub use qr::qr_matrix;
+pub use send::{SendOutcome, send_file};
 
 const MAX_BODY: usize = 64 * 1024 * 1024;
 
@@ -47,6 +49,12 @@ pub struct TrustedDevice {
     pub name: String,
     pub token: String,
     pub last_seen: u64,
+    /// Last LAN address the phone was seen from (its pairing/heartbeat connection).
+    #[serde(default)]
+    pub host: Option<String>,
+    /// The port of the Android app's receive server, announced by the phone. `None` until the app supports receiving.
+    #[serde(default)]
+    pub recv_port: Option<u16>,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -56,6 +64,7 @@ struct TrustedFile {
 
 struct Upload {
     name: String,
+    rel: String,
     total: u64,
     mtime_ms: u64,
     temp: PathBuf,
@@ -145,6 +154,23 @@ impl PhoneServer {
             v.retain(|d| d.id != id);
             save_trusted(&self.inner.config.state_dir, &v);
         }
+    }
+
+    /// Updates a trusted phone's last-seen time and LAN address; returns the device as it is now.
+    pub fn touch(&self, id: &str, host: Option<String>, recv_port: Option<u16>) -> Option<TrustedDevice> {
+        let mut v = self.inner.trusted.lock().ok()?;
+        let d = v.iter_mut().find(|d| d.id == id)?;
+        d.last_seen = now_secs();
+        if let Some(h) = host.filter(|h| !h.is_empty()) { d.host = Some(h); }
+        if let Some(p) = recv_port { d.recv_port = Some(p); }
+        let out = d.clone();
+        save_trusted(&self.inner.config.state_dir, &v);
+        Some(out)
+    }
+
+    /// Looks a trusted device up by its id.
+    pub fn device(&self, id: &str) -> Option<TrustedDevice> {
+        self.inner.trusted.lock().ok()?.iter().find(|d| d.id == id).cloned()
     }
 
     pub fn trusted_path(&self) -> PathBuf {
@@ -239,6 +265,17 @@ fn sanitize_name(name: &str) -> String {
     out
 }
 
+/// A folder path inside the save directory from a phone: each component cleaned, no `..`, at most 32 levels.
+fn sanitize_rel(rel: &str) -> String {
+    let parts: Vec<String> = rel
+        .split(['/', '\\'])
+        .filter(|p| !p.trim().is_empty() && *p != "." && *p != "..")
+        .take(32)
+        .map(sanitize_name)
+        .collect();
+    parts.join(std::path::MAIN_SEPARATOR_STR)
+}
+
 fn unique_path(dir: &Path, name: &str) -> PathBuf {
     let first = dir.join(name);
     if !first.exists() {
@@ -323,6 +360,7 @@ fn percent_decode(s: &str) -> String {
 }
 
 fn handle_conn(mut stream: TcpStream, inner: &Arc<Inner>) -> std::io::Result<()> {
+    let peer_ip = stream.peer_addr().ok().map(|a| a.ip().to_string()).filter(|ip| ip != "127.0.0.1" && ip != "::1");
     let _ = stream.set_read_timeout(Some(Duration::from_secs(30)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(60)));
     let mut buf = Vec::with_capacity(8192);
@@ -369,10 +407,20 @@ fn handle_conn(mut stream: TcpStream, inner: &Arc<Inner>) -> std::io::Result<()>
         ("GET", "/") | ("GET", "/index.html") => respond_html(&mut stream, page_html(inner)),
         ("GET", "/favicon.ico") => respond(&mut stream, 204, "text/plain", &[]),
         ("GET", "/api/me") => match auth(inner, &headers, query) {
-            Some(dev) => respond_json(&mut stream, 200, serde_json::json!({"name": inner.config.name, "device": dev.name, "date_folders": inner.config.date_folders})),
+            Some(dev) => {
+                if let Some(d) = inner.touch_device(&dev.id, peer_ip.as_deref(), None) {
+                    respond_json(&mut stream, 200, serde_json::json!({"name": inner.config.name, "device": d.name, "date_folders": inner.config.date_folders, "recv_port": d.recv_port}))
+                } else {
+                    respond_json(&mut stream, 401, serde_json::json!({"error": "pair first"}))
+                }
+            }
             None => respond_json(&mut stream, 401, serde_json::json!({"error": "pair first"})),
         },
-        ("POST", "/api/pair") => handle_pair(&mut stream, inner, &body),
+        ("POST", "/api/device") => match auth(inner, &headers, query) {
+            Some(dev) => handle_device(&mut stream, inner, &dev.id, peer_ip.as_deref(), &body),
+            None => respond_json(&mut stream, 401, serde_json::json!({"error": "pair first"})),
+        },
+        ("POST", "/api/pair") => handle_pair(&mut stream, inner, peer_ip.as_deref(), &body),
         ("POST", "/api/upload/start") => match auth(inner, &headers, query) {
             Some(_) => handle_start(&mut stream, inner, &body),
             None => respond_json(&mut stream, 401, serde_json::json!({"error": "pair first"})),
@@ -414,7 +462,43 @@ fn auth(inner: &Inner, headers: &str, query: &str) -> Option<TrustedDevice> {
     inner.trusted.lock().ok()?.iter().find(|d| d.token == token).cloned()
 }
 
-fn handle_pair(stream: &mut TcpStream, inner: &Inner, body: &[u8]) -> std::io::Result<()> {
+impl Inner {
+    fn touch_device(&self, id: &str, host: Option<&str>, recv_port: Option<u16>) -> Option<TrustedDevice> {
+        let mut v = self.trusted.lock().ok()?;
+        let d = v.iter_mut().find(|d| d.id == id)?;
+        d.last_seen = now_secs();
+        if let Some(h) = host.filter(|h| !h.is_empty()) { d.host = Some(h.to_string()); }
+        if let Some(p) = recv_port { d.recv_port = Some(p); }
+        let out = d.clone();
+        save_trusted(&self.config.state_dir, &v);
+        Some(out)
+    }
+}
+
+fn handle_device(stream: &mut TcpStream, inner: &Inner, device_id: &str, peer_ip: Option<&str>, body: &[u8]) -> std::io::Result<()> {
+    #[derive(Deserialize)]
+    struct Req { recv_port: u16, name: Option<String> }
+    let Ok(req) = serde_json::from_slice::<Req>(body) else {
+        return respond_json(stream, 400, serde_json::json!({"error": "bad json"}));
+    };
+    if req.recv_port == 0 {
+        return respond_json(stream, 400, serde_json::json!({"error": "bad port"}));
+    }
+    let Some(dev) = inner.touch_device(device_id, peer_ip, Some(req.recv_port)) else {
+        return respond_json(stream, 404, serde_json::json!({"error": "unknown device"}));
+    };
+    if let Some(name) = req.name.filter(|n| !n.trim().is_empty()) {
+        if let Ok(mut v) = inner.trusted.lock() {
+            if let Some(d) = v.iter_mut().find(|d| d.id == device_id) {
+                d.name = name.trim().chars().take(64).collect();
+                save_trusted(&inner.config.state_dir, &v);
+            }
+        }
+    }
+    respond_json(stream, 200, serde_json::json!({"ok": true, "device_id": dev.id, "name": dev.name}))
+}
+
+fn handle_pair(stream: &mut TcpStream, inner: &Inner, peer_ip: Option<&str>, body: &[u8]) -> std::io::Result<()> {
     #[derive(Deserialize)]
     struct Req {
         code: String,
@@ -433,9 +517,10 @@ fn handle_pair(stream: &mut TcpStream, inner: &Inner, body: &[u8]) -> std::io::R
     let token = if let Some(d) = devices.iter_mut().find(|d| d.id == id) {
         d.name = if name.is_empty() { d.name.clone() } else { name.clone() };
         d.last_seen = now_secs();
+        if let Some(h) = peer_ip.filter(|h| !h.is_empty()) { d.host = Some(h.to_string()); }
         d.token.clone()
     } else {
-        let d = TrustedDevice { id: id.clone(), name: name.clone(), token: token_hex(), last_seen: now_secs() };
+        let d = TrustedDevice { id: id.clone(), name: name.clone(), token: token_hex(), last_seen: now_secs(), host: peer_ip.map(str::to_string), recv_port: None };
         let token = d.token.clone();
         devices.push(d);
         token
@@ -450,6 +535,7 @@ fn handle_start(stream: &mut TcpStream, inner: &Inner, body: &[u8]) -> std::io::
         name: String,
         size: u64,
         mtime: Option<u64>,
+        rel: Option<String>,
     }
     let Ok(req) = serde_json::from_slice::<Req>(body) else {
         return respond_json(stream, 400, serde_json::json!({"error": "bad json"}));
@@ -461,7 +547,8 @@ fn handle_start(stream: &mut TcpStream, inner: &Inner, body: &[u8]) -> std::io::
         log::warn!("phone: cannot create upload temp: {e}");
         return respond_json(stream, 500, serde_json::json!({"error": "cannot create temp file"}));
     }
-    inner.uploads.lock().unwrap().insert(id.clone(), Upload { name, total: req.size, mtime_ms: req.mtime.unwrap_or(0), temp });
+    let rel = sanitize_rel(req.rel.as_deref().unwrap_or(""));
+    inner.uploads.lock().unwrap().insert(id.clone(), Upload { name, rel, total: req.size, mtime_ms: req.mtime.unwrap_or(0), temp });
     respond_json(stream, 200, serde_json::json!({"id": id, "received": 0}))
 }
 
@@ -480,7 +567,7 @@ fn handle_put(stream: &mut TcpStream, inner: &Inner, id: &str, offset: u64, body
         let Some(u) = uploads.get(id) else {
             return respond_json(stream, 404, serde_json::json!({"error": "unknown upload"}));
         };
-        Upload { name: u.name.clone(), total: u.total, mtime_ms: u.mtime_ms, temp: u.temp.clone() }
+        Upload { name: u.name.clone(), rel: u.rel.clone(), total: u.total, mtime_ms: u.mtime_ms, temp: u.temp.clone() }
     };
     let mut file = match OpenOptions::new().read(true).write(true).open(&upload.temp) {
         Ok(f) => f,
@@ -507,7 +594,8 @@ fn handle_finish(stream: &mut TcpStream, inner: &Inner, id: &str) -> std::io::Re
     let Some(upload) = upload else {
         return respond_json(stream, 404, serde_json::json!({"error": "unknown upload"}));
     };
-    let dir = upload_dir(inner, upload.mtime_ms);
+    let rel_parent = Path::new(&upload.rel).parent().map(Path::to_path_buf).unwrap_or_default();
+    let dir = if upload.rel.is_empty() || rel_parent.as_os_str().is_empty() { upload_dir(inner, upload.mtime_ms) } else { inner.config.save_dir.join(rel_parent) };
     if let Err(e) = fs::create_dir_all(&dir) {
         log::warn!("phone: cannot make upload dir: {e}");
         return respond_json(stream, 500, serde_json::json!({"error": "cannot create folder"}));
@@ -612,7 +700,7 @@ async function api(path, opts={}){
   if (r.status === 401) { setToken(''); showPair(); throw new Error('需要重新配对'); }
   return r;
 }
-function showPair(){ $('pairCard').style.display='block'; $('uploadCard').style.display='none'; $('hint').textContent='请先配对。电脑上：设置 → Ferry → 手机连接（Wi‑Fi）。'; }
+function showPair(){ $('pairCard').style.display='block'; $('uploadCard').style.display='none'; $('hint').textContent='请先配对。电脑上：设置 → 闪传 → 手机连接（Wi‑Fi）。'; }
 async function boot(){
   const params = new URLSearchParams(location.search);
   if(params.get('code')) $('code').value = params.get('code');

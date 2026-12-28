@@ -3402,4 +3402,11 @@ pub const EN: &[(&str, &str)] = &[
     ("集中查看复制、移动、重命名、删除、解压等操作的时间、涉及文件和结果，可搜索、撤销/重做并导出日志。", "See the time, affected files and result of copies, moves, renames, deletes, extracts and more; search, undo/redo and export the log."),
     ("默认文件管理器修复失败：", "Could not repair the default file manager: "),
     ("默认文件管理器接管", "Default file manager takeover"),
+    ("关闭", "Close"),
+    ("手机传输尚未开启", "Phone transfer is off"),
+    ("开启后电脑会在当前 Wi‑Fi 启动接收与发送服务，并显示手机配对码。手机和电脑需在同一 Wi‑Fi 或手机热点。", "When on, the PC starts sending and receiving on the current Wi‑Fi and shows the phone pairing code. The phone and PC must be on the same Wi‑Fi or phone hotspot."),
+    ("开启手机传输", "Turn on phone transfer"),
+    ("重新检查", "Check again"),
+    ("清除已完成/失败", "Clear finished/failed"),
+    ("发送到手机", "Send to phone"),
 ];

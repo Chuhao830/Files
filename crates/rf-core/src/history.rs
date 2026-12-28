@@ -21,6 +21,8 @@ pub enum Location {
     DiskUsage(PathBuf),
     /// HyperDownload's page: what is downloading and what was downloaded.
     Downloads,
+    /// 闪传: PC ↔ phone transfer (pairing, trusted phones, send queue).
+    PhoneTransfer,
 }
 
 impl Location {
@@ -39,6 +41,7 @@ impl Location {
             }
             // (HyperDownload's page, as a saved session names it)
             "files:downloads" => Some(Location::Downloads),
+            "files:phone" | "files:transfer" => Some(Location::PhoneTransfer),
             _ => None,
         }
     }
@@ -100,7 +103,7 @@ impl Location {
             },
             Location::Search { root, .. } => Some(Location::Path(root.clone())),
             Location::DiskUsage(p) => Some(Location::Path(p.clone())),
-            Location::RecycleBin | Location::Settings | Location::Tag(_) | Location::Library { .. } | Location::Downloads => {
+            Location::RecycleBin | Location::Settings | Location::Tag(_) | Location::Library { .. } | Location::Downloads | Location::PhoneTransfer => {
                 Some(Location::Home)
             }
             Location::Shell { parsing, .. } => Some(shell_parent(parsing)),
@@ -120,6 +123,7 @@ impl Location {
             Location::Shell { name, .. } => name.clone(),
             Location::DiskUsage(p) => crate::tr::tr("Disk kullanımı — {name}").replace("{name}", &display_name(p)),
             Location::Downloads => "HyperDownload".into(),
+            Location::PhoneTransfer => "闪传".into(),
             Location::Path(p) => display_name(p),
         }
     }

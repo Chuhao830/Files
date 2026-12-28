@@ -6,6 +6,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 
 /** One file waiting to be sent. `id` and `offset` make a transfer resumable after the process was killed or the screen locked. */
 data class QueueItem(
@@ -15,6 +16,7 @@ data class QueueItem(
     var mtime: Long,
     var id: String = "",
     var offset: Long = 0,
+    var rel: String = "",
 )
 
 object UploadQueue {
@@ -28,7 +30,7 @@ object UploadQueue {
             val arr = JSONArray(raw)
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
-                out.add(QueueItem(o.getString("uri"), o.getString("name"), o.getLong("size"), o.optLong("mtime", 0), o.optString("id", ""), o.optLong("offset", 0)))
+                out.add(QueueItem(o.getString("uri"), o.getString("name"), o.getLong("size"), o.optLong("mtime", 0), o.optString("id", ""), o.optLong("offset", 0), o.optString("rel", "")))
             }
         } catch (_: Exception) {
         }
@@ -41,16 +43,28 @@ object UploadQueue {
             arr.put(
                 JSONObject()
                     .put("uri", it.uri).put("name", it.name).put("size", it.size).put("mtime", it.mtime)
-                    .put("id", it.id).put("offset", it.offset)
+                    .put("id", it.id).put("offset", it.offset).put("rel", it.rel)
             )
         }
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, arr.toString()).commit()
     }
 
-    fun add(ctx: Context, uri: Uri) {
+    fun add(ctx: Context, uri: Uri, rel: String = "", mtimeOverride: Long = 0) {
         val item = describe(ctx.contentResolver, uri) ?: return
+        item.rel = rel
+        if (mtimeOverride > 0) item.mtime = mtimeOverride
+        addItem(ctx, item)
+    }
+
+    fun addFile(ctx: Context, file: File, rel: String = "") {
+        if (!file.isFile) return
+        val item = QueueItem(Uri.fromFile(file).toString(), file.name, file.length(), file.lastModified(), rel = rel)
+        addItem(ctx, item)
+    }
+
+    private fun addItem(ctx: Context, item: QueueItem) {
         val items = load(ctx)
-        if (items.none { it.uri == item.uri && it.name == item.name }) {
+        if (items.none { it.uri == item.uri && it.name == item.name && it.rel == item.rel }) {
             items.add(item)
             save(ctx, items)
         }
@@ -59,6 +73,13 @@ object UploadQueue {
     fun describe(cr: ContentResolver, uri: Uri): QueueItem? {
         var name = uri.lastPathSegment ?: "phone-file"
         var size = -1L
+        if (uri.scheme == "file") {
+            val f = File(uri.path ?: "")
+            name = f.name
+            size = f.length()
+            val mtime = f.lastModified()
+            return QueueItem(uri.toString(), name, maxOf(0, size), mtime)
+        }
         try {
             cr.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
                 if (c.moveToFirst()) {

@@ -1595,6 +1595,7 @@ pub struct FolderView {
     disk_usage: Option<Entity<crate::disk_usage::DiskUsageView>>,
     /// HyperDownload's page, while this view shows it.
     downloads: Option<Entity<crate::downloads_view::DownloadsView>>,
+    phone_transfer: Option<Entity<crate::phone_transfer_view::PhoneTransferView>>,
     /// Git status of the repository containing this folder (if any).
     pub git: Option<Arc<rf_win::git::GitStatus>>,
     /// Last commit per child of the current folder (commit columns), keyed by name.
@@ -1908,6 +1909,7 @@ impl FolderView {
             _bin_sub: None,
             disk_usage: None,
             downloads: None,
+            phone_transfer: None,
             git: None,
             git_commits: None,
             column_cache: Default::default(),
@@ -2003,6 +2005,7 @@ impl FolderView {
             Location::Shell { .. } => L::Usb,
             Location::DiskUsage(_) => L::ChartPie,
             Location::Downloads => L::ArrowDownToLine,
+            Location::PhoneTransfer => L::Smartphone,
             Location::Path(p) if rf_win::network::server_root(p).is_some() => L::Server,
             // the archive itself or a folder inside it (name check only: no disk access here, not even for a `.001` name)
             Location::Path(p) if crate::archive_view::is_browsable_path_by_name(p) => {
@@ -9379,6 +9382,7 @@ impl FolderView {
             Location::Home
             | Location::DiskUsage(_)
             | Location::Downloads
+            | Location::PhoneTransfer
             | Location::RecycleBin => return,
             _ if self.view_mode == ViewMode::Columns => return,
             _ => self.scroll.0.borrow().base_handle.clone(),
@@ -14216,6 +14220,17 @@ impl Render for FolderView {
                     }
                 };
                 div().size_full().child(dv).into_any_element()
+            }
+            Location::PhoneTransfer => {
+                let pv = match &self.phone_transfer {
+                    Some(pv) => pv.clone(),
+                    None => {
+                        let pv = cx.new(crate::phone_transfer_view::PhoneTransferView::new);
+                        self.phone_transfer = Some(pv.clone());
+                        pv
+                    }
+                };
+                div().size_full().child(pv).into_any_element()
             }
             Location::RecycleBin => {
                 let rv = self.bin_view(cx);

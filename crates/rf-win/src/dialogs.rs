@@ -7,8 +7,8 @@ use windows::Win32::Foundation::HWND;
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree};
 use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
 use windows::Win32::UI::Shell::{
-    FOS_FORCEFILESYSTEM, FOS_OVERWRITEPROMPT, FOS_PICKFOLDERS, FileOpenDialog, FileSaveDialog, IFileDialog, IFileOpenDialog,
-    IFileSaveDialog, SIGDN_FILESYSPATH,
+    FOS_ALLOWMULTISELECT, FOS_FORCEFILESYSTEM, FOS_OVERWRITEPROMPT, FOS_PICKFOLDERS, FileOpenDialog, FileSaveDialog, IFileDialog,
+    IFileOpenDialog, IFileSaveDialog, SIGDN_FILESYSPATH,
 };
 use windows::core::{Interface, PCWSTR};
 
@@ -66,6 +66,45 @@ pub fn pick(owner: HWND, title: &str, kind: Pick<'_>) -> Option<PathBuf> {
         let s = p.to_string().ok();
         CoTaskMemFree(Some(p.0 as *const _));
         s.map(PathBuf::from)
+    }
+}
+
+/// Shows the open dialog with multi-selection allowed; returns every chosen path (empty when cancelled).
+pub fn pick_many(owner: HWND, title: &str, filters: &[(&str, &str)]) -> Vec<PathBuf> {
+    unsafe {
+        let Ok(dialog) = CoCreateInstance::<_, IFileOpenDialog>(&FileOpenDialog, None, CLSCTX_INPROC_SERVER) else { return Vec::new() };
+        let Ok(mut opts) = dialog.GetOptions() else { return Vec::new() };
+        opts |= FOS_FORCEFILESYSTEM | FOS_ALLOWMULTISELECT;
+        let mut keep: Vec<Vec<u16>> = Vec::new();
+        let mut specs: Vec<COMDLG_FILTERSPEC> = Vec::new();
+        for (label, pattern) in filters {
+            keep.push(wide(label));
+            let l = PCWSTR(keep.last().unwrap().as_ptr());
+            keep.push(wide(pattern));
+            let p = PCWSTR(keep.last().unwrap().as_ptr());
+            specs.push(COMDLG_FILTERSPEC { pszName: l, pszSpec: p });
+        }
+        if !specs.is_empty() {
+            let _ = dialog.SetFileTypes(&specs);
+        }
+        let _ = dialog.SetOptions(opts);
+        let t = wide(title);
+        let _ = dialog.SetTitle(PCWSTR(t.as_ptr()));
+        if dialog.Show(Some(owner)).is_err() {
+            return Vec::new();
+        }
+        let Ok(items) = dialog.GetResults() else { return Vec::new() };
+        let mut out = Vec::new();
+        let count = items.GetCount().unwrap_or(0);
+        for i in 0..count {
+            let Ok(item) = items.GetItemAt(i) else { continue };
+            let Ok(p) = item.GetDisplayName(SIGDN_FILESYSPATH) else { continue };
+            if let Ok(s) = p.to_string() {
+                out.push(PathBuf::from(s));
+            }
+            CoTaskMemFree(Some(p.0 as *const _));
+        }
+        out
     }
 }
 

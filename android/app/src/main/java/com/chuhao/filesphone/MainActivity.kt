@@ -1,5 +1,6 @@
 package com.chuhao.filesphone
 
+import android.Manifest
 import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.ContentResolver
@@ -7,15 +8,19 @@ import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
+import android.provider.Settings
 import android.text.InputType
+import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
@@ -23,57 +28,83 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import org.json.JSONObject
 import java.io.BufferedReader
+import java.io.File
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.charset.StandardCharsets
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.UUID
 
 /**
- * Files phone companion: pair once with the address and 6-digit code shown on the PC, then send any file or folder through the
- * system file picker (SAF) or the photo/video library. Pairing keeps a token on the phone and a trusted-device entry on the PC,
- * so later sends need no code or QR scan. Transfers run in [UploadService] (foreground service) and survive screen lock.
+ * Files phone companion: pair once with the address and 6-digit code shown on the PC, then send any file or folder through
+ * the built-in browser (the system DocumentsUI crashes on some ROMs) or the photo/video library. Pairing keeps a token on the
+ * phone and a trusted-device entry on the PC; later sends need no code or QR scan. Transfers run in foreground services and
+ * survive screen lock; the app also runs a local receive server so the PC can send files back to the phone.
  */
 class MainActivity : Activity() {
     companion object {
         private const val REQ_PICK_FILES = 101
         private const val REQ_PICK_FOLDER = 102
+        private const val REQ_BROWSER = 103
+        private const val REQ_PERMISSIONS = 201
     }
 
     private lateinit var status: TextView
     private lateinit var serverEdit: EditText
     private lateinit var codeEdit: EditText
     private lateinit var pairBtn: Button
+    private lateinit var trustedBox: LinearLayout
+    private lateinit var trustedName: TextView
+    private lateinit var removeTrustBtn: Button
+    private lateinit var rePairBtn: Button
+    private lateinit var permissionStatus: TextView
+    private lateinit var permissionBtn: Button
     private lateinit var filesBtn: Button
     private lateinit var folderBtn: Button
     private lateinit var albumBtn: Button
+    private lateinit var safBtn: Button
     private lateinit var logView: TextView
+    private lateinit var queueLabel: TextView
+    private lateinit var historyBox: LinearLayout
     private var trusted = false
+    private var pendingAlbum = false
+    private val logs = ArrayDeque<String>()
 
     private val prefs by lazy { getSharedPreferences("files_phone", Context.MODE_PRIVATE) }
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            val text = intent?.getStringExtra(UploadService.EXTRA_TEXT) ?: return
-            appendLog(text)
-            status.text = text
+            val text = intent?.getStringExtra(UploadService.EXTRA_TEXT) ?: intent?.getStringExtra(ReceiveService.EXTRA_TEXT) ?: return
+            if (intent?.action == UploadService.ACTION_STATE) appendLog(text) else {
+                appendLog(text)
+                if (text.contains("已收到：")) renderHistory()
+            }
+            if (!text.contains("正在传") && !text.contains("正在")) status.text = text
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 1)
+        if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_PERMISSIONS)
+        val scrollRoot = ScrollView(this).apply {
+            setBackgroundColor(Color.rgb(243, 245, 249))
+            isFillViewport = true
+        }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(243, 245, 249))
-            setPadding(dp(16), dp(16), dp(16), dp(16))
+            setPadding(dp(16), dp(16), dp(16), dp(24))
             fitsSystemWindows = true
         }
 
         // Header: the Files logo and the app name.
-        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         header.addView(ImageView(this).apply {
             setImageResource(R.mipmap.ic_launcher)
             layoutParams = LinearLayout.LayoutParams(dp(46), dp(46)).apply { rightMargin = dp(12) }
@@ -104,11 +135,26 @@ class MainActivity : Activity() {
         }
         root.addView(status, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
 
+        // File access permission card
+        val permissionCard = card()
+        permissionCard.addView(cardTitle("文件访问权限"))
+        permissionStatus = TextView(this).apply {
+            textSize = 12f
+            setTextColor(Color.rgb(100, 110, 126))
+            setPadding(0, dp(4), 0, dp(8))
+            setLineSpacing(dp(2).toFloat(), 1f)
+        }
+        permissionCard.addView(permissionStatus)
+        permissionBtn = styledButton("授权所有文件访问", true)
+        permissionBtn.setOnClickListener { openAllFilesSettings() }
+        permissionCard.addView(permissionBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        root.addView(permissionCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
+
         // Pairing card
         val connectCard = card()
         connectCard.addView(cardTitle("连接电脑"))
         connectCard.addView(TextView(this).apply {
-            text = "首次输入电脑设置页显示的地址和 6 位配对码；配对后本机会被记住为信任设备。"
+            text = "首次输入电脑「闪传」标签页或设置里显示的地址和 6 位配对码；配对后本机会被记住为信任设备，以后不用再扫码或输入验证码。"
             textSize = 12f
             setTextColor(Color.rgb(100, 110, 126))
             setPadding(0, dp(2), 0, dp(8))
@@ -130,46 +176,107 @@ class MainActivity : Activity() {
         connectCard.addView(codeEdit)
         pairBtn = styledButton("配对并信任这台手机", true)
         connectCard.addView(pairBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+
+        trustedBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            setPadding(0, dp(8), 0, 0)
+        }
+        trustedName = TextView(this).apply {
+            textSize = 13f
+            setTextColor(Color.rgb(27, 31, 39))
+            setTypeface(Typeface.DEFAULT_BOLD)
+        }
+        trustedBox.addView(trustedName)
+        trustedBox.addView(TextView(this).apply {
+            text = "这台电脑已加入信任设备：以后直接选择文件发送，无需再扫码或输入验证码。电脑端可在「闪传」标签页或设置里管理、移除信任设备。"
+            textSize = 12f
+            setTextColor(Color.rgb(100, 110, 126))
+            setPadding(0, dp(4), 0, dp(8))
+        })
+        val trustButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        removeTrustBtn = styledButton("移除这台电脑的信任", false)
+        rePairBtn = styledButton("重新配对", false)
+        trustButtons.addView(removeTrustBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
+        trustButtons.addView(rePairBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        trustedBox.addView(trustButtons)
+        connectCard.addView(trustedBox)
         root.addView(connectCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
 
         // Actions card
         val actionsCard = card()
         actionsCard.addView(cardTitle("发送文件到电脑"))
-        filesBtn = styledButton("选择任意文件发送", true)
-        folderBtn = styledButton("选择任意文件夹发送", false)
+        filesBtn = styledButton("选择文件 / 文件夹发送", true)
+        folderBtn = styledButton("发送整个文件夹", false)
         albumBtn = styledButton("导入相册照片和视频", false)
+        safBtn = styledButton("使用系统文件选择器（兼容）", false)
         actionsCard.addView(filesBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
         actionsCard.addView(folderBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
         actionsCard.addView(albumBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+        actionsCard.addView(safBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
         actionsCard.addView(TextView(this).apply {
-            text = "支持任意文件/文件夹（系统文件选择器），传输中锁屏或切到后台也会继续，断线后自动续传。"
+            text = "内置文件浏览器可一次勾选多个文件，也可发送整个文件夹并保留子目录结构；不用系统文件选择器（部分机型上它会闪退，例如微信里点「选择文件」也会退出）。传输中锁屏或切到后台会继续，失败自动重试 3 次，也能在下方记录里手动重试。"
             textSize = 12f
             setTextColor(Color.rgb(100, 110, 126))
             setPadding(0, dp(10), 0, 0)
+            setLineSpacing(dp(2).toFloat(), 1f)
         })
         root.addView(actionsCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
 
-        // Transfer log card
-        val logCard = card()
-        logCard.addView(cardTitle("传输记录"))
+        // Transfer history card
+        val historyCard = card()
+        historyCard.addView(cardTitle("传输记录"))
+        queueLabel = TextView(this).apply {
+            textSize = 12f
+            setTextColor(Color.rgb(60, 72, 90))
+            setPadding(0, dp(4), 0, dp(4))
+        }
+        historyCard.addView(queueLabel)
         logView = TextView(this).apply {
-            text = "暂无传输记录"
-            textSize = 13f
+            text = ""
+            textSize = 12f
             setTextColor(Color.rgb(70, 80, 95))
-            setTextIsSelectable(true)
+            setPadding(0, dp(2), 0, dp(6))
             setLineSpacing(dp(2).toFloat(), 1f)
         }
-        val scroll = ScrollView(this).apply { isFillViewport = true; addView(logView) }
-        logCard.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = dp(8) })
-        root.addView(logCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-        setContentView(root)
+        historyCard.addView(logView)
+        val clearBtn = styledButton("清空历史记录", false)
+        clearBtn.setOnClickListener {
+            TransferHistory.clear(applicationContext)
+            renderHistory()
+        }
+        historyCard.addView(clearBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(6) })
+        historyBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        historyCard.addView(historyBox)
+        root.addView(historyCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+
+        scrollRoot.addView(root)
+        setContentView(scrollRoot)
 
         pairBtn.setOnClickListener { pair() }
-        filesBtn.setOnClickListener { pickFiles() }
-        folderBtn.setOnClickListener { pickFolder() }
-        albumBtn.setOnClickListener { importAlbum() }
-        setTrustedUi(false)
-        if ((prefs.getString("server", "") ?: "").isNotEmpty() && (prefs.getString("token", "") ?: "").isNotEmpty()) checkTrusted()
+        filesBtn.setOnClickListener { openBrowser() }
+        folderBtn.setOnClickListener { openBrowser() }
+        albumBtn.setOnClickListener { ensureAlbumPermissionThenImport() }
+        safBtn.setOnClickListener { pickFilesSaf() }
+        removeTrustBtn.setOnClickListener { removeTrust() }
+        rePairBtn.setOnClickListener { rePair() }
+
+        updatePermissionUi()
+        renderHistory()
+        val hasToken = (prefs.getString("server", "") ?: "").isNotEmpty() && (prefs.getString("token", "") ?: "").isNotEmpty()
+        setTrustedUi(hasToken)
+        if (hasToken) {
+            trustedName.text = "信任设备：${prefs.getString("pc_name", "电脑")}"
+            checkTrusted()
+            ReceiveService.start(applicationContext)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updatePermissionUi()
+        if (trusted) ReceiveService.start(applicationContext)
+        renderHistory()
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
@@ -197,18 +304,89 @@ class MainActivity : Activity() {
     private fun styledButton(text: String, primary: Boolean): Button = Button(this).apply {
         this.text = text
         isAllCaps = false
-        textSize = 15f
+        textSize = 14f
         stateListAnimator = null
         background = rounded(if (primary) Color.rgb(37, 99, 235) else Color.rgb(232, 237, 247), 10)
         setTextColor(if (primary) Color.WHITE else Color.rgb(36, 48, 68))
-        setPadding(dp(12), dp(11), dp(12), dp(11))
+        setPadding(dp(12), dp(10), dp(12), dp(10))
         minHeight = 0
         minimumHeight = 0
     }
 
+    // ---------------------------------------------------------------- permissions
+
+    private fun hasAllFiles(): Boolean {
+        return if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager()
+        else checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun updatePermissionUi() {
+        val ok = hasAllFiles()
+        if (ok) {
+            permissionStatus.text = "已授权所有文件访问权限。可以浏览手机存储、批量选择文件和发送整个文件夹。"
+            permissionBtn.text = "重新检查权限"
+            permissionBtn.visibility = View.GONE
+        } else {
+            permissionStatus.text = "未授权「所有文件访问权限」：内置文件浏览器无法读取手机存储，发送任意文件/文件夹会失败。手机自带文件选择器在这台机型上点开就会闪退，所以请先点下方按钮授权。"
+            permissionBtn.text = "授权所有文件访问"
+            permissionBtn.visibility = View.VISIBLE
+        }
+    }
+
+    private fun openAllFilesSettings() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            try {
+                val i = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName"))
+                startActivity(i)
+                return
+            } catch (_: Exception) {
+            }
+            try {
+                startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                return
+            } catch (_: Exception) {
+            }
+            try {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+                return
+            } catch (_: Exception) {
+            }
+            Toast.makeText(this, "无法打开权限设置页，请在系统设置 → 应用 → Files 手机传输 → 权限里允许所有文件访问", Toast.LENGTH_LONG).show()
+        } else {
+            requestPermissions(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE), REQ_PERMISSIONS)
+        }
+    }
+
+    private fun ensureAlbumPermissionThenImport() {
+        val need = if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO)
+        else arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+        val missing = need.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        if (missing.isEmpty()) {
+            importAlbum()
+        } else {
+            pendingAlbum = true
+            requestPermissions(missing.toTypedArray(), REQ_PERMISSIONS + 1)
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        updatePermissionUi()
+        if (requestCode == REQ_PERMISSIONS + 1 && pendingAlbum) {
+            pendingAlbum = false
+            if (grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) importAlbum()
+            else { status.text = "未授权相册权限，无法读取照片和视频"; Toast.makeText(this, "需要相册权限才能导入照片/视频", Toast.LENGTH_SHORT).show() }
+        }
+    }
+
+    // ---------------------------------------------------------------- broadcast / lifecycle
+
     override fun onStart() {
         super.onStart()
-        val f = IntentFilter(UploadService.ACTION_STATE)
+        val f = IntentFilter().apply {
+            addAction(UploadService.ACTION_STATE)
+            addAction(ReceiveService.ACTION_STATE)
+        }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, f, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(receiver, f)
     }
 
@@ -220,22 +398,25 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun setTrustedUi(on: Boolean) {
-        trusted = on
-        status.text = if (on) "已信任此电脑，下次直接选择文件发送，无需再扫码或输入配对码。" else "首次使用：输入电脑设置页显示的地址和配对码。"
-        codeEdit.visibility = if (on) View.GONE else View.VISIBLE
-        pairBtn.visibility = if (on) View.GONE else View.VISIBLE
-        serverEdit.isEnabled = !on
-        filesBtn.isEnabled = on; folderBtn.isEnabled = on; albumBtn.isEnabled = on
-        filesBtn.alpha = if (on) 1f else 0.45f; folderBtn.alpha = filesBtn.alpha; albumBtn.alpha = filesBtn.alpha
-    }
-
     private fun appendLog(s: String) {
         runOnUiThread {
-            var cur = logView.text.toString()
-            if (cur == "暂无传输记录") cur = ""
-            logView.text = ((s + "\n" + cur).take(6000)).trimEnd()
+            logs.addFirst(s)
+            while (logs.size > 6) logs.removeLast()
+            logView.text = logs.joinToString("\n")
+            renderHistory()
         }
+    }
+
+    private fun setTrustedUi(on: Boolean) {
+        trusted = on
+        status.text = if (on) "已信任此电脑，下次直接选择文件发送，无需再扫码或输入配对码。" else "首次使用：输入电脑「闪传」标签页显示的地址和配对码。配对后自动开启接收入口。"
+        codeEdit.visibility = if (on) View.GONE else View.VISIBLE
+        pairBtn.visibility = if (on) View.GONE else View.VISIBLE
+        trustedBox.visibility = if (on) View.VISIBLE else View.GONE
+        serverEdit.isEnabled = !on
+        filesBtn.isEnabled = on; folderBtn.isEnabled = on; albumBtn.isEnabled = on; safBtn.isEnabled = on
+        val a = if (on) 1f else 0.45f
+        filesBtn.alpha = a; folderBtn.alpha = a; albumBtn.alpha = a; safBtn.alpha = a
     }
 
     private fun base(): String {
@@ -253,16 +434,27 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     if (code == 200) {
                         val j = JSONObject(text)
+                        val pcName = j.optString("name", "电脑")
+                        prefs.edit().putString("server", base + "/").putString("pc_name", pcName).apply()
                         setTrustedUi(true)
-                        status.text = "已连接 ${j.optString("name", "电脑")}（信任设备：${j.optString("device", Build.MODEL)}）"
-                    } else {
+                        trustedName.text = "信任设备：$pcName"
+                        status.text = "已连接 $pcName（信任设备：${j.optString("device", Build.MODEL)}）"
+                        ReceiveService.start(applicationContext)
+                    } else if (code == 401) {
                         prefs.edit().remove("token").apply()
+                        ReceiveService.stop(applicationContext)
                         setTrustedUi(false)
                         status.text = "需要重新配对：电脑已移除这台手机的信任。"
+                    } else {
+                        status.text = "连接不到电脑（$code），请确认同一 Wi‑Fi 且电脑已开启手机传输"
+                        ReceiveService.start(applicationContext)
                     }
                 }
             } catch (e: Exception) {
-                runOnUiThread { setTrustedUi(false); status.text = "连接不到电脑：${e.message ?: "请确认同一 Wi‑Fi 且电脑已开启手机传输"}" }
+                runOnUiThread {
+                    status.text = "暂时连接不到电脑：${e.message ?: "请确认同一 Wi‑Fi 且电脑已开启手机传输"}；接收入口会在恢复连接后自动上线"
+                    if (trusted) ReceiveService.start(applicationContext)
+                }
             }
         }.start()
     }
@@ -276,8 +468,8 @@ class MainActivity : Activity() {
             }
             return id
         }
-        set(v) {
-            prefs.edit().putString("device_id", v).apply()
+        set(value) {
+            prefs.edit().putString("device_id", value).apply()
         }
 
     private fun pair() {
@@ -291,9 +483,13 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     if (rc == 200) {
                         val j = JSONObject(text)
-                        prefs.edit().putString("server", base + "/").putString("token", j.getString("token")).putString("device_name", j.optString("name", Build.MODEL)).putString("device_id", j.optString("device_id", deviceId)).apply()
+                        prefs.edit().putString("server", base + "/").putString("token", j.getString("token")).putString("device_name", j.optString("name", Build.MODEL)).putString("device_id", j.optString("device_id", deviceId)).putString("pc_name", "电脑").apply()
                         setTrustedUi(true)
-                        status.text = "配对成功，已加入信任设备；以后不用再扫码或输入配对码。"
+                        trustedName.text = "信任设备：电脑"
+                        status.text = "配对成功，已加入信任设备；以后不用再扫码或输入配对码。正在开启手机接收入口…"
+                        codeEdit.setText("")
+                        checkTrusted()
+                        ReceiveService.start(applicationContext)
                     } else {
                         status.text = if (rc == 403) "配对码不对，请核对电脑上显示的 6 位数字" else "配对失败（$rc）"
                     }
@@ -304,29 +500,104 @@ class MainActivity : Activity() {
         }.start()
     }
 
-    // ---------------------------------------------------------------- SAF pickers
+    private fun removeTrust() {
+        prefs.edit().remove("token").remove("pc_name").apply()
+        ReceiveService.stop(applicationContext)
+        UploadService.start(applicationContext) // let it notice the missing token and stop cleanly
+        setTrustedUi(false)
+        status.text = "已移除这台电脑的信任。需要重新输入配对码才能再次连接。"
+        renderHistory()
+    }
 
-    private fun pickFiles() {
+    private fun rePair() {
+        prefs.edit().remove("token").apply()
+        ReceiveService.stop(applicationContext)
+        setTrustedUi(false)
+        status.text = "输入电脑上显示的地址（如未变可保留）和新的 6 位配对码，重新配对。"
+        codeEdit.requestFocus()
+    }
+
+    // ---------------------------------------------------------------- send pickers
+
+    private fun openBrowser() {
+        if (!hasAllFiles()) {
+            status.text = "请先授权「所有文件访问权限」，然后用内置文件浏览器选择文件或文件夹。"
+            openAllFilesSettings()
+            return
+        }
+        try {
+            startActivityForResult(Intent(this, FileBrowserActivity::class.java), REQ_BROWSER)
+        } catch (e: Exception) {
+            status.text = "打不开内置文件浏览器：${e.message}"
+        }
+    }
+
+    private fun pickFilesSaf() {
         val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"
             putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         }
-        startActivityForResult(i, REQ_PICK_FILES)
+        try {
+            startActivityForResult(i, REQ_PICK_FILES)
+        } catch (e: Exception) {
+            status.text = "这台手机的系统文件选择器不可用（会闪退），请改用上面的「选择文件 / 文件夹发送」。"
+            appendLog("系统文件选择器不可用：${e.message ?: "无法启动"}")
+        }
     }
 
-    private fun pickFolder() {
+    private fun pickFolderSaf() {
         val i = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         }
-        startActivityForResult(i, REQ_PICK_FOLDER)
+        try {
+            startActivityForResult(i, REQ_PICK_FOLDER)
+        } catch (e: Exception) {
+            status.text = "这台手机的系统文件夹选择器不可用，请改用内置文件浏览器。"
+            appendLog("系统文件夹选择器不可用：${e.message ?: "无法启动"}")
+        }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode != RESULT_OK || data == null) return
         when (requestCode) {
+            REQ_BROWSER -> {
+                val paths = data.getStringArrayListExtra(FileBrowserActivity.EXTRA_PATHS) ?: arrayListOf()
+                val mode = data.getStringExtra(FileBrowserActivity.EXTRA_MODE) ?: FileBrowserActivity.MODE_FILES
+                if (paths.isEmpty()) return
+                status.text = if (mode == FileBrowserActivity.MODE_FOLDER) "正在读取文件夹…" else "正在加入文件…"
+                Thread {
+                    var count = 0
+                    try {
+                        if (mode == FileBrowserActivity.MODE_FOLDER) {
+                            val root = File(paths[0])
+                            if (root.isDirectory) {
+                                val rootName = root.name.ifEmpty { "文件夹" }
+                                count = addFolder(root, rootName, 0)
+                            }
+                        } else {
+                            for (path in paths) {
+                                val f = File(path)
+                                if (f.isFile) {
+                                    UploadQueue.addFile(applicationContext, f, "")
+                                    count++
+                                }
+                            }
+                        }
+                    } catch (e: Exception) {
+                        appendLog("读取所选内容失败：${e.message}")
+                    }
+                    val n = count
+                    runOnUiThread {
+                        status.text = if (mode == FileBrowserActivity.MODE_FOLDER) "文件夹里 $n 个文件已加入队列" else "已加入 $n 个文件到传输队列"
+                        appendLog(if (mode == FileBrowserActivity.MODE_FOLDER) "已加入文件夹的 $n 个文件（保留子目录结构）" else "已加入 $n 个文件")
+                        if (n > 0) UploadService.start(applicationContext)
+                        renderHistory()
+                    }
+                }.start()
+            }
             REQ_PICK_FILES -> {
                 val uris = mutableListOf<Uri>()
                 val clip = data.clipData
@@ -341,6 +612,7 @@ class MainActivity : Activity() {
                     runOnUiThread {
                         appendLog("已加入 ${uris.size} 个文件到传输队列")
                         if (uris.isNotEmpty()) UploadService.start(applicationContext)
+                        renderHistory()
                     }
                 }.start()
             }
@@ -379,10 +651,29 @@ class MainActivity : Activity() {
                         status.text = "文件夹里 $count 个文件已加入队列"
                         appendLog("已加入文件夹的 $count 个文件")
                         if (count > 0) UploadService.start(applicationContext)
+                        renderHistory()
                     }
                 }.start()
             }
         }
+    }
+
+    /** Adds every file under [dir]; [rel] is the relative directory kept on the PC (starts with the chosen folder's name). */
+    private fun addFolder(dir: File, rel: String, depth: Int): Int {
+        if (depth > 32) return 0
+        var count = 0
+        val children = try { dir.listFiles() } catch (_: Exception) { null } ?: return 0
+        for (f in children) {
+            if (count >= 5000) break
+            if (f.isDirectory) {
+                val next = if (rel.isEmpty()) f.name else "$rel/${f.name}"
+                count += addFolder(f, next, depth + 1)
+            } else if (f.isFile) {
+                UploadQueue.addFile(applicationContext, f, rel)
+                count++
+            }
+        }
+        return count
     }
 
     private fun keep(u: Uri) {
@@ -401,15 +692,15 @@ class MainActivity : Activity() {
                 val col = MediaStore.Files.getContentUri("external")
                 val sel = "${MediaStore.Files.FileColumns.MEDIA_TYPE} IN (?, ?)"
                 val args = arrayOf(MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE.toString(), MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO.toString())
-                cr.query(col, arrayOf(MediaStore.Files.FileColumns._ID), sel, args, "${MediaStore.Files.FileColumns.DATE_MODIFIED} DESC")?.use { c ->
+                cr.query(col, arrayOf(MediaStore.Files.FileColumns._ID, MediaStore.Files.FileColumns.DATE_MODIFIED), sel, args, "${MediaStore.Files.FileColumns.DATE_MODIFIED} DESC")?.use { c ->
                     while (c.moveToNext() && count < 2000) {
                         val uri = ContentUris.withAppendedId(col, c.getLong(0))
+                        val mtime = c.getLong(1) * 1000
                         val item = UploadQueue.describe(cr, uri)
                         if (item != null) {
                             val items = UploadQueue.load(applicationContext)
-                            if (items.none { it.uri == item.uri }) {
-                                items.add(item)
-                                UploadQueue.save(applicationContext, items)
+                            if (items.none { it.uri == item.uri && it.name == item.name }) {
+                                UploadQueue.add(applicationContext, uri, "", mtime)
                                 count++
                             }
                         }
@@ -423,8 +714,107 @@ class MainActivity : Activity() {
                 status.text = "已把 $n 张照片/视频加入传输队列"
                 appendLog("已加入相册里的 $n 个文件（每次最多 2000 个）")
                 if (n > 0) UploadService.start(applicationContext)
+                renderHistory()
             }
         }.start()
+    }
+
+    // ---------------------------------------------------------------- history UI
+
+    private fun renderHistory() {
+        runOnUiThread {
+            if (!::queueLabel.isInitialized) return@runOnUiThread
+            val queue = UploadQueue.load(applicationContext)
+            val history = TransferHistory.load(applicationContext)
+            queueLabel.text = if (queue.isEmpty()) "待发送：0 项" else "待发送：${queue.size} 项（锁屏也会继续传）"
+            historyBox.removeAllViews()
+            if (history.isEmpty()) {
+                historyBox.addView(TextView(this).apply {
+                    text = "暂无传输记录。发送到电脑或从电脑发到手机的文件会显示在这里；失败的发送可以点「重试」。"
+                    textSize = 12f
+                    setTextColor(Color.rgb(110, 120, 135))
+                    setPadding(0, dp(6), 0, dp(6))
+                })
+                return@runOnUiThread
+            }
+            val fmt = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
+            for (h in history.take(60)) {
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    background = rounded(Color.rgb(246, 248, 252), 9)
+                    setPadding(dp(10), dp(8), dp(10), dp(8))
+                }
+                val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                val arrow = if (h.direction == "receive") "↓" else "↑"
+                val dir = if (h.direction == "receive") "电脑→手机" else "手机→电脑"
+                top.addView(TextView(this).apply {
+                    text = "$arrow $dir"
+                    textSize = 11f
+                    setTextColor(if (h.ok) Color.rgb(21, 128, 61) else Color.rgb(185, 28, 28))
+                    setTypeface(Typeface.DEFAULT_BOLD)
+                })
+                top.addView(TextView(this).apply {
+                    text = "  ${h.name}"
+                    textSize = 13f
+                    setTextColor(Color.rgb(27, 31, 39))
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
+                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                top.addView(TextView(this).apply {
+                    text = if (h.ok) "完成" else "失败"
+                    textSize = 11f
+                    setTextColor(if (h.ok) Color.rgb(21, 128, 61) else Color.rgb(185, 28, 28))
+                })
+                row.addView(top)
+                row.addView(TextView(this).apply {
+                    text = "${fmt.format(Date(h.time))} · ${sizeText(h.size)} · ${h.detail}"
+                    textSize = 11f
+                    setTextColor(Color.rgb(95, 106, 122))
+                    setPadding(0, dp(3), 0, 0)
+                    setLineSpacing(dp(1).toFloat(), 1f)
+                })
+                if (!h.ok && h.direction == "send" && h.uri.isNotEmpty()) {
+                    val retry = styledButton("重试发送", false)
+                    retry.setOnClickListener { retryHistory(h) }
+                    row.addView(retry, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
+                }
+                historyBox.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    topMargin = dp(4); bottomMargin = dp(4)
+                })
+            }
+        }
+    }
+
+    private fun retryHistory(h: HistoryItem) {
+        Thread {
+            try {
+                val items = UploadQueue.load(applicationContext)
+                if (items.none { it.uri == h.uri && it.name == h.name && it.rel == h.rel }) {
+                    val uri = Uri.parse(h.uri)
+                    val item = UploadQueue.describe(contentResolver, uri) ?: QueueItem(h.uri, h.name, h.size, 0, rel = h.rel)
+                    item.rel = h.rel
+                    items.add(item)
+                    UploadQueue.save(applicationContext, items)
+                }
+                runOnUiThread {
+                    status.text = "已重新加入发送队列：${h.name}"
+                    appendLog("重试发送：${h.name}")
+                    UploadService.start(applicationContext)
+                    renderHistory()
+                }
+            } catch (e: Exception) {
+                runOnUiThread { status.text = "重试失败：${e.message}" }
+            }
+        }.start()
+    }
+
+    private fun sizeText(bytes: Long): String {
+        if (bytes < 1024) return "$bytes B"
+        val kb = bytes / 1024.0
+        if (kb < 1024) return String.format(Locale.US, "%.1f KB", kb)
+        val mb = kb / 1024.0
+        if (mb < 1024) return String.format(Locale.US, "%.1f MB", mb)
+        return String.format(Locale.US, "%.2f GB", mb / 1024.0)
     }
 
     private fun request(method: String, url: String, token: String?, contentType: String?, body: ByteArray): Pair<Int, String> {

@@ -3187,5 +3187,12 @@
  "9643a25f": "Trusted; no need to pair again",
  "e5b16094": "Remove trust",
  "01ec631d": "Scan to pair",
- "5369f784": "Scan this QR code with the phone camera or browser to open the pairing page with the code filled in (the phone and PC must be on the same Wi‑Fi). After pairing once the phone is a trusted device; next time just open the address, with no scan needed."
+ "5369f784": "Scan this QR code with the phone camera or browser to open the pairing page with the code filled in (the phone and PC must be on the same Wi‑Fi). After pairing once the phone is a trusted device; next time just open the address, with no scan needed.",
+ "361cc8b7": "关闭",
+ "5e6a20cc": "手机传输尚未开启",
+ "f24a5693": "开启后电脑会在当前 Wi‑Fi 启动接收与发送服务，并显示手机配对码。手机和电脑需在同一 Wi‑Fi 或手机热点。",
+ "f045c417": "开启手机传输",
+ "3161da01": "重新检查",
+ "a6edc6bf": "清除已完成/失败",
+ "c7ee2329": "发送到手机"
 }

@@ -1,0 +1,249 @@
+//! The dedicated "闪传" tab: the PC-to-phone side of the Wi-Fi transfer feature. Shows the connection info and pairing code,
+//! trusted phones (honestly marked online/offline), a send queue with progress, pause/resume/retry/remove, and opens the native
+//! picker to send files or a whole folder. Also the page where the user sees how to connect the phone app the first time.
+
+use std::path::PathBuf;
+
+use gpui_kit::assets::IconName as L;
+use gpui_kit::component::{Icon, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use rf_core::format;
+
+use crate::phone::{self, Phone, PhoneSnapshot, SendState, online};
+use crate::settings_view::button;
+use crate::theme::Palette;
+
+pub struct PhoneTransferView;
+
+impl PhoneTransferView {
+    pub fn new(_cx: &mut Context<Self>) -> Self {
+        Self
+    }
+}
+
+impl Render for PhoneTransferView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = Palette::for_window(window);
+        let snap = phone::snapshot(cx);
+        let mut page = v_flex().id("phone-transfer-page").size_full().overflow_y_scroll().child(
+            v_flex().w_full().max_w(px(1080.)).px_6().py_5().gap_4().child(header(&p)).children(connection_or_warnings(&p, &snap)).children(devices(&p, &snap)).children(queue(&p, &snap)),
+        );
+        // A small top-right action to dismiss a transient notice, kept out of the content flow.
+        if let Some(notice) = &snap.notice {
+            let notice = notice.clone();
+            page = page.child(
+                v_flex().absolute().top(px(12.)).right(px(16.)).max_w(px(420.)).rounded(px(8.)).bg(p.card_bg).border_1().border_color(p.border).shadow_lg().px_3().py_2().gap_1()
+                    .child(div().text_size(px(12.)).text_color(p.text).child(notice))
+                    .child(div().id("pt-notice-close").text_size(px(11.)).text_color(p.accent).cursor_pointer().child(t!("关闭")).on_click(cx.listener(|_, _, _, cx| phone::clear_notice(cx)))),
+            );
+        }
+        page
+    }
+}
+
+fn header(p: &Palette) -> AnyElement {
+    h_flex()
+        .gap_3()
+        .items_center()
+        .child(div().size(px(34.)).rounded(px(9.)).bg(p.accent.opacity(0.14)).flex().items_center().justify_center().child(Icon::new(L::Smartphone).size(px(19.)).text_color(p.accent)))
+        .child(
+            v_flex().gap_0p5().child(div().text_size(px(20.)).font_weight(FontWeight::SEMIBOLD).text_color(p.text).child("闪传 · 电脑发送到手机"))
+                .child(div().text_size(px(12.)).text_color(p.text_secondary).child("同一 Wi‑Fi 局域网直连，不经过云端；配对一次后手机会被记住为信任设备，不用每次扫码或输入验证码。")),
+        )
+        .into_any_element()
+}
+
+fn panel(p: &Palette) -> Div {
+    v_flex().w_full().rounded(px(10.)).border_1().border_color(p.border).bg(p.tile_bg).p_4().gap_3()
+}
+
+fn connection_or_warnings(p: &Palette, snap: &PhoneSnapshot) -> Vec<AnyElement> {
+    let mut out = Vec::new();
+    if !snap.enabled {
+        out.push(
+            panel(p).child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child(t!("手机传输尚未开启"))).child(div().text_size(px(12.)).text_color(p.text_secondary).child(t!("开启后电脑会在当前 Wi‑Fi 启动接收与发送服务，并显示手机配对码。手机和电脑需在同一 Wi‑Fi 或手机热点。")))
+                .child(h_flex().child(button("pt-enable", p, t!("开启手机传输"), |_, cx| {
+                    crate::settings::update(cx, |s| s.phone_enabled = true);
+                    phone::apply(cx);
+                }))).into_any_element(),
+        );
+        return out;
+    }
+    if let Some(problem) = &snap.problem {
+        out.push(
+            panel(p).child(h_flex().gap_2().items_center().child(Icon::new(L::TriangleAlert).size(px(16.)).text_color(p.danger)).child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child(t!("手机传输尚未启动"))))
+                .child(div().text_size(px(12.)).text_color(p.text_secondary).child(problem.clone()))
+                .child(h_flex().child(button("pt-retry-start", p, t!("重新检查"), |_, cx| phone::apply(cx)))).into_any_element(),
+        );
+        return out;
+    }
+    let Some((url, code, _)) = &snap.info else {
+        out.push(panel(p).child(div().text_size(px(12.)).text_color(p.text_secondary).child(t!("正在检查网络…"))).into_any_element());
+        return out;
+    };
+    let mut info = panel(p);
+    info = info.child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child("连接信息"));
+    let url2 = url.clone();
+    info = info.child(
+        h_flex().gap_3().items_center().flex_wrap()
+            .child(v_flex().gap_1().child(div().text_size(px(11.)).text_color(p.text_tertiary).child("电脑地址（手机 App 里填写）")).child(div().text_size(px(14.)).font_weight(FontWeight::MEDIUM).text_color(p.text).child(url.clone())))
+            .child(button("pt-copy-url", p, t!("复制地址"), move |_, cx| cx.write_to_clipboard(ClipboardItem::new_string(url2.clone())))),
+    );
+    let code2 = code.clone();
+    info = info.child(
+        h_flex().gap_3().items_center().flex_wrap()
+            .child(v_flex().gap_1().child(div().text_size(px(11.)).text_color(p.text_tertiary).child("首次配对码（6 位数字）")).child(div().text_size(px(22.)).font_weight(FontWeight::SEMIBOLD).text_color(p.accent).child(code.clone())))
+            .child(button("pt-copy-code", p, t!("复制配对码"), move |_, cx| cx.write_to_clipboard(ClipboardItem::new_string(code2.clone())))),
+    );
+    // QR code for scanning with the phone camera/browser.
+    let qr = rf_phone::qr_matrix(&format!("{url}?code={code}"));
+    let mut grid = v_flex().gap_0();
+    for row in &qr {
+        let mut line = h_flex().gap_0();
+        for &dark in row {
+            line = line.child(div().size(px(3.)).bg(if dark { rgb(0x111111) } else { rgb(0xffffff) }));
+        }
+        grid = grid.child(line);
+    }
+    info = info.child(
+        h_flex().gap_4().items_start().flex_wrap()
+            .child(div().p_2().rounded(px(6.)).bg(rgb(0xffffff)).child(grid))
+            .child(v_flex().gap_1().max_w(px(560.))
+                .child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child("手机端第一次连接"))
+                .child(div().text_size(px(12.)).text_color(p.text_secondary).child("1. 安装 Files 手机传输 APK 并打开。"))
+                .child(div().text_size(px(12.)).text_color(p.text_secondary).child("2. 在 App 的「连接电脑」里填写上面的地址和 6 位配对码，点「配对并信任这台手机」。"))
+                .child(div().text_size(px(12.)).text_color(p.text_secondary).child("3. 配对后手机自动开启接收服务并显示在线；之后可直接从本页或文件列表右键「发送到手机」传文件，不用再扫码或验证码。"))),
+    );
+    out.push(info.into_any_element());
+    out
+}
+
+fn devices(p: &Palette, snap: &PhoneSnapshot) -> Vec<AnyElement> {
+    let Some((_, _, trusted)) = &snap.info else { return Vec::new() };
+    let mut out = Vec::new();
+    let mut card = panel(p).child(
+        h_flex().w_full().items_center().gap_2()
+            .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child("信任手机"))
+            .child(div().text_size(px(11.)).text_color(p.text_tertiary).child(format!("{} 台已信任", trusted.len()))),
+    );
+    if trusted.is_empty() {
+        card = card.child(div().text_size(px(12.)).text_color(p.text_secondary).child("还没有信任手机。请先用手机 App 完成一次配对；配对成功后这台手机会出现在这里，并支持从电脑向它发送文件。"));
+    }
+    for (i, dev) in trusted.iter().enumerate() {
+        let is_online = online(dev);
+        let selected = snap.selected.as_deref() == Some(dev.id.as_str());
+        let id_sel = dev.id.clone();
+        let id_files = dev.id.clone();
+        let id_folder = dev.id.clone();
+        let id_revoke = dev.id.clone();
+        let host_text = match (&dev.host, dev.recv_port) {
+            (Some(h), Some(port)) => format!("{h}:{port}"),
+            _ => "尚未上报接收端口".into(),
+        };
+        let state_text = if is_online { "在线 · 可接收电脑文件".to_string() } else if dev.recv_port.is_none() { "离线 · 需要新版手机 App 开启接收".to_string() } else { "离线 · 在手机上打开 Files 闪传 App 后自动上线".to_string() };
+        card = card.child(
+            v_flex().w_full().rounded(px(8.)).border_1().border_color(if selected { p.accent } else { p.divider }).p_3().gap_2()
+                .child(
+                    h_flex().gap_2().items_center()
+                        .child(Icon::new(L::Smartphone).size(px(16.)).text_color(if is_online { p.accent } else { p.text_tertiary }))
+                        .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child(dev.name.clone()))
+                        .child(div().px_2().py_0p5().rounded(px(99.)).text_size(px(10.)).bg(if is_online { p.accent.opacity(0.14) } else { p.hover }).text_color(if is_online { p.accent } else { p.text_secondary }).child(if is_online { "在线" } else { "离线" }))
+                        .when(selected, |d| d.child(div().text_size(px(11.)).text_color(p.accent).child("当前发送目标")))
+                        .child(div().flex_1())
+                        .child(div().text_size(px(11.)).text_color(p.text_tertiary).child(host_text)),
+                )
+                .child(div().text_size(px(11.)).text_color(if is_online { p.text_secondary } else { p.text_tertiary }).child(state_text))
+                .child(
+                    h_flex().gap_2().flex_wrap()
+                        .child(button(("pt-select", i), p, if selected { "已设为发送目标" } else { "设为发送目标" }, move |_, cx| phone::select_device(cx, &id_sel)))
+                        .child(button(("pt-send-files", i), p, "发送文件…", move |_, cx| pick_and_send(id_files.clone(), false, cx)))
+                        .child(button(("pt-send-folder", i), p, "发送文件夹…", move |_, cx| pick_and_send(id_folder.clone(), true, cx)))
+                        .child(button(("pt-revoke", i), p, t!("移除信任"), move |_, cx| phone::revoke(cx, &id_revoke))),
+                ),
+        );
+    }
+    out.push(card.into_any_element());
+    out
+}
+
+fn queue(p: &Palette, snap: &PhoneSnapshot) -> Vec<AnyElement> {
+    let mut out = Vec::new();
+    let finished = snap.jobs.iter().filter(|j| matches!(j.state, SendState::Done | SendState::Failed)).count();
+    let mut card = panel(p).child(
+        h_flex().w_full().items_center().gap_2()
+            .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child("发送队列与记录"))
+            .child(div().text_size(px(11.)).text_color(p.text_tertiary).child(format!("{} 项", snap.jobs.len())))
+            .child(div().flex_1())
+            .when(finished > 0, |d| d.child(button("pt-clear-finished", p, t!("清除已完成/失败"), |_, cx| phone::clear_finished(cx)))),
+    );
+    if snap.jobs.is_empty() {
+        card = card.child(div().text_size(px(12.)).text_color(p.text_secondary).child("还没有发送任务。点击上方「发送文件… / 发送文件夹…」，或在文件列表里选中文件/文件夹后右键「发送到手机」。支持批量文件、文件夹保留目录结构、进度显示、暂停/继续、失败重试与移除。"));
+    }
+    let mut jobs = snap.jobs.clone();
+    jobs.sort_by_key(|j| std::cmp::Reverse(j.id));
+    for j in jobs {
+        let id_pause = j.id;
+        let id_resume = j.id;
+        let id_retry = j.id;
+        let id_remove = j.id;
+        let pct = j.percent();
+        let status_color = match j.state {
+            SendState::Done => p.accent,
+            SendState::Failed => p.danger,
+            SendState::Paused => p.text_secondary,
+            _ => p.text,
+        };
+        let mut row = v_flex().w_full().rounded(px(8.)).border_1().border_color(p.divider).p_3().gap_2().child(
+            h_flex().gap_2().items_center()
+                .child(Icon::new(L::File).size(px(15.)).text_color(p.text_secondary))
+                .child(div().min_w_0().flex_1().text_size(px(12.)).font_weight(FontWeight::MEDIUM).child(j.name.clone()))
+                .child(div().text_size(px(11.)).text_color(p.text_tertiary).child(format!("→ {}", j.device_name)))
+                .child(div().text_size(px(11.)).text_color(status_color).child(format!("{} {}%", j.state.label(), pct))),
+        );
+        row = row.child(div().h(px(5.)).w_full().rounded(px(99.)).bg(p.divider).child(div().h_full().rounded(px(99.)).bg(if j.state == SendState::Failed { p.danger } else { p.accent }).w(relative((pct as f32 / 100.).clamp(0.0, 1.0)))));
+        row = row.child(
+            h_flex().gap_2().items_center().flex_wrap()
+                .child(div().text_size(px(11.)).text_color(p.text_tertiary).child(format!("{} / {}", format::size(j.sent), format::size(j.total))))
+                .children((!j.rel.is_empty()).then(|| div().text_size(px(11.)).text_color(p.text_tertiary).child(format!("目录：{}", j.rel))))
+                .child(div().flex_1())
+                .when(matches!(j.state, SendState::Queued | SendState::Sending), |d| d.child(button(("pt-pause", j.id), p, "暂停", move |_, cx| phone::pause_job(cx, id_pause))))
+                .when(j.state == SendState::Paused, |d| d.child(button(("pt-resume", j.id), p, "继续", move |_, cx| phone::resume_job(cx, id_resume))))
+                .when(j.state == SendState::Failed, |d| d.child(button(("pt-retry", j.id), p, "重试", move |_, cx| phone::retry_job(cx, id_retry))))
+                .child(button(("pt-remove", j.id), p, "移除", move |_, cx| phone::remove_job(cx, id_remove))),
+        );
+        if j.state == SendState::Done && !j.remote.is_empty() {
+            row = row.child(div().text_size(px(11.)).text_color(p.text_tertiary).child(format!("已保存到手机：{}", j.remote)));
+        }
+        if !j.error.is_empty() {
+            row = row.child(div().text_size(px(11.)).text_color(p.danger).child(format!("失败原因：{}", j.error)));
+        }
+        card = card.child(row);
+    }
+    out.push(card.into_any_element());
+    out
+}
+
+fn pick_and_send(device_id: String, folder: bool, cx: &mut App) {
+    let (tx, rx) = futures::channel::oneshot::channel::<Vec<PathBuf>>();
+    let title = if folder { "选择要发送到手机的文件夹".to_string() } else { "选择要发送到手机的文件（可多选）".to_string() };
+    rf_win::sta::run(move |owner| {
+        let paths = if folder {
+            rf_win::dialogs::pick(owner, &title, rf_win::dialogs::Pick::Folder).into_iter().collect::<Vec<_>>()
+        } else {
+            rf_win::dialogs::pick_many(owner, &title, &[("所有文件", "*.*")])
+        };
+        let _ = tx.send(paths);
+    });
+    cx.spawn(async move |cx| {
+        let Ok(paths) = rx.await else { return };
+        if paths.is_empty() {
+            return;
+        }
+        let result = cx.update(|cx| phone::send_paths(cx, paths, Some(&device_id)));
+        if let Err(e) = result {
+            cx.update(|cx| phone::set_notice(cx, format!("发送失败：{e}")));
+        }
+    })
+    .detach();
+}

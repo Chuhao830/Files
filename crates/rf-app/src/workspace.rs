@@ -650,6 +650,7 @@ fn session_text(loc: &Location) -> String {
         Location::Search { root, .. } => root.to_string_lossy().into_owned(),
         Location::RecycleBin => "shell:RecycleBinFolder".into(),
         Location::Downloads => "files:downloads".into(),
+        Location::PhoneTransfer => "files:phone".into(),
         Location::Shell { parsing, name } => format!("{SHELL_PREFIX}{parsing}\t{name}"),
         _ => String::new(),
     }
@@ -1009,7 +1010,7 @@ fn remember_search(history: &mut Vec<String>, q: &str) {
 
 /// The pages a window keeps in one tab: asked for again, the tab that shows them comes to the front (issues 281, 300, 1412).
 fn one_tab_per_window(loc: &Location) -> bool {
-    matches!(loc, Location::Settings | Location::RecycleBin | Location::Downloads)
+    matches!(loc, Location::Settings | Location::RecycleBin | Location::Downloads | Location::PhoneTransfer)
 }
 
 /// Where a new tab asked for by the user starts: Home, or the place of the tab in front when the setting says "the current
@@ -2810,6 +2811,11 @@ impl Workspace {
         }
         // Settings always opens a tab of its own (or goes to the one Settings tab already open): the tab in front keeps what it shows.
         if matches!(loc, Location::Settings) {
+            self.open_tab(loc, window, cx);
+            return;
+        }
+        // 闪传: always a tab of its own (or brings its open tab forward), like Settings.
+        if matches!(loc, Location::PhoneTransfer) {
             self.open_tab(loc, window, cx);
             return;
         }
@@ -4983,6 +4989,7 @@ impl Workspace {
             .child(self.nav_button("refresh", L::RotateCw, true, p, cx, |this, _, cx| this.with_tab(cx, |v, cx| v.refresh(cx))))
             .child(omnibar)
             .child(crate::status_center::render_button(&self.ops, p, cx))
+            .child(self.nav_button("phone-transfer", L::Smartphone, true, p, cx, |this, w, cx| this.navigate(Location::PhoneTransfer, w, cx)))
             // The copied command bar buttons the user put beside the address bar, in their saved order
             // (Settings › Appearance › Address bar buttons). The command bar keeps its own buttons.
             .children({
@@ -7016,6 +7023,23 @@ impl Workspace {
                 bottom.push(row.into_any_element());
             }
         }
+        // 闪传: a main entry above Settings, always visible (the new tab is where PC → phone sending lives).
+        bottom.push(
+            self.sidebar_item(
+                "sb-phone".into(),
+                L::Smartphone,
+                p.accent,
+                t!("闪传").into(),
+                Location::PhoneTransfer,
+                cur == Location::PhoneTransfer,
+                false,
+                None,
+                p,
+                cx,
+                &[],
+            )
+            .into_any_element(),
+        );
         let settings = self.sidebar_item(
             "sb-settings".into(),
             L::Settings,
@@ -7834,6 +7858,7 @@ fn tooltip_text(id: &str) -> &'static str {
         "up" => t!("Üst klasör  (Alt+↑)"),
         "refresh" => t!("Yenile  (F5)"),
         "settings" => t!("Ayarlar"),
+        "phone-transfer" => t!("闪传"),
         "hidden" => t!("Gizli öğeleri göster/gizle  (Ctrl+H)"),
         "terminal" => t!("Terminalde aç"),
         "terminaladmin" => t!("Terminalde yönetici olarak aç"),

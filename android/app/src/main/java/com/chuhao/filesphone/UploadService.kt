@@ -109,20 +109,37 @@ class UploadService : Service() {
                     notifyText("尚未连接电脑，请先在 App 里输入地址并配对", true)
                     break
                 }
-                try {
-                    uploadOne(base, token, item)
-                    val fresh = UploadQueue.load(applicationContext)
-                    if (fresh.isNotEmpty() && fresh[0].uri == item.uri && fresh[0].name == item.name) {
-                        fresh.removeAt(0)
-                        UploadQueue.save(applicationContext, fresh)
+                var done = false
+                var unauthorized = false
+                var lastError = ""
+                var attempt = 0
+                while (working && !done && !unauthorized && attempt < 3) {
+                    attempt++
+                    try {
+                        uploadOne(base, token, item)
+                        done = true
+                    } catch (e: Unauthorized) {
+                        unauthorized = true
+                        lastError = "电脑已取消信任，请重新配对"
+                    } catch (e: Exception) {
+                        lastError = e.message ?: "网络错误"
+                        if (attempt < 3) {
+                            notifyText("${item.name} 传输中断，正在第 ${attempt + 1} 次尝试…", true)
+                            try { Thread.sleep(2000L * attempt) } catch (_: InterruptedException) {}
+                        }
                     }
-                    notifyText("已保存：${item.name} · 还剩 ${maxOf(0, UploadQueue.load(applicationContext).size)} 个", true)
-                } catch (e: Unauthorized) {
-                    notifyText("电脑已取消信任，请重新配对", true)
+                }
+                if (done) {
+                    removeItem(item)
+                    TransferHistory.record(applicationContext, HistoryItem("send", item.name, item.size, true, "已保存到电脑", item.uri, item.rel, System.currentTimeMillis()))
+                    notifyText("已保存：${item.name} · 还剩 ${UploadQueue.load(applicationContext).size} 个", true)
+                } else if (unauthorized) {
+                    notifyText("${item.name}：电脑已取消信任，请重新配对", true)
                     break
-                } catch (e: Exception) {
-                    notifyText("${item.name} 传输失败，将重试：${e.message ?: "网络错误"}", true)
-                    Thread.sleep(4000)
+                } else {
+                    removeItem(item)
+                    TransferHistory.record(applicationContext, HistoryItem("send", item.name, item.size, false, "重试 3 次失败：$lastError", item.uri, item.rel, System.currentTimeMillis()))
+                    notifyText("${item.name} 发送失败，可在传输记录里点重试", true)
                 }
             }
         } catch (_: InterruptedException) {
@@ -135,6 +152,15 @@ class UploadService : Service() {
         }
     }
 
+    private fun removeItem(item: QueueItem) {
+        val fresh = UploadQueue.load(applicationContext)
+        val ix = fresh.indexOfFirst { it.uri == item.uri && it.name == item.name && it.rel == item.rel }
+        if (ix >= 0) {
+            fresh.removeAt(ix)
+            UploadQueue.save(applicationContext, fresh)
+        }
+    }
+
     private class Unauthorized : Exception("unauthorized")
 
     private fun uploadOne(base: String, token: String, item: QueueItem) {
@@ -142,7 +168,7 @@ class UploadService : Service() {
         val uri = Uri.parse(item.uri)
         val root = base.trimEnd('/')
         if (item.id.isEmpty()) {
-            val body = JSONObject().put("name", item.name).put("size", item.size).put("mtime", item.mtime).toString().toByteArray(StandardCharsets.UTF_8)
+            val body = JSONObject().put("name", item.name).put("size", item.size).put("mtime", item.mtime).put("rel", item.rel).toString().toByteArray(StandardCharsets.UTF_8)
             val (code, text) = request("POST", "$root/api/upload/start", token, "application/json", body, null)
             if (code == 401) throw Unauthorized()
             if (code != 200) throw RuntimeException("开始失败 $code")
@@ -199,8 +225,9 @@ class UploadService : Service() {
     /** Saves the current upload id and offset so the next run resumes instead of starting over. */
     private fun updateTop(item: QueueItem) {
         val items = UploadQueue.load(applicationContext)
-        if (items.isNotEmpty() && items[0].uri == item.uri && items[0].name == item.name) {
-            items[0] = item
+        val ix = items.indexOfFirst { it.uri == item.uri && it.name == item.name && it.rel == item.rel }
+        if (ix >= 0) {
+            items[ix] = item
             UploadQueue.save(applicationContext, items)
         }
     }

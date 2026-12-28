@@ -1,17 +1,18 @@
 //! Phone over Wi-Fi, the Windows side: runs the local server from `crates/rf-phone` while the setting is on, only on a Wi-Fi
-//! network, and draws its settings section at the end of the Ferry page (URL, pairing code, save folder, trusted devices).
+//! network, draws its settings section at the end of the Ferry page, and keeps the queue of files sent from the PC to a phone.
 //!
 //! Trusted devices: a phone that paired once gets a token kept in `data/phone/trusted.json`; later visits use the token and need no
-//! code. The list here shows every trusted phone and lets the user revoke one.
+//! code. The Android app opens its own receive server and announces its port, so the same pairing lets the PC send files to it.
 
-use std::net::SocketAddr;
-use std::path::PathBuf;
-use std::time::Duration;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use gpui_kit::assets::IconName as L;
 use gpui_kit::component::{Icon, h_flex, v_flex};
 use gpui_kit::*;
-use rf_phone::{Config, PhoneServer};
+use rf_phone::{Config, PhoneServer, TrustedDevice};
 
 use crate::settings::{self, Settings};
 use crate::t;
@@ -24,6 +25,66 @@ struct Started {
     date_folders: bool,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum SendState {
+    Queued,
+    Sending,
+    Paused,
+    Done,
+    Failed,
+}
+
+impl SendState {
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            SendState::Queued => "等待中",
+            SendState::Sending => "正在发送",
+            SendState::Paused => "已暂停",
+            SendState::Done => "已完成",
+            SendState::Failed => "失败",
+        }
+    }
+}
+
+#[derive(Clone)]
+pub(crate) struct JobControl {
+    pub(crate) paused: Arc<AtomicBool>,
+    pub(crate) cancel: Arc<AtomicBool>,
+}
+
+impl JobControl {
+    fn new() -> Self {
+        Self { paused: Arc::new(AtomicBool::new(false)), cancel: Arc::new(AtomicBool::new(false)) }
+    }
+}
+
+#[derive(Clone)]
+pub(crate) struct SendJob {
+    pub(crate) id: u64,
+    pub(crate) device_id: String,
+    pub(crate) device_name: String,
+    pub(crate) path: PathBuf,
+    pub(crate) name: String,
+    pub(crate) rel: String,
+    pub(crate) total: u64,
+    pub(crate) sent: u64,
+    pub(crate) state: SendState,
+    pub(crate) error: String,
+    pub(crate) remote: String,
+    pub(crate) created: u64,
+    pub(crate) control: JobControl,
+}
+
+impl SendJob {
+    pub(crate) fn percent(&self) -> u32 {
+        if self.total == 0 {
+            if self.state == SendState::Done { 100 } else { 0 }
+        } else {
+            ((self.sent.min(self.total) * 100) / self.total) as u32
+        }
+    }
+}
+
 /// The running phone server and what it was started with.
 pub struct Phone {
     server: Option<PhoneServer>,
@@ -31,31 +92,82 @@ pub struct Phone {
     problem: Option<String>,
     /// Last seen trusted-device signature, so the page is redrawn when a phone pairs or is revoked elsewhere.
     signature: String,
+    pub(crate) jobs: Arc<Mutex<Vec<SendJob>>>,
+    pub(crate) selected: Option<String>,
+    pub(crate) notice: Option<String>,
+    next_job: u64,
 }
 
 impl Global for Phone {}
 
 impl Default for Phone {
     fn default() -> Self {
-        Self { server: None, started: None, problem: None, signature: String::new() }
+        Self {
+            server: None,
+            started: None,
+            problem: None,
+            signature: String::new(),
+            jobs: Arc::new(Mutex::new(Vec::new())),
+            selected: None,
+            notice: None,
+            next_job: 1,
+        }
     }
+}
+
+pub(crate) struct PhoneSnapshot {
+    pub(crate) enabled: bool,
+    pub(crate) problem: Option<String>,
+    pub(crate) info: Option<(String, String, Vec<TrustedDevice>)>,
+    pub(crate) jobs: Vec<SendJob>,
+    pub(crate) selected: Option<String>,
+    pub(crate) notice: Option<String>,
+}
+
+fn now_secs() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+pub(crate) fn online(dev: &TrustedDevice) -> bool {
+    dev.recv_port.is_some() && dev.host.as_deref().is_some_and(|h| !h.trim().is_empty()) && now_secs().saturating_sub(dev.last_seen) <= 25
+}
+
+pub(crate) fn snapshot(cx: &App) -> PhoneSnapshot {
+    let s = cx.global::<Settings>();
+    let enabled = s.phone_enabled;
+    let Some(f) = cx.try_global::<Phone>() else {
+        return PhoneSnapshot { enabled, problem: None, info: None, jobs: Vec::new(), selected: None, notice: None };
+    };
+    let info = f.server.as_ref().map(|srv| (srv.url(), srv.pair_code().to_string(), srv.trusted()));
+    let jobs = f.jobs.lock().map(|v| v.clone()).unwrap_or_default();
+    PhoneSnapshot { enabled, problem: f.problem.clone(), info, jobs, selected: f.selected.clone(), notice: f.notice.clone() }
+}
+
+fn job_sig(jobs: &[SendJob]) -> String {
+    jobs.iter().map(|j| format!("{}:{}:{}:{}:{}", j.id, j.state.label(), j.sent, j.total, j.error)).collect::<Vec<_>>().join("|")
 }
 
 /// At start, in the main process only.
 pub fn init(cx: &mut App) {
     cx.set_global(Phone::default());
+    // Watches trusted devices and the send queue, redrawing open windows when either changes.
     cx.spawn(async move |cx| {
+        let mut last_jobs = String::new();
         loop {
-            cx.background_executor().timer(Duration::from_millis(1500)).await;
+            cx.background_executor().timer(Duration::from_millis(500)).await;
             let changed = cx.update(|cx| {
                 let Some(f) = cx.try_global::<Phone>() else { return false };
-                let Some(server) = f.server.as_ref() else { return false };
-                let sig = signature(&server.trusted());
-                if sig == f.signature {
-                    return false;
+                let server_sig = f.server.as_ref().map(|s| signature(&s.trusted())).unwrap_or_default();
+                let jobs = f.jobs.lock().map(|v| job_sig(&v)).unwrap_or_default();
+                let sig_changed = server_sig != f.signature;
+                if sig_changed {
+                    cx.global_mut::<Phone>().signature = server_sig;
                 }
-                cx.global_mut::<Phone>().signature = sig;
-                true
+                let job_changed = jobs != last_jobs;
+                if job_changed {
+                    last_jobs = jobs;
+                }
+                sig_changed || job_changed
             });
             if changed {
                 cx.update(|cx| cx.refresh_windows());
@@ -63,11 +175,276 @@ pub fn init(cx: &mut App) {
         }
     })
     .detach();
+    // Sends queued files one at a time in the background executor; the UI thread only updates the queue.
+    cx.spawn(async move |cx| {
+        loop {
+            let picked = cx.update(|cx| claim_next_job(cx));
+            match picked {
+                Some((job, device)) => {
+                    let jobs = cx.update(|cx| cx.global::<Phone>().jobs.clone());
+                    let send_job = job.clone();
+                    let control = job.control.clone();
+                    let progress_jobs = jobs.clone();
+                    let result = cx
+                        .background_executor()
+                        .spawn(async move {
+                            let id = send_job.id;
+                            let mut progress = |done: u64, total: u64| {
+                                if let Ok(mut list) = progress_jobs.lock() {
+                                    if let Some(j) = list.iter_mut().find(|j| j.id == id) {
+                                        j.sent = done;
+                                        j.total = total;
+                                    }
+                                }
+                            };
+                            let keep_going = || !control.paused.load(Ordering::Relaxed) && !control.cancel.load(Ordering::Relaxed);
+                            rf_phone::send_file(&device, &send_job.path, &send_job.rel, &keep_going, &mut progress)
+                        })
+                        .await;
+                    cx.update(|cx| finish_job(cx, job.id, result));
+                }
+                None => cx.background_executor().timer(Duration::from_millis(250)).await,
+            }
+        }
+    })
+    .detach();
     apply(cx);
 }
 
-fn signature(devices: &[rf_phone::TrustedDevice]) -> String {
-    devices.iter().map(|d| format!("{}:{}:{}", d.id, d.name, d.last_seen)).collect::<Vec<_>>().join("|")
+fn claim_next_job(cx: &mut App) -> Option<(SendJob, TrustedDevice)> {
+    let f = cx.try_global::<Phone>()?;
+    let server = f.server.as_ref()?;
+    let jobs = f.jobs.clone();
+    let mut list = jobs.lock().ok()?;
+    let ix = list.iter().position(|j| j.state == SendState::Queued)?;
+    if list[ix].control.cancel.load(Ordering::Relaxed) {
+        list[ix].state = SendState::Paused;
+        return None;
+    }
+    let device_id = list[ix].device_id.clone();
+    let Some(device) = server.device(&device_id) else {
+        list[ix].state = SendState::Failed;
+        list[ix].error = "这台手机已不在信任设备里，请重新配对".into();
+        return None;
+    };
+    if device.recv_port.is_none() || device.host.is_none() {
+        list[ix].state = SendState::Failed;
+        list[ix].error = "手机未连接：请打开手机上的 Files 闪传 App，并保持与电脑同一 Wi‑Fi".into();
+        return None;
+    }
+    let job = &mut list[ix];
+    job.control.paused.store(false, Ordering::Relaxed);
+    job.control.cancel.store(false, Ordering::Relaxed);
+    job.state = SendState::Sending;
+    job.sent = 0;
+    job.error.clear();
+    Some((job.clone(), device))
+}
+
+fn finish_job(cx: &mut App, id: u64, result: Result<rf_phone::SendOutcome, String>) {
+    let Some(f) = cx.try_global::<Phone>() else { return };
+    let jobs = f.jobs.clone();
+    let Ok(mut list) = jobs.lock() else { return };
+    let Some(job) = list.iter_mut().find(|j| j.id == id) else { return };
+    if job.control.cancel.load(Ordering::Relaxed) {
+        return;
+    }
+    match result {
+        Ok(rf_phone::SendOutcome::Done { path }) => {
+            job.state = SendState::Done;
+            job.sent = job.total;
+            job.remote = path;
+            job.error.clear();
+        }
+        Ok(rf_phone::SendOutcome::Paused) => {
+            job.state = SendState::Paused;
+        }
+        Err(e) => {
+            if job.control.paused.load(Ordering::Relaxed) {
+                job.state = SendState::Paused;
+            } else {
+                job.state = SendState::Failed;
+                job.error = e;
+            }
+        }
+    }
+}
+
+impl Phone {
+    /// Queue paths (files or folders) for a trusted phone. `device_id` overrides the selected/first online phone.
+    pub(crate) fn queue(cx: &mut App, paths: &[PathBuf], device_id: Option<&str>) -> Result<usize, String> {
+        let server_trusted = cx.try_global::<Phone>().and_then(|f| f.server.as_ref().map(|s| (s.trusted(), f.selected.clone())));
+        let Some((trusted, selected)) = server_trusted else {
+            return Err("手机传输还没有开启：请连接 Wi‑Fi 并打开「设置 → 闪传 → 手机连接（Wi‑Fi）」".into());
+        };
+        let chosen = device_id.map(str::to_string).or(selected).and_then(|id| trusted.iter().find(|d| d.id == id && online(d)).cloned()).or_else(|| trusted.iter().find(|d| online(d)).cloned());
+        let Some(device) = chosen else {
+            return Err("没有在线的已信任手机：请在手机上打开最新版 Files 闪传 App，并保持与电脑同一 Wi‑Fi".into());
+        };
+        let mut files: Vec<(PathBuf, String, u64)> = Vec::new();
+        for p in paths {
+            collect_files(p, "", &mut files, 0);
+        }
+        if files.is_empty() {
+            return Err("没有找到可以发送的文件".into());
+        }
+        let jobs = cx.global::<Phone>().jobs.clone();
+        let mut list = jobs.lock().map_err(|_| "发送队列不可用".to_string())?;
+        let mut next = cx.global::<Phone>().next_job;
+        let created = now_secs();
+        for (path, rel, total) in &files {
+            let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "file".into());
+            list.push(SendJob {
+                id: next,
+                device_id: device.id.clone(),
+                device_name: device.name.clone(),
+                path: path.clone(),
+                name,
+                rel: rel.clone(),
+                total: *total,
+                sent: 0,
+                state: SendState::Queued,
+                error: String::new(),
+                remote: String::new(),
+                created,
+                control: JobControl::new(),
+            });
+            next += 1;
+        }
+        if list.len() > 300 {
+            let overflow = list.len() - 300;
+            let removable: Vec<usize> = list.iter().enumerate().filter(|(_, j)| matches!(j.state, SendState::Done | SendState::Failed)).take(overflow).map(|(i, _)| i).collect();
+            for i in removable.into_iter().rev() {
+                list.remove(i);
+            }
+        }
+        drop(list);
+        let f = cx.global_mut::<Phone>();
+        f.next_job = next;
+        f.selected = Some(device.id);
+        f.notice = Some(format!("已加入 {} 个文件，正在发送到「{}」", files.len(), device.name));
+        cx.refresh_windows();
+        Ok(files.len())
+    }
+
+    pub(crate) fn select_device(cx: &mut App, id: &str) {
+        cx.global_mut::<Phone>().selected = Some(id.to_string());
+        cx.refresh_windows();
+    }
+
+    pub(crate) fn clear_notice(cx: &mut App) {
+        cx.global_mut::<Phone>().notice = None;
+        cx.refresh_windows();
+    }
+}
+
+pub(crate) fn set_notice(cx: &mut App, text: impl Into<String>) {
+    if cx.try_global::<Phone>().is_some() {
+        cx.global_mut::<Phone>().notice = Some(text.into());
+        cx.refresh_windows();
+    }
+}
+
+fn collect_files(path: &Path, rel_dir: &str, out: &mut Vec<(PathBuf, String, u64)>, depth: usize) {
+    if depth > 32 || out.len() >= 5000 {
+        return;
+    }
+    let Ok(meta) = std::fs::metadata(path) else { return };
+    if meta.is_file() {
+        out.push((path.to_path_buf(), rel_dir.to_string(), meta.len()));
+    } else if meta.is_dir() {
+        let folder = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let next_rel = if rel_dir.is_empty() { folder } else if folder.is_empty() { rel_dir.to_string() } else { format!("{rel_dir}/{folder}") };
+        let Ok(rd) = std::fs::read_dir(path) else { return };
+        for ent in rd.flatten() {
+            collect_files(&ent.path(), &next_rel, out, depth + 1);
+        }
+    }
+}
+
+/// Queue paths for sending from a context menu. The caller decides which phone: `device_id` or the selected/online one.
+pub(crate) fn send_paths(cx: &mut App, paths: Vec<PathBuf>, device_id: Option<&str>) -> Result<usize, String> {
+    Phone::queue(cx, &paths, device_id)
+}
+
+pub(crate) fn has_online(cx: &App) -> bool {
+    cx.try_global::<Phone>()
+        .and_then(|f| f.server.as_ref())
+        .is_some_and(|s| s.trusted().iter().any(online))
+}
+
+pub(crate) fn revoke(cx: &mut App, id: &str) {
+    let sig = cx.try_global::<Phone>().and_then(|f| f.server.as_ref()).map(|server| {
+        server.revoke(id);
+        signature(&server.trusted())
+    });
+    if let Some(sig) = sig {
+        cx.global_mut::<Phone>().signature = sig;
+    }
+    cx.refresh_windows();
+}
+
+pub(crate) fn clear_finished(cx: &mut App) {
+    let Some(f) = cx.try_global::<Phone>() else { return };
+    let jobs = f.jobs.clone();
+    if let Ok(mut list) = jobs.lock() {
+        list.retain(|j| !matches!(j.state, SendState::Done | SendState::Failed));
+    }
+    cx.refresh_windows();
+}
+
+pub(crate) fn pause_job(cx: &mut App, id: u64) {
+    let Some(f) = cx.try_global::<Phone>() else { return };
+    let jobs = f.jobs.clone();
+    if let Ok(mut list) = jobs.lock() {
+        if let Some(j) = list.iter_mut().find(|j| j.id == id) {
+            if matches!(j.state, SendState::Queued | SendState::Sending) {
+                j.control.paused.store(true, Ordering::Relaxed);
+                if j.state == SendState::Queued {
+                    j.state = SendState::Paused;
+                }
+            }
+        }
+    }
+    cx.refresh_windows();
+}
+
+pub(crate) fn resume_job(cx: &mut App, id: u64) {
+    let Some(f) = cx.try_global::<Phone>() else { return };
+    let jobs = f.jobs.clone();
+    if let Ok(mut list) = jobs.lock() {
+        if let Some(j) = list.iter_mut().find(|j| j.id == id) {
+            if j.state == SendState::Paused {
+                j.control.paused.store(false, Ordering::Relaxed);
+                j.control.cancel.store(false, Ordering::Relaxed);
+                j.state = SendState::Queued;
+                j.sent = 0;
+                j.error.clear();
+            }
+        }
+    }
+    cx.refresh_windows();
+}
+
+pub(crate) fn retry_job(cx: &mut App, id: u64) {
+    resume_job(cx, id);
+}
+
+pub(crate) fn remove_job(cx: &mut App, id: u64) {
+    let Some(f) = cx.try_global::<Phone>() else { return };
+    let jobs = f.jobs.clone();
+    if let Ok(mut list) = jobs.lock() {
+        if let Some(j) = list.iter().find(|j| j.id == id) {
+            j.control.cancel.store(true, Ordering::Relaxed);
+            j.control.paused.store(true, Ordering::Relaxed);
+        }
+        list.retain(|j| j.id != id);
+    }
+    cx.refresh_windows();
+}
+
+fn signature(devices: &[TrustedDevice]) -> String {
+    devices.iter().map(|d| format!("{}:{}:{}:{}:{}", d.id, d.name, d.last_seen, d.host.as_deref().unwrap_or(""), d.recv_port.unwrap_or(0))).collect::<Vec<_>>().join("|")
 }
 
 fn name_of(s: &Settings) -> String {
@@ -120,7 +497,7 @@ fn start(w: Started, cx: &mut App) {
     };
     let config = Config {
         name: w.name.clone(),
-        bind: SocketAddr::from((ip, 0)),
+        bind: std::net::SocketAddr::from((ip, 0)),
         save_dir: PathBuf::from(&w.inbox),
         date_folders: w.date_folders,
         state_dir,
@@ -146,6 +523,7 @@ fn stop(cx: &mut App) {
     f.started = None;
     f.problem = None;
     f.signature.clear();
+    f.selected = None;
 }
 
 /// The phone section added at the end of Settings > Ferry.
