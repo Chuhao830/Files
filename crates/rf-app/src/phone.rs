@@ -24,6 +24,8 @@ struct Started {
     inbox: String,
     date_folders: bool,
     flat_inbox: bool,
+    host: String,
+    port: u16,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -522,6 +524,22 @@ pub(crate) fn pick_inbox(cx: &mut App) {
     .detach();
 }
 
+/// Checks the custom pairing address fields. An empty host means the automatic Wi-Fi IPv4 address and an empty port
+/// means the default 53369 (or a free nearby port). Returns the normalized values or a user-facing error.
+pub(crate) fn parse_address_fields(host: &str, port: &str) -> Result<(String, u16), String> {
+    let host = host.trim().to_string();
+    if !host.is_empty() && host.parse::<std::net::Ipv4Addr>().is_err() {
+        return Err("请输入有效的 IPv4 地址，例如 192.168.1.20；留空则自动使用 Wi‑Fi 地址。".to_string());
+    }
+    let port_text = port.trim();
+    let port = if port_text.is_empty() {
+        0
+    } else {
+        port_text.parse::<u16>().ok().filter(|p| *p > 0).ok_or_else(|| "端口需为 1–65535；留空使用默认端口。".to_string())?
+    };
+    Ok((host, port))
+}
+
 /// Follows the settings: starts, stops, or restarts when the name, folder or date-folder choice changed.
 pub fn apply(cx: &mut App) {
     if cx.try_global::<Phone>().is_none() {
@@ -534,6 +552,8 @@ pub fn apply(cx: &mut App) {
         inbox: inbox_of(s).to_string_lossy().into_owned(),
         date_folders: s.phone_date_folders && !custom_inbox,
         flat_inbox: custom_inbox,
+        host: s.phone_host.trim().to_string(),
+        port: s.phone_port,
     });
     if cx.global::<Phone>().started != want {
         stop(cx);
@@ -549,27 +569,47 @@ fn start(w: Started, cx: &mut App) {
         cx.global_mut::<Phone>().problem = Some(t!("找不到应用数据目录").to_string());
         return;
     };
-    // The phone feature is Wi-Fi only: the server never starts on Ethernet, mobile or loopback-only links.
-    let link = rf_win::network::lan_link();
-    if !matches!(link, Some((rf_win::network::LinkType::Wifi, _))) {
-        let problem = t!("请先连接 Wi‑Fi（或手机热点），再开启手机传输；数据线 USB 传输不受影响。").to_string();
-        cx.global_mut::<Phone>().problem = Some(problem);
-        return;
+    let custom_host = w.host.trim().to_string();
+    let custom_address = !custom_host.is_empty();
+    if custom_address {
+        if custom_host.parse::<std::net::Ipv4Addr>().is_err() {
+            let problem = "自定义配对地址不是有效的 IPv4 地址，请在「编辑地址」里修改。".to_string();
+            cx.global_mut::<Phone>().problem = Some(problem);
+            return;
+        }
+    } else {
+        // The phone feature is Wi-Fi only: the server never starts on Ethernet, mobile or loopback-only links.
+        let link = rf_win::network::lan_link();
+        if !matches!(link, Some((rf_win::network::LinkType::Wifi, _))) {
+            let problem = t!("请先连接 Wi‑Fi（或手机热点），再开启手机传输；数据线 USB 传输不受影响。").to_string();
+            cx.global_mut::<Phone>().problem = Some(problem);
+            return;
+        }
     }
-    let Some(ip) = rf_phone::local_ipv4() else {
-        cx.global_mut::<Phone>().problem = Some(t!("找不到本机的 Wi‑Fi 地址").to_string());
-        return;
+    let ip: std::net::IpAddr = if custom_address {
+        std::net::IpAddr::V4(custom_host.parse::<std::net::Ipv4Addr>().unwrap())
+    } else {
+        let Some(ip) = rf_phone::local_ipv4() else {
+            cx.global_mut::<Phone>().problem = Some(t!("找不到本机的 Wi‑Fi 地址").to_string());
+            return;
+        };
+        std::net::IpAddr::V4(ip)
     };
     // Keep the TCP port stable across restarts (the phone stores the address once). If the saved/default port is taken by
     // something else, try the nearby ports before falling back to an ephemeral one; LAN discovery still finds us either way.
+    // A custom port is used exactly as chosen; when it is taken we report it instead of changing the address silently.
     let saved_port = std::fs::read_to_string(state_dir.join("port.txt")).ok().and_then(|t| t.trim().parse::<u16>().ok());
     let mut ports: Vec<u16> = Vec::new();
-    for p in [saved_port, Some(53369)].into_iter().flatten().chain(53370..53400) {
-        if p != 0 && !ports.contains(&p) {
-            ports.push(p);
+    if w.port != 0 {
+        ports.push(w.port);
+    } else {
+        for p in [saved_port, Some(53369)].into_iter().flatten().chain(53370..53400) {
+            if p != 0 && !ports.contains(&p) {
+                ports.push(p);
+            }
         }
+        ports.push(0);
     }
-    ports.push(0);
     let mut last_err = None;
     for port in ports {
         let config = Config {
@@ -583,7 +623,9 @@ fn start(w: Started, cx: &mut App) {
         match PhoneServer::start(config) {
             Ok(server) => {
                 let actual = server.addr().port();
-                let _ = std::fs::write(state_dir.join("port.txt"), actual.to_string());
+                if w.port == 0 {
+                    let _ = std::fs::write(state_dir.join("port.txt"), actual.to_string());
+                }
                 let f = cx.global_mut::<Phone>();
                 f.signature = signature(&server.trusted());
                 f.server = Some(server);
@@ -638,7 +680,7 @@ pub(crate) fn page(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         p,
         L::Wifi,
         t!("手机访问地址"),
-        Some(t!("在手机浏览器里打开这个地址（手机需与电脑在同一 Wi‑Fi）。")),
+        Some(t!("在手机浏览器里打开这个地址（手机需与电脑在同一 Wi‑Fi）。可在「闪传」页点「编辑地址」自定义 IP 和端口。")),
         h_flex()
             .gap_2()
             .items_center()
@@ -736,4 +778,22 @@ pub(crate) fn page(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         }
     }
     v
+}
+
+#[cfg(test)]
+mod address_tests {
+    use super::parse_address_fields;
+
+    #[test]
+    fn pairing_address_accepts_custom_ipv4_and_port_or_blanks() {
+        assert_eq!(parse_address_fields("", "").unwrap(), (String::new(), 0));
+        assert_eq!(parse_address_fields(" 192.168.1.20 ", " 54321 ").unwrap(), ("192.168.1.20".to_string(), 54321));
+    }
+
+    #[test]
+    fn pairing_address_rejects_invalid_input() {
+        assert!(parse_address_fields("not-an-ip", "").is_err());
+        assert!(parse_address_fields("192.168.1.20", "70000").is_err());
+        assert!(parse_address_fields("192.168.1.20", "0").is_err());
+    }
 }

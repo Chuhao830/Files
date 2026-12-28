@@ -5,12 +5,14 @@
 use std::path::PathBuf;
 
 use gpui_kit::assets::IconName as L;
+use gpui_kit::component::input::InputState;
 use gpui_kit::component::{Icon, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use rf_core::format;
 
 use crate::phone::{self, Phone, PhoneSnapshot, SendState, online};
+use crate::settings::{self, Settings};
 use crate::theme::corner;
 use crate::t;
 use crate::settings_view::button;
@@ -19,11 +21,92 @@ use crate::theme::Palette;
 pub struct PhoneTransferView {
     /// `None` follows the default: collapsed once a phone has been paired, expanded before that.
     info_open: Option<bool>,
+    /// The inline editor for a custom pairing address (IPv4 + port).
+    edit_open: bool,
+    host_input: Entity<InputState>,
+    port_input: Entity<InputState>,
 }
 
 impl PhoneTransferView {
-    pub fn new(_cx: &mut Context<Self>) -> Self {
-        Self { info_open: None }
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let (host, port) = {
+            let s = cx.global::<Settings>();
+            (s.phone_host.clone(), s.phone_port)
+        };
+        let host_input = cx.new(|cx| InputState::new(window, cx).placeholder("留空自动使用 Wi‑Fi 地址").default_value(host));
+        let port_input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder("默认 53369").default_value(if port == 0 { String::new() } else { port.to_string() })
+        });
+        Self { info_open: None, edit_open: false, host_input, port_input }
+    }
+
+    fn address_editor(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        let field = |label: &'static str, input: &Entity<InputState>| {
+            v_flex().gap_1().child(div().text_size(px(11.)).text_color(p.text_tertiary).child(label)).child(
+                div().h(px(30.)).px_2().flex().items_center().rounded(crate::theme::radius_sm()).bg(p.hover).child(crate::text_menu::input(input)),
+            )
+        };
+        let save = cx.entity();
+        let reset = cx.entity();
+        let cancel = cx.entity();
+        let host_for_save = self.host_input.clone();
+        let port_for_save = self.port_input.clone();
+        let host_for_reset = self.host_input.clone();
+        let port_for_reset = self.port_input.clone();
+        v_flex()
+            .w_full()
+            .gap_2()
+            .p_2()
+            .rounded(corner(px(6.)))
+            .bg(p.hover.opacity(0.6))
+            .child(
+                h_flex().gap_3().items_end().flex_wrap()
+                    .child(div().w(px(210.)).child(field("电脑地址（IPv4，留空自动）", &self.host_input)))
+                    .child(div().w(px(110.)).child(field("端口（留空默认 53369）", &self.port_input)))
+                    .child(button("pt-address-save", p, "保存", move |_, cx| {
+                        let (host, port) = {
+                            let v = save.read(cx);
+                            (v.host_input.read(cx).value().to_string(), v.port_input.read(cx).value().to_string())
+                        };
+                        match phone::parse_address_fields(&host, &port) {
+                            Ok((host, port)) => {
+                                settings::update(cx, |s| {
+                                    s.phone_host = host;
+                                    s.phone_port = port;
+                                });
+                                save.update(cx, |v, cx| {
+                                    v.edit_open = false;
+                                    cx.notify();
+                                });
+                                phone::apply(cx);
+                                phone::set_notice(cx, "配对地址已更新，请让手机 App 使用新地址".to_string());
+                            }
+                            Err(msg) => phone::set_notice(cx, msg),
+                        }
+                    }))
+                    .child(button("pt-address-reset", p, "恢复默认", move |window, cx| {
+                        settings::update(cx, |s| {
+                            s.phone_host.clear();
+                            s.phone_port = 0;
+                        });
+                        host_for_reset.update(cx, |i, cx| i.set_value("", window, cx));
+                        port_for_reset.update(cx, |i, cx| i.set_value("", window, cx));
+                        reset.update(cx, |v, cx| {
+                            v.edit_open = false;
+                            cx.notify();
+                        });
+                        phone::apply(cx);
+                        phone::set_notice(cx, "已恢复自动配对地址".to_string());
+                    }))
+                    .child(button("pt-address-cancel", p, "取消", move |_, cx| {
+                        cancel.update(cx, |v, cx| {
+                            v.edit_open = false;
+                            cx.notify();
+                        });
+                    })),
+            )
+            .child(div().text_size(px(11.)).text_color(p.text_secondary).child("留空电脑地址会自动使用当前 Wi‑Fi 地址；自定义后请确保手机能访问该地址，二维码和复制地址会同步更新。"))
+            .into_any_element()
     }
 }
 
@@ -55,8 +138,28 @@ impl Render for PhoneTransferView {
                 }))
                 .into_any_element()
         });
+        let edit_button = snap.enabled.then(|| {
+            let view = cx.entity();
+            button("pt-edit-address", &p, "编辑地址", move |window, cx| {
+                view.update(cx, |this, cx| {
+                    this.edit_open = !this.edit_open;
+                    if this.edit_open {
+                        let (host, port) = {
+                            let s = cx.global::<Settings>();
+                            (s.phone_host.clone(), s.phone_port)
+                        };
+                        this.host_input.update(cx, |i, cx| i.set_value(host, window, cx));
+                        this.port_input.update(cx, |i, cx| i.set_value(if port == 0 { String::new() } else { port.to_string() }, window, cx));
+                    }
+                    cx.notify();
+                });
+            })
+            .into_any_element()
+        });
+        let edit_panel = (has_info && self.edit_open).then(|| self.address_editor(&p, cx));
+        let warnings = connection_or_warnings(&p, &snap, info_open, toggle, edit_button, edit_panel);
         let mut page = v_flex().id("phone-transfer-page").size_full().overflow_y_scroll().child(
-            v_flex().w_full().max_w(px(1080.)).px_6().py_5().gap_4().child(header(&p)).children(connection_or_warnings(&p, &snap, info_open, toggle)).children(devices(&p, &snap)).children(incoming(&p, &snap)).children(queue(&p, &snap)),
+            v_flex().w_full().max_w(px(1080.)).px_6().py_5().gap_4().child(header(&p)).children(warnings).children(devices(&p, &snap)).children(incoming(&p, &snap)).children(queue(&p, &snap)),
         );
         // A small top-right action to dismiss a transient notice, kept out of the content flow.
         if let Some(notice) = &snap.notice {
@@ -87,7 +190,14 @@ fn panel(p: &Palette) -> Div {
     v_flex().w_full().rounded(corner(px(10.))).border_1().border_color(p.border).bg(p.tile_bg).p_4().gap_3()
 }
 
-fn connection_or_warnings(p: &Palette, snap: &PhoneSnapshot, info_open: bool, toggle: Option<AnyElement>) -> Vec<AnyElement> {
+fn connection_or_warnings(
+    p: &Palette,
+    snap: &PhoneSnapshot,
+    info_open: bool,
+    toggle: Option<AnyElement>,
+    edit_button: Option<AnyElement>,
+    edit_panel: Option<AnyElement>,
+) -> Vec<AnyElement> {
     let mut out = Vec::new();
     if !snap.enabled {
         out.push(
@@ -100,15 +210,29 @@ fn connection_or_warnings(p: &Palette, snap: &PhoneSnapshot, info_open: bool, to
         return out;
     }
     if let Some(problem) = &snap.problem {
-        out.push(
-            panel(p).child(h_flex().gap_2().items_center().child(Icon::new(L::TriangleAlert).size(px(16.)).text_color(p.danger)).child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child(t!("手机传输尚未启动"))))
-                .child(div().text_size(px(12.)).text_color(p.text_secondary).child(problem.clone()))
-                .child(h_flex().child(button("pt-retry-start", p, t!("重新检查"), |_, cx| phone::apply(cx)))).into_any_element(),
-        );
+        let mut err_panel = panel(p)
+            .child(h_flex().gap_2().items_center().child(Icon::new(L::TriangleAlert).size(px(16.)).text_color(p.danger)).child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child(t!("手机传输尚未启动"))))
+            .child(div().text_size(px(12.)).text_color(p.text_secondary).child(problem.clone()));
+        let mut actions = h_flex().gap_2().items_center().child(button("pt-retry-start", p, t!("重新检查"), |_, cx| phone::apply(cx)));
+        if let Some(edit) = edit_button {
+            actions = actions.child(edit);
+        }
+        err_panel = err_panel.child(actions);
+        if let Some(editor) = edit_panel {
+            err_panel = err_panel.child(editor);
+        }
+        out.push(err_panel.into_any_element());
         return out;
     }
     let Some((url, code, _)) = &snap.info else {
-        out.push(panel(p).child(div().text_size(px(12.)).text_color(p.text_secondary).child(t!("正在检查网络…"))).into_any_element());
+        let mut waiting = panel(p).child(div().text_size(px(12.)).text_color(p.text_secondary).child(t!("正在检查网络…")));
+        if let Some(edit) = edit_button {
+            waiting = waiting.child(h_flex().gap_2().items_center().child(button("pt-retry-start", p, t!("重新检查"), |_, cx| phone::apply(cx))).child(edit));
+        }
+        if let Some(editor) = edit_panel {
+            waiting = waiting.child(editor);
+        }
+        out.push(waiting.into_any_element());
         return out;
     };
     let mut info = panel(p);
@@ -126,8 +250,12 @@ fn connection_or_warnings(p: &Palette, snap: &PhoneSnapshot, info_open: bool, to
     info = info.child(
         h_flex().gap_3().items_center().flex_wrap()
             .child(v_flex().gap_1().child(div().text_size(px(11.)).text_color(p.text_tertiary).child("电脑地址（手机 App 里填写）")).child(div().text_size(px(14.)).font_weight(FontWeight::MEDIUM).text_color(p.text).child(url.clone())))
-            .child(button("pt-copy-url", p, t!("复制地址"), move |_, cx| cx.write_to_clipboard(ClipboardItem::new_string(url2.clone())))),
+            .child(button("pt-copy-url", p, t!("复制地址"), move |_, cx| cx.write_to_clipboard(ClipboardItem::new_string(url2.clone()))))
+            .when_some(edit_button, |d, b| d.child(b)),
     );
+    if let Some(editor) = edit_panel {
+        info = info.child(editor);
+    }
     let code2 = code.clone();
     info = info.child(
         h_flex().gap_3().items_center().flex_wrap()

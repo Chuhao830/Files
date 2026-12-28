@@ -1080,6 +1080,17 @@ pub(crate) fn tab_terminal_dir(loc: &Location) -> Option<PathBuf> {
         .then(|| p.clone())
 }
 
+/// Whether the title bar draws the tab strip and the "+" button. An Open/Save/folder-picker dialog has no tabs: its
+/// sidebar and content stay, but that top quick-strip is left out.
+fn titlebar_has_tabs(is_picker: bool) -> bool {
+    !is_picker
+}
+
+/// Whether the sidebar is drawn: pickers use the same rule as ordinary windows (the sidebar is wanted there).
+fn sidebar_visible(sidebar_open: bool, not_compact: bool, viewport_w: f32, side_w: f32) -> bool {
+    sidebar_open && not_compact && viewport_w >= side_w + 380.
+}
+
 impl Workspace {
     pub(crate) fn new(
         start: WindowStart,
@@ -3997,9 +4008,8 @@ impl Workspace {
                                 .on_click(cx.listener(|this, _, window, cx| this.tab_actions_menu(window, cx))),
                         ),
                     )
-                    .children(session_label)
-                    .child(tabs)
-                    .child(new_tab),
+                    // Pickers keep their sidebar and content, but not the top tab / quick-strip row.
+                    .when(titlebar_has_tabs(self.picker.is_some()), |d| d.children(session_label).child(tabs).child(new_tab)),
             )
     }
 
@@ -8698,8 +8708,7 @@ impl Render for Workspace {
         // hiding the preview, then the sidebar. The settings themselves are not changed.
         const LIST_MIN: f32 = 380.;
         let side_w = if self.sidebar_rail { RAIL_W } else { self.sidebar_w };
-        // Open / Save / folder-picker dialogs keep their content clean: no sidebar rail there.
-        let show_sidebar = self.picker.is_none() && self.sidebar_open && self.compact.is_none() && self.viewport_w >= side_w + LIST_MIN;
+        let show_sidebar = sidebar_visible(self.sidebar_open, self.compact.is_none(), self.viewport_w, side_w);
         // (at the right this is the old rule, `viewport_w >= preview_w + LIST_MIN + sidebar`; at the bottom the height decides)
         let preview_bottom = self.preview_at_bottom(cx);
         let side_used = if show_sidebar { side_w } else { 0. };
@@ -10251,5 +10260,19 @@ mod picker_single_pane_tests {
         assert!(!filter_button_enabled(false, &Location::Home));
         assert!(filter_button_enabled(true, &Location::Home));
         assert!(filter_button_enabled(false, &phone));
+    }
+}
+
+#[cfg(test)]
+mod picker_chrome_tests {
+    use super::{sidebar_visible, titlebar_has_tabs};
+
+    #[test]
+    fn picker_keeps_sidebar_but_hides_tab_strip() {
+        assert!(sidebar_visible(true, true, 1000., 250.));
+        assert!(!sidebar_visible(false, true, 1000., 250.));
+        assert!(!sidebar_visible(true, true, 500., 250.));
+        assert!(!titlebar_has_tabs(true));
+        assert!(titlebar_has_tabs(false));
     }
 }

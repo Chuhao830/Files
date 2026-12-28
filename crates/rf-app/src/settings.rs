@@ -1587,6 +1587,12 @@ pub struct Settings {
     pub phone_inbox: String,
     /// Put phone files under year/month/date folders (on).
     pub phone_date_folders: bool,
+    /// Custom IPv4 address for the phone pairing URL; empty: automatically use this PC's Wi-Fi address.
+    #[serde(default)]
+    pub phone_host: String,
+    /// Custom TCP port for the phone pairing server; 0: default (53369, or a free nearby port).
+    #[serde(default)]
+    pub phone_port: u16,
 }
 
 /// Settings -> General: closing the window's only tab.
@@ -1947,6 +1953,8 @@ impl Default for Settings {
             phone_enabled: false,
             phone_inbox: String::new(),
             phone_date_folders: true,
+            phone_host: String::new(),
+            phone_port: 0,
         }
     }
 }

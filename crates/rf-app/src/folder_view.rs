@@ -14225,7 +14225,7 @@ impl Render for FolderView {
                 let pv = match &self.phone_transfer {
                     Some(pv) => pv.clone(),
                     None => {
-                        let pv = cx.new(crate::phone_transfer_view::PhoneTransferView::new);
+                        let pv = cx.new(|cx| crate::phone_transfer_view::PhoneTransferView::new(window, cx));
                         self.phone_transfer = Some(pv.clone());
                         pv
                     }

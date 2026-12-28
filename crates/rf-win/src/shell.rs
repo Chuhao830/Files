@@ -94,30 +94,34 @@ fn control_exe() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("control.exe"))
 }
 
-fn run_control(args: Option<&str>) -> anyhow::Result<()> {
+fn run_control(args: &[&str]) -> anyhow::Result<()> {
     let exe = control_exe();
     let mut cmd = std::process::Command::new(&exe);
-    if let Some(args) = args {
-        cmd.arg(args);
-    }
+    cmd.args(args);
     cmd.spawn().map(|_| ()).map_err(|e| anyhow::anyhow!("{}: {e}", exe.display()))
+}
+
+/// Arguments for the classic Control Panel System page (`Control Panel\System and Security\System`). `control.exe` needs
+/// `/name` and `Microsoft.System` as two separate arguments; one argument containing a space is ignored and nothing opens.
+pub fn system_properties_args() -> [&'static str; 2] {
+    ["/name", "Microsoft.System"]
 }
 
 /// Opens the classic Control Panel System page (`Control Panel\System and Security\System`), not the newer Settings > About page.
 /// Uses `control.exe /name Microsoft.System`; if that cannot start, falls back to the `system` applet.
 pub fn open_system_properties() -> anyhow::Result<()> {
-    match run_control(Some("/name Microsoft.System")) {
+    match run_control(&system_properties_args()) {
         Ok(()) => Ok(()),
         Err(e) => {
             log::warn!("properties: control /name Microsoft.System failed: {e}");
-            run_control(Some("system"))
+            run_control(&["system"])
         }
     }
 }
 
 /// Opens Windows' Control Panel.
 pub fn open_control_panel() -> anyhow::Result<()> {
-    run_control(None)
+    run_control(&[])
 }
 
 /// Tells Windows that the user opened this file: it goes to Windows' recent items (Home, Start, the jump lists), as a file opened
@@ -993,5 +997,13 @@ mod recent_tests {
         let _ = std::fs::remove_file(&link);
         let _ = std::fs::remove_dir_all(&dir);
         assert!(there, "no shortcut in the recent items after {:?}", t.elapsed());
+    }
+}
+
+#[cfg(test)]
+mod system_properties_tests {
+    #[test]
+    fn classic_system_page_uses_two_separate_control_arguments() {
+        assert_eq!(super::system_properties_args(), ["/name", "Microsoft.System"]);
     }
 }
