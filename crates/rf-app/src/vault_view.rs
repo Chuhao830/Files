@@ -336,7 +336,7 @@ impl Render for VaultView {
                             .when(!on, |d| d.hover(|s| s.bg(p.hover)))
                             .cursor_pointer()
                             .child(Icon::new(L::File).size(px(16.)).text_color(p.text_secondary))
-                            .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(name))
+                            .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(name.clone()))
                             .child(div().text_color(p.text_secondary).child(format::size(f.data.len() as u64)))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.selected = Some(name.clone());
