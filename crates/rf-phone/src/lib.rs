@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use chrono::{Datelike, Local, TimeZone};
 use ring::rand::{SecureRandom, SystemRandom};
@@ -70,12 +70,45 @@ struct Upload {
     temp: PathBuf,
 }
 
+/// One transfer received from a phone, shown live on the PC's phone-transfer page.
+#[derive(Clone, Debug, Serialize)]
+pub struct IncomingTransfer {
+    pub id: String,
+    pub name: String,
+    pub rel: String,
+    pub total: u64,
+    pub received: u64,
+    /// `receiving`, `done` or `failed`.
+    pub state: String,
+    /// Where the finished file was saved.
+    pub path: String,
+    /// Bytes per second, refreshed as chunks arrive.
+    pub speed: u64,
+    /// Unix seconds of the last change.
+    pub updated: u64,
+}
+
+struct IncomingTracker {
+    list: Vec<IncomingTransfer>,
+    samples: HashMap<String, (Instant, u64)>,
+}
+
+impl Default for IncomingTracker {
+    fn default() -> Self {
+        Self { list: Vec::new(), samples: HashMap::new() }
+    }
+}
+
+const MAX_INCOMING_RECORDS: usize = 40;
+const INCOMING_SPEED_INTERVAL: Duration = Duration::from_millis(120);
+
 struct Inner {
     config: Config,
     addr: SocketAddr,
     pair_code: Mutex<String>,
     trusted: Mutex<Vec<TrustedDevice>>,
     uploads: Mutex<HashMap<String, Upload>>,
+    incoming: Mutex<IncomingTracker>,
 }
 
 /// The running server. Dropping it stops the accept loop.
@@ -135,6 +168,7 @@ impl PhoneServer {
             pair_code: Mutex::new(pair_code),
             trusted: Mutex::new(trusted),
             uploads: Mutex::new(HashMap::new()),
+            incoming: Mutex::new(IncomingTracker::default()),
         });
         let stop = Arc::new(AtomicBool::new(false));
         let loop_inner = inner.clone();
@@ -211,6 +245,20 @@ impl PhoneServer {
 
     pub fn trusted(&self) -> Vec<TrustedDevice> {
         self.inner.trusted.lock().map(|v| v.clone()).unwrap_or_default()
+    }
+
+    /// In-progress and recently finished uploads from phones, newest first.
+    pub fn incoming(&self) -> Vec<IncomingTransfer> {
+        self.inner.incoming.lock().map(|t| t.list.clone()).unwrap_or_default()
+    }
+
+    /// Removes finished/failed receive records; active transfers stay.
+    pub fn clear_finished_incoming(&self) {
+        if let Ok(mut t) = self.inner.incoming.lock() {
+            t.list.retain(|x| x.state == "receiving");
+            let alive: std::collections::HashSet<String> = t.list.iter().map(|x| x.id.clone()).collect();
+            t.samples.retain(|id, _| alive.contains(id));
+        }
     }
 
     pub fn revoke(&self, id: &str) {
@@ -598,6 +646,7 @@ fn handle_conn(mut stream: TcpStream, inner: &Arc<Inner>) -> std::io::Result<()>
                     if let Ok(mut uploads) = inner.uploads.lock() {
                         if let Some(u) = uploads.remove(id) {
                             let _ = fs::remove_file(u.temp);
+                            inner.incoming_fail(id);
                         }
                     }
                     respond_json(&mut stream, 200, serde_json::json!({"ok": true}))
@@ -615,6 +664,91 @@ fn auth(inner: &Inner, headers: &str, query: &str) -> Option<TrustedDevice> {
 }
 
 impl Inner {
+    fn incoming_start(&self, id: &str, name: &str, rel: &str, total: u64) {
+        if let Ok(mut t) = self.incoming.lock() {
+            while t.list.len() >= MAX_INCOMING_RECORDS {
+                // Drop the oldest finished record first, keeping any transfer still in progress.
+                if let Some(pos) = t.list.iter().rposition(|x| x.state != "receiving") {
+                    let removed = t.list.remove(pos);
+                    t.samples.remove(&removed.id);
+                } else {
+                    break;
+                }
+            }
+            t.list.insert(0, IncomingTransfer {
+                id: id.to_string(),
+                name: name.to_string(),
+                rel: rel.to_string(),
+                total,
+                received: 0,
+                state: "receiving".into(),
+                path: String::new(),
+                speed: 0,
+                updated: now_secs(),
+            });
+            t.samples.insert(id.to_string(), (Instant::now(), 0));
+        }
+    }
+
+    fn incoming_progress(&self, id: &str, received: u64) {
+        if let Ok(mut t) = self.incoming.lock() {
+            let now = Instant::now();
+            let sample = t.samples.get(id).copied();
+            let speed = match sample {
+                Some((then, bytes)) => {
+                    let dt = now.duration_since(then);
+                    if dt >= INCOMING_SPEED_INTERVAL {
+                        let bps = (received.saturating_sub(bytes) as f64 / dt.as_secs_f64().max(0.001)) as u64;
+                        t.samples.insert(id.to_string(), (now, received));
+                        bps
+                    } else {
+                        t.list.iter().find(|x| x.id == id).map(|x| x.speed).unwrap_or(0)
+                    }
+                }
+                None => {
+                    t.samples.insert(id.to_string(), (now, received));
+                    0
+                }
+            };
+            if let Some(item) = t.list.iter_mut().find(|x| x.id == id) {
+                item.received = received;
+                item.speed = speed;
+                item.updated = now_secs();
+            }
+            if t.list.iter().all(|x| x.id != id) {
+                t.samples.remove(id);
+            }
+        }
+    }
+
+    fn incoming_finish(&self, id: &str, path: &str, total: u64, ok: bool) {
+        if let Ok(mut t) = self.incoming.lock() {
+            if let Some(item) = t.list.iter_mut().find(|x| x.id == id) {
+                if ok {
+                    item.state = "done".into();
+                    item.received = total;
+                    item.path = path.to_string();
+                } else {
+                    item.state = "failed".into();
+                }
+                item.speed = 0;
+                item.updated = now_secs();
+            }
+            t.samples.remove(id);
+        }
+    }
+
+    fn incoming_fail(&self, id: &str) {
+        if let Ok(mut t) = self.incoming.lock() {
+            if let Some(item) = t.list.iter_mut().find(|x| x.id == id) {
+                item.state = "failed".into();
+                item.speed = 0;
+                item.updated = now_secs();
+            }
+            t.samples.remove(id);
+        }
+    }
+
     fn touch_device(&self, id: &str, host: Option<&str>, recv_port: Option<u16>) -> Option<TrustedDevice> {
         let mut v = self.trusted.lock().ok()?;
         let d = v.iter_mut().find(|d| d.id == id)?;
@@ -701,6 +835,7 @@ fn handle_start(stream: &mut TcpStream, inner: &Inner, body: &[u8]) -> std::io::
         return respond_json(stream, 500, serde_json::json!({"error": "cannot create temp file"}));
     }
     let rel = sanitize_rel(req.rel.as_deref().unwrap_or(""));
+    inner.incoming_start(&id, &name, &rel, req.size);
     inner.uploads.lock().unwrap().insert(id.clone(), Upload { name, rel, total: req.size, mtime_ms: req.mtime.unwrap_or(0), temp });
     respond_json(stream, 200, serde_json::json!({"id": id, "received": 0}))
 }
@@ -739,6 +874,7 @@ fn handle_put(stream: &mut TcpStream, inner: &Inner, id: &str, offset: u64, body
         return respond_json(stream, 500, serde_json::json!({"error": "write failed", "received": received}));
     }
     let received = offset + body.len() as u64;
+    inner.incoming_progress(id, received);
     respond_json(stream, 200, serde_json::json!({"received": received}))
 }
 
@@ -751,11 +887,13 @@ fn handle_finish(stream: &mut TcpStream, inner: &Inner, id: &str) -> std::io::Re
     let dir = if upload.rel.is_empty() || rel_parent.as_os_str().is_empty() { upload_dir(inner, upload.mtime_ms) } else { inner.config.save_dir.join(rel_parent) };
     if let Err(e) = fs::create_dir_all(&dir) {
         log::warn!("phone: cannot make upload dir: {e}");
+        inner.incoming_finish(id, "", upload.total, false);
         return respond_json(stream, 500, serde_json::json!({"error": "cannot create folder"}));
     }
     let dest = unique_path(&dir, &upload.name);
     if let Err(e) = fs::rename(&upload.temp, &dest) {
         log::warn!("phone: cannot finish upload: {e}");
+        inner.incoming_finish(id, "", upload.total, false);
         return respond_json(stream, 500, serde_json::json!({"error": "cannot move file"}));
     }
     if upload.mtime_ms > 0 {
@@ -763,6 +901,7 @@ fn handle_finish(stream: &mut TcpStream, inner: &Inner, id: &str) -> std::io::Re
             let _ = file.set_modified(UNIX_EPOCH + Duration::from_millis(upload.mtime_ms));
         }
     }
+    inner.incoming_finish(id, &dest.to_string_lossy(), upload.total, true);
     respond_json(stream, 200, serde_json::json!({"path": dest.to_string_lossy(), "name": upload.name}))
 }
 
@@ -1004,9 +1143,17 @@ mod tests {
         let (st, _, body) = call(addr, "POST", "/api/upload/start", Some(&token), start.as_bytes());
         assert_eq!(st, 200);
         let id = serde_json::from_slice::<serde_json::Value>(&body).unwrap()["id"].as_str().unwrap().to_string();
+        let incoming = server.incoming();
+        assert_eq!(incoming.len(), 1);
+        assert_eq!(incoming[0].state, "receiving");
+        assert_eq!(incoming[0].name, "photo.jpg");
+        assert_eq!(incoming[0].received, 0);
         let (st, _, body) = call(addr, "PUT", &format!("/api/upload/{id}?offset=0"), Some(&token), b"abc");
         assert_eq!(st, 200);
         assert_eq!(serde_json::from_slice::<serde_json::Value>(&body).unwrap()["received"], 3);
+        let incoming = server.incoming();
+        assert_eq!(incoming[0].received, 3);
+        assert_eq!(incoming[0].state, "receiving");
         let (st, _, body) = call(addr, "PUT", &format!("/api/upload/{id}?offset=0"), Some(&token), b"abc");
         assert_eq!(st, 409);
         assert_eq!(serde_json::from_slice::<serde_json::Value>(&body).unwrap()["received"], 3);
@@ -1018,6 +1165,14 @@ mod tests {
         assert_eq!(fs::read(&path).unwrap(), b"abcde");
         assert!(Path::new(&path).starts_with(tmp.path().join("save")));
         assert!(path.contains("photo.jpg"));
+        let incoming = server.incoming();
+        assert_eq!(incoming.len(), 1);
+        assert_eq!(incoming[0].state, "done");
+        assert_eq!(incoming[0].received, 5);
+        assert_eq!(incoming[0].path, path);
+        assert_eq!(incoming[0].speed, 0);
+        server.clear_finished_incoming();
+        assert!(server.incoming().is_empty());
         drop(server);
 
         // The trusted device survives a restart and still needs no pairing.

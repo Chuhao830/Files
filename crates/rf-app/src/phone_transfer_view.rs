@@ -11,6 +11,7 @@ use gpui_kit::*;
 use rf_core::format;
 
 use crate::phone::{self, Phone, PhoneSnapshot, SendState, online};
+use crate::theme::corner;
 use crate::t;
 use crate::settings_view::button;
 use crate::theme::Palette;
@@ -28,13 +29,13 @@ impl Render for PhoneTransferView {
         let p = Palette::for_window(window);
         let snap = phone::snapshot(cx);
         let mut page = v_flex().id("phone-transfer-page").size_full().overflow_y_scroll().child(
-            v_flex().w_full().max_w(px(1080.)).px_6().py_5().gap_4().child(header(&p)).children(connection_or_warnings(&p, &snap)).children(devices(&p, &snap)).children(queue(&p, &snap)),
+            v_flex().w_full().max_w(px(1080.)).px_6().py_5().gap_4().child(header(&p)).children(connection_or_warnings(&p, &snap)).children(devices(&p, &snap)).children(incoming(&p, &snap)).children(queue(&p, &snap)),
         );
         // A small top-right action to dismiss a transient notice, kept out of the content flow.
         if let Some(notice) = &snap.notice {
             let notice = notice.clone();
             page = page.child(
-                v_flex().absolute().top(px(12.)).right(px(16.)).max_w(px(420.)).rounded(px(8.)).bg(p.card_bg).border_1().border_color(p.border).shadow_lg().px_3().py_2().gap_1()
+                v_flex().absolute().top(px(12.)).right(px(16.)).max_w(px(420.)).rounded(corner(px(8.))).bg(p.card_bg).border_1().border_color(p.border).shadow_lg().px_3().py_2().gap_1()
                     .child(div().text_size(px(12.)).text_color(p.text).child(notice))
                     .child(div().id("pt-notice-close").text_size(px(11.)).text_color(p.accent).cursor_pointer().child(t!("关闭")).on_click(cx.listener(|_, _, _, cx| phone::clear_notice(cx)))),
             );
@@ -47,16 +48,16 @@ fn header(p: &Palette) -> AnyElement {
     h_flex()
         .gap_3()
         .items_center()
-        .child(div().size(px(34.)).rounded(px(9.)).bg(p.accent.opacity(0.14)).flex().items_center().justify_center().child(Icon::new(L::Smartphone).size(px(19.)).text_color(p.accent)))
+        .child(div().size(px(34.)).rounded(corner(px(9.))).bg(p.accent.opacity(0.14)).flex().items_center().justify_center().child(Icon::new(L::Smartphone).size(px(19.)).text_color(p.accent)))
         .child(
-            v_flex().gap_0p5().child(div().text_size(px(20.)).font_weight(FontWeight::SEMIBOLD).text_color(p.text).child("闪传 · 电脑发送到手机"))
+            v_flex().gap_0p5().child(div().text_size(px(20.)).font_weight(FontWeight::SEMIBOLD).text_color(p.text).child("闪传 · 手机与电脑互传"))
                 .child(div().text_size(px(12.)).text_color(p.text_secondary).child("同一 Wi‑Fi 局域网直连，不经过云端；配对一次后手机会被记住为信任设备，不用每次扫码或输入验证码。")),
         )
         .into_any_element()
 }
 
 fn panel(p: &Palette) -> Div {
-    v_flex().w_full().rounded(px(10.)).border_1().border_color(p.border).bg(p.tile_bg).p_4().gap_3()
+    v_flex().w_full().rounded(corner(px(10.))).border_1().border_color(p.border).bg(p.tile_bg).p_4().gap_3()
 }
 
 fn connection_or_warnings(p: &Palette, snap: &PhoneSnapshot) -> Vec<AnyElement> {
@@ -110,7 +111,7 @@ fn connection_or_warnings(p: &Palette, snap: &PhoneSnapshot) -> Vec<AnyElement> 
     }
     info = info.child(
         h_flex().gap_4().items_start().flex_wrap()
-            .child(div().p_2().rounded(px(6.)).bg(rgb(0xffffff)).child(grid))
+            .child(div().p_2().rounded(corner(px(6.))).bg(rgb(0xffffff)).child(grid))
             .child(v_flex().gap_1().max_w(px(560.))
                 .child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child("手机端第一次连接"))
                 .child(div().text_size(px(12.)).text_color(p.text_secondary).child("1. 安装 Files 闪传 APK 并打开；电脑地址和配对码会长期保留，端口固定，重启电脑后不用重新输入。"))
@@ -145,12 +146,12 @@ fn devices(p: &Palette, snap: &PhoneSnapshot) -> Vec<AnyElement> {
         };
         let state_text = if is_online { "在线 · 可接收电脑文件".to_string() } else if dev.recv_port.is_none() { "离线 · 需要新版手机 App 开启接收".to_string() } else { "离线 · 在手机上打开 Files 闪传 App 后自动上线".to_string() };
         card = card.child(
-            v_flex().w_full().rounded(px(8.)).border_1().border_color(if selected { p.accent } else { p.divider }).p_3().gap_2()
+            v_flex().w_full().rounded(corner(px(8.))).border_1().border_color(if selected { p.accent } else { p.divider }).p_3().gap_2()
                 .child(
                     h_flex().gap_2().items_center()
                         .child(Icon::new(L::Smartphone).size(px(16.)).text_color(if is_online { p.accent } else { p.text_tertiary }))
                         .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child(dev.name.clone()))
-                        .child(div().px_2().py_0p5().rounded(px(99.)).text_size(px(10.)).bg(if is_online { p.accent.opacity(0.14) } else { p.hover }).text_color(if is_online { p.accent } else { p.text_secondary }).child(if is_online { "在线" } else { "离线" }))
+                        .child(div().px_2().py_0p5().rounded(corner(px(99.))).text_size(px(10.)).bg(if is_online { p.accent.opacity(0.14) } else { p.hover }).text_color(if is_online { p.accent } else { p.text_secondary }).child(if is_online { "在线" } else { "离线" }))
                         .when(selected, |d| d.child(div().text_size(px(11.)).text_color(p.accent).child("当前发送目标")))
                         .child(div().flex_1())
                         .child(div().text_size(px(11.)).text_color(p.text_tertiary).child(host_text)),
@@ -164,6 +165,64 @@ fn devices(p: &Palette, snap: &PhoneSnapshot) -> Vec<AnyElement> {
                         .child(button(("pt-revoke", i), p, t!("移除信任"), move |_, cx| phone::revoke(cx, &id_revoke))),
                 ),
         );
+    }
+    out.push(card.into_any_element());
+    out
+}
+
+fn incoming(p: &Palette, snap: &PhoneSnapshot) -> Vec<AnyElement> {
+    let mut out = Vec::new();
+    let finished = snap.incoming.iter().filter(|i| i.state != "receiving").count();
+    let mut card = panel(p).child(
+        h_flex().w_full().items_center().gap_2()
+            .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child("接收队列与记录"))
+            .child(div().text_size(px(11.)).text_color(p.text_tertiary).child(format!("{} 项", snap.incoming.len())))
+            .child(div().flex_1())
+            .when(finished > 0, |d| d.child(button("pt-clear-finished-incoming", p, t!("清除已完成/失败"), |_, cx| phone::clear_finished_incoming(cx)))),
+    );
+    if snap.incoming.is_empty() {
+        card = card.child(div().text_size(px(12.)).text_color(p.text_secondary).child("还没有接收任务。在手机上选择文件发送到电脑后，这里会实时显示传输进度、速度和保存位置。"));
+    }
+    for item in &snap.incoming {
+        let pct = if item.total == 0 {
+            if item.state == "done" { 100 } else { 0 }
+        } else {
+            ((item.received.min(item.total) * 100) / item.total) as u32
+        };
+        let (status, status_color) = match item.state.as_str() {
+            "done" => ("已完成".to_string(), p.accent),
+            "failed" => ("失败".to_string(), p.danger),
+            _ => (format!("接收中 {}%", pct), p.text),
+        };
+        let bar_color = if item.state == "failed" { p.danger } else { p.accent };
+        let mut row = v_flex().w_full().rounded(corner(px(8.))).border_1().border_color(p.divider).p_3().gap_2().child(
+            h_flex().gap_2().items_center()
+                .child(Icon::new(L::File).size(px(15.)).text_color(p.text_secondary))
+                .child(div().min_w_0().flex_1().text_size(px(12.)).font_weight(FontWeight::MEDIUM).child(item.name.clone()))
+                .child(div().text_size(px(11.)).text_color(p.text_tertiary).child("手机 → 电脑"))
+                .child(div().text_size(px(11.)).text_color(status_color).child(status)),
+        );
+        row = row.child(div().h(px(5.)).w_full().rounded(crate::theme::radius_full()).bg(p.divider).child(
+            div().h_full().rounded(crate::theme::radius_full()).bg(bar_color).w(relative((pct as f32 / 100.).clamp(0.0, 1.0))),
+        ));
+        let mut meta = h_flex().gap_3().items_center().flex_wrap()
+            .child(div().text_size(px(11.)).text_color(p.text_tertiary).child(format!("{} / {}", format::size(item.received), format::size(item.total))));
+        if item.state == "receiving" {
+            meta = meta.child(div().text_size(px(11.)).text_color(p.text_secondary).child(if item.speed > 0 {
+                format!("{}/s", format::size(item.speed))
+            } else {
+                "正在计算速度…".to_string()
+            }));
+            meta = meta.child(div().text_size(px(11.)).text_color(p.text_tertiary).child(format!("剩余 {}", format::size(item.total.saturating_sub(item.received)))));
+        }
+        if !item.rel.is_empty() {
+            meta = meta.child(div().text_size(px(11.)).text_color(p.text_tertiary).child(format!("目录：{}", item.rel)));
+        }
+        row = row.child(meta);
+        if item.state == "done" && !item.path.is_empty() {
+            row = row.child(div().text_size(px(11.)).text_color(p.text_tertiary).child(format!("已保存到电脑：{}", item.path)));
+        }
+        card = card.child(row);
     }
     out.push(card.into_any_element());
     out
@@ -196,14 +255,14 @@ fn queue(p: &Palette, snap: &PhoneSnapshot) -> Vec<AnyElement> {
             SendState::Paused => p.text_secondary,
             _ => p.text,
         };
-        let mut row = v_flex().w_full().rounded(px(8.)).border_1().border_color(p.divider).p_3().gap_2().child(
+        let mut row = v_flex().w_full().rounded(corner(px(8.))).border_1().border_color(p.divider).p_3().gap_2().child(
             h_flex().gap_2().items_center()
                 .child(Icon::new(L::File).size(px(15.)).text_color(p.text_secondary))
                 .child(div().min_w_0().flex_1().text_size(px(12.)).font_weight(FontWeight::MEDIUM).child(j.name.clone()))
                 .child(div().text_size(px(11.)).text_color(p.text_tertiary).child(format!("→ {}", j.device_name)))
                 .child(div().text_size(px(11.)).text_color(status_color).child(format!("{} {}%", j.state.label(), pct))),
         );
-        row = row.child(div().h(px(5.)).w_full().rounded(px(99.)).bg(p.divider).child(div().h_full().rounded(px(99.)).bg(if j.state == SendState::Failed { p.danger } else { p.accent }).w(relative((pct as f32 / 100.).clamp(0.0, 1.0)))));
+        row = row.child(div().h(px(5.)).w_full().rounded(corner(px(99.))).bg(p.divider).child(div().h_full().rounded(corner(px(99.))).bg(if j.state == SendState::Failed { p.danger } else { p.accent }).w(relative((pct as f32 / 100.).clamp(0.0, 1.0)))));
         row = row.child(
             h_flex().gap_2().items_center().flex_wrap()
                 .child(div().text_size(px(11.)).text_color(p.text_tertiary).child(format!("{} / {}", format::size(j.sent), format::size(j.total))))

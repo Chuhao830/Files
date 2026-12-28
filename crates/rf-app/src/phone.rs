@@ -12,7 +12,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use gpui_kit::assets::IconName as L;
 use gpui_kit::component::{Icon, h_flex, v_flex};
 use gpui_kit::*;
-use rf_phone::{Config, PhoneServer, TrustedDevice};
+use rf_phone::{Config, IncomingTransfer, PhoneServer, TrustedDevice};
 
 use crate::settings::{self, Settings};
 use crate::t;
@@ -120,6 +120,7 @@ pub(crate) struct PhoneSnapshot {
     pub(crate) problem: Option<String>,
     pub(crate) info: Option<(String, String, Vec<TrustedDevice>)>,
     pub(crate) jobs: Vec<SendJob>,
+    pub(crate) incoming: Vec<IncomingTransfer>,
     pub(crate) selected: Option<String>,
     pub(crate) notice: Option<String>,
 }
@@ -136,15 +137,20 @@ pub(crate) fn snapshot(cx: &App) -> PhoneSnapshot {
     let s = cx.global::<Settings>();
     let enabled = s.phone_enabled;
     let Some(f) = cx.try_global::<Phone>() else {
-        return PhoneSnapshot { enabled, problem: None, info: None, jobs: Vec::new(), selected: None, notice: None };
+        return PhoneSnapshot { enabled, problem: None, info: None, jobs: Vec::new(), incoming: Vec::new(), selected: None, notice: None };
     };
     let info = f.server.as_ref().map(|srv| (srv.url(), srv.pair_code().to_string(), srv.trusted()));
     let jobs = f.jobs.lock().map(|v| v.clone()).unwrap_or_default();
-    PhoneSnapshot { enabled, problem: f.problem.clone(), info, jobs, selected: f.selected.clone(), notice: f.notice.clone() }
+    let incoming = f.server.as_ref().map(|srv| srv.incoming()).unwrap_or_default();
+    PhoneSnapshot { enabled, problem: f.problem.clone(), info, jobs, incoming, selected: f.selected.clone(), notice: f.notice.clone() }
 }
 
 fn job_sig(jobs: &[SendJob]) -> String {
     jobs.iter().map(|j| format!("{}:{}:{}:{}:{}", j.id, j.state.label(), j.sent, j.total, j.error)).collect::<Vec<_>>().join("|")
+}
+
+fn incoming_sig(incoming: &[IncomingTransfer]) -> String {
+    incoming.iter().map(|i| format!("{}:{}:{}:{}:{}", i.id, i.state, i.received, i.speed, i.path)).collect::<Vec<_>>().join("|")
 }
 
 /// At start, in the main process only.
@@ -153,12 +159,14 @@ pub fn init(cx: &mut App) {
     // Watches trusted devices and the send queue, redrawing open windows when either changes.
     cx.spawn(async move |cx| {
         let mut last_jobs = String::new();
+        let mut last_incoming = String::new();
         loop {
-            cx.background_executor().timer(Duration::from_millis(500)).await;
+            cx.background_executor().timer(Duration::from_millis(300)).await;
             let changed = cx.update(|cx| {
                 let Some(f) = cx.try_global::<Phone>() else { return false };
                 let server_sig = f.server.as_ref().map(|s| signature(&s.trusted())).unwrap_or_default();
                 let jobs = f.jobs.lock().map(|v| job_sig(&v)).unwrap_or_default();
+                let incoming = f.server.as_ref().map(|s| incoming_sig(&s.incoming())).unwrap_or_default();
                 let sig_changed = server_sig != f.signature;
                 if sig_changed {
                     cx.global_mut::<Phone>().signature = server_sig;
@@ -167,7 +175,11 @@ pub fn init(cx: &mut App) {
                 if job_changed {
                     last_jobs = jobs;
                 }
-                sig_changed || job_changed
+                let incoming_changed = incoming != last_incoming;
+                if incoming_changed {
+                    last_incoming = incoming;
+                }
+                sig_changed || job_changed || incoming_changed
             });
             if changed {
                 cx.update(|cx| cx.refresh_windows());
@@ -408,6 +420,14 @@ pub(crate) fn clear_finished(cx: &mut App) {
     let jobs = f.jobs.clone();
     if let Ok(mut list) = jobs.lock() {
         list.retain(|j| !matches!(j.state, SendState::Done | SendState::Failed));
+    }
+    cx.refresh_windows();
+}
+
+pub(crate) fn clear_finished_incoming(cx: &mut App) {
+    let Some(f) = cx.try_global::<Phone>() else { return };
+    if let Some(srv) = f.server.as_ref() {
+        srv.clear_finished_incoming();
     }
     cx.refresh_windows();
 }
