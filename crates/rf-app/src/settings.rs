@@ -525,6 +525,22 @@ pub struct MenuPrefs {
     /// default order.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub context_order: Vec<String>,
+    /// Quick action strip: pin the common operations (copy path, batch rename, folder size, terminal, compress, compare panes).
+    #[serde(default)]
+    pub quick_copy_path: bool,
+    #[serde(default)]
+    pub quick_batch_rename: bool,
+    #[serde(default)]
+    pub quick_folder_size: bool,
+    #[serde(default)]
+    pub quick_terminal: bool,
+    #[serde(default)]
+    pub quick_compress: bool,
+    #[serde(default)]
+    pub quick_compare: bool,
+    /// The order of the quick-action strip buttons, by key. Empty: the default order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub quick_order: Vec<String>,
 }
 
 impl Default for MenuPrefs {
@@ -570,6 +586,13 @@ impl Default for MenuPrefs {
             context_rename: true,
             context_delete: true,
             context_order: Vec::new(),
+            quick_copy_path: false,
+            quick_batch_rename: false,
+            quick_folder_size: false,
+            quick_terminal: false,
+            quick_compress: false,
+            quick_compare: false,
+            quick_order: Vec::new(),
         }
     }
 }
@@ -1394,6 +1417,9 @@ pub struct Settings {
     /// To the Recycle Bin by renaming each item into it on NTFS drives (`rf_win::fastrecycle`), instead of Windows' engine, which
     /// takes ~47 s for 20,000 files. Its own switch, so it can be turned off by itself if it ever misbehaves on a PC.
     pub fast_recycle: bool,
+    /// Automatically remove Recycle Bin items older than this many days (0 = never). Run once at startup.
+    #[serde(default)]
+    pub recycle_auto_clean_days: u32,
     /// Check copies after writing them.
     pub copy_verify: CopyVerify,
     /// A copy into a WSL distribution leaves no "file:Zone.Identifier" file beside it (the download mark Windows writes there as a
@@ -1856,6 +1882,7 @@ impl Default for Settings {
             fast_file_ops: true,
             copy_disk_kinds: Default::default(),
             fast_recycle: true,
+            recycle_auto_clean_days: 0,
             copy_verify: CopyVerify::Off,
             wsl_drop_zone: false,
             copy_speed_limit: 0,

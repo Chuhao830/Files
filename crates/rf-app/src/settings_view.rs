@@ -1976,6 +1976,7 @@ fn general(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
     v.push(section(p, t!("Sağ tık menüsü")));
     let m = s.menu.clone();
     let context_order = s.menu.context_order.clone();
+    let quick_order = s.menu.quick_order.clone();
     let pp = *p;
     v.push(expander(
         "ctx",
@@ -2045,6 +2046,54 @@ fn general(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                     .child(icon_button(("bo-up", i), &pp, L::ChevronUp, t!("Yukarı taşı"), move |_, cx| settings::update(cx, |s| s.menu.context_order = crate::toolbar_layout::moved(&up, i, true))))
                     .child(icon_button(("bo-down", i), &pp, L::ChevronDown, t!("Aşağı taşı"), move |_, cx| settings::update(cx, |s| s.menu.context_order = crate::toolbar_layout::moved(&down, i, false))))
                     .child(switch(("bo-on", i), &pp, on, move |_, cx| settings::update(cx, |s| set(s, !on))));
+                out.push(sub(&pp, crate::i18n::t(label), None, controls.into_any_element()));
+            }
+            // Quick action strip: pin the common operations and reorder them (the same strip above the menu items).
+            let default_quick = ["cut", "copy", "paste", "rename", "share", "delete", "properties", "copy_path", "batch_rename", "folder_size", "terminal", "compress", "compare"];
+            let mut shown_quick: Vec<&str> = Vec::new();
+            for k in &quick_order {
+                if default_quick.contains(&k.as_str()) && !shown_quick.contains(&k.as_str()) {
+                    shown_quick.push(k.as_str());
+                }
+            }
+            for k in default_quick {
+                if !shown_quick.contains(&k) {
+                    shown_quick.push(k);
+                }
+            }
+            for (i, key) in shown_quick.iter().enumerate() {
+                type SetQ = fn(&mut Settings, bool);
+                let (label, on, set): (&str, Option<bool>, Option<SetQ>) = match *key {
+                    "cut" => ("Kes", None, None),
+                    "copy" => ("Kopyala", None, None),
+                    "paste" => ("Yapıştır", None, None),
+                    "rename" => ("Yeniden adlandır", None, None),
+                    "share" => ("Paylaş", None, None),
+                    "delete" => ("Sil", None, None),
+                    "properties" => ("Özellikler", None, None),
+                    "copy_path" => ("复制路径", Some(m.quick_copy_path), Some(|s, v| s.menu.quick_copy_path = v)),
+                    "batch_rename" => ("批量重命名", Some(m.quick_batch_rename), Some(|s, v| s.menu.quick_batch_rename = v)),
+                    "folder_size" => ("计算文件夹大小", Some(m.quick_folder_size), Some(|s, v| s.menu.quick_folder_size = v)),
+                    "terminal" => ("在终端中打开", Some(m.quick_terminal), Some(|s, v| s.menu.quick_terminal = v)),
+                    "compress" => ("压缩", Some(m.quick_compress), Some(|s, v| s.menu.quick_compress = v)),
+                    "compare" => ("比较两侧文件夹", Some(m.quick_compare), Some(|s, v| s.menu.quick_compare = v)),
+                    _ => continue,
+                };
+                let (up, down) = (quick_order.clone(), quick_order.clone());
+                let q = if up.is_empty() { default_quick.iter().map(|s| s.to_string()).collect::<Vec<_>>() } else { up.clone() };
+                let q2 = q.clone();
+                let mut controls = h_flex().gap_2().items_center()
+                    .child(icon_button(("qo-up", i), &pp, L::ChevronUp, t!("Yukarı taşı"), move |_, cx| {
+                        let next = crate::toolbar_layout::moved(&q, i, true);
+                        settings::update(cx, |s| s.menu.quick_order = next);
+                    }))
+                    .child(icon_button(("qo-down", i), &pp, L::ChevronDown, t!("Aşağı taşı"), move |_, cx| {
+                        let next = crate::toolbar_layout::moved(&q2, i, false);
+                        settings::update(cx, |s| s.menu.quick_order = next);
+                    }));
+                if let (Some(on), Some(set)) = (on, set) {
+                    controls = controls.child(switch(("qo-on", i), &pp, on, move |_, cx| settings::update(cx, |s| set(s, !on))));
+                }
                 out.push(sub(&pp, crate::i18n::t(label), None, controls.into_any_element()));
             }
             out
@@ -5519,6 +5568,30 @@ fn advanced(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
     out.extend(vec![
         card(
             p,
+            L::Undo2,
+            t!("操作历史与撤销中心"),
+            Some(t!("集中查看复制、移动、重命名、删除、解压等操作的时间、涉及文件和结果，可搜索、撤销/重做并导出日志。")),
+            h_flex()
+                .gap_2()
+                .items_center()
+                .child(button("history-open", p, t!("打开历史窗口"), |_, cx| crate::history_view::open(cx)))
+                .child(button("history-export", p, t!("导出日志"), |window, cx| {
+                    match crate::op_history::export() {
+                        Ok(path) => crate::prompt::notice(t!("已导出操作日志"), path.display().to_string(), window, cx),
+                        Err(e) => crate::prompt::notice(t!("导出失败"), format!("{e:#}"), window, cx),
+                    }
+                }))
+                .into_any_element(),
+        ),
+        card(
+            p,
+            L::Lock,
+            t!("加密保险箱"),
+            Some(t!("本地加密容器：输入密码后作为虚拟文件夹打开，可加入或导出任意文件；离开、超时或手动后自动锁定。")),
+            button("vault-open", p, t!("打开保险箱"), |_, cx| crate::vault_view::open(cx)),
+        ),
+        card(
+            p,
             L::Bell,
             t!("Uzun işlemler bitince bildirim göster"),
             Some(t!("Kopyalama, taşıma, sıkıştırma 10 saniyeden uzun sürdüyse ve files önde değilse")),
@@ -5582,6 +5655,25 @@ fn advanced(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             t!("Hızlı Geri Dönüşüm Kutusu"),
             Some(t!("NTFS sürücülerde silinen öğeler Geri Dönüşüm Kutusu'na tek adımda taşınır (20.000 dosya bir saniyeden kısa). Kapalıyken Windows'un motoru kullanılır.")),
             sw("fast-recycle", p, s.fast_recycle, |s, v| s.fast_recycle = v),
+        ),
+        card(
+            p,
+            L::TrashOff,
+            t!("回收站自动清理"),
+            Some(t!("按删除时间自动永久清理旧项目（每次启动 Files 时检查一次；0 为不清理）")),
+            dropdown(
+                "recycle-auto-clean",
+                p,
+                s.recycle_auto_clean_days,
+                vec![
+                    (0, t!("从不").into()),
+                    (7, t!("7 天后").into()),
+                    (30, t!("30 天后").into()),
+                    (90, t!("90 天后").into()),
+                    (180, t!("180 天后").into()),
+                ],
+                |s, v| s.recycle_auto_clean_days = v,
+            ),
         ),
     ]);
     part_at(out.len(), Sub::FilesCopy);
@@ -5651,6 +5743,18 @@ fn advanced(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             .into_any_element(),
     ]);
     part_at(out.len(), Sub::Integration);
+    out.push(card(
+        p,
+        L::Wrench,
+        t!("Windows 集成自检与一键修复"),
+        Some(t!("检查默认文件管理器、Win+E、打开/保存对话框、右键菜单扩展、开机启动、托盘图标和权限状态，给出原因并一键修复。")),
+        h_flex()
+            .gap_2()
+            .items_center()
+            .child(button("integration-check", p, t!("立即自检"), |window, cx| crate::integration_check::run(window, cx)))
+            .child(button("integration-repair", p, t!("一键修复"), |window, cx| crate::integration_check::repair(window, cx)))
+            .into_any_element(),
+    ));
     out.extend(vec![
         card(
             p,

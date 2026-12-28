@@ -110,6 +110,10 @@ pub(crate) async fn settle_in_use(
             });
             labels.len() - 1
         });
+        let explorer_ix = holders.iter().any(|l| lockers::is_explorer(l.pid)).then(|| {
+            labels.push((t!("资源管理器重新启动").into(), Kind::Normal));
+            labels.len() - 1
+        });
         // A delete or a move has done everything else before it asks: leaving these is a skip, not a cancel (a Discord report). A
         // rename has done nothing yet: there it is a cancel.
         labels.push((
@@ -123,6 +127,17 @@ pub(crate) async fn settle_in_use(
         };
         let Ok(ix) = rx.await else { return false };
         if ix == 0 {
+            return true;
+        }
+        if explorer_ix == Some(ix) {
+            log::info!("in use: restarting Explorer for {paths:?}");
+            cx.background_spawn(async move {
+                if let Err(e) = lockers::restart_explorer() {
+                    log::warn!("in use: could not restart Explorer: {e:#}");
+                }
+                std::thread::sleep(std::time::Duration::from_millis(900));
+            })
+            .await;
             return true;
         }
         if Some(ix) != close_ix {

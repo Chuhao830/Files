@@ -1,0 +1,10 @@
+[package]
+name = "rf-vault"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+ring = "0.17.14"

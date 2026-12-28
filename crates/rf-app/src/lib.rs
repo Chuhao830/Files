@@ -24,6 +24,11 @@ mod settings_transfer;
 mod donate;
 mod ferry;
 mod phone;
+mod recycle_clean;
+mod integration_check;
+mod op_history;
+mod history_view;
+mod vault_view;
 mod addons;
 mod addons_page;
 mod hyperdownload;
@@ -1286,6 +1291,8 @@ pub fn main() {
             ferry::init(cx);
             // Phone over Wi-Fi (off until turned on): only the main process listens, only on a Wi-Fi network
             phone::init(cx);
+            // old Recycle Bin items removed by the user's auto-clean rule (off by default)
+            recycle_clean::start(cx);
             // an administrator helper older than this build is updated through a notice (admin_helper::OUTDATED)
             cx.background_spawn(async { crate::admin_helper::check_version() }).detach();
         }

@@ -22,6 +22,8 @@ pub enum UndoOp {
     Flattened { dir: PathBuf, rec: crate::ops::Flattened },
     /// One run of the folder organizer (all its moves, renames and recycled files).
     Organized { rec: crate::organizer::Record },
+    /// Attributes and timestamps a batch edit changed: (path, old attribute bits, [created, modified, accessed] Unix ms).
+    FileMeta { entries: Vec<(PathBuf, u32, [i64; 3])> },
 }
 
 static STACK: Mutex<Vec<UndoOp>> = Mutex::new(Vec::new());
@@ -31,10 +33,28 @@ const MAX: usize = 50;
 /// Records a new user operation (a new operation drops whatever could be redone).
 pub fn push(op: UndoOp) {
     REDO.lock().clear();
-    let mut s = STACK.lock();
-    s.push(op);
-    if s.len() > MAX {
-        s.remove(0);
+    {
+        let mut s = STACK.lock();
+        s.push(op.clone());
+        if s.len() > MAX {
+            s.remove(0);
+        }
+    }
+    crate::op_history::record(label(&op), detail(&op), t!("已执行"));
+}
+
+/// The affected paths of an operation, one per line (shown by the History & Undo Center window and written to the export).
+fn detail(op: &UndoOp) -> String {
+    let paths = |v: &[PathBuf]| v.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join("\n");
+    match op {
+        UndoOp::Renamed { from, to } => format!("{}\n→\n{}", from.display(), to.display()),
+        UndoOp::Created { path } => path.display().to_string(),
+        UndoOp::CreatedAll { paths: list } => paths(list),
+        UndoOp::Transferred { pairs, .. } => pairs.iter().map(|(a, b)| format!("{}  →  {}", a.display(), b.display())).collect::<Vec<_>>().join("\n"),
+        UndoOp::Recycled { pairs } => pairs.iter().map(|(a, _)| a.display().to_string()).collect::<Vec<_>>().join("\n"),
+        UndoOp::Flattened { dir, .. } => dir.display().to_string(),
+        UndoOp::Organized { .. } => String::new(),
+        UndoOp::FileMeta { entries } => entries.iter().map(|(p, _, _)| p.display().to_string()).collect::<Vec<_>>().join("\n"),
     }
 }
 
@@ -48,6 +68,7 @@ fn label(op: &UndoOp) -> &'static str {
         UndoOp::Recycled { .. } => t!("Silme"),
         UndoOp::Flattened { .. } => t!("Klasörü düzleştirme"),
         UndoOp::Organized { .. } => t!("Düzenleme"),
+        UndoOp::FileMeta { .. } => t!("属性与时间戳"),
     }
 }
 
@@ -59,6 +80,7 @@ pub fn next_labels() -> (Option<&'static str>, Option<&'static str>) {
 /// Reverses the most recent operation (in the background, through the Status Center).
 pub fn undo(cx: &mut App) {
     let Some(op) = STACK.lock().pop() else { return };
+    crate::op_history::record(label(&op), detail(&op), t!("已撤销"));
     undo_op(op, cx);
 }
 
@@ -117,7 +139,7 @@ pub fn forget_organized(token: u64) -> bool {
 
 fn undo_op(op: UndoOp, cx: &mut App) {
     // creating an item can't be replayed (its contents may have changed), everything else can
-    if !matches!(op, UndoOp::Created { .. } | UndoOp::CreatedAll { .. }) {
+    if !matches!(op, UndoOp::Created { .. } | UndoOp::CreatedAll { .. } | UndoOp::FileMeta { .. }) {
         REDO.lock().push(op.clone());
     }
     match op {
@@ -170,12 +192,22 @@ fn undo_op(op: UndoOp, cx: &mut App) {
             crate::status_center::start(cx, format!("{} {name}", t!("Geri alınıyor: düzleştirme →")), move |_| crate::ops::unflatten(&rec));
         }
         UndoOp::Organized { rec } => crate::organizer::undo_run(rec, None, cx),
+        UndoOp::FileMeta { entries } => {
+            crate::status_center::start(cx, t!("Geri alınıyor: öznitelikler ve zaman damgaları").to_string(), move |_| {
+                for (path, attrs, times) in &entries {
+                    rf_win::fileinfo::restore_attrs(path, *attrs)?;
+                    rf_win::fileinfo::set_times_ms(path, Some(times[0]), Some(times[1]), Some(times[2]))?;
+                }
+                Ok(true)
+            });
+        }
     }
 }
 
 /// Repeats the last undone operation.
 pub fn redo(cx: &mut App) {
     let Some(op) = REDO.lock().pop() else { return };
+    crate::op_history::record(label(&op), detail(&op), t!("已重做"));
     // it becomes undoable again
     STACK.lock().push(op.clone());
     match op {
@@ -205,5 +237,6 @@ pub fn redo(cx: &mut App) {
             crate::status_center::start(cx, format!("{} {name}", t!("Yineleniyor: düzleştirme →")), move |_| crate::ops::reflatten(&rec));
         }
         UndoOp::Organized { rec } => crate::organizer::redo_run(rec, cx),
+        UndoOp::FileMeta { .. } => {}
     }
 }

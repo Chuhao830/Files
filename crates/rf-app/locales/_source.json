@@ -19862,5 +19862,707 @@
   "key": "手机相机或浏览器扫描二维码，会打开配对页并自动填入配对码（手机需与电脑在同一 Wi‑Fi）。配对一次后即成为信任设备，下次直接打开地址即可，无需再扫码。",
   "tr": "手机相机或浏览器扫描二维码，会打开配对页并自动填入配对码（手机需与电脑在同一 Wi‑Fi）。配对一次后即成为信任设备，下次直接打开地址即可，无需再扫码。",
   "en": "Scan this QR code with the phone camera or browser to open the pairing page with the code filled in (the phone and PC must be on the same Wi‑Fi). After pairing once the phone is a trusted device; next time just open the address, with no scan needed."
+ },
+ {
+  "id": "f794643d",
+  "key": "180 天后",
+  "tr": "180 天后",
+  "en": "After 180 days"
+ },
+ {
+  "id": "f61ae982",
+  "key": "24 小时内",
+  "tr": "24 小时内",
+  "en": "Within 24 hours"
+ },
+ {
+  "id": "211fb090",
+  "key": "30 天内",
+  "tr": "30 天内",
+  "en": "Within 30 days"
+ },
+ {
+  "id": "ebead627",
+  "key": "30 天后",
+  "tr": "30 天后",
+  "en": "After 30 days"
+ },
+ {
+  "id": "ded3e410",
+  "key": "7 天内",
+  "tr": "7 天内",
+  "en": "Within 7 days"
+ },
+ {
+  "id": "a99be3a7",
+  "key": "7 天后",
+  "tr": "7 天后",
+  "en": "After 7 days"
+ },
+ {
+  "id": "ef6e3285",
+  "key": "90 天后",
+  "tr": "90 天后",
+  "en": "After 90 days"
+ },
+ {
+  "id": "5d554e46",
+  "key": "Win+E 仍会打开资源管理器",
+  "tr": "Win+E 仍会打开资源管理器",
+  "en": "Win+E still opens Explorer"
+ },
+ {
+  "id": "3df70785",
+  "key": "Win+E 会打开 Files",
+  "tr": "Win+E 会打开 Files",
+  "en": "Win+E opens Files"
+ },
+ {
+  "id": "27bcfeba",
+  "key": "Win+E 修复失败：",
+  "tr": "Win+E 修复失败：",
+  "en": "Could not repair Win+E: "
+ },
+ {
+  "id": "f5c3e37e",
+  "key": "Win+E 接管",
+  "tr": "Win+E 接管",
+  "en": "Win+E takeover"
+ },
+ {
+  "id": "ecab74b8",
+  "key": "Windows 集成自检",
+  "tr": "Windows 集成自检",
+  "en": "Windows integration self-check"
+ },
+ {
+  "id": "cefdbc80",
+  "key": "Windows 集成自检与一键修复",
+  "tr": "Windows 集成自检与一键修复",
+  "en": "Windows integration self-check and one-click repair"
+ },
+ {
+  "id": "51d03b23",
+  "key": "一键修复",
+  "tr": "一键修复",
+  "en": "Repair all"
+ },
+ {
+  "id": "9405ec09",
+  "key": "从不",
+  "tr": "从不",
+  "en": "Never"
+ },
+ {
+  "id": "60dbfd28",
+  "key": "保险箱密码",
+  "tr": "保险箱密码",
+  "en": "Vault password"
+ },
+ {
+  "id": "5acf8244",
+  "key": "保险箱已锁定，解密内容已从内存清除",
+  "tr": "保险箱已锁定，解密内容已从内存清除",
+  "en": "Vault locked; decrypted contents were cleared from memory"
+ },
+ {
+  "id": "3723be5a",
+  "key": "保险箱文件",
+  "tr": "保险箱文件",
+  "en": "Vault file"
+ },
+ {
+  "id": "d88e0132",
+  "key": "保险箱文件路径（.rfvault）",
+  "tr": "保险箱文件路径（.rfvault）",
+  "en": "Vault file path (.rfvault)"
+ },
+ {
+  "id": "141c84ee",
+  "key": "保险箱还是空的，点击“添加文件…”放入第一个文件。",
+  "tr": "保险箱还是空的，点击“添加文件…”放入第一个文件。",
+  "en": "The vault is empty. Click “Add files…” to put the first file in."
+ },
+ {
+  "id": "2c3431d6",
+  "key": "修改时间",
+  "tr": "修改时间",
+  "en": "Modified"
+ },
+ {
+  "id": "2cf212bf",
+  "key": "修改时间：YYYY-MM-DD HH:MM:SS",
+  "tr": "修改时间：YYYY-MM-DD HH:MM:SS",
+  "en": "Modified: YYYY-MM-DD HH:MM:SS"
+ },
+ {
+  "id": "0fb2471d",
+  "key": "偏移必须是整数分钟（可正可负）",
+  "tr": "偏移必须是整数分钟（可正可负）",
+  "en": "The offset must be a whole number of minutes (positive or negative)"
+ },
+ {
+  "id": "4aa5323b",
+  "key": "全部大小",
+  "tr": "全部大小",
+  "en": "All sizes"
+ },
+ {
+  "id": "0d023043",
+  "key": "全部导出…",
+  "tr": "全部导出…",
+  "en": "Extract all…"
+ },
+ {
+  "id": "92bd25e6",
+  "key": "全部时间",
+  "tr": "全部时间",
+  "en": "All times"
+ },
+ {
+  "id": "81418660",
+  "key": "全部类型",
+  "tr": "全部类型",
+  "en": "All types"
+ },
+ {
+  "id": "abe4f5ff",
+  "key": "关闭窗口后程序留在通知区域",
+  "tr": "关闭窗口后程序留在通知区域",
+  "en": "Closing the window keeps the app in the notification area"
+ },
+ {
+  "id": "3707163b",
+  "key": "内置右键菜单可用（无需注册系统扩展）",
+  "tr": "内置右键菜单可用（无需注册系统扩展）",
+  "en": "Built-in right-click menu is available (no system extension needed)"
+ },
+ {
+  "id": "ca9a4ea4",
+  "key": "创建保险箱",
+  "tr": "创建保险箱",
+  "en": "Create vault"
+ },
+ {
+  "id": "c24c89cc",
+  "key": "创建时间",
+  "tr": "创建时间",
+  "en": "Created"
+ },
+ {
+  "id": "ef8fa59d",
+  "key": "创建时间：YYYY-MM-DD HH:MM:SS",
+  "tr": "创建时间：YYYY-MM-DD HH:MM:SS",
+  "en": "Created: YYYY-MM-DD HH:MM:SS"
+ },
+ {
+  "id": "e6453d2f",
+  "key": "加密保险箱",
+  "tr": "加密保险箱",
+  "en": "Encrypted vault"
+ },
+ {
+  "id": "5ccefeb5",
+  "key": "压缩包",
+  "tr": "压缩包",
+  "en": "Archives"
+ },
+ {
+  "id": "d81300ba",
+  "key": "右键菜单扩展",
+  "tr": "右键菜单扩展",
+  "en": "Context-menu extension"
+ },
+ {
+  "id": "c9448ced",
+  "key": "后台运行已关闭，关闭最后一个窗口即退出",
+  "tr": "后台运行已关闭，关闭最后一个窗口即退出",
+  "en": "Background mode is off; closing the last window exits"
+ },
+ {
+  "id": "d8e177ca",
+  "key": "回收站自动清理",
+  "tr": "回收站自动清理",
+  "en": "Recycle Bin auto-clean"
+ },
+ {
+  "id": "649f8b36",
+  "key": "图片",
+  "tr": "图片",
+  "en": "Images"
+ },
+ {
+  "id": "3cfecf57",
+  "key": "大于 100 MB",
+  "tr": "大于 100 MB",
+  "en": "Larger than 100 MB"
+ },
+ {
+  "id": "dbaf4155",
+  "key": "密码",
+  "tr": "密码",
+  "en": "Password"
+ },
+ {
+  "id": "4deb8a67",
+  "key": "密码错误",
+  "tr": "密码错误",
+  "en": "Wrong password"
+ },
+ {
+  "id": "cef61b57",
+  "key": "对话框接管修复失败：",
+  "tr": "对话框接管修复失败：",
+  "en": "Could not repair dialog takeover: "
+ },
+ {
+  "id": "2b80140c",
+  "key": "导出失败",
+  "tr": "导出失败",
+  "en": "Export failed"
+ },
+ {
+  "id": "3a6e697f",
+  "key": "导出失败：",
+  "tr": "导出失败：",
+  "en": "Export failed: "
+ },
+ {
+  "id": "a9108110",
+  "key": "导出日志",
+  "tr": "导出日志",
+  "en": "Export log"
+ },
+ {
+  "id": "5edb590b",
+  "key": "小于 1 MB",
+  "tr": "小于 1 MB",
+  "en": "Smaller than 1 MB"
+ },
+ {
+  "id": "679eec76",
+  "key": "尚未启用打开/保存对话框接管",
+  "tr": "尚未启用打开/保存对话框接管",
+  "en": "Open/Save dialog takeover is not enabled"
+ },
+ {
+  "id": "29f71fea",
+  "key": "尚未把 Files 设为默认文件管理器",
+  "tr": "尚未把 Files 设为默认文件管理器",
+  "en": "Files is not the default file manager yet"
+ },
+ {
+  "id": "5ad007f8",
+  "key": "属性与时间戳",
+  "tr": "属性与时间戳",
+  "en": "Attributes and timestamps"
+ },
+ {
+  "id": "fc93b0a0",
+  "key": "已创建并解锁保险箱",
+  "tr": "已创建并解锁保险箱",
+  "en": "Vault created and unlocked"
+ },
+ {
+  "id": "07bc9582",
+  "key": "已加入：",
+  "tr": "已加入：",
+  "en": "Added: "
+ },
+ {
+  "id": "91d3de01",
+  "key": "已启用打开/保存对话框接管",
+  "tr": "已启用打开/保存对话框接管",
+  "en": "Open/Save dialog takeover enabled"
+ },
+ {
+  "id": "675dc61f",
+  "key": "已导出操作日志",
+  "tr": "已导出操作日志",
+  "en": "Operation log exported"
+ },
+ {
+  "id": "18e76a03",
+  "key": "已导出文件数：",
+  "tr": "已导出文件数：",
+  "en": "Files extracted: "
+ },
+ {
+  "id": "2f3d2b3a",
+  "key": "已导出：",
+  "tr": "已导出：",
+  "en": "Exported: "
+ },
+ {
+  "id": "c3d3bb2d",
+  "key": "已恢复 Win+E 接管",
+  "tr": "已恢复 Win+E 接管",
+  "en": "Win+E takeover restored"
+ },
+ {
+  "id": "b88f8df8",
+  "key": "已恢复默认文件管理器接管",
+  "tr": "已恢复默认文件管理器接管",
+  "en": "Default file manager takeover restored"
+ },
+ {
+  "id": "6cb29aa0",
+  "key": "已打开后台运行（托盘图标）",
+  "tr": "已打开后台运行（托盘图标）",
+  "en": "Background mode (tray icon) turned on"
+ },
+ {
+  "id": "a212409a",
+  "key": "已执行",
+  "tr": "已执行",
+  "en": "Done"
+ },
+ {
+  "id": "403c8396",
+  "key": "已撤销",
+  "tr": "已撤销",
+  "en": "Undone"
+ },
+ {
+  "id": "52c8ea75",
+  "key": "已移除：",
+  "tr": "已移除：",
+  "en": "Removed: "
+ },
+ {
+  "id": "69240567",
+  "key": "已解锁",
+  "tr": "已解锁",
+  "en": "Unlocked"
+ },
+ {
+  "id": "65ca9ed6",
+  "key": "已设置为登录 Windows 后启动",
+  "tr": "已设置为登录 Windows 后启动",
+  "en": "Set to start after signing in to Windows"
+ },
+ {
+  "id": "35832865",
+  "key": "已设置开机启动",
+  "tr": "已设置开机启动",
+  "en": "Start with Windows enabled"
+ },
+ {
+  "id": "9e13fafc",
+  "key": "已重做",
+  "tr": "已重做",
+  "en": "Redone"
+ },
+ {
+  "id": "fcf416af",
+  "key": "开机启动",
+  "tr": "开机启动",
+  "en": "Start with Windows"
+ },
+ {
+  "id": "36a925b9",
+  "key": "开机启动设置失败：",
+  "tr": "开机启动设置失败：",
+  "en": "Could not set start with Windows: "
+ },
+ {
+  "id": "06dca718",
+  "key": "所有可修复项均已正常",
+  "tr": "所有可修复项均已正常",
+  "en": "All repairable items are already fine"
+ },
+ {
+  "id": "0b4a8aba",
+  "key": "打开/保存对话框接管",
+  "tr": "打开/保存对话框接管",
+  "en": "Open/Save dialog takeover"
+ },
+ {
+  "id": "abb28287",
+  "key": "打开保险箱",
+  "tr": "打开保险箱",
+  "en": "Open vault"
+ },
+ {
+  "id": "731748a8",
+  "key": "打开历史窗口",
+  "tr": "打开历史窗口",
+  "en": "Open history window"
+ },
+ {
+  "id": "38314206",
+  "key": "打开和保存对话框使用 Files 的界面",
+  "tr": "打开和保存对话框使用 Files 的界面",
+  "en": "Open and Save dialogs use the Files interface"
+ },
+ {
+  "id": "0237f020",
+  "key": "托盘图标与后台运行",
+  "tr": "托盘图标与后台运行",
+  "en": "Tray icon and background mode"
+ },
+ {
+  "id": "524706ee",
+  "key": "批量偏移（分钟）",
+  "tr": "批量偏移（分钟）",
+  "en": "Shift all by (minutes)"
+ },
+ {
+  "id": "d274066d",
+  "key": "按删除时间自动永久清理旧项目（每次启动 Files 时检查一次；0 为不清理）",
+  "tr": "按删除时间自动永久清理旧项目（每次启动 Files 时检查一次；0 为不清理）",
+  "en": "Permanently clean old items by deletion time (checked once at each Files start; 0 = never)"
+ },
+ {
+  "id": "9c9b681e",
+  "key": "搜索操作、文件或结果",
+  "tr": "搜索操作、文件或结果",
+  "en": "Search operations, files or results"
+ },
+ {
+  "id": "725c7f8c",
+  "key": "撤销上一步",
+  "tr": "撤销上一步",
+  "en": "Undo last"
+ },
+ {
+  "id": "a8b16c66",
+  "key": "操作历史与撤销中心",
+  "tr": "操作历史与撤销中心",
+  "en": "Operation history and Undo Center"
+ },
+ {
+  "id": "7db2e3cb",
+  "key": "文件",
+  "tr": "文件",
+  "en": "Files"
+ },
+ {
+  "id": "a98e9389",
+  "key": "文件夹",
+  "tr": "文件夹",
+  "en": "Folders"
+ },
+ {
+  "id": "eab80525",
+  "key": "文件夹和资源管理器窗口由 Files 接管",
+  "tr": "文件夹和资源管理器窗口由 Files 接管",
+  "en": "Folders and Explorer windows are handled by Files"
+ },
+ {
+  "id": "2fc43f48",
+  "key": "文档",
+  "tr": "文档",
+  "en": "Documents"
+ },
+ {
+  "id": "856fc619",
+  "key": "时间戳（批量）",
+  "tr": "时间戳（批量）",
+  "en": "Timestamps (batch)"
+ },
+ {
+  "id": "a6acca98",
+  "key": "时间格式无效，应为 YYYY-MM-DD HH:MM:SS",
+  "tr": "时间格式无效，应为 YYYY-MM-DD HH:MM:SS",
+  "en": "Invalid time format; use YYYY-MM-DD HH:MM:SS"
+ },
+ {
+  "id": "892daa4a",
+  "key": "暂无操作记录",
+  "tr": "暂无操作记录",
+  "en": "No operations recorded yet"
+ },
+ {
+  "id": "e159f844",
+  "key": "更早",
+  "tr": "更早",
+  "en": "Older"
+ },
+ {
+  "id": "1fb92ba6",
+  "key": "未启用（旁边缺少对话框组件）",
+  "tr": "未启用（旁边缺少对话框组件）",
+  "en": "Not enabled (dialog component missing next to the app)"
+ },
+ {
+  "id": "0d1fc44f",
+  "key": "未设置开机启动",
+  "tr": "未设置开机启动",
+  "en": "Start with Windows is off"
+ },
+ {
+  "id": "8572bf4c",
+  "key": "本地 AES-256-GCM 加密容器。密码只用于本机派生密钥，忘记密码无法找回。",
+  "tr": "本地 AES-256-GCM 加密容器。密码只用于本机派生密钥，忘记密码无法找回。",
+  "en": "Local AES-256-GCM encrypted container. The password derives the key locally only; a forgotten password cannot be recovered."
+ },
+ {
+  "id": "2379c098",
+  "key": "本地加密容器：输入密码后作为虚拟文件夹打开，可加入或导出任意文件；离开、超时或手动后自动锁定。",
+  "tr": "本地加密容器：输入密码后作为虚拟文件夹打开，可加入或导出任意文件；离开、超时或手动后自动锁定。",
+  "en": "Local encrypted container: opens as a virtual folder after entering the password, add or extract any files, and locks when you leave, after a timeout or manually."
+ },
+ {
+  "id": "1eaedc0b",
+  "key": "权限状态",
+  "tr": "权限状态",
+  "en": "Permissions"
+ },
+ {
+  "id": "7246f5d9",
+  "key": "标准用户权限（日常使用不需要管理员）",
+  "tr": "标准用户权限（日常使用不需要管理员）",
+  "en": "Standard user permissions (no administrator needed for normal use)"
+ },
+ {
+  "id": "74ea9116",
+  "key": "检查默认文件管理器、Win+E、打开/保存对话框、右键菜单扩展、开机启动、托盘图标和权限状态，给出原因并一键修复。",
+  "tr": "检查默认文件管理器、Win+E、打开/保存对话框、右键菜单扩展、开机启动、托盘图标和权限状态，给出原因并一键修复。",
+  "en": "Checks the default file manager, Win+E, Open/Save dialog takeover, context-menu integration, start with Windows, tray icon and permissions, explains failures and repairs them in one click."
+ },
+ {
+  "id": "eccc614e",
+  "key": "正在处理…",
+  "tr": "正在处理…",
+  "en": "Working…"
+ },
+ {
+  "id": "f0d4aa46",
+  "key": "添加文件…",
+  "tr": "添加文件…",
+  "en": "Add files…"
+ },
+ {
+  "id": "f7882d18",
+  "key": "添加文件到保险箱",
+  "tr": "添加文件到保险箱",
+  "en": "Add a file to the vault"
+ },
+ {
+  "id": "dec5b6ec",
+  "key": "留空保持不变。填写绝对时间会覆盖对应项；填写偏移则把原时间整体前后平移（分钟）。",
+  "tr": "留空保持不变。填写绝对时间会覆盖对应项；填写偏移则把原时间整体前后平移（分钟）。",
+  "en": "Leave blank to keep unchanged. Absolute times overwrite that field; an offset shifts the original time forwards or backwards by minutes."
+ },
+ {
+  "id": "ec1c12cb",
+  "key": "移除所选",
+  "tr": "移除所选",
+  "en": "Remove selected"
+ },
+ {
+  "id": "4bd4c139",
+  "key": "立即自检",
+  "tr": "立即自检",
+  "en": "Run check now"
+ },
+ {
+  "id": "ffa73df0",
+  "key": "立即锁定",
+  "tr": "立即锁定",
+  "en": "Lock now"
+ },
+ {
+  "id": "e4178732",
+  "key": "管理员辅助已启用（需要时由系统授权）",
+  "tr": "管理员辅助已启用（需要时由系统授权）",
+  "en": "Administrator helper enabled (authorized by Windows when needed)"
+ },
+ {
+  "id": "eb8935ec",
+  "key": "统一偏移（分钟，可正可负）",
+  "tr": "统一偏移（分钟，可正可负）",
+  "en": "Shift all by (minutes, positive or negative)"
+ },
+ {
+  "id": "5618efc0",
+  "key": "被其他程序抢占：",
+  "tr": "被其他程序抢占：",
+  "en": "Hijacked by another program: "
+ },
+ {
+  "id": "ff179fc8",
+  "key": "视频",
+  "tr": "视频",
+  "en": "Videos"
+ },
+ {
+  "id": "b2c76ce7",
+  "key": "解锁",
+  "tr": "解锁",
+  "en": "Unlock"
+ },
+ {
+  "id": "2a274057",
+  "key": "访问时间",
+  "tr": "访问时间",
+  "en": "Accessed"
+ },
+ {
+  "id": "c12daebe",
+  "key": "访问时间：YYYY-MM-DD HH:MM:SS",
+  "tr": "访问时间：YYYY-MM-DD HH:MM:SS",
+  "en": "Accessed: YYYY-MM-DD HH:MM:SS"
+ },
+ {
+  "id": "ec196864",
+  "key": "请先选择要移除的文件",
+  "tr": "请先选择要移除的文件",
+  "en": "Select a file to remove first"
+ },
+ {
+  "id": "f40af491",
+  "key": "请输入密码",
+  "tr": "请输入密码",
+  "en": "Enter the password"
+ },
+ {
+  "id": "33e78777",
+  "key": "请选择保险箱文件路径",
+  "tr": "请选择保险箱文件路径",
+  "en": "Choose the vault file path"
+ },
+ {
+  "id": "1d0c8e07",
+  "key": "资源管理器重新启动",
+  "tr": "资源管理器重新启动",
+  "en": "Restart Explorer"
+ },
+ {
+  "id": "c71999ab",
+  "key": "选择导出到的文件夹",
+  "tr": "选择导出到的文件夹",
+  "en": "Choose a folder to extract into"
+ },
+ {
+  "id": "ddc5a07c",
+  "key": "重做",
+  "tr": "重做",
+  "en": "Redo"
+ },
+ {
+  "id": "243cea04",
+  "key": "闲置超时，保险箱已自动锁定",
+  "tr": "闲置超时，保险箱已自动锁定",
+  "en": "Vault locked automatically after idle timeout"
+ },
+ {
+  "id": "f1306405",
+  "key": "集中查看复制、移动、重命名、删除、解压等操作的时间、涉及文件和结果，可搜索、撤销/重做并导出日志。",
+  "tr": "集中查看复制、移动、重命名、删除、解压等操作的时间、涉及文件和结果，可搜索、撤销/重做并导出日志。",
+  "en": "See the time, affected files and result of copies, moves, renames, deletes, extracts and more; search, undo/redo and export the log."
+ },
+ {
+  "id": "7a316d07",
+  "key": "默认文件管理器修复失败：",
+  "tr": "默认文件管理器修复失败：",
+  "en": "Could not repair the default file manager: "
+ },
+ {
+  "id": "f1b5d261",
+  "key": "默认文件管理器接管",
+  "tr": "默认文件管理器接管",
+  "en": "Default file manager takeover"
  }
 ]

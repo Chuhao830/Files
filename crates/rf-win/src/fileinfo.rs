@@ -4,10 +4,11 @@
 use std::os::windows::fs::MetadataExt;
 use std::path::Path;
 
+use windows::Win32::Foundation::{CloseHandle, FILETIME, HANDLE};
 use windows::Win32::Storage::FileSystem::{
     CreateFileW, DecryptFileW, EncryptFileW, FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_READONLY, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAGS_AND_ATTRIBUTES,
-    FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, GetCompressedFileSizeW, GetDiskFreeSpaceW, GetVolumeInformationW, GetVolumePathNameW,
-    INVALID_FILE_SIZE, OPEN_EXISTING, SetFileAttributesW,
+    FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, FILE_WRITE_ATTRIBUTES, GetCompressedFileSizeW, GetDiskFreeSpaceW, GetVolumeInformationW,
+    GetVolumePathNameW, INVALID_FILE_SIZE, OPEN_EXISTING, SetFileAttributesW, SetFileTime,
 };
 use windows::Win32::UI::Shell::{ASSOCF_INIT_IGNOREUNKNOWN, ASSOCSTR_FRIENDLYAPPNAME, AssocQueryStringW};
 use windows::core::{PCWSTR, PWSTR, w};
@@ -173,6 +174,46 @@ pub fn set_flags(path: &Path, readonly: Option<bool>, hidden: Option<bool>) -> s
     }
     let w = wide(path);
     unsafe { SetFileAttributesW(PCWSTR(w.as_ptr()), FILE_FLAGS_AND_ATTRIBUTES(a)) }.map_err(|e| std::io::Error::from_raw_os_error(e.code().0 & 0xFFFF))
+}
+
+/// Sets the file's creation, last-write and last-access times (Unix milliseconds); `None` leaves that time as it is.
+/// Works on files and folders alike, through a handle opened with FILE_WRITE_ATTRIBUTES (no write sharing needed).
+pub fn set_times_ms(path: &Path, created_ms: Option<i64>, modified_ms: Option<i64>, accessed_ms: Option<i64>) -> std::io::Result<()> {
+    fn ft(ms: i64) -> FILETIME {
+        let ticks = (ms + 11_644_473_600_000i64).max(0).saturating_mul(10_000);
+        FILETIME { dwLowDateTime: (ticks & 0xFFFF_FFFF) as u32, dwHighDateTime: (ticks >> 32) as u32 }
+    }
+    let w = wide(path);
+    let h = unsafe {
+        CreateFileW(
+            PCWSTR(w.as_ptr()),
+            FILE_WRITE_ATTRIBUTES.0,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+            None,
+            OPEN_EXISTING,
+            FILE_FLAG_BACKUP_SEMANTICS,
+            None,
+        )
+    }
+    .map_err(os_err)?;
+    if h == HANDLE::default() || h.is_invalid() {
+        let _ = CloseHandle(h);
+        return Err(std::io::Error::last_os_error());
+    }
+    let c = created_ms.map(ft);
+    let m = modified_ms.map(ft);
+    let a = accessed_ms.map(ft);
+    let ptr = |f: &Option<FILETIME>| f.as_ref().map(|x| x as *const FILETIME);
+    let r = unsafe { SetFileTime(h, ptr(&c), ptr(&a), ptr(&m)) };
+    let _ = unsafe { CloseHandle(h) };
+    r.map_err(os_err)
+}
+
+/// Sets the exact attribute bit mask (used by Undo to put the bits back as they were).
+pub fn restore_attrs(path: &Path, attrs: u32) -> std::io::Result<()> {
+    let w = wide(path);
+    let a = if attrs == 0 { 0x80 } else { attrs };
+    unsafe { SetFileAttributesW(PCWSTR(w.as_ptr()), FILE_FLAGS_AND_ATTRIBUTES(a)) }.map_err(os_err)
 }
 
 pub const ARCHIVE: u32 = 0x20;

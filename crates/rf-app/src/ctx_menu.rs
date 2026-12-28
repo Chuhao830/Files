@@ -308,7 +308,7 @@ impl FolderView {
         self.prepared_menu = Some(PreparedMenu { key: items, at: std::time::Instant::now(), job });
     }
 
-    fn quick_clipboard(&self, me: &Me, with_items: bool) -> Vec<Quick> {
+    fn quick_clipboard(&self, me: &Me, with_items: bool, cx: &App) -> Vec<Quick> {
         let paste_ok = rf_win::clipboard::can_paste();
         if !with_items {
             return vec![
@@ -316,21 +316,82 @@ impl FolderView {
                 Quick::new(L::Wrench, t!("Özellikler  (Alt+Enter)"), true, act(me, |v, _, cx| v.folder_properties(cx))).key('r'),
             ];
         }
-        vec![
-            Quick::new(L::Scissors, t!("Kes  (Ctrl+X)"), true, act(me, |v, w, cx| v.copy_to_clipboard(Transfer::Move, w, cx))).key('t'),
-            Quick::new(L::Copy, t!("Kopyala  (Ctrl+C)"), true, act(me, |v, w, cx| v.copy_to_clipboard(Transfer::Copy, w, cx))).key('c'),
-            Quick::new(
-                L::ClipboardPaste,
-                t!("Yapıştır  (Ctrl+V)"),
-                paste_ok,
-                act(me, |v, w, cx| if v.selected_is_single_dir() { v.paste_into_selected(w, cx) } else { v.paste(w, cx) }),
-            )
-            .key('p'),
-            Quick::new(L::TextCursorInput, t!("Yeniden adlandır  (F2)"), true, act(me, |v, w, cx| v.rename_selection(w, cx))).key('m'),
-            Quick::new(L::Share2, t!("Paylaş"), true, act(me, |v, w, cx| v.share(w, cx))),
-            Quick::new(L::Trash, t!("Sil  (Del)"), true, act(me, |v, w, cx| v.delete_selected(false, w, cx))).key('d'),
-            Quick::new(L::Wrench, t!("Özellikler  (Alt+Enter)"), true, act(me, |v, _, cx| v.properties(cx))).key('r'),
-        ]
+        let prefs = cx.global::<crate::settings::Settings>().menu.clone();
+        let selected = self.selection_paths();
+        let quick_compress_pref = prefs.quick_compress;
+        // (id, shown, enabled, key, button) — only the chosen ones are kept, in `quick_order`
+        let mut all: Vec<(&'static str, bool, Quick)> = vec![
+            ("cut", prefs.context_cut, Quick::new(L::Scissors, t!("Kes  (Ctrl+X)"), true, act(me, |v, w, cx| v.copy_to_clipboard(Transfer::Move, w, cx))).key('t')),
+            ("copy", prefs.context_copy, Quick::new(L::Copy, t!("Kopyala  (Ctrl+C)"), true, act(me, |v, w, cx| v.copy_to_clipboard(Transfer::Copy, w, cx))).key('c')),
+            (
+                "paste",
+                prefs.context_paste,
+                Quick::new(
+                    L::ClipboardPaste,
+                    t!("Yapıştır  (Ctrl+V)"),
+                    paste_ok,
+                    act(me, |v, w, cx| if v.selected_is_single_dir() { v.paste_into_selected(w, cx) } else { v.paste(w, cx) }),
+                )
+                .key('p'),
+            ),
+            ("rename", prefs.context_rename, Quick::new(L::TextCursorInput, t!("Yeniden adlandır  (F2)"), true, act(me, |v, w, cx| v.rename_selection(w, cx))).key('m')),
+            ("share", true, Quick::new(L::Share2, t!("Paylaş"), true, act(me, |v, w, cx| v.share(w, cx)))),
+            ("delete", prefs.context_delete, Quick::new(L::Trash, t!("Sil  (Del)"), true, act(me, |v, w, cx| v.delete_selected(false, w, cx))).key('d')),
+            ("properties", true, Quick::new(L::Wrench, t!("Özellikler  (Alt+Enter)"), true, act(me, |v, _, cx| v.properties(cx))).key('r')),
+            ("copy_path", prefs.quick_copy_path, Quick::new(L::ClipboardCopy, t!("复制路径"), true, act(me, |v, _, cx| v.copy_path(cx)))),
+            ("batch_rename", prefs.quick_batch_rename, Quick::new(L::TextCursorInput, t!("批量重命名"), true, act(me, |v, w, cx| {
+                if v.selection_paths().len() > 1 {
+                    cx.emit(FolderEvent::BulkRename(v.selection_paths()));
+                } else {
+                    v.rename_selection(w, cx);
+                }
+            }))),
+            ("folder_size", prefs.quick_folder_size, Quick::new(L::ChartPie, t!("计算文件夹大小"), true, act(me, |v, _, cx| {
+                let d = if v.selected_is_single_dir() {
+                    v.selection_paths().into_iter().next().or_else(|| v.current_dir())
+                } else {
+                    v.current_dir()
+                };
+                if let Some(d) = d {
+                    cx.emit(FolderEvent::OpenInNewTab(Location::DiskUsage(d)));
+                }
+            }))),
+            ("terminal", prefs.quick_terminal, Quick::new(L::SquareTerminal, t!("在终端中打开"), true, act(me, |v, _, _| {
+                if let Some(d) = if v.selected_is_single_dir() { v.selection_paths().into_iter().next().or_else(|| v.current_dir()) } else { v.current_dir() } {
+                    open_terminal(d);
+                }
+            }))),
+            ("compress", quick_compress_pref, Quick::new(L::FileArchive, t!("压缩"), true, move |_, cx| {
+                if let Some(format) = quick_compress_format(quick_compress_pref) {
+                    quick_compress(cx, selected.clone(), format);
+                }
+            })),
+            ("compare", prefs.quick_compare, Quick::new(L::GitCompareArrows, t!("比较两侧文件夹"), true, move |w, cx| {
+                w.dispatch_action(Box::new(crate::actions::ComparePanes), cx);
+            })),
+        ];
+        let known = ["cut", "copy", "paste", "rename", "share", "delete", "properties", "copy_path", "batch_rename", "folder_size", "terminal", "compress", "compare"];
+        let mut order: Vec<&str> = Vec::new();
+        for k in &prefs.quick_order {
+            if known.contains(&k.as_str()) && !order.contains(&k.as_str()) {
+                order.push(k.as_str());
+            }
+        }
+        for k in known {
+            if !order.contains(&k) {
+                order.push(k);
+            }
+        }
+        let mut out = Vec::new();
+        for key in order {
+            if let Some(pos) = all.iter().position(|(k, _, _)| *k == key) {
+                let (_, shown, quick) = all.remove(pos);
+                if shown {
+                    out.push(quick);
+                }
+            }
+        }
+        out
     }
 
     fn items_menu(&self, me: &Me, dir: &std::path::Path, items: &[PathBuf], cx: &mut Context<Self>) -> Menu {
@@ -774,7 +835,7 @@ impl FolderView {
         if mp.properties {
             v.push(Item::action(t!("Özellikler"), icon(L::Wrench), act(me, |v, _, cx| v.properties(cx))).hint(crate::keymap_editor::menu_keys("Alt+Enter", cx)));
         }
-        let mut quick = self.quick_clipboard(me, true);
+        let mut quick = self.quick_clipboard(me, true, cx);
         // The properties action already lives in the main menu when its switch is on: keep it out of the quick strip to avoid a duplicate.
         if mp.properties {
             quick.retain(|q| q.icon != L::Wrench);
@@ -946,7 +1007,7 @@ impl FolderView {
         v.push(Item::Separator);
         v.push(Item::Sub { hint: None, mnemonic: None, label: t!("Diğer seçenekleri göster").into(), icon: icon(L::Ellipsis), items: Sub::Pending { key: "more", fallback: None }, click: None });
         own_access_keys(&mut v);
-        let mut menu = Menu { quick: self.quick_clipboard(me, false), items: v };
+        let mut menu = Menu { quick: self.quick_clipboard(me, false, cx), items: v };
         if !cx.global::<crate::settings::Settings>().menu.context_quick {
             menu.quick.clear();
         }

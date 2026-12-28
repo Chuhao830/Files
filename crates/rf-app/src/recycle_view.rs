@@ -118,6 +118,8 @@ pub struct RecycleView {
     took_focus: bool,
     /// What the last command did, under the title; `true` = it is a problem.
     status: Option<(String, bool)>,
+    /// The type / size / deleted-time filters selected over the list.
+    filters: BinFilters,
     /// The bin's settings dialog, while it is open.
     settings: Option<Entity<BinSettingsDialog>>,
     _settings_sub: Option<Subscription>,
@@ -126,12 +128,112 @@ pub struct RecycleView {
     _images_sub: Subscription,
 }
 
+/// Type, size and deletion-time filters of the Recycle Bin page (the search box covers name and original location).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) struct BinFilters {
+    pub kind: KindFilter,
+    pub size: SizeFilter,
+    pub time: TimeFilter,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum KindFilter { #[default] All, Files, Folders, Images, Videos, Documents, Archives }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum SizeFilter { #[default] All, Small, Medium, Large }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum TimeFilter { #[default] All, Day, Week, Month, Older }
+
+const KIND_FILTERS: [KindFilter; 7] = [KindFilter::All, KindFilter::Files, KindFilter::Folders, KindFilter::Images, KindFilter::Videos, KindFilter::Documents, KindFilter::Archives];
+const SIZE_FILTERS: [SizeFilter; 4] = [SizeFilter::All, SizeFilter::Small, SizeFilter::Medium, SizeFilter::Large];
+const TIME_FILTERS: [TimeFilter; 5] = [TimeFilter::All, TimeFilter::Day, TimeFilter::Week, TimeFilter::Month, TimeFilter::Older];
+
+fn kind_label(k: KindFilter) -> &'static str {
+    match k {
+        KindFilter::All => t!("全部类型"),
+        KindFilter::Files => t!("文件"),
+        KindFilter::Folders => t!("文件夹"),
+        KindFilter::Images => t!("图片"),
+        KindFilter::Videos => t!("视频"),
+        KindFilter::Documents => t!("文档"),
+        KindFilter::Archives => t!("压缩包"),
+    }
+}
+
+fn size_label(k: SizeFilter) -> &'static str {
+    match k {
+        SizeFilter::All => t!("全部大小"),
+        SizeFilter::Small => t!("小于 1 MB"),
+        SizeFilter::Medium => t!("1–100 MB"),
+        SizeFilter::Large => t!("大于 100 MB"),
+    }
+}
+
+fn time_label(k: TimeFilter) -> &'static str {
+    match k {
+        TimeFilter::All => t!("全部时间"),
+        TimeFilter::Day => t!("24 小时内"),
+        TimeFilter::Week => t!("7 天内"),
+        TimeFilter::Month => t!("30 天内"),
+        TimeFilter::Older => t!("更早"),
+    }
+}
+
+fn kind_matches(it: &RecycleItem, f: KindFilter) -> bool {
+    if f == KindFilter::All {
+        return true;
+    }
+    if f == KindFilter::Folders {
+        return it.is_dir;
+    }
+    if it.is_dir {
+        return false;
+    }
+    let ext = it.name.rsplit('.').next().unwrap_or("").to_lowercase();
+    match f {
+        KindFilter::Files => true,
+        KindFilter::Images => matches!(ext.as_str(), "jpg" | "jpeg" | "png" | "gif" | "bmp" | "webp" | "tif" | "tiff" | "heic" | "svg" | "ico"),
+        KindFilter::Videos => matches!(ext.as_str(), "mp4" | "mkv" | "avi" | "mov" | "wmv" | "flv" | "webm" | "m4v" | "ts"),
+        KindFilter::Documents => matches!(ext.as_str(), "doc" | "docx" | "xls" | "xlsx" | "ppt" | "pptx" | "pdf" | "txt" | "md" | "rtf" | "csv" | "odt" | "ods" | "json" | "xml"),
+        KindFilter::Archives => matches!(ext.as_str(), "zip" | "7z" | "rar" | "tar" | "gz" | "bz2" | "xz" | "zst" | "iso"),
+        _ => true,
+    }
+}
+
+fn size_matches(it: &RecycleItem, f: SizeFilter) -> bool {
+    const MB: u64 = 1024 * 1024;
+    match f {
+        SizeFilter::All => true,
+        SizeFilter::Small => it.size < MB,
+        SizeFilter::Medium => it.size >= MB && it.size <= 100 * MB,
+        SizeFilter::Large => it.size > 100 * MB,
+    }
+}
+
+fn time_matches(it: &RecycleItem, f: TimeFilter, now: i64) -> bool {
+    match f {
+        TimeFilter::All => true,
+        TimeFilter::Day => it.deleted_ms > 0 && now - it.deleted_ms <= 24 * 3600 * 1000,
+        TimeFilter::Week => it.deleted_ms > 0 && now - it.deleted_ms <= 7 * 24 * 3600 * 1000,
+        TimeFilter::Month => it.deleted_ms > 0 && now - it.deleted_ms <= 30 * 24 * 3600 * 1000,
+        TimeFilter::Older => it.deleted_ms > 0 && now - it.deleted_ms > 30 * 24 * 3600 * 1000,
+    }
+}
+
 /// The rows to show: those matching `query` (name or original location, case-insensitive), by
 /// `col` (`desc` = the other way round; names break ties).
-fn arrange(items: &[RecycleItem], query: &str, col: Col, desc: bool) -> Vec<usize> {
+fn arrange(items: &[RecycleItem], query: &str, col: Col, desc: bool, filters: BinFilters) -> Vec<usize> {
     let q = rf_core::entry::fold_case(query.trim());
+    let now = chrono::Local::now().timestamp_millis();
     let mut v: Vec<usize> = (0..items.len())
-        .filter(|&i| q.is_empty() || rf_core::entry::fold_case(&items[i].name).contains(&q) || rf_core::entry::fold_case(&items[i].original_location).contains(&q))
+        .filter(|&i| {
+            let it = &items[i];
+            (q.is_empty() || rf_core::entry::fold_case(&it.name).contains(&q) || rf_core::entry::fold_case(&it.original_location).contains(&q))
+                && kind_matches(it, filters.kind)
+                && size_matches(it, filters.size)
+                && time_matches(it, filters.time, now)
+        })
         .collect();
     v.sort_by(|&a, &b| {
         let (x, y) = (&items[a], &items[b]);
@@ -177,6 +279,7 @@ impl RecycleView {
             focus: cx.focus_handle(),
             took_focus: false,
             status: None,
+            filters: BinFilters::default(),
             settings: None,
             _settings_sub: None,
             images,
@@ -212,7 +315,7 @@ impl RecycleView {
 
     fn rearrange(&mut self, cx: &App) {
         let query = self.search.as_ref().map(|s| s.read(cx).value().to_string()).unwrap_or_default();
-        self.order = arrange(&self.items, &query, self.sort.0, self.sort.1);
+        self.order = arrange(&self.items, &query, self.sort.0, self.sort.1, self.filters);
         // an item filtered away is not acted on
         let shown: HashSet<usize> = self.order.iter().copied().collect();
         self.selected.retain(|i| shown.contains(i));
@@ -780,6 +883,59 @@ impl Render for RecycleView {
                 button("rb-settings", L::Settings, t!("Ayarlar"), true, &p).on_click(cx.listener(|this, _, window, cx| this.open_settings(window, cx))),
             ));
 
+        let f = self.filters;
+        let chip = |id: (&'static str, usize), label: &'static str, on: bool, p: &Palette| {
+            div()
+                .id(id)
+                .px_2()
+                .h(px(24.))
+                .flex()
+                .items_center()
+                .rounded(crate::theme::radius_sm())
+                .text_size(px(12.))
+                .cursor_pointer()
+                .when(on, |d| d.bg(p.selection).text_color(p.text).font_weight(FontWeight::MEDIUM))
+                .when(!on, |d| d.text_color(p.text_secondary).hover(|s| s.bg(p.hover)))
+                .child(label)
+        };
+        let mut kind_chips = Vec::new();
+        for (i, k) in KIND_FILTERS.into_iter().enumerate() {
+            kind_chips.push(chip(("rb-kind", i), kind_label(k), f.kind == k, &p).on_click(cx.listener(move |this, _, _, cx| {
+                this.filters.kind = k;
+                this.rearrange(cx);
+                cx.notify();
+            })).into_any_element());
+        }
+        let mut size_chips = Vec::new();
+        for (i, k) in SIZE_FILTERS.into_iter().enumerate() {
+            size_chips.push(chip(("rb-size", i), size_label(k), f.size == k, &p).on_click(cx.listener(move |this, _, _, cx| {
+                this.filters.size = k;
+                this.rearrange(cx);
+                cx.notify();
+            })).into_any_element());
+        }
+        let mut time_chips = Vec::new();
+        for (i, k) in TIME_FILTERS.into_iter().enumerate() {
+            time_chips.push(chip(("rb-time", i), time_label(k), f.time == k, &p).on_click(cx.listener(move |this, _, _, cx| {
+                this.filters.time = k;
+                this.rearrange(cx);
+                cx.notify();
+            })).into_any_element());
+        }
+        let filter_bar = h_flex()
+            .px_3()
+            .py_1p5()
+            .gap_1()
+            .items_center()
+            .flex_wrap()
+            .border_b_1()
+            .border_color(p.divider)
+            .children(kind_chips)
+            .child(div().w(px(1.)).h(px(16.)).bg(p.divider).mx_1())
+            .children(size_chips)
+            .child(div().w(px(1.)).h(px(16.)).bg(p.divider).mx_1())
+            .children(time_chips);
+
         let body: AnyElement = if self.loading && self.items.is_empty() {
             div().p_6().text_size(px(12.)).text_color(p.text_secondary).child(t!("Yükleniyor…")).into_any_element()
         } else if self.items.is_empty() {
@@ -989,6 +1145,7 @@ impl Render for RecycleView {
                 cx.notify();
             }))
             .children(header)
+            .child(filter_bar)
             .child(if self.items.is_empty() {
                 body
             } else {
@@ -1053,7 +1210,7 @@ impl ScrollbarHandle for VisibleRows {
 
 #[cfg(test)]
 mod tests {
-    use super::{Col, arrange};
+    use super::{BinFilters, Col, arrange};
     use rf_win::recycle::RecycleItem;
 
     fn item(name: &str, from: &str, deleted_ms: i64, size: u64) -> RecycleItem {
@@ -1078,14 +1235,14 @@ mod tests {
     #[test]
     fn the_list_sorts_by_a_column_and_filters_by_name_or_location() {
         let items = [item("rapor 10.pdf", r"C:\Belgeler", 300, 5), item("Rapor 2.pdf", r"D:\İş", 100, 50), item("foto.jpg", r"C:\Resimler", 200, 500)];
-        assert_eq!(arrange(&items, "", Col::Deleted, true), vec![0, 2, 1]);
-        assert_eq!(arrange(&items, "", Col::Size, false), vec![0, 1, 2]);
+        assert_eq!(arrange(&items, "", Col::Deleted, true, BinFilters::default()), vec![0, 2, 1]);
+        assert_eq!(arrange(&items, "", Col::Size, false, BinFilters::default()), vec![0, 1, 2]);
         // names the natural way: 2 before 10, whatever the case
-        assert_eq!(arrange(&items, "", Col::Name, false), vec![2, 1, 0]);
-        assert_eq!(arrange(&items, "", Col::Location, false), vec![0, 2, 1]);
-        assert_eq!(arrange(&items, "RAPOR", Col::Name, false), vec![1, 0]);
+        assert_eq!(arrange(&items, "", Col::Name, false, BinFilters::default()), vec![2, 1, 0]);
+        assert_eq!(arrange(&items, "", Col::Location, false, BinFilters::default()), vec![0, 2, 1]);
+        assert_eq!(arrange(&items, "RAPOR", Col::Name, false, BinFilters::default()), vec![1, 0]);
         // (the Turkish dotted İ of the location)
-        assert_eq!(arrange(&items, "iş", Col::Name, false), vec![1]);
-        assert!(arrange(&items, "yok", Col::Name, false).is_empty());
+        assert_eq!(arrange(&items, "iş", Col::Name, false, BinFilters::default()), vec![1]);
+        assert!(arrange(&items, "yok", Col::Name, false, BinFilters::default()).is_empty());
     }
 }

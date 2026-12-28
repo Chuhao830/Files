@@ -281,6 +281,27 @@ pub fn end(pid: u32) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Whether `pid` is Windows Explorer (the shell whose windows hold folders and desktop items open).
+pub fn is_explorer(pid: u32) -> bool {
+    processes().iter().any(|(p, n)| *p == pid && n.eq_ignore_ascii_case("explorer.exe"))
+}
+
+/// Restarts Windows Explorer: ends every explorer.exe process, then starts the shell again. The desktop, taskbar and open
+/// Explorer windows come back; programs that were using a folder through Explorer let go of it. Blocking: off the UI thread.
+pub fn restart_explorer() -> anyhow::Result<()> {
+    let pids: Vec<u32> = processes()
+        .into_iter()
+        .filter(|(pid, name)| *pid > 4 && name.eq_ignore_ascii_case("explorer.exe"))
+        .map(|(pid, _)| pid)
+        .collect();
+    for pid in &pids {
+        let _ = end(*pid);
+    }
+    std::thread::sleep(std::time::Duration::from_millis(700));
+    std::process::Command::new("explorer.exe").spawn()?;
+    Ok(())
+}
+
 /// Whether the process is still running.
 pub fn running(pid: u32) -> bool {
     // SAFETY: the handle is closed here.

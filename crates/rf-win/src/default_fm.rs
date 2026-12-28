@@ -166,6 +166,17 @@ fn program_of(command: &str) -> Option<std::path::PathBuf> {
 
 /// The verb `Directory\shell` opens with for this user (its default value, else `open`) and that verb's command, when the user's own
 /// classes have one that is not ours.
+/// Whether Win+E (the `opennewwindow` verb of Explorer's CLSID) opens files rather than Explorer.
+pub fn win_e_enabled(classes_root: &str) -> bool {
+    verb_command(classes_root, &format!(r"{WIN_E_CLSID}\shell\opennewwindow")).is_some_and(|v| v.to_lowercase().contains("files"))
+}
+
+/// Points Win+E at `exe` again (used by the integration self-check's one-click repair).
+pub fn repair_win_e(exe: &str, classes_root: &str) -> anyhow::Result<()> {
+    let base = CURRENT_USER.create(classes_root)?;
+    set_command(&base, &format!(r"{WIN_E_CLSID}\shell\opennewwindow\command"), &format!("\"{exe}\""))
+}
+
 pub fn other_folder_handler(classes_root: &str) -> Option<OtherHandler> {
     let verb = CURRENT_USER
         .open(format!(r"{classes_root}\Directory\shell"))

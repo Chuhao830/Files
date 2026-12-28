@@ -243,6 +243,15 @@ enum Page {
     Hashes,
 }
 
+/// What the batch timestamp fields ask to change: absolute times (Unix ms, `None` = unchanged) and/or a minute offset.
+#[derive(Default, Clone, Copy)]
+struct TimeEdit {
+    created: Option<i64>,
+    modified: Option<i64>,
+    accessed: Option<i64>,
+    offset: i64,
+}
+
 /// Totals for a multi-selection.
 #[derive(Default, Clone)]
 struct Totals {
@@ -410,6 +419,8 @@ pub struct PropsView {
     /// A drive's label as loaded, and its text box.
     label_loaded: String,
     label_input: Option<Entity<InputState>>,
+    /// Batch timestamp editor: created, modified, accessed (YYYY-MM-DD HH:MM:SS, empty = unchanged) and a minute offset.
+    time_inputs: Option<[Entity<InputState>; 4]>,
     compat_exe: Option<PathBuf>,
     compat: Compat,
     compat_loaded: Compat,
@@ -531,6 +542,7 @@ impl PropsView {
             desc_inputs: None,
             label_loaded: String::new(),
             label_input: None,
+            time_inputs: None,
             compat_exe: None,
             compat: Compat::default(),
             compat_loaded: Compat::default(),
@@ -546,6 +558,15 @@ impl PropsView {
             locked: false,
             start_page: None,
         };
+        let mk_time = |ph: &'static str, window: &mut Window, cx: &mut Context<Self>| {
+            cx.new(|cx| InputState::new(window, cx).placeholder(ph))
+        };
+        v.time_inputs = Some([
+            mk_time(t!("创建时间：YYYY-MM-DD HH:MM:SS"), window, cx),
+            mk_time(t!("修改时间：YYYY-MM-DD HH:MM:SS"), window, cx),
+            mk_time(t!("访问时间：YYYY-MM-DD HH:MM:SS"), window, cx),
+            mk_time(t!("统一偏移（分钟，可正可负）"), window, cx),
+        ]);
         v.load(window, cx);
         window.focus(&v.focus, cx);
         window.activate_window();
@@ -824,8 +845,44 @@ impl PropsView {
         }
     }
 
+    /// Reads the batch timestamp fields: `Ok(None)` when all are empty, `Ok(Some(edit))` when any is set, `Err` for bad input.
+    fn time_edit(&self, cx: &App) -> Result<Option<TimeEdit>, String> {
+        let Some(inputs) = &self.time_inputs else { return Ok(None) };
+        let vals: Vec<String> = inputs.iter().map(|i| i.read(cx).value().trim().to_string()).collect();
+        if vals.iter().all(|v| v.is_empty()) {
+            return Ok(None);
+        }
+        let parse = |s: &str| -> Result<Option<i64>, String> {
+            if s.is_empty() {
+                return Ok(None);
+            }
+            use chrono::{Local, NaiveDate, NaiveDateTime, TimeZone};
+            let ms = if let Ok(dt) = NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M:%S")
+                .or_else(|_| NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M"))
+                .or_else(|_| NaiveDateTime::parse_from_str(s, "%Y/%m/%d %H:%M:%S"))
+            {
+                Local.from_local_datetime(&dt).single().map(|d| d.timestamp_millis())
+            } else if let Ok(d) = NaiveDate::parse_from_str(s, "%Y-%m-%d").or_else(|_| NaiveDate::parse_from_str(s, "%Y/%m/%d")) {
+                d.and_hms_opt(0, 0, 0).and_then(|dt| Local.from_local_datetime(&dt).single()).map(|d| d.timestamp_millis())
+            } else {
+                None
+            };
+            ms.map(Some).ok_or_else(|| t!("时间格式无效，应为 YYYY-MM-DD HH:MM:SS").to_string())
+        };
+        let created = parse(&vals[0])?;
+        let modified = parse(&vals[1])?;
+        let accessed = parse(&vals[2])?;
+        let offset = if vals[3].is_empty() {
+            0
+        } else {
+            vals[3].parse::<i64>().map_err(|_| t!("偏移必须是整数分钟（可正可负）").to_string())?
+        };
+        Ok(Some(TimeEdit { created, modified, accessed, offset }))
+    }
+
     fn dirty(&self, cx: &App) -> bool {
         self.renamed_to(cx).is_some()
+            || self.time_edit(cx).ok().flatten().is_some()
             || self.attrs.changed()
             || (self.blocked && self.unblock)
             || self.link_now(cx) != self.link_loaded
@@ -853,6 +910,14 @@ impl PropsView {
             cx.notify();
             return;
         }
+        let time_edit = match self.time_edit(cx) {
+            Ok(v) => v,
+            Err(e) => {
+                self.error = Some(e.into());
+                cx.notify();
+                return;
+            }
+        };
         let new_name = self.renamed_to(cx);
         if let Some(n) = &new_name {
             if let Err(e) = rf_core::rename::validate(n) {
@@ -899,6 +964,7 @@ impl PropsView {
         self.error = None;
         let task = cx.background_spawn(async move {
             let mut paths = paths;
+            let mut meta_undo: Vec<(PathBuf, u32, [i64; 3])> = Vec::new();
             let named = |p: &Path, e: &dyn std::fmt::Display| format!("{}: {e}", file_name(p));
             // Avoid saving the URL when the requested rename already conflicts.
             if web_shortcut.is_some() {
@@ -914,12 +980,34 @@ impl PropsView {
             }
             for p in &paths {
                 let tree = recurse && p.is_dir();
+                let old_info = rf_win::fileinfo::info(p).ok();
+                let old_attrs = std::fs::symlink_metadata(p)
+                    .map(|m| std::os::windows::fs::MetadataExt::file_attributes(&m))
+                    .unwrap_or(0);
+                let old_times = old_info.as_ref().map(|i| [i.created_ms, i.modified_ms, i.accessed_ms]).unwrap_or([0; 3]);
+                let mut meta_touched = false;
                 if set != 0 || clear != 0 {
                     if tree {
                         rf_win::fileinfo::set_attrs_tree(p, set, clear, &|| cancel.load(Ordering::Relaxed)).map_err(|e| named(p, &e))?;
                     } else {
                         rf_win::fileinfo::set_attrs(p, set, clear).map_err(|e| named(p, &e))?;
                     }
+                    meta_touched = true;
+                }
+                if let Some(te) = time_edit {
+                    let shift = |t: i64| t.saturating_add(te.offset.saturating_mul(60_000));
+                    let (c, m, a) = (
+                        te.created.unwrap_or_else(|| shift(old_times[0])),
+                        te.modified.unwrap_or_else(|| shift(old_times[1])),
+                        te.accessed.unwrap_or_else(|| shift(old_times[2])),
+                    );
+                    if c != old_times[0] || m != old_times[1] || a != old_times[2] {
+                        rf_win::fileinfo::set_times_ms(p, Some(c), Some(m), Some(a)).map_err(|e| named(p, &e))?;
+                        meta_touched = true;
+                    }
+                }
+                if meta_touched && old_info.is_some() {
+                    meta_undo.push((p.clone(), old_attrs, old_times));
                 }
                 // (encryption and compression exclude each other: the one switched off first)
                 let switches: Vec<(bool, bool)> = match (compress, encrypt) {
@@ -984,15 +1072,23 @@ impl PropsView {
                 renamed = Some((from, to.clone()));
                 paths[0] = to;
             }
-            Ok::<_, String>((paths, renamed, saved_web))
+            Ok::<_, String>((paths, renamed, saved_web, meta_undo))
         });
         cx.spawn_in(window, async move |this, cx| {
             let r = task.await;
             let _ = this.update_in(cx, |v, window, cx| {
                 v.busy = false;
                 match r {
-                    Ok((paths, renamed, saved_web)) => {
+                    Ok((paths, renamed, saved_web, meta_undo)) => {
                         if let Some(shortcut) = saved_web { v.web_shortcut = Some(Ok(shortcut)); }
+                        if !meta_undo.is_empty() {
+                            crate::undo::push(crate::undo::UndoOp::FileMeta { entries: meta_undo });
+                        }
+                        if let Some(ti) = &v.time_inputs {
+                            for i in ti {
+                                i.update(cx, |st, cx| st.set_value("", window, cx));
+                            }
+                        }
                         if let Some((from, to)) = renamed {
                             crate::undo::push(crate::undo::UndoOp::Renamed { from, to });
                         }
@@ -1241,6 +1337,34 @@ impl PropsView {
                 .collect();
             if !times.is_empty() {
                 out.push(card(p, times));
+            }
+        }
+
+        // batch timestamps: set any of the three times, or shift all three by a number of minutes (works for one item too)
+        if !self.in_archive() && !self.paths.is_empty() {
+            if let Some(ti) = &self.time_inputs {
+                let field = |label: &'static str, input: &Entity<InputState>| {
+                    h_flex()
+                        .w_full()
+                        .gap_3()
+                        .items_center()
+                        .py(px(4.))
+                        .text_size(px(12.))
+                        .child(div().w(px(150.)).flex_shrink_0().text_color(p.text_secondary).child(label))
+                        .child(text_field(p, input))
+                        .into_any_element()
+                };
+                out.push(card(
+                    p,
+                    vec![
+                        section(p, t!("时间戳（批量）")),
+                        note(p, t!("留空保持不变。填写绝对时间会覆盖对应项；填写偏移则把原时间整体前后平移（分钟）。")),
+                        field(t!("创建时间"), &ti[0]),
+                        field(t!("修改时间"), &ti[1]),
+                        field(t!("访问时间"), &ti[2]),
+                        field(t!("批量偏移（分钟）"), &ti[3]),
+                    ],
+                ));
             }
         }
 
