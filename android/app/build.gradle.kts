@@ -12,8 +12,20 @@ android {
         versionCode = 130
         versionName = "1.2.30"
     }
+    signingConfigs {
+        create("files") {
+            storeFile = file("files-phone.jks")
+            storePassword = "filesphone"
+            keyAlias = "filesphone"
+            keyPassword = "filesphone"
+        }
+    }
     buildTypes {
-        release { isMinifyEnabled = false }
+        debug { signingConfig = signingConfigs.getByName("files") }
+        release {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("files")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
