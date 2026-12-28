@@ -338,6 +338,14 @@ impl Phone {
     }
 }
 
+pub(crate) fn select_device(cx: &mut App, id: &str) {
+    Phone::select_device(cx, id);
+}
+
+pub(crate) fn clear_notice(cx: &mut App) {
+    Phone::clear_notice(cx);
+}
+
 pub(crate) fn set_notice(cx: &mut App, text: impl Into<String>) {
     if cx.try_global::<Phone>().is_some() {
         cx.global_mut::<Phone>().notice = Some(text.into());
