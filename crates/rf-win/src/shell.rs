@@ -1,7 +1,7 @@
 //! Shell actions (open, properties). Each call initializes COM on the calling thread,
 //! so run them on a worker thread — shell extensions can block for seconds.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx};
 use windows::Win32::UI::Shell::{
@@ -50,7 +50,7 @@ fn exec_here(path: &Path, verb: Option<&str>, args: Option<&str>) -> anyhow::Res
     let file = wide(path);
     let verb_w = verb.map(wide);
     let args_w = args.map(wide);
-    let dir = path.parent().map(wide);
+    let dir = path.parent().filter(|p| !p.as_os_str().is_empty()).map(wide);
     let mut info = SHELLEXECUTEINFOW {
         cbSize: std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,
         fMask: SEE_MASK_INVOKEIDLIST | SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI,
@@ -87,14 +87,30 @@ fn run_program_here(program: &Path, args: &str, dir: Option<&Path>) -> anyhow::R
     Ok(())
 }
 
+fn control_exe() -> PathBuf {
+    std::env::var_os("SystemRoot")
+        .map(|w| PathBuf::from(w).join("System32").join("control.exe"))
+        .filter(|p| p.exists())
+        .unwrap_or_else(|| PathBuf::from("control.exe"))
+}
+
+fn run_control(args: Option<&str>) -> anyhow::Result<()> {
+    let exe = control_exe();
+    let mut cmd = std::process::Command::new(&exe);
+    if let Some(args) = args {
+        cmd.arg(args);
+    }
+    cmd.spawn().map(|_| ()).map_err(|e| anyhow::anyhow!("{}: {e}", exe.display()))
+}
+
 /// Opens Windows' System Properties (This PC → Properties on Explorer's background menu).
 pub fn open_system_properties() -> anyhow::Result<()> {
-    exec(Path::new("control.exe"), None, Some("sysdm.cpl,,0"))
+    run_control(Some("sysdm.cpl,,0"))
 }
 
 /// Opens Windows' Control Panel.
 pub fn open_control_panel() -> anyhow::Result<()> {
-    exec(Path::new("control.exe"), None, None)
+    run_control(None)
 }
 
 /// Tells Windows that the user opened this file: it goes to Windows' recent items (Home, Start, the jump lists), as a file opened
@@ -785,7 +801,7 @@ pub fn open_run_dialog() -> bool {
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
+    use std::path::{Path, PathBuf};
 
     /// Issue 1520: "no application" from a type whose program is gone leads to the chooser; other failures stay errors.
     #[test]
