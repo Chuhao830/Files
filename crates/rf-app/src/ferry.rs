@@ -856,6 +856,8 @@ pub(crate) fn page(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         switch("ferry-on", p, on, move |_, cx| settings::update(cx, |s| s.ferry_enabled = !on)),
     )];
     if !on {
+        // (the phone section is independent of Ferry: it stays reachable and searchable while Ferry is off)
+        v.extend(crate::phone::page(p, s, cx));
         return v;
     }
     let (nearby, peers, problem) = cx.try_global::<Ferry>().map(|f| (f.nearby.clone(), f.peers.clone(), f.problem.clone())).unwrap_or_default();
