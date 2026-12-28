@@ -103,8 +103,17 @@ fn run_control(args: Option<&str>) -> anyhow::Result<()> {
     cmd.spawn().map(|_| ()).map_err(|e| anyhow::anyhow!("{}: {e}", exe.display()))
 }
 
-/// Opens Windows' System Properties (This PC → Properties on Explorer's background menu).
+/// Opens Windows' System > About (This PC → Properties on Windows 11's Explorer), with the classic System Properties applet as fallback.
 pub fn open_system_properties() -> anyhow::Result<()> {
+    let opened = off_ui(|| -> anyhow::Result<()> {
+        ensure_com();
+        use windows::Win32::UI::Shell::ShellExecuteW;
+        let verb = wide("open");
+        let uri = wide("ms-settings:about");
+        let r = unsafe { ShellExecuteW(None, PCWSTR(verb.as_ptr()), PCWSTR(uri.as_ptr()), PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL) };
+        if r.0 as isize > 32 { Ok(()) } else { Err(anyhow::anyhow!("ShellExecuteW(ms-settings:about) returned {}", r.0 as isize)) }
+    });
+    if opened.is_ok() { return opened; }
     run_control(Some("sysdm.cpl,,0"))
 }
 

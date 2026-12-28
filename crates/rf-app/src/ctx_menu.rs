@@ -909,12 +909,16 @@ impl FolderView {
             let owner = crate::win_hwnd::hwnd_of(w);
             std::thread::spawn(move || rf_win::network::add_network_location_dialog(owner));
         }));
-        v.push(Item::action(t!("Denetim Masası"), icon(L::SlidersHorizontal), |_, _| {
-            let _ = rf_win::shell::open_control_panel();
+        v.push(Item::action(t!("Denetim Masası"), icon(L::SlidersHorizontal), |window, cx| {
+            if let Err(e) = rf_win::shell::open_control_panel() {
+                crate::prompt::notice(t!("Denetim Masası"), format!("{e:#}"), window, cx);
+            }
         }));
         v.push(Item::Separator);
-        v.push(Item::action(t!("Özellikler"), icon(L::Monitor), |_, _| {
-            let _ = rf_win::shell::open_system_properties();
+        v.push(Item::action(t!("Özellikler"), icon(L::Monitor), |window, cx| {
+            if let Err(e) = rf_win::shell::open_system_properties() {
+                crate::prompt::notice(t!("Özellikler"), format!("{e:#}"), window, cx);
+            }
         }));
         let menu = Menu { quick: Vec::new(), items: v };
         fluent_menu::show_context(menu, window.mouse_position(), window, cx);
