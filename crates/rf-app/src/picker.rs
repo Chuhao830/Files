@@ -417,7 +417,7 @@ fn open_window(pipe: File, req: Request, cx: &mut App) {
         let pipe = pipe.borrow_mut().take();
         let uia_title = title.clone();
         cx.new(|cx| {
-            let ws = Workspace::new(crate::workspace::WindowStart::At(start), None, window, cx);
+            let mut ws = Workspace::new(crate::workspace::WindowStart::At(start), None, window, cx);
             // (the box's own words, shown while it is empty: the strip has no label beside it any more)
             let edit_label = if req.mode == Mode::Folder { t!("Klasör:") } else { t!("Dosya adı:") };
             let hint = edit_label.trim_end_matches(':').to_string();

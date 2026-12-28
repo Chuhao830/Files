@@ -49,8 +49,6 @@ impl PhoneTransferView {
         let save = cx.entity();
         let reset = cx.entity();
         let cancel = cx.entity();
-        let host_for_save = self.host_input.clone();
-        let port_for_save = self.port_input.clone();
         let host_for_reset = self.host_input.clone();
         let port_for_reset = self.port_input.clone();
         v_flex()
