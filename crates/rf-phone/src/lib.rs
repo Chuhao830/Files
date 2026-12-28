@@ -392,6 +392,13 @@ fn handle_conn(mut stream: TcpStream, inner: &Arc<Inner>) -> std::io::Result<()>
     if content_length > MAX_BODY {
         return respond_json(&mut stream, 413, serde_json::json!({"error": "body too large"}));
     }
+    // Android's HttpURLConnection sends `Expect: 100-continue` on larger PUTs and waits for this reply before sending the
+    // body. Without it the server waits for the body and the client waits for 100 until the read timeout closes the socket
+    // (the app reported "Broken pipe" after three retries).
+    if header_value(&headers, "expect").is_some_and(|v| v.eq_ignore_ascii_case("100-continue")) {
+        stream.write_all(b"HTTP/1.1 100 Continue\r\n\r\n")?;
+        stream.flush()?;
+    }
     let mut body = buf[head_end + 4..].to_vec();
     while body.len() < content_length {
         let need = (content_length - body.len()).min(tmp.len());
@@ -876,6 +883,26 @@ mod tests {
         assert!(server.trusted().is_empty());
         let (st, _, _) = call(server.addr(), "GET", "/api/me", Some(&token), &[]);
         assert_eq!(st, 401);
+    }
+
+    #[test]
+    fn expect_100_continue_is_answered_before_body() {
+        use std::io::{Read, Write};
+        let tmp = tempfile::tempdir().unwrap();
+        let server = PhoneServer::start(config(tmp.path())).unwrap();
+        let mut stream = std::net::TcpStream::connect(server.addr()).unwrap();
+        let body = br#"{"code":"000000","name":"Phone"}"#;
+        let head = format!("POST /api/pair HTTP/1.1\r\nHost: x\r\nExpect: 100-continue\r\nContent-Length: {}\r\n\r\n", body.len());
+        stream.write_all(head.as_bytes()).unwrap();
+        stream.flush().unwrap();
+        let mut interim = [0u8; 25];
+        stream.read_exact(&mut interim).unwrap();
+        assert_eq!(&interim, b"HTTP/1.1 100 Continue\r\n\r\n");
+        stream.write_all(body).unwrap();
+        let mut rest = Vec::new();
+        stream.read_to_end(&mut rest).unwrap();
+        let text = String::from_utf8_lossy(&rest);
+        assert!(text.starts_with("HTTP/1.1 403"), "{text}");
     }
 
     #[test]
