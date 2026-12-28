@@ -7,6 +7,9 @@ import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -16,6 +19,7 @@ import android.text.InputType
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -61,32 +65,103 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 1)
-        val pad = (16 * resources.displayMetrics.density).toInt()
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, pad, pad, pad) }
-        val title = TextView(this).apply { text = "Files 手机传输（仅 Wi‑Fi 局域网）"; textSize = 20f }
-        status = TextView(this).apply { text = "尚未连接电脑"; textSize = 14f; setPadding(0, pad / 2, 0, pad / 2) }
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(243, 245, 249))
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            fitsSystemWindows = true
+        }
+
+        // Header: the Files logo and the app name.
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+        header.addView(ImageView(this).apply {
+            setImageResource(R.mipmap.ic_launcher)
+            layoutParams = LinearLayout.LayoutParams(dp(46), dp(46)).apply { rightMargin = dp(12) }
+        })
+        val heading = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        heading.addView(TextView(this).apply {
+            text = "Files 手机传输"
+            textSize = 21f
+            setTextColor(Color.rgb(27, 31, 39))
+            setTypeface(Typeface.DEFAULT_BOLD)
+        })
+        heading.addView(TextView(this).apply {
+            text = "仅 Wi‑Fi 局域网 · 锁屏不断传 · 信任设备免重复配对"
+            textSize = 12f
+            setTextColor(Color.rgb(100, 110, 126))
+            setPadding(0, dp(2), 0, 0)
+        })
+        header.addView(heading)
+        root.addView(header, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
+
+        // Connection state
+        status = TextView(this).apply {
+            text = "尚未连接电脑"
+            textSize = 13f
+            setTextColor(Color.rgb(30, 58, 138))
+            background = rounded(Color.rgb(232, 240, 255), 10)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        root.addView(status, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
+
+        // Pairing card
+        val connectCard = card()
+        connectCard.addView(cardTitle("连接电脑"))
+        connectCard.addView(TextView(this).apply {
+            text = "首次输入电脑设置页显示的地址和 6 位配对码；配对后本机会被记住为信任设备。"
+            textSize = 12f
+            setTextColor(Color.rgb(100, 110, 126))
+            setPadding(0, dp(2), 0, dp(8))
+        })
         serverEdit = EditText(this).apply {
-            hint = "电脑上的地址，例如 http://192.168.1.20:51234/"
+            hint = "电脑地址，例如 http://192.168.1.20:51234/"
+            textSize = 14f
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             setText(prefs.getString("server", "") ?: "")
             setSingleLine()
         }
+        connectCard.addView(serverEdit)
         codeEdit = EditText(this).apply {
-            hint = "首次配对码（电脑上显示的 6 位数字）"
+            hint = "首次配对码（6 位数字）"
+            textSize = 14f
             inputType = InputType.TYPE_CLASS_NUMBER
             setSingleLine()
         }
-        pairBtn = Button(this).apply { text = "配对并信任这台手机" }
-        filesBtn = Button(this).apply { text = "选择任意文件发送（SAF）" }
-        folderBtn = Button(this).apply { text = "选择任意文件夹发送（SAF）" }
-        albumBtn = Button(this).apply { text = "导入相册照片和视频" }
-        logView = TextView(this).apply { textSize = 13f; setTextIsSelectable(true) }
-        val scroll = ScrollView(this).apply { addView(logView) }
+        connectCard.addView(codeEdit)
+        pairBtn = styledButton("配对并信任这台手机", true)
+        connectCard.addView(pairBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+        root.addView(connectCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
 
-        root.addView(title); root.addView(status); root.addView(serverEdit); root.addView(codeEdit); root.addView(pairBtn)
-        root.addView(filesBtn); root.addView(folderBtn); root.addView(albumBtn)
-        root.addView(TextView(this).apply { text = "传输记录"; setPadding(0, pad / 2, 0, 0) })
-        root.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        // Actions card
+        val actionsCard = card()
+        actionsCard.addView(cardTitle("发送文件到电脑"))
+        filesBtn = styledButton("选择任意文件发送", true)
+        folderBtn = styledButton("选择任意文件夹发送", false)
+        albumBtn = styledButton("导入相册照片和视频", false)
+        actionsCard.addView(filesBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
+        actionsCard.addView(folderBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+        actionsCard.addView(albumBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+        actionsCard.addView(TextView(this).apply {
+            text = "支持任意文件/文件夹（系统文件选择器），传输中锁屏或切到后台也会继续，断线后自动续传。"
+            textSize = 12f
+            setTextColor(Color.rgb(100, 110, 126))
+            setPadding(0, dp(10), 0, 0)
+        })
+        root.addView(actionsCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
+
+        // Transfer log card
+        val logCard = card()
+        logCard.addView(cardTitle("传输记录"))
+        logView = TextView(this).apply {
+            text = "暂无传输记录"
+            textSize = 13f
+            setTextColor(Color.rgb(70, 80, 95))
+            setTextIsSelectable(true)
+            setLineSpacing(dp(2).toFloat(), 1f)
+        }
+        val scroll = ScrollView(this).apply { isFillViewport = true; addView(logView) }
+        logCard.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = dp(8) })
+        root.addView(logCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
 
         pairBtn.setOnClickListener { pair() }
@@ -95,6 +170,40 @@ class MainActivity : Activity() {
         albumBtn.setOnClickListener { importAlbum() }
         setTrustedUi(false)
         if ((prefs.getString("server", "") ?: "").isNotEmpty() && (prefs.getString("token", "") ?: "").isNotEmpty()) checkTrusted()
+    }
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    private fun rounded(color: Int, radiusDp: Int): GradientDrawable = GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
+        cornerRadius = dp(radiusDp).toFloat()
+        setColor(color)
+    }
+
+    private fun card(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = rounded(Color.WHITE, 14)
+        setPadding(dp(14), dp(14), dp(14), dp(14))
+        elevation = dp(1).toFloat()
+    }
+
+    private fun cardTitle(text: String): TextView = TextView(this).apply {
+        this.text = text
+        textSize = 15f
+        setTextColor(Color.rgb(27, 31, 39))
+        setTypeface(Typeface.DEFAULT_BOLD)
+    }
+
+    private fun styledButton(text: String, primary: Boolean): Button = Button(this).apply {
+        this.text = text
+        isAllCaps = false
+        textSize = 15f
+        stateListAnimator = null
+        background = rounded(if (primary) Color.rgb(37, 99, 235) else Color.rgb(232, 237, 247), 10)
+        setTextColor(if (primary) Color.WHITE else Color.rgb(36, 48, 68))
+        setPadding(dp(12), dp(11), dp(12), dp(11))
+        minHeight = 0
+        minimumHeight = 0
     }
 
     override fun onStart() {
@@ -123,9 +232,9 @@ class MainActivity : Activity() {
 
     private fun appendLog(s: String) {
         runOnUiThread {
-            val cur = logView.text.toString()
-            val next = (s + "\n" + cur).take(6000)
-            logView.text = next
+            var cur = logView.text.toString()
+            if (cur == "暂无传输记录") cur = ""
+            logView.text = ((s + "\n" + cur).take(6000)).trimEnd()
         }
     }
 
