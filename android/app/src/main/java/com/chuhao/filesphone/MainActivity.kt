@@ -111,7 +111,7 @@ class MainActivity : Activity() {
         })
         val heading = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         heading.addView(TextView(this).apply {
-            text = "Files 手机传输"
+            text = "Files 闪传"
             textSize = 21f
             setTextColor(Color.rgb(27, 31, 39))
             setTypeface(Typeface.DEFAULT_BOLD)
@@ -351,7 +351,7 @@ class MainActivity : Activity() {
                 return
             } catch (_: Exception) {
             }
-            Toast.makeText(this, "无法打开权限设置页，请在系统设置 → 应用 → Files 手机传输 → 权限里允许所有文件访问", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "无法打开权限设置页，请在系统设置 → 应用 → Files 闪传 → 权限里允许所有文件访问", Toast.LENGTH_LONG).show()
         } else {
             requestPermissions(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE), REQ_PERMISSIONS)
         }
@@ -446,13 +446,13 @@ class MainActivity : Activity() {
                         setTrustedUi(false)
                         status.text = "需要重新配对：电脑已移除这台手机的信任。"
                     } else {
-                        status.text = "连接不到电脑（$code），请确认同一 Wi‑Fi 且电脑已开启手机传输"
+                        status.text = "连接不到电脑（$code），请确认同一 Wi‑Fi 且电脑已开启闪传"
                         ReceiveService.start(applicationContext)
                     }
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    status.text = "暂时连接不到电脑：${e.message ?: "请确认同一 Wi‑Fi 且电脑已开启手机传输"}；接收入口会在恢复连接后自动上线"
+                    status.text = "暂时连接不到电脑：${e.message ?: "请确认同一 Wi‑Fi 且电脑已开启闪传"}；接收入口会在恢复连接后自动上线"
                     if (trusted) ReceiveService.start(applicationContext)
                 }
             }

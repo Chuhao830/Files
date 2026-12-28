@@ -49,14 +49,14 @@ class UploadService : Service() {
     override fun onCreate() {
         super.onCreate()
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "手机传输", NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, "闪传传输", NotificationManager.IMPORTANCE_LOW))
         val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
         wifiLock = wifi.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "files-phone-upload").also { it.acquire() }
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "files-phone:upload").also { it.acquire(6 * 60 * 60 * 1000L) }
         val n = Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_upload)
-            .setContentTitle("Files 手机传输")
+            .setContentTitle("Files 闪传")
             .setContentText("正在后台传输，锁屏不会中断")
             .setOngoing(true)
             .build()
@@ -87,7 +87,7 @@ class UploadService : Service() {
     private fun notifyText(text: String, share: Boolean = false) {
         val n = Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_upload)
-            .setContentTitle("Files 手机传输")
+            .setContentTitle("Files 闪传")
             .setContentText(text)
             .setOngoing(true)
             .build()
