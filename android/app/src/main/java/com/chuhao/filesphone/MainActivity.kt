@@ -297,6 +297,7 @@ class MainActivity : Activity() {
         folderBtn = styledButton("发送整个文件夹", false)
         albumBtn = styledButton("导入相册照片和视频", false)
         safBtn = styledButton("使用系统文件选择器（兼容）", false)
+        val remoteBtn = styledButton("浏览电脑文件 …", false)
         actionsCard.addView(filesBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
         actionsCard.addView(folderBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
         actionsCard.addView(albumBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
