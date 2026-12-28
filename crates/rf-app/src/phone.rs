@@ -786,7 +786,7 @@ pub(crate) fn remote_download(cx: &mut App) {
                         r.status = if ok == total {
                             format!("已下载 {ok} 个文件到电脑：{}", dest_dir.display())
                         } else {
-                            format!("已下载 {ok}/{total} 个文件" + if last_err.is_empty() { String::new() } else { format!("：{last_err}") })
+                            format!("已下载 {ok}/{total} 个文件{}", if last_err.is_empty() { String::new() } else { format!("：{last_err}") })
                         };
                         r.selected.clear();
                     }
@@ -888,7 +888,7 @@ pub(crate) fn remote_upload(cx: &mut App, files: Vec<PathBuf>) {
                         r.status = if ok == total {
                             format!("已上传 {ok} 个文件到手机当前目录")
                         } else {
-                            format!("已上传 {ok}/{total} 个文件" + if last_err.is_empty() { String::new() } else { format!("：{last_err}") })
+                            format!("已上传 {ok}/{total} 个文件{}", if last_err.is_empty() { String::new() } else { format!("：{last_err}") })
                         };
                     }
                 }
