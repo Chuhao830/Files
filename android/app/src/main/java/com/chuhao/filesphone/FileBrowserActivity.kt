@@ -35,6 +35,8 @@ class FileBrowserActivity : Activity() {
     private lateinit var listBox: LinearLayout
     private lateinit var sendSelectedBtn: Button
     private lateinit var sendFolderBtn: Button
+    private lateinit var selectAllBtn: Button
+    private var visibleFiles: List<File> = emptyList()
     private var current: File = Environment.getExternalStorageDirectory()
     private val selected = linkedMapOf<String, File>()
 
@@ -73,6 +75,12 @@ class FileBrowserActivity : Activity() {
         sendSelectedBtn.setOnClickListener { sendSelected() }
         bar.addView(sendSelectedBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.4f))
         root.addView(bar)
+
+        val selectBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        selectAllBtn = smallButton("全选 (0)")
+        selectAllBtn.setOnClickListener { toggleSelectAll() }
+        selectBar.addView(selectAllBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        root.addView(selectBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
 
         val hint = TextView(this).apply {
             text = "点文件夹进入；点文件勾选，可一次勾多个。发送文件夹会连同子文件夹一起发送，并在电脑上保留原目录名。"
@@ -137,6 +145,7 @@ class FileBrowserActivity : Activity() {
         } catch (_: Exception) {
             emptyList()
         }
+        visibleFiles = entries.filter { it.isFile && !it.name.startsWith(".") }
         if (entries.isEmpty()) {
             listBox.addView(TextView(this).apply {
                 text = "这个文件夹是空的，或者没有读取权限。"
@@ -203,6 +212,20 @@ class FileBrowserActivity : Activity() {
         sendSelectedBtn.text = "发送选中 (${selected.size})"
         sendSelectedBtn.alpha = if (selected.isEmpty()) 0.5f else 1f
         sendFolderBtn.alpha = 1f
+        val allSelected = visibleFiles.isNotEmpty() && visibleFiles.all { selected.containsKey(it.absolutePath) }
+        selectAllBtn.text = if (allSelected) "取消全选 (${visibleFiles.size})" else "全选 (${visibleFiles.size})"
+        selectAllBtn.alpha = if (visibleFiles.isEmpty()) 0.4f else 1f
+    }
+
+    private fun toggleSelectAll() {
+        if (visibleFiles.isEmpty()) return
+        val allSelected = visibleFiles.all { selected.containsKey(it.absolutePath) }
+        if (allSelected) {
+            for (f in visibleFiles) selected.remove(f.absolutePath)
+        } else {
+            for (f in visibleFiles) selected[f.absolutePath] = f
+        }
+        open(current)
     }
 
     private fun sizeText(bytes: Long): String {

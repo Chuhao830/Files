@@ -822,12 +822,17 @@ class MainActivity : Activity() {
                 status.text = if (mode == FileBrowserActivity.MODE_FOLDER) "正在读取文件夹…" else "正在加入文件…"
                 Thread {
                     var count = 0
+                    var folderTotal = 0
+                    var folderSkipped = 0
                     try {
                         if (mode == FileBrowserActivity.MODE_FOLDER) {
                             val root = File(paths[0])
                             if (root.isDirectory) {
                                 val rootName = root.name.ifEmpty { "文件夹" }
-                                count = addFolder(root, rootName, 0)
+                                val (files, unreadable) = collectFolderFiles(root, rootName)
+                                count = UploadQueue.addFiles(applicationContext, files)
+                                folderTotal = files.size
+                                folderSkipped = unreadable
                             }
                         } else {
                             for (path in paths) {
@@ -842,9 +847,15 @@ class MainActivity : Activity() {
                         appendLog("读取所选内容失败：${e.message}")
                     }
                     val n = count
+                    val total = folderTotal
+                    val skipped = folderSkipped
                     runOnUiThread {
-                        status.text = if (mode == FileBrowserActivity.MODE_FOLDER) "文件夹里 $n 个文件已加入队列" else "已加入 $n 个文件到传输队列"
-                        appendLog(if (mode == FileBrowserActivity.MODE_FOLDER) "已加入文件夹的 $n 个文件（保留子目录结构）" else "已加入 $n 个文件")
+                        status.text = if (mode == FileBrowserActivity.MODE_FOLDER) {
+                            "文件夹共 $total 个文件，已加入队列 $n 个" + (if (skipped > 0) "（$skipped 个目录无法读取）" else "")
+                        } else "已加入 $n 个文件到传输队列"
+                        appendLog(if (mode == FileBrowserActivity.MODE_FOLDER) {
+                            "已扫描文件夹的 $total 个文件，加入队列 $n 个（已跳过重复项）" + (if (skipped > 0) "，$skipped 个目录无法读取" else "")
+                        } else "已加入 $n 个文件")
                         if (n > 0) UploadService.start(applicationContext)
                         renderHistory()
                     }
@@ -910,22 +921,33 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Adds every file under [dir]; [rel] is the relative directory kept on the PC (starts with the chosen folder's name). */
-    private fun addFolder(dir: File, rel: String, depth: Int): Int {
-        if (depth > 32) return 0
-        var count = 0
-        val children = try { dir.listFiles() } catch (_: Exception) { null } ?: return 0
-        for (f in children) {
-            if (count >= 5000) break
-            if (f.isDirectory) {
-                val next = if (rel.isEmpty()) f.name else "$rel/${f.name}"
-                count += addFolder(f, next, depth + 1)
-            } else if (f.isFile) {
-                UploadQueue.addFile(applicationContext, f, rel)
-                count++
+    /**
+     * Lists every file under [root] (iteratively, no file-count/depth cutoff so large folders are not truncated).
+     * [rel] is the relative directory kept on the PC (starts with the chosen folder's name).
+     */
+    private fun collectFolderFiles(root: File, rootName: String): Pair<List<Pair<File, String>>, Int> {
+        val out = ArrayList<Pair<File, String>>()
+        val stack = java.util.ArrayDeque<Pair<File, String>>()
+        stack.addLast(root to rootName)
+        var unreadable = 0
+        while (stack.isNotEmpty()) {
+            val (dir, rel) = stack.removeLast()
+            val children = try { dir.listFiles() } catch (_: Exception) { null }
+            if (children == null) {
+                unreadable++
+                continue
+            }
+            for (f in children) {
+                when {
+                    f.isDirectory -> {
+                        val next = if (rel.isEmpty()) f.name else "$rel/${f.name}"
+                        stack.addLast(f to next)
+                    }
+                    f.isFile -> out.add(f to rel)
+                }
             }
         }
-        return count
+        return Pair(out, unreadable)
     }
 
     private fun keep(u: Uri) {

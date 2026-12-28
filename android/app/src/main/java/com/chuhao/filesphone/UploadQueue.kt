@@ -62,12 +62,32 @@ object UploadQueue {
         addItem(ctx, item)
     }
 
+    private fun key(item: QueueItem): String = item.uri + "\n" + item.name + "\n" + item.rel
+
     private fun addItem(ctx: Context, item: QueueItem) {
         val items = load(ctx)
-        if (items.none { it.uri == item.uri && it.name == item.name && it.rel == item.rel }) {
+        if (items.none { key(it) == key(item) }) {
             items.add(item)
             save(ctx, items)
         }
+    }
+
+    /** Adds a whole folder in one load/save pass; returns how many new files were queued. */
+    fun addFiles(ctx: Context, files: List<Pair<File, String>>): Int {
+        val items = load(ctx)
+        val known = HashSet<String>()
+        for (it in items) known.add(key(it))
+        var added = 0
+        for ((file, rel) in files) {
+            if (!file.isFile) continue
+            val item = QueueItem(Uri.fromFile(file).toString(), file.name, file.length(), file.lastModified(), rel = rel)
+            if (known.add(key(item))) {
+                items.add(item)
+                added++
+            }
+        }
+        if (added > 0) save(ctx, items)
+        return added
     }
 
     fun describe(cr: ContentResolver, uri: Uri): QueueItem? {
