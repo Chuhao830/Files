@@ -564,6 +564,28 @@ pub fn apply(cx: &mut App) {
     }
 }
 
+fn bind_unavailable(e: &std::io::Error) -> bool {
+    e.kind() == std::io::ErrorKind::AddrNotAvailable || e.raw_os_error() == Some(10049)
+}
+
+fn bind_in_use(e: &std::io::Error) -> bool {
+    e.kind() == std::io::ErrorKind::AddrInUse || e.raw_os_error() == Some(10048)
+}
+
+fn start_error_message(custom_host: &str, port: u16, e: &std::io::Error) -> String {
+    if bind_unavailable(e) {
+        if !custom_host.is_empty() {
+            format!("自定义配对地址 {custom_host} 不是这台电脑当前可用的地址（可能换了 Wi‑Fi 或网络地址已变）。请点「编辑地址」改成本机当前地址，或点「恢复默认」使用自动 Wi‑Fi 地址。")
+        } else {
+            t!("找不到本机的 Wi‑Fi 地址").to_string()
+        }
+    } else if bind_in_use(e) {
+        format!("端口 {port} 已被占用，请在「编辑地址」换一个端口或点「恢复默认」。")
+    } else {
+        format!("无法启动手机传输服务（{e}）。请检查网络后点「重新检查」，或点「编辑地址」修改地址和端口。")
+    }
+}
+
 fn start(w: Started, cx: &mut App) {
     let Some(state_dir) = settings::app_dir().map(|d| d.join("phone")) else {
         cx.global_mut::<Phone>().problem = Some(t!("找不到应用数据目录").to_string());
@@ -571,11 +593,15 @@ fn start(w: Started, cx: &mut App) {
     };
     let custom_host = w.host.trim().to_string();
     let custom_address = !custom_host.is_empty();
-    if custom_address {
-        if custom_host.parse::<std::net::Ipv4Addr>().is_err() {
-            let problem = "自定义配对地址不是有效的 IPv4 地址，请在「编辑地址」里修改。".to_string();
-            cx.global_mut::<Phone>().problem = Some(problem);
-            return;
+    let auto_ip = rf_phone::local_ipv4().map(std::net::IpAddr::V4);
+    let ip: std::net::IpAddr = if custom_address {
+        match custom_host.parse::<std::net::Ipv4Addr>() {
+            Ok(v4) => std::net::IpAddr::V4(v4),
+            Err(_) => {
+                let problem = "自定义配对地址不是有效的 IPv4 地址，请在「编辑地址」里修改。".to_string();
+                cx.global_mut::<Phone>().problem = Some(problem);
+                return;
+            }
         }
     } else {
         // The phone feature is Wi-Fi only: the server never starts on Ethernet, mobile or loopback-only links.
@@ -585,16 +611,21 @@ fn start(w: Started, cx: &mut App) {
             cx.global_mut::<Phone>().problem = Some(problem);
             return;
         }
-    }
-    let ip: std::net::IpAddr = if custom_address {
-        std::net::IpAddr::V4(custom_host.parse::<std::net::Ipv4Addr>().unwrap())
-    } else {
-        let Some(ip) = rf_phone::local_ipv4() else {
+        let Some(auto) = auto_ip else {
             cx.global_mut::<Phone>().problem = Some(t!("找不到本机的 Wi‑Fi 地址").to_string());
             return;
         };
-        std::net::IpAddr::V4(ip)
+        auto
     };
+    // A custom address is tried first. If that address is no longer on this machine (Wi-Fi changed, DHCP gave a new IP),
+    // fall back to the current Wi-Fi address instead of leaving the feature dead with WSAEADDRNOTAVAIL (os error 10049),
+    // and say so in a notice. The saved custom address is kept so it works again on that network.
+    let mut addresses: Vec<std::net::IpAddr> = vec![ip];
+    if custom_address {
+        if let Some(auto) = auto_ip.filter(|auto| *auto != ip) {
+            addresses.push(auto);
+        }
+    }
     // Keep the TCP port stable across restarts (the phone stores the address once). If the saved/default port is taken by
     // something else, try the nearby ports before falling back to an ephemeral one; LAN discovery still finds us either way.
     // A custom port is used exactly as chosen; when it is taken we report it instead of changing the address silently.
@@ -610,37 +641,57 @@ fn start(w: Started, cx: &mut App) {
         }
         ports.push(0);
     }
-    let mut last_err = None;
-    for port in ports {
-        let config = Config {
-            name: w.name.clone(),
-            bind: std::net::SocketAddr::from((ip, port)),
-            save_dir: PathBuf::from(&w.inbox),
-            date_folders: w.date_folders,
-            flat_inbox: w.flat_inbox,
-            state_dir: state_dir.clone(),
-        };
-        match PhoneServer::start(config) {
-            Ok(server) => {
-                let actual = server.addr().port();
-                if w.port == 0 {
-                    let _ = std::fs::write(state_dir.join("port.txt"), actual.to_string());
+    let mut last_problem: Option<String> = None;
+    for candidate_ip in addresses {
+        let mut unavailable = false;
+        for &port in &ports {
+            let config = Config {
+                name: w.name.clone(),
+                bind: std::net::SocketAddr::from((candidate_ip, port)),
+                save_dir: PathBuf::from(&w.inbox),
+                date_folders: w.date_folders,
+                flat_inbox: w.flat_inbox,
+                state_dir: state_dir.clone(),
+            };
+            match PhoneServer::start(config) {
+                Ok(server) => {
+                    let actual = server.addr().port();
+                    if w.port == 0 {
+                        let _ = std::fs::write(state_dir.join("port.txt"), actual.to_string());
+                    }
+                    let f = cx.global_mut::<Phone>();
+                    f.signature = signature(&server.trusted());
+                    f.server = Some(server);
+                    f.started = Some(w);
+                    f.problem = None;
+                    if candidate_ip != ip {
+                        f.notice = Some(format!("自定义配对地址 {custom_host} 当前不可用，已自动使用本机 Wi‑Fi 地址 {candidate_ip}:{actual}；网络恢复后可在「编辑地址」改回。"));
+                    }
+                    return;
                 }
-                let f = cx.global_mut::<Phone>();
-                f.signature = signature(&server.trusted());
-                f.server = Some(server);
-                f.started = Some(w);
-                f.problem = None;
-                return;
+                Err(e) => {
+                    log::warn!("phone: cannot start on {candidate_ip}:{port}: {e}");
+                    if bind_unavailable(&e) {
+                        unavailable = true;
+                        last_problem = Some(start_error_message(&custom_host, port, &e));
+                        break;
+                    }
+                    if bind_in_use(&e) {
+                        last_problem = Some(start_error_message(&custom_host, port, &e));
+                    } else {
+                        last_problem = Some(start_error_message(&custom_host, port, &e));
+                    }
+                }
             }
-            Err(e) => {
-                log::warn!("phone: cannot start on port {port}: {e}");
-                last_err = Some(e);
-            }
+        }
+        if !unavailable && custom_address && candidate_ip == ip {
+            // Custom address is on this machine but its port could not be bound; no reason to retry on another address
+            // for an address-specific error other than unavailability.
+            break;
         }
     }
     let f = cx.global_mut::<Phone>();
-    f.problem = Some(last_err.map(|e| e.to_string()).unwrap_or_else(|| "无法启动手机传输服务".into()));
+    f.problem = Some(last_problem.unwrap_or_else(|| "无法启动手机传输服务".into()));
 }
 
 fn stop(cx: &mut App) {
@@ -782,7 +833,7 @@ pub(crate) fn page(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
 
 #[cfg(test)]
 mod address_tests {
-    use super::parse_address_fields;
+    use super::{bind_in_use, bind_unavailable, parse_address_fields, start_error_message};
 
     #[test]
     fn pairing_address_accepts_custom_ipv4_and_port_or_blanks() {
@@ -795,5 +846,18 @@ mod address_tests {
         assert!(parse_address_fields("not-an-ip", "").is_err());
         assert!(parse_address_fields("192.168.1.20", "70000").is_err());
         assert!(parse_address_fields("192.168.1.20", "0").is_err());
+    }
+
+    #[test]
+    fn bind_errors_are_classified_and_explained() {
+        let unavailable = std::io::Error::from_raw_os_error(10049);
+        assert!(bind_unavailable(&unavailable));
+        assert!(!bind_in_use(&unavailable));
+        let msg = start_error_message("192.168.1.20", 53369, &unavailable);
+        assert!(msg.contains("192.168.1.20") && msg.contains("编辑地址") && msg.contains("恢复默认"));
+        let in_use = std::io::Error::from_raw_os_error(10048);
+        assert!(bind_in_use(&in_use));
+        let msg = start_error_message("", 53369, &in_use);
+        assert!(msg.contains("53369") && msg.contains("已被占用"));
     }
 }

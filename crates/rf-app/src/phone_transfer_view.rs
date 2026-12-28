@@ -136,9 +136,13 @@ impl Render for PhoneTransferView {
                 }))
                 .into_any_element()
         });
+        let custom_address = {
+            let s = cx.global::<Settings>();
+            !s.phone_host.trim().is_empty() || s.phone_port != 0
+        };
         let edit_button = snap.enabled.then(|| {
             let view = cx.entity();
-            button("pt-edit-address", &p, "编辑地址", move |window, cx| {
+            let edit = button("pt-edit-address", &p, "编辑地址", move |window, cx| {
                 view.update(cx, |this, cx| {
                     this.edit_open = !this.edit_open;
                     if this.edit_open {
@@ -151,10 +155,22 @@ impl Render for PhoneTransferView {
                     }
                     cx.notify();
                 });
-            })
-            .into_any_element()
+            });
+            h_flex()
+                .gap_2()
+                .items_center()
+                .child(edit)
+                .when(custom_address, |d| d.child(button("pt-address-quick-reset", &p, "恢复默认", |_, cx| {
+                    settings::update(cx, |s| {
+                        s.phone_host.clear();
+                        s.phone_port = 0;
+                    });
+                    phone::apply(cx);
+                    phone::set_notice(cx, "已恢复自动配对地址，正在重新启动手机传输".to_string());
+                })))
+                .into_any_element()
         });
-        let edit_panel = (has_info && self.edit_open).then(|| self.address_editor(&p, cx));
+        let edit_panel = ((has_info || snap.problem.is_some()) && self.edit_open).then(|| self.address_editor(&p, cx));
         let warnings = connection_or_warnings(&p, &snap, info_open, toggle, edit_button, edit_panel);
         let mut page = v_flex().id("phone-transfer-page").size_full().overflow_y_scroll().child(
             v_flex().w_full().max_w(px(1080.)).px_6().py_5().gap_4().child(header(&p)).children(warnings).children(devices(&p, &snap)).children(incoming(&p, &snap)).children(queue(&p, &snap)),
