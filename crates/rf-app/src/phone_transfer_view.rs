@@ -95,7 +95,8 @@ fn connection_or_warnings(p: &Palette, snap: &PhoneSnapshot) -> Vec<AnyElement> 
     info = info.child(
         h_flex().gap_3().items_center().flex_wrap()
             .child(v_flex().gap_1().child(div().text_size(px(11.)).text_color(p.text_tertiary).child("首次配对码（6 位数字）")).child(div().text_size(px(22.)).font_weight(FontWeight::SEMIBOLD).text_color(p.accent).child(code.clone())))
-            .child(button("pt-copy-code", p, t!("复制配对码"), move |_, cx| cx.write_to_clipboard(ClipboardItem::new_string(code2.clone())))),
+            .child(button("pt-copy-code", p, t!("复制配对码"), move |_, cx| cx.write_to_clipboard(ClipboardItem::new_string(code2.clone()))))
+            .child(button("pt-rotate-code", p, "更换配对码", |_, cx| phone::rotate_code(cx))),
     );
     // QR code for scanning with the phone camera/browser.
     let qr = rf_phone::qr_matrix(&format!("{url}?code={code}"));
@@ -112,9 +113,9 @@ fn connection_or_warnings(p: &Palette, snap: &PhoneSnapshot) -> Vec<AnyElement> 
             .child(div().p_2().rounded(px(6.)).bg(rgb(0xffffff)).child(grid))
             .child(v_flex().gap_1().max_w(px(560.))
                 .child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child("手机端第一次连接"))
-                .child(div().text_size(px(12.)).text_color(p.text_secondary).child("1. 安装 Files 手机传输 APK 并打开。"))
-                .child(div().text_size(px(12.)).text_color(p.text_secondary).child("2. 在 App 的「连接电脑」里填写上面的地址和 6 位配对码，点「配对并信任这台手机」。"))
-                .child(div().text_size(px(12.)).text_color(p.text_secondary).child("3. 配对后手机自动开启接收服务并显示在线；之后可直接从本页或文件列表右键「发送到手机」传文件，不用再扫码或验证码。"))),
+                .child(div().text_size(px(12.)).text_color(p.text_secondary).child("1. 安装 Files 闪传 APK 并打开；电脑地址和配对码会长期保留，端口固定，重启电脑后不用重新输入。"))
+                .child(div().text_size(px(12.)).text_color(p.text_secondary).child("2. 在 App 的「连接电脑」点「自动查找电脑」，或点「扫码连接」扫本页二维码；识别后自动填好地址和 6 位配对码并配对。"))
+                .child(div().text_size(px(12.)).text_color(p.text_secondary).child("3. 配对后手机自动开启接收服务并显示在线；之后手机打开 App 会自动找到这台电脑，直接收发文件，不用再扫码或验证码。"))),
     );
     out.push(info.into_any_element());
     out

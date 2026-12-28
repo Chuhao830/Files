@@ -20,11 +20,9 @@ import java.io.FileOutputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.io.RandomAccessFile
-import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
-import java.net.URL
 import java.nio.charset.StandardCharsets
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -161,7 +159,8 @@ class ReceiveService : Service() {
                 if (port > 0) {
                     try {
                         val body = JSONObject().put("recv_port", port).put("name", Build.MODEL ?: "Android 手机").toString().toByteArray(StandardCharsets.UTF_8)
-                        val (code, text) = request("POST", "$base/api/device", token, body)
+                        val resp = LanHttp.request("$base/api/device", "POST", token, "application/json", body)
+                        val code = resp.code
                         if (code == 200) {
                             val pc = prefs.getString("pc_name", "") ?: "电脑"
                             showState("已连接 $pc · 等待电脑发送文件")
@@ -188,28 +187,6 @@ class ReceiveService : Service() {
 
     private fun uploadState(text: String) {
         sendBroadcast(Intent(UploadService.ACTION_STATE).setPackage(packageName).putExtra(UploadService.EXTRA_TEXT, text))
-    }
-
-    private fun request(method: String, url: String, token: String, body: ByteArray): Pair<Int, String> {
-        val c = (URL(url).openConnection() as HttpURLConnection).apply {
-            requestMethod = method
-            connectTimeout = 5000
-            readTimeout = 10000
-            useCaches = false
-            setRequestProperty("Authorization", "Bearer $token")
-            setRequestProperty("Content-Type", "application/json")
-            doOutput = method == "POST"
-            if (method == "POST") setFixedLengthStreamingMode(body.size)
-        }
-        try {
-            if (c.doOutput) c.outputStream.use { it.write(body) }
-            val code = c.responseCode
-            val stream = if (code in 200..299) c.inputStream else c.errorStream
-            val text = stream?.bufferedReader(StandardCharsets.UTF_8)?.use { it.readText() } ?: ""
-            return Pair(code, text)
-        } finally {
-            c.disconnect()
-        }
     }
 
     private fun handleClient(sock: Socket) {

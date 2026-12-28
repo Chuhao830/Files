@@ -11,7 +11,7 @@
 use std::collections::HashMap;
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
-use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::net::{SocketAddr, TcpListener, TcpStream, UdpSocket};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -73,7 +73,7 @@ struct Upload {
 struct Inner {
     config: Config,
     addr: SocketAddr,
-    pair_code: String,
+    pair_code: Mutex<String>,
     trusted: Mutex<Vec<TrustedDevice>>,
     uploads: Mutex<HashMap<String, Upload>>,
 }
@@ -83,6 +83,7 @@ pub struct PhoneServer {
     inner: Arc<Inner>,
     stop: Arc<AtomicBool>,
     join: Option<JoinHandle<()>>,
+    discovery: Option<JoinHandle<()>>,
 }
 
 impl Drop for PhoneServer {
@@ -91,7 +92,31 @@ impl Drop for PhoneServer {
         if let Some(join) = self.join.take() {
             let _ = join.join();
         }
+        if let Some(join) = self.discovery.take() {
+            let _ = join.join();
+        }
     }
+}
+
+/// Fixed UDP port the Android app broadcasts to when looking for the PC on the local network.
+pub const DISCOVERY_PORT: u16 = 53370;
+pub const DISCOVERY_PROBE: &[u8] = b"FILES_DISCOVER_V1";
+
+fn load_pair_code(state_dir: &Path) -> String {
+    let file = state_dir.join("pair-code.txt");
+    if let Ok(text) = fs::read_to_string(&file) {
+        let code = text.trim();
+        if code.len() == 6 && code.bytes().all(|b| b.is_ascii_digit()) {
+            return code.to_string();
+        }
+    }
+    let code = six_digits();
+    let _ = fs::write(&file, &code);
+    code
+}
+
+fn save_pair_code(state_dir: &Path, code: &str) {
+    let _ = fs::write(state_dir.join("pair-code.txt"), code);
 }
 
 impl PhoneServer {
@@ -100,13 +125,14 @@ impl PhoneServer {
         fs::create_dir_all(&config.state_dir)?;
         fs::create_dir_all(config.save_dir.join(".files-phone-tmp"))?;
         let trusted = load_trusted(&config.state_dir);
+        let pair_code = load_pair_code(&config.state_dir);
         let listener = TcpListener::bind(config.bind)?;
         let addr = listener.local_addr()?;
         listener.set_nonblocking(true)?;
         let inner = Arc::new(Inner {
             config,
             addr,
-            pair_code: six_digits(),
+            pair_code: Mutex::new(pair_code),
             trusted: Mutex::new(trusted),
             uploads: Mutex::new(HashMap::new()),
         });
@@ -130,7 +156,35 @@ impl PhoneServer {
                 }
             }
         })?;
-        Ok(Self { inner, stop, join: Some(join) })
+        // LAN discovery responder: the Android app broadcasts DISCOVERY_PROBE and gets this PC's name and HTTP port back,
+        // so a changing IP or a fresh install does not need the address typed in by hand. If the UDP port is taken (another
+        // instance or a test), discovery is simply unavailable; the server itself still runs.
+        let disc_inner = inner.clone();
+        let disc_stop = stop.clone();
+        let discovery = thread::Builder::new().name("rf-phone-discovery".into()).spawn(move || {
+            let socket = match UdpSocket::bind(("0.0.0.0", DISCOVERY_PORT)) {
+                Ok(s) => s,
+                Err(e) => {
+                    log::warn!("phone: discovery responder unavailable: {e}");
+                    return;
+                }
+            };
+            let _ = socket.set_read_timeout(Some(Duration::from_millis(500)));
+            let mut buf = [0u8; 128];
+            while !disc_stop.load(Ordering::Relaxed) {
+                match socket.recv_from(&mut buf) {
+                    Ok((n, peer)) => {
+                        if buf[..n].starts_with(DISCOVERY_PROBE) {
+                            let reply = serde_json::json!({"service": "files-phone", "name": disc_inner.config.name, "port": disc_inner.addr.port()}).to_string();
+                            let _ = socket.send_to(reply.as_bytes(), peer);
+                        }
+                    }
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock || e.kind() == std::io::ErrorKind::TimedOut => {}
+                    Err(_) => thread::sleep(Duration::from_millis(100)),
+                }
+            }
+        }).ok();
+        Ok(Self { inner, stop, join: Some(join), discovery })
     }
 
     pub fn addr(&self) -> SocketAddr {
@@ -141,8 +195,18 @@ impl PhoneServer {
         format!("http://{}/", display_addr(self.inner.addr))
     }
 
-    pub fn pair_code(&self) -> &str {
-        &self.inner.pair_code
+    pub fn pair_code(&self) -> String {
+        self.inner.pair_code.lock().map(|c| c.clone()).unwrap_or_default()
+    }
+
+    /// Replaces the six-digit pairing code and remembers it. Trusted devices keep working with their tokens.
+    pub fn rotate_pair_code(&self) -> String {
+        let code = six_digits();
+        if let Ok(mut c) = self.inner.pair_code.lock() {
+            *c = code.clone();
+        }
+        save_pair_code(&self.inner.config.state_dir, &code);
+        code
     }
 
     pub fn trusted(&self) -> Vec<TrustedDevice> {
@@ -359,6 +423,76 @@ fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// A reader that first drains bytes already read together with the headers, then the socket.
+struct Prefixed<'a> {
+    prefix: Vec<u8>,
+    pos: usize,
+    stream: &'a mut TcpStream,
+}
+
+impl Read for Prefixed<'_> {
+    fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+        if self.pos < self.prefix.len() {
+            let n = (self.prefix.len() - self.pos).min(out.len());
+            out[..n].copy_from_slice(&self.prefix[self.pos..self.pos + n]);
+            self.pos += n;
+            return Ok(n);
+        }
+        self.stream.read(out)
+    }
+}
+
+fn read_chunked_body(stream: &mut TcpStream, leftover: &[u8]) -> std::io::Result<Vec<u8>> {
+    let mut src = Prefixed { prefix: leftover.to_vec(), pos: 0, stream };
+    let mut out = Vec::new();
+    let mut line = Vec::new();
+    loop {
+        line.clear();
+        let mut byte = [0u8; 1];
+        loop {
+            src.read_exact(&mut byte)?;
+            if byte[0] == b'\n' {
+                break;
+            }
+            line.push(byte[0]);
+            if line.len() > 1024 {
+                return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "chunk header too long"));
+            }
+        }
+        if line.last() == Some(&b'\r') {
+            line.pop();
+        }
+        let text = String::from_utf8_lossy(&line);
+        let size = usize::from_str_radix(text.split(';').next().unwrap_or("").trim(), 16).unwrap_or(0);
+        if size == 0 {
+            // Consume optional trailers up to the closing blank line.
+            loop {
+                line.clear();
+                loop {
+                    src.read_exact(&mut byte)?;
+                    if byte[0] == b'\n' {
+                        break;
+                    }
+                    line.push(byte[0]);
+                }
+                if line == b"\r" || line.is_empty() {
+                    break;
+                }
+            }
+            break;
+        }
+        if out.len().saturating_add(size) > MAX_BODY {
+            return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "chunked body too large"));
+        }
+        let mut chunk = vec![0u8; size];
+        src.read_exact(&mut chunk)?;
+        out.extend_from_slice(&chunk);
+        let mut crlf = [0u8; 2];
+        src.read_exact(&mut crlf)?;
+    }
+    Ok(out)
+}
+
 fn handle_conn(mut stream: TcpStream, inner: &Arc<Inner>) -> std::io::Result<()> {
     let peer_ip = stream.peer_addr().ok().map(|a| a.ip().to_string()).filter(|ip| ip != "127.0.0.1" && ip != "::1");
     let _ = stream.set_read_timeout(Some(Duration::from_secs(30)));
@@ -399,16 +533,23 @@ fn handle_conn(mut stream: TcpStream, inner: &Arc<Inner>) -> std::io::Result<()>
         stream.write_all(b"HTTP/1.1 100 Continue\r\n\r\n")?;
         stream.flush()?;
     }
-    let mut body = buf[head_end + 4..].to_vec();
-    while body.len() < content_length {
-        let need = (content_length - body.len()).min(tmp.len());
-        let n = stream.read(&mut tmp[..need])?;
-        if n == 0 {
-            break;
+    let leftover = &buf[head_end + 4..];
+    let chunked = header_value(&headers, "transfer-encoding").is_some_and(|v| v.to_ascii_lowercase().contains("chunked"));
+    let body = if chunked {
+        read_chunked_body(&mut stream, leftover)?
+    } else {
+        let mut body = leftover.to_vec();
+        while body.len() < content_length {
+            let need = (content_length - body.len()).min(tmp.len());
+            let n = stream.read(&mut tmp[..need])?;
+            if n == 0 {
+                break;
+            }
+            body.extend_from_slice(&tmp[..n]);
         }
-        body.extend_from_slice(&tmp[..n]);
-    }
-    body.truncate(content_length);
+        body.truncate(content_length);
+        body
+    };
 
     match (method.as_str(), path) {
         ("GET", "/") | ("GET", "/index.html") => respond_html(&mut stream, page_html(inner)),
@@ -515,7 +656,8 @@ fn handle_pair(stream: &mut TcpStream, inner: &Inner, peer_ip: Option<&str>, bod
     let Ok(req) = serde_json::from_slice::<Req>(body) else {
         return respond_json(stream, 400, serde_json::json!({"error": "bad json"}));
     };
-    if req.code.trim() != inner.pair_code {
+    let expected = inner.pair_code.lock().map(|c| c.clone()).unwrap_or_default();
+    if req.code.trim() != expected {
         return respond_json(stream, 403, serde_json::json!({"error": "wrong code"}));
     }
     let id = req.device_id.filter(|s| !s.trim().is_empty()).unwrap_or_else(id_hex);
@@ -920,4 +1062,42 @@ mod tests {
         assert!(html.contains("选择文件发送到电脑"));
         assert!(html.contains("filesPhoneToken"));
     }
+    #[test]
+    fn pair_code_survives_restart_and_chunked_put_works() {
+        let tmp = tempfile::tempdir().unwrap();
+        let server = PhoneServer::start(config(tmp.path())).unwrap();
+        let code = server.pair_code();
+        server.rotate_pair_code();
+        let rotated = server.pair_code();
+        drop(server);
+        let server = PhoneServer::start(config(tmp.path())).unwrap();
+        assert_eq!(server.pair_code(), rotated);
+        assert_ne!(rotated, code);
+
+        let addr = server.addr();
+        let good = format!(r#"{{"code":"{}","name":"Phone","device_id":"phone-chunk"}}"#, server.pair_code());
+        let (st, _, body) = call(addr, "POST", "/api/pair", None, good.as_bytes());
+        assert_eq!(st, 200);
+        let token = serde_json::from_slice::<serde_json::Value>(&body).unwrap()["token"].as_str().unwrap().to_string();
+        let start = br#"{"name":"chunked.bin","size":5}"#;
+        let (st, _, body) = call(addr, "POST", "/api/upload/start", Some(&token), start);
+        assert_eq!(st, 200);
+        let id = serde_json::from_slice::<serde_json::Value>(&body).unwrap()["id"].as_str().unwrap().to_string();
+
+        // Transfer-Encoding: chunked body (no Content-Length), the shape the phone may fall back to.
+        let mut stream = TcpStream::connect(addr).unwrap();
+        let head = format!("PUT /api/upload/{id}?offset=0 HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer {token}\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n");
+        stream.write_all(head.as_bytes()).unwrap();
+        stream.write_all(b"3\r\nabc\r\n2\r\nde\r\n0\r\n\r\n").unwrap();
+        stream.flush().unwrap();
+        let mut out = String::new();
+        stream.read_to_string(&mut out).unwrap();
+        assert!(out.starts_with("HTTP/1.1 200"), "{out}");
+        assert!(out.contains("\"received\":5"), "{out}");
+        let (st, _, body) = call(addr, "POST", &format!("/api/upload/{id}/finish"), Some(&token), &[]);
+        assert_eq!(st, 200);
+        let path = serde_json::from_slice::<serde_json::Value>(&body).unwrap()["path"].as_str().unwrap().to_string();
+        assert_eq!(fs::read(path).unwrap(), b"abcde");
+    }
+
 }

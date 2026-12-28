@@ -30,11 +30,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONObject
-import java.io.BufferedReader
 import java.io.File
-import java.io.InputStreamReader
-import java.net.HttpURLConnection
-import java.net.URL
 import java.nio.charset.StandardCharsets
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -52,13 +48,17 @@ class MainActivity : Activity() {
         private const val REQ_PICK_FILES = 101
         private const val REQ_PICK_FOLDER = 102
         private const val REQ_BROWSER = 103
+        private const val REQ_QR_SCAN = 104
         private const val REQ_PERMISSIONS = 201
+        private const val REQ_SCAN_PERMISSION = 202
     }
 
     private lateinit var status: TextView
     private lateinit var serverEdit: EditText
     private lateinit var codeEdit: EditText
     private lateinit var pairBtn: Button
+    private lateinit var discoverBtn: Button
+    private lateinit var scanBtn: Button
     private lateinit var trustedBox: LinearLayout
     private lateinit var trustedName: TextView
     private lateinit var removeTrustBtn: Button
@@ -74,6 +74,8 @@ class MainActivity : Activity() {
     private lateinit var historyBox: LinearLayout
     private var trusted = false
     private var pendingAlbum = false
+    private var pendingQr = false
+    private var discovering = false
     private val logs = ArrayDeque<String>()
 
     private val prefs by lazy { getSharedPreferences("files_phone", Context.MODE_PRIVATE) }
@@ -154,13 +156,20 @@ class MainActivity : Activity() {
         val connectCard = card()
         connectCard.addView(cardTitle("连接电脑"))
         connectCard.addView(TextView(this).apply {
-            text = "首次输入电脑「闪传」标签页或设置里显示的地址和 6 位配对码；配对后本机会被记住为信任设备，以后不用再扫码或输入验证码。"
+            text = "同一 Wi‑Fi 下点「自动查找电脑」会自动找到并填好地址；也可以点「扫码连接」扫电脑「闪传」页的二维码，自动填入地址和配对码。配对一次后本机就是信任设备，电脑端口和配对码都会保留，不用每次重输。"
             textSize = 12f
             setTextColor(Color.rgb(100, 110, 126))
             setPadding(0, dp(2), 0, dp(8))
+            setLineSpacing(dp(2).toFloat(), 1f)
         })
+        val findRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        discoverBtn = styledButton("自动查找电脑", false)
+        scanBtn = styledButton("扫码连接", false)
+        findRow.addView(discoverBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
+        findRow.addView(scanBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        connectCard.addView(findRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) })
         serverEdit = EditText(this).apply {
-            hint = "电脑地址，例如 http://192.168.1.20:51234/"
+            hint = "电脑地址（自动查找或扫码后自动填写）"
             textSize = 14f
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             setText(prefs.getString("server", "") ?: "")
@@ -254,6 +263,8 @@ class MainActivity : Activity() {
         setContentView(scrollRoot)
 
         pairBtn.setOnClickListener { pair() }
+        discoverBtn.setOnClickListener { autoFind() }
+        scanBtn.setOnClickListener { startQrScan() }
         filesBtn.setOnClickListener { openBrowser() }
         folderBtn.setOnClickListener { openBrowser() }
         albumBtn.setOnClickListener { ensureAlbumPermissionThenImport() }
@@ -269,6 +280,8 @@ class MainActivity : Activity() {
             trustedName.text = "信任设备：${prefs.getString("pc_name", "电脑")}"
             checkTrusted()
             ReceiveService.start(applicationContext)
+        } else {
+            autoFind()
         }
     }
 
@@ -377,6 +390,11 @@ class MainActivity : Activity() {
             if (grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) importAlbum()
             else { status.text = "未授权相册权限，无法读取照片和视频"; Toast.makeText(this, "需要相册权限才能导入照片/视频", Toast.LENGTH_SHORT).show() }
         }
+        if (requestCode == REQ_SCAN_PERMISSION && pendingQr) {
+            pendingQr = false
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) launchQrScanner()
+            else { status.text = "未授权相机权限，可以用「自动查找电脑」或手动填写地址"; Toast.makeText(this, "需要相机权限才能扫码", Toast.LENGTH_SHORT).show() }
+        }
     }
 
     // ---------------------------------------------------------------- broadcast / lifecycle
@@ -409,7 +427,7 @@ class MainActivity : Activity() {
 
     private fun setTrustedUi(on: Boolean) {
         trusted = on
-        status.text = if (on) "已信任此电脑，下次直接选择文件发送，无需再扫码或输入配对码。" else "首次使用：输入电脑「闪传」标签页显示的地址和配对码。配对后自动开启接收入口。"
+        status.text = if (on) "已信任此电脑，下次打开 App 自动连接；地址和配对码已记住，无需重复输入。" else "首次使用：点「自动查找电脑」或「扫码连接」；配对一次后自动开启接收入口。"
         codeEdit.visibility = if (on) View.GONE else View.VISIBLE
         pairBtn.visibility = if (on) View.GONE else View.VISIBLE
         trustedBox.visibility = if (on) View.VISIBLE else View.GONE
@@ -425,12 +443,14 @@ class MainActivity : Activity() {
         return b.trimEnd('/')
     }
 
-    private fun checkTrusted() {
+    private fun checkTrusted(retryWithDiscovery: Boolean = true) {
         val base = base(); val token = prefs.getString("token", "") ?: ""
         if (base.isEmpty() || token.isEmpty()) { setTrustedUi(false); return }
         Thread {
             try {
-                val (code, text) = request("GET", "$base/api/me", token, null, ByteArray(0))
+                val r = LanHttp.request("$base/api/me", "GET", token, null, null)
+                val code = r.code
+                val text = r.body
                 runOnUiThread {
                     if (code == 200) {
                         val j = JSONObject(text)
@@ -445,18 +465,76 @@ class MainActivity : Activity() {
                         ReceiveService.stop(applicationContext)
                         setTrustedUi(false)
                         status.text = "需要重新配对：电脑已移除这台手机的信任。"
+                        autoFind()
                     } else {
-                        status.text = "连接不到电脑（$code），请确认同一 Wi‑Fi 且电脑已开启闪传"
+                        status.text = "连接不到电脑（HTTP $code），请确认同一 Wi‑Fi 且电脑已开启闪传"
                         ReceiveService.start(applicationContext)
                     }
                 }
             } catch (e: Exception) {
-                runOnUiThread {
-                    status.text = "暂时连接不到电脑：${e.message ?: "请确认同一 Wi‑Fi 且电脑已开启闪传"}；接收入口会在恢复连接后自动上线"
-                    if (trusted) ReceiveService.start(applicationContext)
+                var retried = false
+                if (retryWithDiscovery) {
+                    runOnUiThread { status.text = "已保存的地址连接不上，正在局域网里查找电脑…" }
+                    val found = Discovery.find(applicationContext)
+                    if (found != null && !found.server.trimEnd('/').equals(base, ignoreCase = true)) {
+                        retried = true
+                        runOnUiThread {
+                            serverEdit.setText(found.server)
+                            prefs.edit().putString("server", found.server).apply()
+                            status.text = "已找到电脑「${found.name}」，正在重新连接…"
+                            checkTrusted(false)
+                        }
+                    }
+                }
+                if (!retried) {
+                    runOnUiThread {
+                        status.text = "暂时连接不到电脑：${e.message ?: "请确认同一 Wi‑Fi 且电脑已开启闪传"}；可点「自动查找电脑」重新搜索"
+                        if (trusted) ReceiveService.start(applicationContext)
+                    }
                 }
             }
         }.start()
+    }
+
+    /** Broadcasts on the current Wi-Fi and fills the PC address from the first responder. */
+    private fun autoFind() {
+        if (discovering) return
+        discovering = true
+        status.text = "正在同一个 Wi‑Fi 里查找电脑…"
+        Thread {
+            val found = try { Discovery.find(applicationContext) } finally { discovering = false }
+            runOnUiThread {
+                if (found == null) {
+                    status.text = if (trusted) status.text.toString() else "没有找到电脑。请确认手机和电脑连同一个 Wi‑Fi（或手机热点）、电脑已开启闪传；也可以点「扫码连接」。"
+                } else {
+                    serverEdit.setText(found.server)
+                    prefs.edit().putString("server", found.server).apply()
+                    if ((prefs.getString("token", "") ?: "").isNotEmpty() || trusted) {
+                        status.text = "已找到电脑「${found.name}」，正在连接…"
+                        checkTrusted(false)
+                    } else {
+                        status.text = "已找到电脑「${found.name}」：${found.server}。请输入电脑上显示的 6 位配对码，或直接点「扫码连接」。"
+                    }
+                }
+            }
+        }.start()
+    }
+
+    private fun startQrScan() {
+        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            launchQrScanner()
+        } else {
+            pendingQr = true
+            requestPermissions(arrayOf(Manifest.permission.CAMERA), REQ_SCAN_PERMISSION)
+        }
+    }
+
+    private fun launchQrScanner() {
+        try {
+            startActivityForResult(Intent(this, QrScanActivity::class.java), REQ_QR_SCAN)
+        } catch (e: Exception) {
+            status.text = "无法打开扫码：${e.message ?: "相机不可用"}，请改用「自动查找电脑」"
+        }
     }
 
     private var deviceId: String
@@ -479,7 +557,9 @@ class MainActivity : Activity() {
         Thread {
             try {
                 val body = JSONObject().put("code", code).put("name", Build.MODEL ?: "Android 手机").put("device_id", deviceId).toString().toByteArray(StandardCharsets.UTF_8)
-                val (rc, text) = request("POST", "$base/api/pair", null, "application/json", body)
+                val resp = LanHttp.request("$base/api/pair", "POST", null, "application/json", body)
+                val rc = resp.code
+                val text = resp.body
                 runOnUiThread {
                     if (rc == 200) {
                         val j = JSONObject(text)
@@ -563,6 +643,26 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode != RESULT_OK || data == null) return
         when (requestCode) {
+            REQ_QR_SCAN -> {
+                val raw = data.getStringExtra(QrScanActivity.EXTRA_TEXT) ?: return
+                val uri = try { Uri.parse(raw) } catch (_: Exception) { null } ?: return
+                val host = uri.host
+                if (host.isNullOrBlank() || (uri.scheme != "http" && uri.scheme != "https")) {
+                    status.text = "二维码内容不是 Files 闪传地址，请扫电脑「闪传」页上的二维码"
+                    return
+                }
+                val srv = "http://$host" + (if (uri.port > 0) ":${uri.port}" else "") + "/"
+                serverEdit.setText(srv)
+                prefs.edit().putString("server", srv).apply()
+                val code = uri.getQueryParameter("code") ?: ""
+                if (code.isNotBlank()) {
+                    codeEdit.setText(code)
+                    status.text = "已扫码识别电脑地址和配对码，正在配对…"
+                    pair()
+                } else {
+                    status.text = "已扫码识别电脑地址：$srv。请输入电脑上显示的 6 位配对码。"
+                }
+            }
             REQ_BROWSER -> {
                 val paths = data.getStringArrayListExtra(FileBrowserActivity.EXTRA_PATHS) ?: arrayListOf()
                 val mode = data.getStringExtra(FileBrowserActivity.EXTRA_MODE) ?: FileBrowserActivity.MODE_FILES
@@ -815,29 +915,5 @@ class MainActivity : Activity() {
         val mb = kb / 1024.0
         if (mb < 1024) return String.format(Locale.US, "%.1f MB", mb)
         return String.format(Locale.US, "%.2f GB", mb / 1024.0)
-    }
-
-    private fun request(method: String, url: String, token: String?, contentType: String?, body: ByteArray): Pair<Int, String> {
-        val c = (URL(url).openConnection() as HttpURLConnection).apply {
-            requestMethod = method
-            connectTimeout = 10000
-            readTimeout = 30000
-            useCaches = false
-            if (token != null) setRequestProperty("Authorization", "Bearer $token")
-            if (contentType != null) setRequestProperty("Content-Type", contentType)
-            if (method == "POST" || method == "PUT") {
-                doOutput = true
-                setFixedLengthStreamingMode(body.size)
-            }
-        }
-        try {
-            if (c.doOutput) c.outputStream.use { it.write(body) }
-            val code = c.responseCode
-            val s = if (code in 200..299) c.inputStream else c.errorStream
-            val text = s?.use { BufferedReader(InputStreamReader(it, StandardCharsets.UTF_8)).readText() } ?: ""
-            return Pair(code, text)
-        } finally {
-            c.disconnect()
-        }
     }
 }

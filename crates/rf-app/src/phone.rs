@@ -392,6 +392,17 @@ pub(crate) fn revoke(cx: &mut App, id: &str) {
     cx.refresh_windows();
 }
 
+pub(crate) fn rotate_code(cx: &mut App) {
+    let sig = cx.try_global::<Phone>().and_then(|f| f.server.as_ref()).map(|server| {
+        server.rotate_pair_code();
+        signature(&server.trusted())
+    });
+    if let Some(sig) = sig {
+        cx.global_mut::<Phone>().signature = sig;
+    }
+    cx.refresh_windows();
+}
+
 pub(crate) fn clear_finished(cx: &mut App) {
     let Some(f) = cx.try_global::<Phone>() else { return };
     let jobs = f.jobs.clone();
@@ -503,26 +514,44 @@ fn start(w: Started, cx: &mut App) {
         cx.global_mut::<Phone>().problem = Some(t!("找不到本机的 Wi‑Fi 地址").to_string());
         return;
     };
-    let config = Config {
-        name: w.name.clone(),
-        bind: std::net::SocketAddr::from((ip, 0)),
-        save_dir: PathBuf::from(&w.inbox),
-        date_folders: w.date_folders,
-        state_dir,
-    };
-    let f = cx.global_mut::<Phone>();
-    match PhoneServer::start(config) {
-        Ok(server) => {
-            f.signature = signature(&server.trusted());
-            f.server = Some(server);
-            f.started = Some(w);
-            f.problem = None;
-        }
-        Err(e) => {
-            log::warn!("phone: cannot start: {e}");
-            f.problem = Some(e.to_string());
+    // Keep the TCP port stable across restarts (the phone stores the address once). If the saved/default port is taken by
+    // something else, try the nearby ports before falling back to an ephemeral one; LAN discovery still finds us either way.
+    let saved_port = std::fs::read_to_string(state_dir.join("port.txt")).ok().and_then(|t| t.trim().parse::<u16>().ok());
+    let mut ports: Vec<u16> = Vec::new();
+    for p in [saved_port, Some(53369)].into_iter().flatten().chain(53370..53400) {
+        if p != 0 && !ports.contains(&p) {
+            ports.push(p);
         }
     }
+    ports.push(0);
+    let mut last_err = None;
+    for port in ports {
+        let config = Config {
+            name: w.name.clone(),
+            bind: std::net::SocketAddr::from((ip, port)),
+            save_dir: PathBuf::from(&w.inbox),
+            date_folders: w.date_folders,
+            state_dir: state_dir.clone(),
+        };
+        match PhoneServer::start(config) {
+            Ok(server) => {
+                let actual = server.addr().port();
+                let _ = std::fs::write(state_dir.join("port.txt"), actual.to_string());
+                let f = cx.global_mut::<Phone>();
+                f.signature = signature(&server.trusted());
+                f.server = Some(server);
+                f.started = Some(w);
+                f.problem = None;
+                return;
+            }
+            Err(e) => {
+                log::warn!("phone: cannot start on port {port}: {e}");
+                last_err = Some(e);
+            }
+        }
+    }
+    let f = cx.global_mut::<Phone>();
+    f.problem = Some(last_err.map(|e| e.to_string()).unwrap_or_else(|| "无法启动手机传输服务".into()));
 }
 
 fn stop(cx: &mut App) {

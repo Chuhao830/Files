@@ -13,10 +13,6 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import org.json.JSONObject
-import java.io.BufferedReader
-import java.io.InputStreamReader
-import java.net.HttpURLConnection
-import java.net.URL
 import java.nio.charset.StandardCharsets
 
 /**
@@ -169,14 +165,15 @@ class UploadService : Service() {
         val root = base.trimEnd('/')
         if (item.id.isEmpty()) {
             val body = JSONObject().put("name", item.name).put("size", item.size).put("mtime", item.mtime).put("rel", item.rel).toString().toByteArray(StandardCharsets.UTF_8)
-            val (code, text) = request("POST", "$root/api/upload/start", token, "application/json", body, null)
+            val (code, text) = call("开始上传", "POST", "$root/api/upload/start", token, "application/json", body)
             if (code == 401) throw Unauthorized()
-            if (code != 200) throw RuntimeException("开始失败 $code")
+            if (code != 200) throw RuntimeException("开始上传被电脑拒绝：HTTP $code ${detail(text)}")
             item.id = JSONObject(text).getString("id")
             item.offset = 0
             updateTop(item)
         }
         var stall = 0
+        val totalChunks = maxOf(1, ((item.size + CHUNK - 1) / CHUNK).toInt())
         while (item.offset < item.size) {
             val end = minOf(item.size, item.offset + CHUNK)
             val want = (end - item.offset).toInt()
@@ -196,15 +193,17 @@ class UploadService : Service() {
                     if (n < 0) break
                     got += n
                 }
-            } ?: throw RuntimeException("无法读取文件")
+            } ?: throw RuntimeException("无法读取手机里的文件")
             if (got <= 0) {
                 stall++
-                if (stall > 2) throw RuntimeException("文件读取中断")
+                if (stall > 2) throw RuntimeException("读取手机文件中断")
                 Thread.sleep(1000)
                 continue
             }
             val chunk = if (got == buf.size) buf else buf.copyOf(got)
-            val (code, text) = request("PUT", "$root/api/upload/${item.id}?offset=${item.offset}", token, "application/octet-stream", chunk, chunk.size.toLong())
+            val chunkNo = (item.offset / CHUNK + 1).toInt()
+            val stage = "分片 $chunkNo/$totalChunks（offset=${item.offset}）"
+            val (code, text) = call(stage, "PUT", "$root/api/upload/${item.id}?offset=${item.offset}", token, "application/octet-stream", chunk)
             if (code == 401) throw Unauthorized()
             if (code == 409) {
                 val received = JSONObject(text).optLong("received", item.offset)
@@ -212,15 +211,17 @@ class UploadService : Service() {
                 updateTop(item)
                 continue
             }
-            if (code != 200) throw RuntimeException("分片失败 $code")
+            if (code != 200) throw RuntimeException("$stage 被电脑拒绝：HTTP $code ${detail(text)}")
             item.offset = JSONObject(text).getLong("received")
             updateTop(item)
             notifyText("正在传 ${item.name}：${item.offset * 100 / maxOf(1L, item.size)}%", true)
         }
-        val (code, _) = request("POST", "$root/api/upload/${item.id}/finish", token, null, ByteArray(0), 0L)
+        val (code, text) = call("完成上传", "POST", "$root/api/upload/${item.id}/finish", token, null, ByteArray(0))
         if (code == 401) throw Unauthorized()
-        if (code != 200) throw RuntimeException("完成失败 $code")
+        if (code != 200) throw RuntimeException("完成上传被电脑拒绝：HTTP $code ${detail(text)}")
     }
+
+    private fun detail(text: String): String = text.trim().take(120)
 
     /** Saves the current upload id and offset so the next run resumes instead of starting over. */
     private fun updateTop(item: QueueItem) {
@@ -232,31 +233,13 @@ class UploadService : Service() {
         }
     }
 
-    private fun request(method: String, url: String, token: String, contentType: String?, body: ByteArray, length: Long?): Pair<Int, String> {
-        val c = (URL(url).openConnection() as HttpURLConnection).apply {
-            requestMethod = method
-            connectTimeout = 15000
-            readTimeout = 120000
-            useCaches = false
-            setRequestProperty("Authorization", "Bearer $token")
-            if (contentType != null) setRequestProperty("Content-Type", contentType)
-            if (method == "POST" || method == "PUT") {
-                doOutput = true
-                if (length != null) {
-                    setFixedLengthStreamingMode(length.toInt())
-                } else {
-                    setFixedLengthStreamingMode(body.size)
-                }
-            }
-        }
+    /** Runs one request with the raw-socket client and reports the upload stage in any network error. */
+    private fun call(stage: String, method: String, url: String, token: String, contentType: String?, body: ByteArray?): Pair<Int, String> {
         try {
-            if (c.doOutput) c.outputStream.use { it.write(body) }
-            val code = c.responseCode
-            val stream = if (code in 200..299) c.inputStream else c.errorStream
-            val text = stream?.use { s -> BufferedReader(InputStreamReader(s, StandardCharsets.UTF_8)).readText() } ?: ""
-            return Pair(code, text)
-        } finally {
-            c.disconnect()
+            val r = LanHttp.request(url, method, token, contentType, body)
+            return Pair(r.code, r.body)
+        } catch (e: Exception) {
+            throw RuntimeException("$stage：${e.message ?: e.javaClass.simpleName}")
         }
     }
 }
