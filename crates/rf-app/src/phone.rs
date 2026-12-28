@@ -1115,7 +1115,7 @@ fn start(w: Started, cx: &mut App) {
                         let _ = std::fs::write(state_dir.join("port.txt"), actual.to_string());
                     }
                     let f = cx.global_mut::<Phone>();
-                    f.signature = server_signature(server);
+                    f.signature = server_signature(&server);
                     f.server = Some(server);
                     f.started = Some(w);
                     f.problem = None;

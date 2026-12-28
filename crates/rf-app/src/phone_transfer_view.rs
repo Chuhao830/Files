@@ -490,7 +490,7 @@ fn fmt_elapsed(ms: u64) -> String {
     }
 }
 
-fn whiteboard(p: &Palette, snap: &PhoneSnapshot, input: &Entity<TextareaState>, cx: &mut App) -> AnyElement {
+fn whiteboard(p: &Palette, snap: &PhoneSnapshot, input: &Entity<TextareaState>, _cx: &mut App) -> AnyElement {
     let board = snap.board.clone().unwrap_or_default();
     let copy_text = board.text.clone();
     let display = if board.text.is_empty() { "（白板还是空的：在下面输入或把剪贴板内容粘进来，然后发送到白板）".to_string() } else { board.text.clone() };
@@ -529,7 +529,7 @@ fn whiteboard(p: &Palette, snap: &PhoneSnapshot, input: &Entity<TextareaState>, 
         .into_any_element()
 }
 
-fn remote_browser(p: &Palette, snap: &PhoneSnapshot, cx: &mut App) -> Option<AnyElement> {
+fn remote_browser(p: &Palette, snap: &PhoneSnapshot, _cx: &mut App) -> Option<AnyElement> {
     let r = &snap.remote;
     if r.device_id.is_empty() {
         return None;
