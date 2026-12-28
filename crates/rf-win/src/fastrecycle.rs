@@ -157,6 +157,13 @@ fn now_filetime() -> u64 {
     ((f.dwHighDateTime as u64) << 32) | f.dwLowDateTime as u64
 }
 
+/// Whether `p` is a program or loadable image file: these can be aliased while running (renamed), so the fast bin must leave
+/// them to the shell instead of renaming them away.
+fn is_image_file(p: &Path) -> bool {
+    let ext = p.extension().and_then(|e| e.to_str()).map(|s| s.to_ascii_lowercase()).unwrap_or_default();
+    matches!(ext.as_str(), "exe" | "com" | "scr" | "dll" | "ocx" | "cpl" | "sys" | "drv")
+}
+
 /// Whether `p` is a link or junction (a reparse point), not a plain folder.
 fn is_reparse(p: &Path) -> bool {
     use std::os::windows::fs::MetadataExt;
@@ -216,6 +223,15 @@ pub fn recycle(paths: &[PathBuf], tracker: &Arc<Tracker>) -> Vec<PathBuf> {
             break;
         }
         (tracker.on_progress)(paths.len() as u32, i as u32, p.file_name().map(|n| n.to_string_lossy().into_owned()));
+        // A running program's image can be renamed on NTFS even though Windows refuses to delete it. Renaming it straight into
+        // the bin made a running .exe disappear without the in-use question (and hot-reloaded .dll/.sys files likewise). Leave
+        // executable images, and folders that contain a running program, to the shell engine, which refuses and lets our in-use
+        // window name the program.
+        let held_image = is_image_file(p) || (p.is_dir() && !crate::folder_procs::running_in(p).is_empty());
+        if held_image {
+            rest.push(p.clone());
+            continue;
+        }
         let original = p.to_string_lossy();
         let original = original.strip_prefix(r"\\?\").unwrap_or(&original).to_string();
         match recycle_one(p, &original, size, deleted, &bin, &mut seed) {
@@ -464,5 +480,16 @@ mod tests {
         crate::recycle::restore(&[item]).unwrap();
         assert!(dir.join("inner").join("f1999.txt").is_file(), "restored by Windows");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn executable_images_are_never_fast_recycled() {
+        use super::is_image_file;
+        use std::path::Path;
+        assert!(is_image_file(Path::new(r"C:\Apps\Tool.exe")));
+        assert!(is_image_file(Path::new(r"C:\Apps\Backplot.DLL")));
+        assert!(is_image_file(Path::new(r"C:\Windows\System32\driver.sys")));
+        assert!(!is_image_file(Path::new(r"C:\Apps\notes.txt")));
+        assert!(!is_image_file(Path::new(r"C:\Apps\archive.zip")));
     }
 }

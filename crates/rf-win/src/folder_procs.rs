@@ -40,6 +40,14 @@ pub fn running_in(dir: &Path) -> Vec<(u32, PathBuf)> {
     out
 }
 
+/// The running processes whose program file is exactly `path` (a running .exe, not a file merely in the same folder).
+pub fn running_at(path: &Path) -> Vec<(u32, PathBuf)> {
+    let Some(parent) = path.parent() else { return Vec::new() };
+    let strip = |s: &str| s.strip_prefix(r"\\?\").unwrap_or(s).to_lowercase();
+    let target = strip(&path.to_string_lossy());
+    running_in(parent).into_iter().filter(|(_, exe)| strip(&exe.to_string_lossy()) == target).collect()
+}
+
 /// Ends every process whose program lies in `dir` and waits up to `wait` for them to be gone. Returns how many were ended.
 pub fn end_in(dir: &Path, wait: std::time::Duration) -> usize {
     use windows::Win32::Foundation::CloseHandle;
@@ -64,6 +72,13 @@ pub fn end_in(dir: &Path, wait: std::time::Duration) -> usize {
 mod tests {
     use super::lies_in;
     use std::path::Path;
+
+    #[test]
+    fn running_at_finds_this_test_program() {
+        let me = std::env::current_exe().unwrap();
+        assert!(super::running_at(&me).iter().any(|(pid, _)| *pid == std::process::id()));
+        assert!(super::running_at(Path::new(r"C:\Windows\no-such-program-xyz.exe")).is_empty());
+    }
 
     #[test]
     fn a_program_lies_in_its_folder_and_not_in_a_folder_of_a_longer_name() {

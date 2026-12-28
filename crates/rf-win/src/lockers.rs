@@ -41,6 +41,16 @@ pub fn who_holds(paths: &[PathBuf]) -> anyhow::Result<Vec<Locker>> {
             out.push(l);
         }
     }
+    // A running program's own .exe is held as an image section, which Restart Manager does not always list; fold in the
+    // processes running from the exact file so the in-use window can name it.
+    for p in paths {
+        for (pid, exe) in crate::folder_procs::running_at(p) {
+            if !out.iter().any(|o| o.pid == pid) {
+                let name = exe.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| pid.to_string());
+                out.push(Locker { pid, name });
+            }
+        }
+    }
     out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
     Ok(out)
 }
