@@ -366,8 +366,13 @@ class MainActivity : Activity() {
             openAllFilesSettings()
             return
         }
+        val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).let { d ->
+            if (d.exists() || d.mkdirs()) d else File(Environment.getExternalStorageDirectory(), "Download")
+        }
+        val storageRoot = Environment.getExternalStorageDirectory()
         var current = File(prefs.getString("recv_dir", "") ?: "").takeIf { it.isDirectory }
-            ?: Environment.getExternalStorageDirectory()
+            ?: downloadsDir.takeIf { it.isDirectory }
+            ?: storageRoot
         val dialog = AlertDialog.Builder(this).setTitle("选择默认接收文件夹").setNegativeButton("取消", null).create()
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -384,7 +389,14 @@ class MainActivity : Activity() {
         buttons.addView(upBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
         buttons.addView(chooseBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         box.addView(pathView)
-        box.addView(buttons, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) })
+        box.addView(buttons, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(6) })
+        // Keep the phone's Download folder and storage root one tap away in this window.
+        val quickRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val downloadBtn = styledButton("📥 下载", false)
+        val storageBtn = styledButton("📂 内部存储", false)
+        quickRow.addView(downloadBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
+        quickRow.addView(storageBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        box.addView(quickRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) })
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val scroll = ScrollView(this).apply { addView(list) }
         box.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(340)))
@@ -415,6 +427,15 @@ class MainActivity : Activity() {
                     setOnClickListener { current = d; render() }
                 })
             }
+        }
+        downloadBtn.setOnClickListener {
+            if (!downloadsDir.exists()) downloadsDir.mkdirs()
+            current = downloadsDir
+            render()
+        }
+        storageBtn.setOnClickListener {
+            current = storageRoot
+            render()
         }
         chooseBtn.setOnClickListener {
             val target = current
