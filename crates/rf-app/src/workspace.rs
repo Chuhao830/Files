@@ -6261,26 +6261,23 @@ impl Workspace {
                     })
                     .when_some(tag_dot, |d, c| d.child(crate::tags::corner_dot(c, p.card_bg)))
                     .when_some(letter, |d, l| {
+                        // The rail's drive letter sits centred under its icon (no overlapping corner badge: the box and glyph
+                        // landed off-centre and covered the drive picture). A 36 px row leaves 9 px below the 18 px icon.
                         d.child(
                             div()
                                 .absolute()
-                                .right(px(-9.))
-                                .bottom(px(-7.))
-                                .min_w(px(18.))
-                                .h(px(18.))
-                                .px(px(3.))
+                                .left(px(0.))
+                                .right(px(0.))
+                                .bottom(px(-9.))
+                                .h(px(9.))
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .rounded(crate::theme::corner(px(4.)))
-                                .bg(p.sidebar_bg)
-                                .border_1()
-                                .border_color(p.border)
-                                .text_size(px(12.))
-                                .line_height(px(12.))
-                                .font_weight(FontWeight::BOLD)
-                                .text_color(p.text)
-                                .child(l.to_string()),
+                                .text_size(px(9.))
+                                .line_height(px(9.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(p.text_secondary)
+                                .child(format!("{l}:")),
                         )
                     }),
             )
