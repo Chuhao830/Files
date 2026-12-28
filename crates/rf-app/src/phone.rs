@@ -23,6 +23,7 @@ struct Started {
     name: String,
     inbox: String,
     date_folders: bool,
+    flat_inbox: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -527,7 +528,13 @@ pub fn apply(cx: &mut App) {
         return;
     }
     let s = cx.global::<Settings>();
-    let want = s.phone_enabled.then(|| Started { name: name_of(s), inbox: inbox_of(s).to_string_lossy().into_owned(), date_folders: s.phone_date_folders });
+    let custom_inbox = !s.phone_inbox.trim().is_empty();
+    let want = s.phone_enabled.then(|| Started {
+        name: name_of(s),
+        inbox: inbox_of(s).to_string_lossy().into_owned(),
+        date_folders: s.phone_date_folders && !custom_inbox,
+        flat_inbox: custom_inbox,
+    });
     if cx.global::<Phone>().started != want {
         stop(cx);
         if let Some(w) = want {
@@ -570,6 +577,7 @@ fn start(w: Started, cx: &mut App) {
             bind: std::net::SocketAddr::from((ip, port)),
             save_dir: PathBuf::from(&w.inbox),
             date_folders: w.date_folders,
+            flat_inbox: w.flat_inbox,
             state_dir: state_dir.clone(),
         };
         match PhoneServer::start(config) {
@@ -691,14 +699,16 @@ pub(crate) fn page(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             .child(button("phone-inbox", p, "更改文件夹…", |_, cx| pick_inbox(cx)))
             .into_any_element(),
     ));
-    let date = s.phone_date_folders;
-    v.push(card(
-        p,
-        L::Folder,
-        t!("按日期分目录"),
-        Some(t!("照片和视频按年 / 月 / 日期 归档到保存位置下，方便查找。")),
-        switch("phone-date", p, date, move |_, cx| settings::update(cx, |s| s.phone_date_folders = !date)),
-    ));
+    if !custom {
+        let date = s.phone_date_folders;
+        v.push(card(
+            p,
+            L::Folder,
+            t!("按日期分目录"),
+            Some(t!("照片和视频按年 / 月 / 日期 归档到保存位置下，方便查找。")),
+            switch("phone-date", p, date, move |_, cx| settings::update(cx, |s| s.phone_date_folders = !date)),
+        ));
+    }
     if trusted.is_empty() {
         v.push(card(p, L::Smartphone, t!("信任设备"), Some(t!("还没有信任设备。手机第一次输入配对码后会出现在这里。")), div().into_any_element()));
     } else {

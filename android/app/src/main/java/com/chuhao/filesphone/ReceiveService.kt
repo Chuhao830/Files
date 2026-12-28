@@ -296,8 +296,10 @@ class ReceiveService : Service() {
     private fun finishReceive(out: OutputStream, id: String) {
         val p = pending.remove(id) ?: return respond(out, 404, JSONObject().put("error", "unknown receive").toString())
         try {
-            val root = saveRoot()
-            val dir = if (p.rel.isEmpty()) root else File(root, p.rel)
+            // User picked a receive folder: save directly in it, no extra date / sender subfolders.
+            val custom = customRecvDir()
+            val root = custom ?: saveRoot()
+            val dir = if (custom != null || p.rel.isEmpty()) root else File(root, p.rel)
             if (!dir.exists() && !dir.mkdirs()) throw RuntimeException("无法创建保存目录")
             val dest = uniqueFile(dir, p.name)
             if (!p.temp.renameTo(dest)) {
@@ -315,12 +317,15 @@ class ReceiveService : Service() {
         }
     }
 
-    private fun saveRoot(): File {
+    private fun customRecvDir(): File? {
         val custom = getSharedPreferences("files_phone", Context.MODE_PRIVATE).getString("recv_dir", "")?.trim() ?: ""
-        if (custom.isNotEmpty()) {
-            val chosen = File(custom)
-            if (chosen.isDirectory && chosen.canWrite()) return chosen
-        }
+        if (custom.isEmpty()) return null
+        val chosen = File(custom)
+        return if (chosen.isDirectory && chosen.canWrite()) chosen else null
+    }
+
+    private fun saveRoot(): File {
+        customRecvDir()?.let { return it }
         val base = if (Build.VERSION.SDK_INT >= 30) {
             if (Environment.isExternalStorageManager()) Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
             else getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: filesDir

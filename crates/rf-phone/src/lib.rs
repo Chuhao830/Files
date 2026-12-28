@@ -39,6 +39,8 @@ pub struct Config {
     pub save_dir: PathBuf,
     /// Put files under YYYY/MM/YYYY-MM-DD.
     pub date_folders: bool,
+    /// The user chose the receive folder: save every file directly inside it, without date / sender subfolders.
+    pub flat_inbox: bool,
     /// Directory for the trusted-device list.
     pub state_dir: PathBuf,
 }
@@ -156,7 +158,8 @@ impl PhoneServer {
     pub fn start(config: Config) -> std::io::Result<Self> {
         fs::create_dir_all(&config.save_dir)?;
         fs::create_dir_all(&config.state_dir)?;
-        fs::create_dir_all(config.save_dir.join(".files-phone-tmp"))?;
+        // Keep partial uploads in the app's own data folder, never as a subfolder inside the user's receive folder.
+        fs::create_dir_all(config.state_dir.join("uploads"))?;
         let trusted = load_trusted(&config.state_dir);
         let pair_code = load_pair_code(&config.state_dir);
         let listener = TcpListener::bind(config.bind)?;
@@ -829,7 +832,7 @@ fn handle_start(stream: &mut TcpStream, inner: &Inner, body: &[u8]) -> std::io::
     };
     let name = sanitize_name(&req.name);
     let id = id_hex();
-    let temp = inner.config.save_dir.join(".files-phone-tmp").join(format!("{id}.part"));
+    let temp = inner.config.state_dir.join("uploads").join(format!("{id}.part"));
     if let Err(e) = File::create(&temp) {
         log::warn!("phone: cannot create upload temp: {e}");
         return respond_json(stream, 500, serde_json::json!({"error": "cannot create temp file"}));
@@ -884,15 +887,31 @@ fn handle_finish(stream: &mut TcpStream, inner: &Inner, id: &str) -> std::io::Re
         return respond_json(stream, 404, serde_json::json!({"error": "unknown upload"}));
     };
     let rel_parent = Path::new(&upload.rel).parent().map(Path::to_path_buf).unwrap_or_default();
-    let dir = if upload.rel.is_empty() || rel_parent.as_os_str().is_empty() { upload_dir(inner, upload.mtime_ms) } else { inner.config.save_dir.join(rel_parent) };
+    let dir = if inner.config.flat_inbox || upload.rel.is_empty() || rel_parent.as_os_str().is_empty() {
+        upload_dir(inner, upload.mtime_ms)
+    } else {
+        inner.config.save_dir.join(rel_parent)
+    };
     if let Err(e) = fs::create_dir_all(&dir) {
         log::warn!("phone: cannot make upload dir: {e}");
         inner.incoming_finish(id, "", upload.total, false);
         return respond_json(stream, 500, serde_json::json!({"error": "cannot create folder"}));
     }
     let dest = unique_path(&dir, &upload.name);
-    if let Err(e) = fs::rename(&upload.temp, &dest) {
-        log::warn!("phone: cannot finish upload: {e}");
+    let moved = match fs::rename(&upload.temp, &dest) {
+        Ok(()) => true,
+        // The temp file lives on the app-data volume: across drives, copy and remove it instead.
+        Err(_) => match fs::copy(&upload.temp, &dest) {
+            Ok(_) => {
+                let _ = fs::remove_file(&upload.temp);
+                true
+            }
+            Err(_) => false,
+        },
+    };
+    if !moved {
+        log::warn!("phone: cannot finish upload into {}", dest.display());
+        let _ = fs::remove_file(&upload.temp);
         inner.incoming_finish(id, "", upload.total, false);
         return respond_json(stream, 500, serde_json::json!({"error": "cannot move file"}));
     }
@@ -1114,6 +1133,7 @@ mod tests {
             bind: "127.0.0.1:0".parse().unwrap(),
             save_dir: dir.join("save"),
             date_folders: true,
+            flat_inbox: false,
             state_dir: dir.join("state"),
         }
     }
