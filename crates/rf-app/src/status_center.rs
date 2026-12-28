@@ -1514,6 +1514,7 @@ fn extract_now(cx: &mut App, archive: std::path::PathBuf, to: ExtractTo) {
         let mut prog = archive_progress(&t);
         match rf_archive::extract_with(&archive, &dest, &opts, &mut prog, &|| cancel.load(Ordering::Relaxed)) {
             Ok(_) => {
+                crate::op_history::record(t!("Çıkar"), format!("{} → {}", archive.display(), dest.display()), t!("已执行"));
                 *made2.lock() = result;
                 Ok(true)
             }
@@ -1548,7 +1549,10 @@ pub fn compress_opts(cx: &mut App, sources: Vec<std::path::PathBuf>, dest: std::
         let cancel = t.cancel.clone();
         let mut prog = archive_progress(&t);
         match rf_archive::compress_with(&sources, &dest, format, level, &opts, &mut prog, &|| cancel.load(Ordering::Relaxed)) {
-            Ok(_) => Ok(true),
+            Ok(_) => {
+                crate::op_history::record(t!("Sıkıştır"), format!("{} → {}", sources.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join(", "), dest.display()), t!("已执行"));
+                Ok(true)
+            }
             Err(e) if e.downcast_ref::<rf_archive::Cancelled>().is_some() => Ok(false),
             Err(e) => Err(e),
         }
@@ -1564,7 +1568,10 @@ pub fn compress_rar(cx: &mut App, sources: Vec<std::path::PathBuf>, dest: std::p
         let cancel = t.cancel.clone();
         let mut prog = archive_progress(&t);
         match rf_archive::compress_rar(&sources, &dest, level, password.as_deref(), &mut prog, &|| cancel.load(Ordering::Relaxed)) {
-            Ok(_) => Ok(true),
+            Ok(_) => {
+                crate::op_history::record(t!("Sıkıştır"), format!("{} → {}", sources.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join(", "), dest.display()), t!("已执行"));
+                Ok(true)
+            }
             Err(e) if e.downcast_ref::<rf_archive::Cancelled>().is_some() => Ok(false),
             Err(e) => Err(e),
         }
@@ -1584,7 +1591,10 @@ pub fn compress_level(cx: &mut App, sources: Vec<std::path::PathBuf>, dest: std:
         let cancel = t.cancel.clone();
         let mut prog = archive_progress(&t);
         match rf_archive::compress(&sources, &dest, format, level, &mut prog, &|| cancel.load(Ordering::Relaxed)) {
-            Ok(_) => Ok(true),
+            Ok(_) => {
+                crate::op_history::record(t!("Sıkıştır"), format!("{} → {}", sources.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join(", "), dest.display()), t!("已执行"));
+                Ok(true)
+            }
             Err(e) if e.downcast_ref::<rf_archive::Cancelled>().is_some() => Ok(false),
             Err(e) => Err(e),
         }

@@ -470,38 +470,84 @@ impl FolderView {
             return;
         }
         cx.spawn_in(window, async move |_, cx| {
-            let found = cx
-                .background_spawn(async move { rf_win::lockers::who_holds(&paths) })
-                .await;
-            let _ = cx.update(|window, cx| {
-                let (title, text) = match found {
-                    Ok(list) if list.is_empty() => (
-                        t!("Kullanan program yok"),
-                        t!("Bu öğeleri şu anda açık tutan bir program yok.").to_string(),
-                    ),
-                    Ok(list) => (
-                        t!("Bu öğeleri kullanan programlar"),
-                        list.iter()
-                            .map(|l| {
-                                if l.name.is_empty() {
-                                    format!("PID {}", l.pid)
-                                } else {
-                                    format!("{}  (PID {})", l.name, l.pid)
-                                }
-                            })
-                            .collect::<Vec<_>>()
-                            .join("\n"),
-                    ),
+            use crate::prompt::Kind;
+            use rf_win::lockers;
+            loop {
+                let asked = paths.clone();
+                let found = cx.background_spawn(async move { lockers::who_holds(&asked) }).await;
+                let holders = match found {
+                    Ok(list) => list,
                     Err(e) => {
                         log::warn!("lockers: {e:#}");
-                        (
-                            t!("Kullanan programlar"),
-                            t!("Windows bunu şu anda söyleyemedi.").to_string(),
-                        )
+                        let _ = cx.update(|window, cx| {
+                            crate::prompt::notice(t!("Kullanan programlar"), t!("Windows bunu şu anda söyleyemedi.").to_string(), window, cx);
+                        });
+                        return;
                     }
                 };
-                crate::prompt::notice(title, text, window, cx);
-            });
+                if holders.is_empty() {
+                    let _ = cx.update(|window, cx| {
+                        crate::prompt::notice(t!("Kullanan program yok"), t!("Bu öğeleri şu anda açık tutan bir program yok.").to_string(), window, cx);
+                    });
+                    return;
+                }
+                let closable: Vec<u32> = holders.iter().filter(|l| lockers::can_close(l)).map(|l| l.pid).collect();
+                let explorer = holders.iter().any(|l| lockers::is_explorer(l.pid));
+                let mut labels: Vec<(SharedString, Kind)> = Vec::new();
+                let end_ix = (!closable.is_empty()).then(|| {
+                    labels.push((t!("Zorla kapat").into(), Kind::Danger));
+                    labels.len() - 1
+                });
+                let explorer_ix = explorer.then(|| {
+                    labels.push((t!("资源管理器重新启动").into(), Kind::Normal));
+                    labels.len() - 1
+                });
+                labels.push((t!("İptal").into(), Kind::Normal));
+                let cancel_ix = labels.len() - 1;
+                let text = holders
+                    .iter()
+                    .map(|l| if l.name.is_empty() { format!("PID {}", l.pid) } else { format!("{}  (PID {})", l.name, l.pid) })
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                let rich = Some(in_use_rich(&paths, &holders));
+                let Ok(rx) = cx.update(|window, cx| {
+                    crate::prompt::pick_rich(t!("Bu öğeleri kullanan programlar"), text, rich, labels, window, cx)
+                }) else {
+                    return;
+                };
+                let Ok(ix) = rx.await else { return };
+                if ix == cancel_ix {
+                    return;
+                }
+                if Some(ix) == explorer_ix {
+                    log::info!("lockers: restarting Explorer for {paths:?}");
+                    let _ = cx
+                        .background_spawn(async move {
+                            if let Err(e) = lockers::restart_explorer() {
+                                log::warn!("lockers: could not restart Explorer: {e:#}");
+                            }
+                            std::thread::sleep(std::time::Duration::from_millis(900));
+                        })
+                        .await;
+                    continue;
+                }
+                if Some(ix) == end_ix {
+                    log::info!("lockers: ending {closable:?} for {paths:?}");
+                    let pids = closable.clone();
+                    let _ = cx
+                        .background_spawn(async move {
+                            for pid in pids {
+                                if let Err(e) = lockers::end(pid) {
+                                    log::warn!("lockers: could not end {pid}: {e:#}");
+                                }
+                            }
+                            std::thread::sleep(std::time::Duration::from_millis(400));
+                        })
+                        .await;
+                    continue;
+                }
+                return;
+            }
         })
         .detach();
     }

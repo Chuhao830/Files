@@ -23,6 +23,30 @@ use crate::settings_nav::{self as nav, Cat, Place, Sub};
 use crate::t;
 use crate::theme::{self, Palette};
 
+/// Drag payload for reordering the quick-action strip rows in Settings (dragging a row onto another moves it there).
+#[derive(Clone)]
+struct QuickStripDrag {
+    ix: usize,
+    title: SharedString,
+}
+
+impl Render for QuickStripDrag {
+    fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let p = Palette::for_window(window);
+        div()
+            .px_3()
+            .py_1p5()
+            .rounded(crate::theme::radius())
+            .bg(p.card_bg)
+            .border_1()
+            .border_color(p.accent)
+            .text_size(px(12.))
+            .text_color(p.text)
+            .shadow_md()
+            .child(self.title.clone())
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Page {
     General,
@@ -2082,6 +2106,8 @@ fn general(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                 let (up, down) = (quick_order.clone(), quick_order.clone());
                 let q = if up.is_empty() { default_quick.iter().map(|s| s.to_string()).collect::<Vec<_>>() } else { up.clone() };
                 let q2 = q.clone();
+                let q3 = q.clone();
+                let title_text = crate::i18n::t(label).to_string();
                 let mut controls = h_flex().gap_2().items_center()
                     .child(icon_button(("qo-up", i), &pp, L::ChevronUp, t!("Yukarı taşı"), move |_, cx| {
                         let next = crate::toolbar_layout::moved(&q, i, true);
@@ -2094,7 +2120,34 @@ fn general(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                 if let (Some(on), Some(set)) = (on, set) {
                     controls = controls.child(switch(("qo-on", i), &pp, on, move |_, cx| settings::update(cx, |s| set(s, !on))));
                 }
-                out.push(sub(&pp, crate::i18n::t(label), None, controls.into_any_element()));
+                let accent = pp.accent;
+                let drag = QuickStripDrag { ix: i, title: title_text.clone().into() };
+                let drop_q = q3.clone();
+                out.push(
+                    div()
+                        .id(("qo-row", i))
+                        .on_drag(drag, |d: &QuickStripDrag, _, _, cx| cx.new(|_| d.clone()))
+                        .drag_over::<QuickStripDrag>(move |s, d: &QuickStripDrag, _, _| {
+                            if d.ix < i {
+                                s.border_b_2().border_color(accent)
+                            } else if d.ix > i {
+                                s.border_t_2().border_color(accent)
+                            } else {
+                                s
+                            }
+                        })
+                        .on_drop(move |d: &QuickStripDrag, _, cx| {
+                            if d.ix == i || d.ix >= drop_q.len() || i >= drop_q.len() {
+                                return;
+                            }
+                            let mut next = drop_q.clone();
+                            let moved = next.remove(d.ix);
+                            next.insert(i, moved);
+                            settings::update(cx, |s| s.menu.quick_order = next);
+                        })
+                        .child(sub(&pp, &title_text, None, controls.into_any_element()))
+                        .into_any_element(),
+                );
             }
             out
         },

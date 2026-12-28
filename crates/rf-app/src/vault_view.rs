@@ -25,9 +25,12 @@ pub struct VaultView {
     selected: Option<String>,
     status: Option<(String, bool)>,
     busy: bool,
+    /// A native file/folder dialog is open: the window losing activation then must not lock the vault.
+    picking: bool,
     last_active: Instant,
     focus: FocusHandle,
     _timer: Option<Task<()>>,
+    _activation: Option<Subscription>,
 }
 
 impl VaultView {
@@ -50,9 +53,11 @@ impl VaultView {
             selected: None,
             status: None,
             busy: false,
+            picking: false,
             last_active: Instant::now(),
             focus,
             _timer: None,
+            _activation: None,
         };
         this._timer = Some(cx.spawn(async move |this, cx| {
             loop {
@@ -70,6 +75,16 @@ impl VaultView {
                 if stop {
                     break;
                 }
+            }
+        }));
+        // Leaving the window locks the vault too: a native file/folder picker temporarily takes activation, so
+        // the deactivation it causes is ignored while `picking` is set.
+        this._activation = Some(cx.observe_window_activation(window, |this: &mut Self, window, cx| {
+            if window.is_window_active() || this.picking || this.busy {
+                return;
+            }
+            if this.vault.is_some() {
+                this.lock(window, cx);
             }
         }));
         this
@@ -141,13 +156,16 @@ impl VaultView {
         }
         let (tx, rx) = futures::channel::oneshot::channel::<Option<PathBuf>>();
         let title = t!("添加文件到保险箱").to_string();
+        self.picking = true;
         rf_win::sta::run(move |owner| {
             let _ = tx.send(rf_win::dialogs::pick(owner, &title, Pick::File { filters: &[] }));
         });
         cx.spawn(async move |this, cx| {
-            let Ok(Some(file)) = rx.await else { return };
+            let picked = rx.await.ok().flatten();
             let _ = this.update(cx, |v, cx| {
-                let Some(vault) = v.vault.take() else { return };
+                v.picking = false;
+                let Some(file) = picked else { cx.notify(); return; };
+                let Some(vault) = v.vault.take() else { cx.notify(); return; };
                 v.busy = true;
                 cx.notify();
                 cx.spawn(async move |this, cx| {
@@ -181,12 +199,21 @@ impl VaultView {
         let Some(vault) = self.vault.clone() else { return };
         let (tx, rx) = futures::channel::oneshot::channel::<Option<PathBuf>>();
         let title = t!("选择导出到的文件夹").to_string();
+        self.picking = true;
         rf_win::sta::run(move |owner| {
             let _ = tx.send(rf_win::dialogs::pick(owner, &title, Pick::Folder));
         });
         cx.spawn(async move |this, cx| {
-            let Ok(Some(dir)) = rx.await else { return };
+            let picked = rx.await.ok().flatten();
+            let Some(dir) = picked else {
+                let _ = this.update(cx, |v, cx| {
+                    v.picking = false;
+                    cx.notify();
+                });
+                return;
+            };
             let _ = this.update(cx, |v, cx| {
+                v.picking = false;
                 v.busy = true;
                 cx.notify();
             });

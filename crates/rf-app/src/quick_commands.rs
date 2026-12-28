@@ -9,6 +9,7 @@ use gpui_kit::*;
 use serde::{Deserialize, Serialize};
 
 use crate::i18n::tx;
+use crate::t;
 use crate::program_launch::{Arg, accepts_program, launch, launch_error, split_arguments};
 use crate::settings::{self, Settings};
 
@@ -86,6 +87,14 @@ pub(crate) fn run(command: QuickCommand, folder: Option<PathBuf>, selection: Vec
         Ok(args) => args,
         Err(err) => return launch_error(err, window, cx),
     };
+    let mut detail = format!("{} {}", command.name(), command.arguments.trim());
+    detail = detail.trim().to_string();
+    if let Some(f) = folder.as_deref() {
+        detail.push_str(&format!("  @ {}", f.display()));
+    }
+    if !selection.is_empty() {
+        detail.push_str(&format!("  [{}]", selection.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join(", ")));
+    }
     let window = window.window_handle();
     let (tx_result, result) = futures::channel::oneshot::channel();
     std::thread::spawn(move || {
@@ -104,8 +113,11 @@ pub(crate) fn run(command: QuickCommand, folder: Option<PathBuf>, selection: Vec
         let _ = tx_result.send(run());
     });
     cx.spawn(async move |cx| match result.await {
-        Ok(Ok(Some(folder))) => {
-            cx.update(|cx| crate::workspace::route_ipc_shown(folder.to_string_lossy().into_owned(), cx));
+        Ok(Ok(opened)) => {
+            crate::op_history::record(t!("Komut"), detail, t!("已执行"));
+            if let Some(folder) = opened {
+                cx.update(|cx| crate::workspace::route_ipc_shown(folder.to_string_lossy().into_owned(), cx));
+            }
         }
         Ok(Err(err)) => {
             let _ = window.update(cx, |_, window, cx| launch_error(err, window, cx));
