@@ -789,13 +789,27 @@ impl FolderView {
             let shelf_items = items.to_vec();
             v.push(Item::action(t!("Rafa ekle"), icon(L::Inbox), act(me, move |_, _, cx| cx.emit(FolderEvent::AddToShelf(shelf_items.clone())))).hint(crate::keymap_editor::menu_keys("Ctrl+Shift+S", cx)));
         }
-        if !in_archive && !items.is_empty() && crate::phone::has_online(cx) {
-            let files = items.to_vec();
-            v.push(Item::action(t!("发送到手机"), icon(L::Smartphone), move |window, cx| {
-                if let Err(e) = crate::phone::send_paths(cx, files.clone(), None) {
-                    crate::prompt::notice(t!("发送到手机"), e, window, cx);
-                }
-            }));
+        if mp.send_to_phone && !in_archive && !items.is_empty() {
+            let devices = crate::phone::online_devices(cx);
+            if let [(id, _)] = devices.as_slice() {
+                let files = items.to_vec();
+                let id = id.clone();
+                v.push(Item::action(t!("发送到手机"), icon(L::Smartphone), move |window, cx| {
+                    if let Err(e) = crate::phone::send_paths(cx, files.clone(), Some(&id)) {
+                        crate::prompt::notice(t!("发送到手机"), e, window, cx);
+                    }
+                }));
+            } else if !devices.is_empty() {
+                let sub: Vec<Item> = devices.into_iter().map(|(id, name)| {
+                    let files = items.to_vec();
+                    Item::action(name, icon(L::Smartphone), move |window, cx| {
+                        if let Err(e) = crate::phone::send_paths(cx, files.clone(), Some(&id)) {
+                            crate::prompt::notice(t!("发送到手机"), e, window, cx);
+                        }
+                    })
+                }).collect();
+                v.push(Item::sub(t!("发送到手机"), icon(L::Smartphone), sub));
+            }
         }
         if !in_archive && crate::ferry::running(cx) {
             v.push(Item::sub(t!("Ferry ile gönder"), icon(L::Send), crate::ferry::menu_items(items, cx)));

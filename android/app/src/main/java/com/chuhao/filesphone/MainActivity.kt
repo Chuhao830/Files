@@ -392,6 +392,52 @@ class MainActivity : Activity() {
         } else {
             autoFind()
         }
+        handleShareIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleShareIntent(intent)
+    }
+
+    /** Files shared from another app (gallery, Files, browser…) are queued for the paired PC. */
+    private fun handleShareIntent(intent: Intent?) {
+        val action = intent?.action ?: return
+        if (action != Intent.ACTION_SEND && action != Intent.ACTION_SEND_MULTIPLE) return
+        val uris = mutableListOf<Uri>()
+        @Suppress("DEPRECATION")
+        if (action == Intent.ACTION_SEND_MULTIPLE) {
+            intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)?.let { uris.addAll(it) }
+        } else {
+            (intent.getParcelableExtra(Intent.EXTRA_STREAM) as? Uri)?.let { uris.add(it) }
+        }
+        if (uris.isEmpty()) {
+            intent.clipData?.let { clip -> for (i in 0 until clip.itemCount) clip.getItemAt(i).uri?.let { uris.add(it) } }
+        }
+        if (uris.isEmpty()) return
+        Thread {
+            val before = UploadQueue.load(applicationContext).map { it.uri + "\n" + it.name }.toHashSet()
+            var added = 0
+            for (u in uris) {
+                keep(u)
+                UploadQueue.add(applicationContext, u)
+                val after = UploadQueue.load(applicationContext).map { it.uri + "\n" + it.name }.toHashSet()
+                if (after.size > before.size) added++
+            }
+            val totalQueued = UploadQueue.load(applicationContext).size
+            runOnUiThread {
+                appendLog("从其他 App 分享：已加入 $added 个文件到传输队列")
+                val hasToken = (prefs.getString("token", "") ?: "").isNotEmpty()
+                status.text = when {
+                    added == 0 && totalQueued > 0 -> "这些文件早就在传输队列里了"
+                    !hasToken -> "已加入 $added 个文件；请先完成和电脑的配对，配对后会自动开始发送"
+                    else -> "已加入 $added 个文件，正在发送到电脑…"
+                }
+                if (hasToken && totalQueued > 0) UploadService.start(applicationContext)
+                renderHistory()
+            }
+        }.start()
     }
 
     override fun onResume() {
@@ -869,8 +915,13 @@ class MainActivity : Activity() {
                         codeEdit.setText("")
                         checkTrusted()
                         ReceiveService.start(applicationContext)
+                        if (UploadQueue.load(applicationContext).isNotEmpty()) UploadService.start(applicationContext)
                     } else {
-                        status.text = if (rc == 403) "配对码不对，请核对电脑上显示的 6 位数字" else "配对失败（$rc）"
+                        status.text = when (rc) {
+                            403 -> "配对码不对或已过期，请核对电脑上显示的 6 位数字（过期会自动换新码）"
+                            429 -> "配对码输错次数过多，已锁定 1 分钟；请 1 分钟后再试"
+                            else -> "配对失败（$rc）"
+                        }
                     }
                 }
             } catch (e: Exception) {

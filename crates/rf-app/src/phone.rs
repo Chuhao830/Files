@@ -201,7 +201,7 @@ pub fn init(cx: &mut App) {
             cx.background_executor().timer(Duration::from_millis(300)).await;
             let changed = cx.update(|cx| {
                 let Some(f) = cx.try_global::<Phone>() else { return false };
-                let server_sig = f.server.as_ref().map(|s| signature(&s.trusted())).unwrap_or_default();
+                let server_sig = f.server.as_ref().map(server_signature).unwrap_or_default();
                 let jobs = f.jobs.lock().map(|v| job_sig(&v)).unwrap_or_default();
                 let incoming = f.server.as_ref().map(|s| incoming_sig(&s.incoming())).unwrap_or_default();
                 let board = f.server.as_ref().map(|s| { let b = s.board(); format!("{}:{}:{}:{}", b.version, b.updated_ms, b.updated_by, b.text.len()) }).unwrap_or_default();
@@ -448,10 +448,18 @@ pub(crate) fn has_online(cx: &App) -> bool {
         .is_some_and(|s| s.trusted().iter().any(online))
 }
 
+/// The trusted phones that are online right now, as `(id, name)`, for the "Send to phone" submenu.
+pub(crate) fn online_devices(cx: &App) -> Vec<(String, String)> {
+    cx.try_global::<Phone>()
+        .and_then(|f| f.server.as_ref())
+        .map(|s| s.trusted().into_iter().filter(online).map(|d| (d.id, d.name)).collect())
+        .unwrap_or_default()
+}
+
 pub(crate) fn revoke(cx: &mut App, id: &str) {
     let sig = cx.try_global::<Phone>().and_then(|f| f.server.as_ref()).map(|server| {
         server.revoke(id);
-        signature(&server.trusted())
+        server_signature(server)
     });
     if let Some(sig) = sig {
         cx.global_mut::<Phone>().signature = sig;
@@ -462,7 +470,7 @@ pub(crate) fn revoke(cx: &mut App, id: &str) {
 pub(crate) fn rotate_code(cx: &mut App) {
     let sig = cx.try_global::<Phone>().and_then(|f| f.server.as_ref()).map(|server| {
         server.rotate_pair_code();
-        signature(&server.trusted())
+        server_signature(server)
     });
     if let Some(sig) = sig {
         cx.global_mut::<Phone>().signature = sig;
@@ -917,6 +925,10 @@ pub(crate) fn remote_upload_pick(cx: &mut App) {
     .detach();
 }
 
+fn server_signature(server: &rf_phone::PhoneServer) -> String {
+    format!("{}|{}", server.pair_code(), signature(&server.trusted()))
+}
+
 fn signature(devices: &[TrustedDevice]) -> String {
     devices.iter().map(|d| format!("{}:{}:{}:{}:{}", d.id, d.name, d.last_seen, d.host.as_deref().unwrap_or(""), d.recv_port.unwrap_or(0))).collect::<Vec<_>>().join("|")
 }
@@ -935,6 +947,20 @@ pub fn inbox_of(s: &Settings) -> PathBuf {
         return PathBuf::from(custom);
     }
     dirs::download_dir().or_else(|| dirs::home_dir().map(|h| h.join("Downloads"))).unwrap_or_default().join("手机传输")
+}
+
+/// Opens the receive folder in Windows Explorer so a finished transfer is one click away.
+pub(crate) fn open_inbox(cx: &mut App) {
+    let dir = inbox_of(cx.global::<Settings>());
+    let _ = std::fs::create_dir_all(&dir);
+    #[cfg(windows)]
+    {
+        let _ = std::process::Command::new("explorer.exe").arg(&dir).spawn();
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = cx;
+    }
 }
 
 /// Opens the folder picker and saves the chosen default receive folder for phone -> PC transfers.
@@ -1089,7 +1115,7 @@ fn start(w: Started, cx: &mut App) {
                         let _ = std::fs::write(state_dir.join("port.txt"), actual.to_string());
                     }
                     let f = cx.global_mut::<Phone>();
-                    f.signature = signature(&server.trusted());
+                    f.signature = server_signature(server);
                     f.server = Some(server);
                     f.started = Some(w);
                     f.problem = None;
@@ -1247,7 +1273,7 @@ pub(crate) fn page(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                 button(("phone-revoke", i), p, t!("移除信任"), move |_, cx| {
                     let sig = cx.try_global::<Phone>().and_then(|f| f.server.as_ref()).map(|server| {
                         server.revoke(&id);
-                        signature(&server.trusted())
+                        server_signature(server)
                     });
                     if let Some(sig) = sig {
                         cx.global_mut::<Phone>().signature = sig;

@@ -107,7 +107,7 @@ pub struct FsListing {
 }
 
 /// One transfer received from a phone, shown live on the PC's phone-transfer page.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct IncomingTransfer {
     pub id: String,
     pub name: String,
@@ -143,10 +143,23 @@ impl Default for IncomingTracker {
 const MAX_INCOMING_RECORDS: usize = 40;
 const INCOMING_SPEED_INTERVAL: Duration = Duration::from_millis(120);
 
+/// Brute-force guard for `/api/pair`: five wrong codes lock pairing for a minute, and an unused code
+/// rotates after 15 minutes so an old screenshot or QR photo cannot be replayed later.
+struct PairGuard {
+    fails: u32,
+    locked_until: u64,
+    issued: u64,
+}
+
+const PAIR_CODE_TTL_SECS: u64 = 15 * 60;
+const PAIR_MAX_FAILS: u32 = 5;
+const PAIR_LOCK_SECS: u64 = 60;
+
 struct Inner {
     config: Config,
     addr: SocketAddr,
     pair_code: Mutex<String>,
+    pair_guard: Mutex<PairGuard>,
     trusted: Mutex<Vec<TrustedDevice>>,
     uploads: Mutex<HashMap<String, Upload>>,
     incoming: Mutex<IncomingTracker>,
@@ -202,6 +215,31 @@ fn load_board(state_dir: &Path) -> Board {
     fs::read_to_string(state_dir.join("board.json")).ok().and_then(|t| serde_json::from_str::<Board>(&t).ok()).unwrap_or_default()
 }
 
+fn load_incoming(state_dir: &Path) -> Vec<IncomingTransfer> {
+    let mut list: Vec<IncomingTransfer> = fs::read_to_string(state_dir.join("incoming.json"))
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default();
+    for item in &mut list {
+        if item.state == "receiving" {
+            item.state = "failed".into();
+            item.speed = 0;
+        }
+    }
+    list.truncate(MAX_INCOMING_RECORDS);
+    list
+}
+
+fn save_incoming(state_dir: &Path, list: &[IncomingTransfer]) {
+    if let Ok(text) = serde_json::to_string(list) {
+        let path = state_dir.join("incoming.json");
+        let tmp = path.with_extension("json.tmp");
+        if fs::write(&tmp, text).is_ok() {
+            let _ = fs::rename(tmp, path);
+        }
+    }
+}
+
 fn save_board(state_dir: &Path, board: &Board) {
     if let Ok(text) = serde_json::to_string_pretty(board) {
         let path = state_dir.join("board.json");
@@ -221,6 +259,7 @@ impl PhoneServer {
         let trusted = load_trusted(&config.state_dir);
         let pair_code = load_pair_code(&config.state_dir);
         let board = load_board(&config.state_dir);
+        let incoming_history = load_incoming(&config.state_dir);
         let listener = TcpListener::bind(config.bind)?;
         let addr = listener.local_addr()?;
         listener.set_nonblocking(true)?;
@@ -228,9 +267,10 @@ impl PhoneServer {
             config,
             addr,
             pair_code: Mutex::new(pair_code),
+            pair_guard: Mutex::new(PairGuard { fails: 0, locked_until: 0, issued: now_secs() }),
             trusted: Mutex::new(trusted),
             uploads: Mutex::new(HashMap::new()),
-            incoming: Mutex::new(IncomingTracker::default()),
+            incoming: Mutex::new(IncomingTracker { list: incoming_history, ..IncomingTracker::default() }),
             board: Mutex::new(board),
         });
         let stop = Arc::new(AtomicBool::new(false));
@@ -301,6 +341,10 @@ impl PhoneServer {
         let code = six_digits();
         if let Ok(mut c) = self.inner.pair_code.lock() {
             *c = code.clone();
+        }
+        if let Ok(mut g) = self.inner.pair_guard.lock() {
+            g.issued = now_secs();
+            g.fails = 0;
         }
         save_pair_code(&self.inner.config.state_dir, &code);
         code
@@ -810,6 +854,7 @@ impl Inner {
             let started = Instant::now();
             t.samples.insert(id.to_string(), (started, 0));
             t.started.insert(id.to_string(), started);
+            save_incoming(&self.config.state_dir, &t.list);
         }
     }
 
@@ -865,6 +910,7 @@ impl Inner {
             }
             t.samples.remove(id);
             t.started.remove(id);
+            save_incoming(&self.config.state_dir, &t.list);
         }
     }
 
@@ -877,6 +923,7 @@ impl Inner {
             }
             t.samples.remove(id);
             t.started.remove(id);
+            save_incoming(&self.config.state_dir, &t.list);
         }
     }
 
@@ -915,6 +962,20 @@ fn handle_device(stream: &mut TcpStream, inner: &Inner, device_id: &str, peer_ip
     respond_json(stream, 200, serde_json::json!({"ok": true, "device_id": dev.id, "name": dev.name}))
 }
 
+impl Inner {
+    fn rotate_code_from_pair(&self) {
+        let code = six_digits();
+        if let Ok(mut c) = self.pair_code.lock() {
+            *c = code.clone();
+        }
+        if let Ok(mut g) = self.pair_guard.lock() {
+            g.issued = now_secs();
+            g.fails = 0;
+        }
+        save_pair_code(&self.config.state_dir, &code);
+    }
+}
+
 fn handle_pair(stream: &mut TcpStream, inner: &Inner, peer_ip: Option<&str>, body: &[u8]) -> std::io::Result<()> {
     #[derive(Deserialize)]
     struct Req {
@@ -925,9 +986,31 @@ fn handle_pair(stream: &mut TcpStream, inner: &Inner, peer_ip: Option<&str>, bod
     let Ok(req) = serde_json::from_slice::<Req>(body) else {
         return respond_json(stream, 400, serde_json::json!({"error": "bad json"}));
     };
-    let expected = inner.pair_code.lock().map(|c| c.clone()).unwrap_or_default();
-    if req.code.trim() != expected {
-        return respond_json(stream, 403, serde_json::json!({"error": "wrong code"}));
+    let now = now_secs();
+    {
+        let Ok(mut guard) = inner.pair_guard.lock() else {
+            return respond_json(stream, 500, serde_json::json!({"error": "lock"}));
+        };
+        if guard.locked_until > now {
+            let wait = guard.locked_until - now;
+            return respond_json(stream, 429, serde_json::json!({"error": format!("too many attempts, retry in {wait}s"), "retry_after": wait}));
+        }
+        if now.saturating_sub(guard.issued) > PAIR_CODE_TTL_SECS {
+            drop(guard);
+            inner.rotate_code_from_pair();
+            return respond_json(stream, 403, serde_json::json!({"error": "pairing code expired; the PC has shown a new code"}));
+        }
+        let expected = inner.pair_code.lock().map(|c| c.clone()).unwrap_or_default();
+        if req.code.trim() != expected {
+            guard.fails += 1;
+            if guard.fails >= PAIR_MAX_FAILS {
+                guard.fails = 0;
+                guard.locked_until = now + PAIR_LOCK_SECS;
+                return respond_json(stream, 429, serde_json::json!({"error": "too many attempts, retry in 60s"}));
+            }
+            return respond_json(stream, 403, serde_json::json!({"error": "wrong code"}));
+        }
+        guard.fails = 0;
     }
     let id = req.device_id.filter(|s| !s.trim().is_empty()).unwrap_or_else(id_hex);
     let name = req.name.unwrap_or_else(|| "Android 手机".into()).trim().chars().take(64).collect::<String>();
@@ -1275,6 +1358,23 @@ mod tests {
             state_dir: dir.join("state"),
             shared_roots: vec![dir.to_path_buf()],
         }
+    }
+
+    #[test]
+    fn pair_attempts_are_rate_limited() {
+        let tmp = tempfile::tempdir().unwrap();
+        let server = PhoneServer::start(config(tmp.path())).unwrap();
+        let addr = server.addr();
+        let wrong = br#"{"code":"000000","name":"Phone"}"#;
+        for _ in 0..4 {
+            let (st, _, _) = call(addr, "POST", "/api/pair", None, wrong);
+            assert_eq!(st, 403);
+        }
+        let (st, _, _) = call(addr, "POST", "/api/pair", None, wrong);
+        assert_eq!(st, 429);
+        let good = format!(r#"{{"code":"{}","name":"Android 手机"}}"#, server.pair_code());
+        let (st, _, _) = call(addr, "POST", "/api/pair", None, good.as_bytes());
+        assert_eq!(st, 429, "even the right code waits while locked");
     }
 
     #[test]

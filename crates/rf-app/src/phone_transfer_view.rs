@@ -175,7 +175,7 @@ impl Render for PhoneTransferView {
         let edit_panel = ((has_info || snap.problem.is_some()) && self.edit_open).then(|| self.address_editor(&p, cx));
         let warnings = connection_or_warnings(&p, &snap, info_open, toggle, edit_button, edit_panel);
         let mut page = v_flex().id("phone-transfer-page").size_full().overflow_y_scroll().child(
-            v_flex().w_full().max_w(px(1080.)).px_6().py_5().gap_4().child(header(&p)).children(warnings).children(devices(&p, &snap)).children(incoming(&p, &snap)).children(queue(&p, &snap)),
+            v_flex().w_full().max_w(px(1080.)).px_6().py_5().gap_4().child(header(&p)).children(warnings).children(remote_browser(&p, &snap, cx)).child(whiteboard(&p, &snap, &self.board_input, cx)).children(devices(&p, &snap)).children(incoming(&p, &snap)).children(queue(&p, &snap)),
         );
         // A small top-right action to dismiss a transient notice, kept out of the content flow.
         if let Some(notice) = &snap.notice {
@@ -369,6 +369,7 @@ fn incoming(p: &Palette, snap: &PhoneSnapshot) -> Vec<AnyElement> {
             .child(div().text_size(px(11.)).text_color(p.text_tertiary).child("默认接收文件夹"))
             .child(div().min_w_0().flex_1().text_size(px(12.)).text_color(p.text).child(snap.inbox.clone()))
             .when(snap.inbox_custom, |d| d.child(button("pt-inbox-reset", p, "恢复默认", |_, cx| crate::settings::update(cx, |s| s.phone_inbox.clear()))))
+            .child(button("pt-inbox-open", p, "打开接收文件夹", |_, cx| phone::open_inbox(cx)))
             .child(button("pt-inbox-change", p, "更改文件夹…", |_, cx| phone::pick_inbox(cx))),
     );
     if snap.incoming.is_empty() {
@@ -591,6 +592,13 @@ fn remote_browser(p: &Palette, snap: &PhoneSnapshot, cx: &mut App) -> Option<Any
                 .child(button("pt-remote-delete", p, "删除所选", |_, cx| phone::remote_delete(cx))))
             .child(div().text_size(px(11.)).text_color(if r.busy { p.accent } else { p.text_secondary }).child(r.status.clone()))
             .child(list)
+            .child(div().text_size(px(11.)).text_color(p.text_tertiary).child("提示：也可以直接把电脑上的文件或文件夹拖进这个面板上传到手机当前目录。"))
+            .on_drop(move |paths: &ExternalPaths, _window, cx| {
+                let files = paths.paths().to_vec();
+                if !files.is_empty() {
+                    phone::remote_upload(cx, files);
+                }
+            })
             .into_any_element(),
     )
 }

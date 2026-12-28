@@ -465,6 +465,8 @@ pub struct MenuPrefs {
     /// "Yazdır" in the first menu for files Windows can print (issue 1125: "a print shop"). Off by default: it is otherwise under
     /// "Show more options", and most people print from the program.
     pub print: bool,
+    /// "Send to phone": the Wi-Fi transfer item for the selected files (shown while a trusted phone is online).
+    pub send_to_phone: bool,
     /// "Klasöre taşı": the selection into one of this folder's own folders, or into a new one (pull request 1103). Off by default,
     /// as a new row of the item menu is.
     pub move_to: bool,
@@ -562,6 +564,7 @@ impl Default for MenuPrefs {
             terminal: true,
             send_to: true,
             print: false,
+            send_to_phone: true,
             move_to: false,
             git_menu: true,
             shell_submenu: true,
