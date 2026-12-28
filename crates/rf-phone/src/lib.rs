@@ -494,8 +494,12 @@ fn read_chunked_body(stream: &mut TcpStream, leftover: &[u8]) -> std::io::Result
 }
 
 fn handle_conn(mut stream: TcpStream, inner: &Arc<Inner>) -> std::io::Result<()> {
+    // The listener is non-blocking, and on Windows accepted sockets inherit that mode. Small requests (headers + body in
+    // one TCP segment) happened to work, but a 4 MiB upload hit WouldBlock on the first body read, the handler exited and
+    // closed the socket, and the phone reported "Broken pipe". Make every accepted socket blocking explicitly.
+    let _ = stream.set_nonblocking(false);
     let peer_ip = stream.peer_addr().ok().map(|a| a.ip().to_string()).filter(|ip| ip != "127.0.0.1" && ip != "::1");
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(30)));
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(120)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(60)));
     let mut buf = Vec::with_capacity(8192);
     let mut tmp = [0u8; 4096];
@@ -1098,6 +1102,41 @@ mod tests {
         assert_eq!(st, 200);
         let path = serde_json::from_slice::<serde_json::Value>(&body).unwrap()["path"].as_str().unwrap().to_string();
         assert_eq!(fs::read(path).unwrap(), b"abcde");
+    }
+
+    #[test]
+    fn slow_large_body_is_read_across_multiple_reads() {
+        let tmp = tempfile::tempdir().unwrap();
+        let server = PhoneServer::start(config(tmp.path())).unwrap();
+        let addr = server.addr();
+        let good = format!(r#"{{"code":"{}","name":"Phone","device_id":"phone-slow"}}"#, server.pair_code());
+        let (st, _, body) = call(addr, "POST", "/api/pair", None, good.as_bytes());
+        assert_eq!(st, 200);
+        let token = serde_json::from_slice::<serde_json::Value>(&body).unwrap()["token"].as_str().unwrap().to_string();
+        let data = vec![b'x'; 256 * 1024];
+        let start = format!(r#"{{"name":"slow.bin","size":{}}}"#, data.len());
+        let (st, _, body) = call(addr, "POST", "/api/upload/start", Some(&token), start.as_bytes());
+        assert_eq!(st, 200);
+        let id = serde_json::from_slice::<serde_json::Value>(&body).unwrap()["id"].as_str().unwrap().to_string();
+
+        let mut stream = TcpStream::connect(addr).unwrap();
+        let head = format!("PUT /api/upload/{id}?offset=0 HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer {token}\r\nConnection: close\r\nContent-Length: {}\r\n\r\n", data.len());
+        stream.write_all(head.as_bytes()).unwrap();
+        stream.flush().unwrap();
+        // Delay between blocks so the server needs more than one read call to get the whole body.
+        for block in data.chunks(32 * 1024) {
+            std::thread::sleep(Duration::from_millis(20));
+            stream.write_all(block).unwrap();
+            stream.flush().unwrap();
+        }
+        let mut out = String::new();
+        stream.read_to_string(&mut out).unwrap();
+        assert!(out.starts_with("HTTP/1.1 200"), "{out}");
+        assert!(out.contains(&format!("\"received\":{}", data.len())), "{out}");
+        let (st, _, body) = call(addr, "POST", &format!("/api/upload/{id}/finish"), Some(&token), &[]);
+        assert_eq!(st, 200);
+        let path = serde_json::from_slice::<serde_json::Value>(&body).unwrap()["path"].as_str().unwrap().to_string();
+        assert_eq!(fs::read(path).unwrap().len(), data.len());
     }
 
 }
