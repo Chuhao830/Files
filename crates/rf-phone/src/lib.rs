@@ -887,22 +887,26 @@ mod tests {
 
     #[test]
     fn expect_100_continue_is_answered_before_body() {
-        use std::io::{Read, Write};
+        use std::io::{BufRead, BufReader, Write};
         let tmp = tempfile::tempdir().unwrap();
         let server = PhoneServer::start(config(tmp.path())).unwrap();
-        let mut stream = std::net::TcpStream::connect(server.addr()).unwrap();
+        let stream = std::net::TcpStream::connect(server.addr()).unwrap();
         let body = br#"{"code":"000000","name":"Phone"}"#;
         let head = format!("POST /api/pair HTTP/1.1\r\nHost: x\r\nExpect: 100-continue\r\nContent-Length: {}\r\n\r\n", body.len());
-        stream.write_all(head.as_bytes()).unwrap();
-        stream.flush().unwrap();
-        let mut interim = [0u8; 25];
-        stream.read_exact(&mut interim).unwrap();
-        assert_eq!(&interim, b"HTTP/1.1 100 Continue\r\n\r\n");
-        stream.write_all(body).unwrap();
-        let mut rest = Vec::new();
-        stream.read_to_end(&mut rest).unwrap();
-        let text = String::from_utf8_lossy(&rest);
-        assert!(text.starts_with("HTTP/1.1 403"), "{text}");
+        let mut reader = BufReader::new(stream);
+        reader.get_mut().write_all(head.as_bytes()).unwrap();
+        reader.get_mut().flush().unwrap();
+        let mut line = String::new();
+        reader.read_line(&mut line).unwrap();
+        assert_eq!(line, "HTTP/1.1 100 Continue\r\n");
+        line.clear();
+        reader.read_line(&mut line).unwrap();
+        assert_eq!(line, "\r\n");
+        reader.get_mut().write_all(body).unwrap();
+        reader.get_mut().flush().unwrap();
+        line.clear();
+        reader.read_line(&mut line).unwrap();
+        assert!(line.starts_with("HTTP/1.1 403"), "{line}");
     }
 
     #[test]
