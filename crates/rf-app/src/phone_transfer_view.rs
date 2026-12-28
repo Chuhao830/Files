@@ -11,6 +11,7 @@ use gpui_kit::*;
 use rf_core::format;
 
 use crate::phone::{self, Phone, PhoneSnapshot, SendState, online};
+use crate::t;
 use crate::settings_view::button;
 use crate::theme::Palette;
 
