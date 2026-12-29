@@ -26,6 +26,8 @@ pub struct PhoneTransferView {
     host_input: Entity<InputState>,
     port_input: Entity<InputState>,
     board_input: Entity<TextareaState>,
+    board_synced: Option<(u64, String)>,
+    board_history_open: bool,
     remote_name_input: Entity<InputState>,
     remote_query_input: Entity<InputState>,
     debug_open: bool,
@@ -56,7 +58,7 @@ impl PhoneTransferView {
         let adb_connect_addr = cx.new(|cx| InputState::new(window, cx).placeholder("连接用 IP:端口，如 192.168.1.23:5555"));
         let adb_apk_path = cx.new(|cx| InputState::new(window, cx).placeholder("APK 文件完整路径，如 D:\\Files_手机传输_Android.apk"));
         Self {
-            info_open: None, edit_open: false, host_input, port_input, board_input, remote_name_input, remote_query_input,
+            info_open: None, edit_open: false, host_input, port_input, board_input, board_synced: None, board_history_open: false, remote_name_input, remote_query_input,
             debug_open: false, debug_busy: false, diag_text: String::new(), adb_output: String::new(),
             adb_pair_addr, adb_pair_code, adb_connect_addr, adb_apk_path,
         }
@@ -192,10 +194,20 @@ impl Render for PhoneTransferView {
                 })))
                 .into_any_element()
         });
+        if let Some(board) = &snap.board {
+            let key = (board.version, board.text.clone());
+            if self.board_synced.as_ref() != Some(&key) {
+                self.board_synced = Some(key);
+                let text = board.text.clone();
+                self.board_input.update(cx, |s, cx| s.set_value(text, window, cx));
+            }
+        }
+        let board_history_open = self.board_history_open;
+        let board_entity = cx.entity();
         let edit_panel = ((has_info || snap.problem.is_some()) && self.edit_open).then(|| self.address_editor(&p, cx));
         let warnings = connection_or_warnings(&p, &snap, info_open, toggle, edit_button, edit_panel);
         let mut page = v_flex().id("phone-transfer-page").size_full().overflow_y_scroll().child(
-            v_flex().w_full().max_w(px(1080.)).px_6().py_5().gap_4().child(header(&p)).children(warnings).child(wireless_debug_panel(&p, &snap, &self, cx)).children(remote_browser(&p, &snap, &self.remote_name_input, &self.remote_query_input, cx)).child(whiteboard(&p, &snap, &self.board_input, cx)).children(devices(&p, &snap)).children(incoming(&p, &snap)).children(queue(&p, &snap)),
+            v_flex().w_full().max_w(px(1080.)).px_6().py_5().gap_4().child(header(&p)).children(warnings).child(wireless_debug_panel(&p, &snap, &self, cx)).children(remote_browser(&p, &snap, &self.remote_name_input, &self.remote_query_input, cx)).child(whiteboard(&p, &snap, &self.board_input, board_history_open, board_entity, cx)).children(devices(&p, &snap)).children(incoming(&p, &snap)).children(queue(&p, &snap)),
         );
         // A small top-right action to dismiss a transient notice, kept out of the content flow.
         if let Some(notice) = &snap.notice {
@@ -514,65 +526,63 @@ fn fmt_elapsed(ms: u64) -> String {
     }
 }
 
-fn whiteboard(p: &Palette, snap: &PhoneSnapshot, input: &Entity<TextareaState>, cx: &mut App) -> AnyElement {
+fn whiteboard(p: &Palette, snap: &PhoneSnapshot, input: &Entity<TextareaState>, history_open: bool, entity: Entity<PhoneTransferView>, cx: &mut App) -> AnyElement {
     let board = snap.board.clone().unwrap_or_default();
-    let copy_text = board.text.clone();
-    let display = if board.text.is_empty() { "（白板还是空的：在下面输入或把剪贴板内容粘进来，然后发送到白板）".to_string() } else { board.text.clone() };
+    let input_for_copy = input.clone();
+    let input_for_send = input.clone();
+    let expected = board.version;
+    let history = board.history.clone();
     let meta = if board.updated_by.is_empty() {
-        "电脑和手机共享这一块白板；任一端修改后，另一端会自动刷新。".to_string()
+        "电脑和手机共用这一个白板框：直接改，改完点「更新白板」，另一端会自动刷新。".to_string()
     } else {
         format!("{}刚刚更新 · 版本 {}", board.updated_by, board.version)
     };
-    let input_for_paste = input.clone();
-    let input_for_send = input.clone();
-    let expected = board.version;
-    let pinned = board.pinned;
-    let auto_clip = cx.global::<Settings>().phone_board_auto_clip;
+    let toggle_entity = entity.clone();
     let mut card = panel(p)
         .child(h_flex().w_full().items_center().gap_2()
             .child(Icon::new(L::ClipboardCopy).size(px(16.)).text_color(p.accent))
-            .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child(if pinned { "内容白板 · 已置顶" } else { "内容白板" }))
-            .child(div().flex_1())
-            .child(button("pt-board-pin", p, if pinned { "取消置顶" } else { "置顶" }, move |_, cx| phone::set_board_pinned(cx, !pinned))))
-        .child(div().w_full().min_h(px(54.)).rounded(corner(px(6.))).border_1().border_color(p.border).bg(p.hover.opacity(0.35)).px_3().py_2().text_size(px(13.)).text_color(if board.text.is_empty() { p.text_tertiary } else { p.text }).child(display))
-        .child(h_flex().gap_2().items_center()
-            .child(Icon::new(L::CircleCheck).size(px(13.)).text_color(p.accent))
-            .child(div().text_size(px(11.)).text_color(p.text_secondary).child(meta)))
+            .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child("内容白板")))
         .child(div().w_full().rounded(corner(px(6.))).border_1().border_color(p.border).bg(p.card_bg).px_2().py_1().child(crate::text_menu::textarea(input)))
         .child(h_flex().gap_2().items_center().flex_wrap()
-            .child(button("pt-board-copy", p, "复制白板内容", move |_, cx| {
-                cx.write_to_clipboard(ClipboardItem::new_string(copy_text.clone()));
-            }))
-            .child(button("pt-board-paste", p, "把剪贴板内容填入输入框", move |window, cx| {
-                if let Some(text) = cx.read_from_clipboard().and_then(|c| c.text()) {
-                    input_for_paste.update(cx, |s, cx| s.set_value(text, window, cx));
-                }
-            }))
-            .child(button("pt-board-send", p, "发送到白板", move |_, cx| {
+            .child(button("pt-board-send", p, "更新白板", move |_, cx| {
                 let text = input_for_send.read(cx).value().to_string();
                 if text.trim().is_empty() {
                     phone::set_notice(cx, "白板内容为空：请先输入文字或网址".to_string());
                 } else if phone::set_board(cx, &text, Some(expected)) {
-                    phone::set_notice(cx, "已发送到内容白板，手机上会自动看到".to_string());
+                    phone::set_notice(cx, "白板已更新，手机会自动刷新".to_string());
                 } else {
-                    phone::set_notice(cx, "白板已在另一端更新，已刷新为最新内容；你刚才的输入仍保留在输入框里，确认后可再发送".to_string());
+                    phone::set_notice(cx, "白板已在另一端更新，已刷新为最新内容，请确认后再更新".to_string());
                 }
             }))
-            .child(button("pt-board-autoclip", p, if auto_clip { "自动同步剪贴板：开" } else { "自动同步剪贴板：关" }, move |_, cx| {
-                settings::update(cx, |s| s.phone_board_auto_clip = !auto_clip);
-            })));
-    if !board.history.is_empty() {
-        let mut history = h_flex().w_full().gap_2().items_center().flex_wrap();
-        for h in board.history.iter().take(3) {
-            let preview: String = h.text.chars().take(28).collect();
-            let preview = preview.replace(['\n', '\r'], " ");
-            let ver = h.version;
-            history = history.child(button(("pt-board-restore", h.version), p, format!("恢复 v{ver}: {preview}"), move |_, cx| phone::restore_board(cx, ver)));
+            .child(button("pt-board-copy", p, "复制内容", move |_, cx| {
+                let text = input_for_copy.read(cx).value().to_string();
+                cx.write_to_clipboard(ClipboardItem::new_string(text));
+            }))
+            .child(button("pt-board-history", p, if history_open { "收起历史版本" } else { "历史版本" }, move |_, cx| {
+                toggle_entity.update(cx, |this, cx| {
+                    this.board_history_open = !history_open;
+                    cx.notify();
+                });
+            })))
+        .child(div().text_size(px(11.)).text_color(p.text_secondary).child(meta));
+    if history_open {
+        if history.is_empty() {
+            card = card.child(div().text_size(px(11.)).text_color(p.text_tertiary).child("还没有历史版本：每次更新白板都会自动保留上一版内容。"));
+        } else {
+            for entry in history.iter().take(20) {
+                let version = entry.version;
+                let snippet: String = entry.text.chars().take(60).collect();
+                let label = if snippet.contains('\n') { snippet.replace('\n', " ") + "…" } else if entry.text.chars().count() > 60 { snippet + "…" } else { snippet };
+                card = card.child(h_flex().w_full().gap_2().items_center().child(div().flex_1().text_size(px(12.)).text_color(p.text_secondary).child(format!("v{version} · {label}"))).child(button(("pt-board-restore", version as usize), p, "恢复此版本", move |_, cx| {
+                    phone::restore_board(cx, version);
+                    phone::set_notice(cx, "已把白板恢复到这个历史版本，另一端会自动刷新".to_string());
+                })));
+            }
         }
-        card = card.child(div().text_size(px(11.)).text_color(p.text_tertiary).child("历史版本")).child(history);
     }
     card.into_any_element()
 }
+
 fn remote_browser(p: &Palette, snap: &PhoneSnapshot, name_input: &Entity<InputState>, query_input: &Entity<InputState>, _cx: &mut App) -> Option<AnyElement> {
     let r = &snap.remote;
     let name_for_mkdir = name_input.clone();

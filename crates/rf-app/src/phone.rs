@@ -227,7 +227,7 @@ pub fn init(cx: &mut App) {
                 if board_changed {
                     last_board = board;
                 }
-                let auto_clip = cx.try_global::<Settings>().is_some_and(|s| s.phone_board_auto_clip);
+                let auto_clip = false;
                 let auto_text = if board_changed && auto_clip {
                     f.server.as_ref().map(|s| s.board()).filter(|b| b.version > 0 && !b.text.trim().is_empty()).map(|b| b.text)
                 } else { None };

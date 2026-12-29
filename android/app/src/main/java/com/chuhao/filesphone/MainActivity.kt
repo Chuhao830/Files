@@ -85,7 +85,7 @@ class MainActivity : Activity() {
     private lateinit var boardStatus: TextView
     private var boardVersion = -1L
     private var boardPinned = false
-    private var pinBoardBtn: Button? = null
+    private var boardHistory: List<Pair<Long, String>> = emptyList()
     private var boardApplyingRemote = false
     private val boardHandler = Handler(Looper.getMainLooper())
     private val boardTicker = object : Runnable {
@@ -176,52 +176,42 @@ class MainActivity : Activity() {
         }
         boardCard.addView(boardEdit, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
         boardStatus = TextView(this).apply {
-            text = "连接电脑后会自动同步白板内容"
+            text = "直接在这里修改，改完点「更新白板」，电脑端会自动刷新"
             textSize = 11f
             setTextColor(Color.rgb(100, 110, 126))
             setPadding(0, dp(6), 0, dp(8))
         }
         boardCard.addView(boardStatus)
         val boardButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val copyBoardBtn = styledButton("复制白板内容", true)
-        val pasteBoardBtn = styledButton("把剪贴板内容发到白板", true)
-        val pinBoardBtn = styledButton("置顶", false)
-        this.pinBoardBtn = pinBoardBtn
+        val updateBoardBtn = styledButton("更新白板", true)
+        val copyBoardBtn = styledButton("复制内容", true)
+        val historyBoardBtn = styledButton("历史版本", false)
+        boardButtons.addView(updateBoardBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
         boardButtons.addView(copyBoardBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
-        boardButtons.addView(pasteBoardBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
-        boardButtons.addView(pinBoardBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.7f))
+        boardButtons.addView(historyBoardBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         boardCard.addView(boardButtons)
-        pinBoardBtn.setOnClickListener {
-            boardPinned = !boardPinned
-            pinBoardBtn.text = if (boardPinned) "已置顶" else "置顶"
-            sendBoardEdit()
-        }
         root.addView(boardCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
-        boardEdit.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: Editable?) {
-                if (boardApplyingRemote) return
-                boardHandler.removeCallbacks(boardSendDebounce)
-                boardHandler.postDelayed(boardSendDebounce, 900)
-            }
-        })
+        updateBoardBtn.setOnClickListener { sendBoardEdit() }
         copyBoardBtn.setOnClickListener {
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             cm.setPrimaryClip(ClipData.newPlainText("Files 白板", boardEdit.text.toString()))
             boardStatus.text = "已复制白板内容到剪贴板"
             Toast.makeText(this, "已复制白板内容", Toast.LENGTH_SHORT).show()
         }
-        pasteBoardBtn.setOnClickListener {
-            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            val clip = cm.primaryClip
-            val text = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(this).toString() else ""
-            if (text.isEmpty()) {
-                boardStatus.text = "剪贴板里没有文字"
+        historyBoardBtn.setOnClickListener {
+            if (boardHistory.isEmpty()) {
+                Toast.makeText(this, "还没有历史版本：每次更新白板都会自动保留上一版内容", Toast.LENGTH_SHORT).show()
             } else {
-                boardEdit.setText(text)
-                boardEdit.setSelection(boardEdit.text.length)
-                sendBoardEdit()
+                val labels = boardHistory.map { (v, t) -> "v$v · " + t.replace("\n", " ").take(60) }.toTypedArray()
+                AlertDialog.Builder(this).setTitle("历史版本（点一个恢复）").setItems(labels) { _, which ->
+                    val (_, oldText) = boardHistory[which]
+                    boardApplyingRemote = true
+                    boardEdit.setText(oldText)
+                    boardEdit.setSelection(boardEdit.text.length)
+                    boardApplyingRemote = false
+                    boardStatus.text = "正在恢复历史版本…"
+                    sendBoardEdit()
+                }.setNegativeButton("取消", null).show()
             }
         }
 
@@ -478,12 +468,18 @@ class MainActivity : Activity() {
                 val version = j.optLong("version", 0)
                 val text = j.optString("text", "")
                 val by = j.optString("updated_by", "")
-                val pinned = j.optBoolean("pinned", false)
+                val hist = j.optJSONArray("history")
+                val parsedHist = ArrayList<Pair<Long, String>>()
+                if (hist != null) {
+                    for (i in hist.length() - 1 downTo 0) {
+                        val o = hist.optJSONObject(i) ?: continue
+                        parsedHist.add(Pair(o.optLong("version", 0), o.optString("text", "")))
+                    }
+                }
                 if (version <= boardVersion) return@Thread
                 boardVersion = version
-                boardPinned = pinned
                 runOnUiThread {
-                    pinBoardBtn?.text = if (pinned) "已置顶" else "置顶"
+                    boardHistory = parsedHist
                     if (!boardEdit.hasFocus() && boardEdit.text.toString() != text) {
                         boardApplyingRemote = true
                         boardEdit.setText(text)
@@ -491,7 +487,7 @@ class MainActivity : Activity() {
                         boardApplyingRemote = false
                     }
                     val who = if (by.isEmpty()) "已同步" else "${by}刚刚更新"
-                    boardStatus.text = "$who · 版本 $version" + (if (pinned) " · 已置顶" else "")
+                    boardStatus.text = "$who · 版本 $version"
                 }
             } catch (_: Exception) {
             }
