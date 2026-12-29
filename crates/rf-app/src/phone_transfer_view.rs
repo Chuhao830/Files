@@ -438,7 +438,7 @@ impl Render for PhoneTransferView {
         let tabs_row = desktop_tabs(&p, self.tab, cx.entity());
         let fatal_only = !snap.enabled || snap.problem.is_some();
 
-        let body: AnyElement = if fatal_only && self.tab != DesktopTab::Device {
+        let body: AnyElement = if fatal_only && !matches!(self.tab, DesktopTab::Device | DesktopTab::Debug) {
             v_flex().w_full().gap_4().children(warnings).into_any_element()
         } else {
             match self.tab {
