@@ -730,9 +730,10 @@ fn port_of_url(url: &str) -> u16 {
     url.trim_end_matches('/').rsplit(':').next().and_then(|p| p.parse::<u16>().ok()).unwrap_or(0)
 }
 
-fn output_box(p: &Palette, text: &str, placeholder: &str) -> AnyElement {
+fn output_box(id: &'static str, p: &Palette, text: &str, placeholder: &str) -> AnyElement {
     let body = if text.trim().is_empty() { placeholder.to_string() } else { text.to_string() };
     v_flex()
+        .id(id)
         .w_full()
         .max_h(px(230.))
         .overflow_y_scroll()
@@ -745,7 +746,7 @@ fn output_box(p: &Palette, text: &str, placeholder: &str) -> AnyElement {
         .into_any_element()
 }
 
-fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferView, cx: &mut Context<Self>) -> AnyElement {
+fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferView, cx: &mut Context<PhoneTransferView>) -> AnyElement {
     let open = view.debug_open;
     let header = h_flex()
         .w_full()
@@ -754,7 +755,7 @@ fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferV
         .child(Icon::new(L::Activity).size(px(16.)).text_color(p.accent))
         .child(div().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).text_color(p.text).child("无线调试"))
         .child(div().flex_1().text_size(px(11.)).text_color(p.text_secondary).child("闪传连接自检（端口 / 局域网 / 防火墙）与 ADB 无线调试（配对 / 连接 / 装 APK / 抓日志）"))
-        .child(button("pt-debug-toggle", p, if open { "收起" } else { "展开" }, cx.listener(move |this: &mut Self, _, _, cx| {
+        .child(button("pt-debug-toggle", p, if open { "收起" } else { "展开" }, cx.listener(move |this: &mut PhoneTransferView, _, _, cx| {
             this.debug_open = !open;
             cx.notify();
         })));
@@ -786,7 +787,7 @@ fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferV
     }
     card = card
         .child(diag_actions)
-        .child(output_box(p, &view.diag_text, "点「立即自检」检查闪传服务、本机端口、局域网地址、Windows 防火墙规则和 adb 是否可用。"))
+        .child(output_box("pt-debug-diag-out", p, &view.diag_text, "点「立即自检」检查闪传服务、本机端口、局域网地址、Windows 防火墙规则和 adb 是否可用。"))
         .child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).text_color(p.text).child("ADB 无线调试（手机「开发者选项 → 无线调试」）"))
         .child(div().text_size(px(11.)).text_color(p.text_tertiary).child("先安装 Android Platform Tools 并把 platform-tools 加入 PATH（或设置 ANDROID_HOME）。顺序：手机上点「使用配对码配对设备」→ 填配对地址和配对码点「配对」→ 填无线调试页显示的 IP:端口点「连接」→ 可查看设备、安装 APK 或抓取 logcat。"));
     let pair_row = h_flex().gap_2().items_center().flex_wrap()
@@ -834,7 +835,7 @@ fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferV
             let e = entity.clone();
             move |_, cx| spawn_debug(cx, e.clone(), DebugAct::Logcat)
         }));
-    card.child(pair_row).child(connect_row).child(install_row).child(output_box(p, &view.adb_output, "ADB 命令输出会显示在这里。")).into_any_element()
+    card.child(pair_row).child(connect_row).child(install_row).child(output_box("pt-debug-adb-out", p, &view.adb_output, "ADB 命令输出会显示在这里。")).into_any_element()
 }
 
 fn pick_and_send(device_id: String, folder: bool, cx: &mut App) {
