@@ -5,7 +5,7 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
     <group android:translateX="20" android:translateY="20" android:scaleX="0.066" android:scaleY="0.066">
-        <path android:fillColor="#FFFFFF" android:pathData="M144,236H372L448,312H880V820H144Z" />
-        <path android:fillColor="#1244C8" android:pathData="M244,524h536v52H244z M244,616h536v52H244z M244,708h330v52H244z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M144,260 Q144,236 168,236 L356,236 Q372,236 383.3,247.3 L436.7,300.7 Q448,312 464,312 L856,312 Q880,312 880,336 L880,796 Q880,820 856,820 L168,820 Q144,820 144,796 Z" />
+        <path android:fillColor="#1244C8" android:pathData="M256,524 H768 Q780,524 780,536 V564 Q780,576 768,576 H256 Q244,576 244,564 V536 Q244,524 256,524 Z M256,616 H768 Q780,616 780,628 V656 Q780,668 768,668 H256 Q244,668 244,656 V628 Q244,616 256,616 Z M256,708 H562 Q574,708 574,720 V748 Q574,760 562,760 H256 Q244,760 244,748 V720 Q244,708 256,708 Z" />
     </group>
 </vector>
