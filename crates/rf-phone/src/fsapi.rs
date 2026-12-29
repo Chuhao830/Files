@@ -63,16 +63,32 @@ fn query_flag(query: &str, key: &str) -> bool {
     matches!(query_param(query, key).as_deref(), Some("1") | Some("true") | Some("yes"))
 }
 
+/// Windows `canonicalize` returns verbatim paths (`\\?\C:\Users\...`); showing that prefix to the phone (or
+/// sending it back as a folder name) looks like garbage. Strip it for everything returned through the API.
+fn display_path(path: &Path) -> String {
+    let s = path.to_string_lossy();
+    if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{rest}")
+    } else if let Some(rest) = s.strip_prefix(r"\\?\") {
+        rest.to_string()
+    } else if let Some(rest) = s.strip_prefix(r"\\.\") {
+        rest.to_string()
+    } else {
+        s.into_owned()
+    }
+}
+
 fn entry_of(path: &Path) -> Option<FsEntry> {
     let meta = fs::metadata(path).ok()?;
-    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.display().to_string());
-    Some(FsEntry { name, path: path.to_string_lossy().into_owned(), is_dir: meta.is_dir(), size: if meta.is_dir() { 0 } else { meta.len() }, modified_ms: modified_ms(&meta) })
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| display_path(path));
+    Some(FsEntry { name, path: display_path(path), is_dir: meta.is_dir(), size: if meta.is_dir() { 0 } else { meta.len() }, modified_ms: modified_ms(&meta) })
 }
 
 fn root_entry(path: &Path) -> FsEntry {
+    let shown = display_path(path);
     let fallback = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let name = if cfg!(windows) { path.display().to_string() } else if fallback.is_empty() { path.display().to_string() } else { fallback };
-    FsEntry { name, path: path.to_string_lossy().into_owned(), is_dir: true, size: 0, modified_ms: 0 }
+    let name = if cfg!(windows) { shown.clone() } else if fallback.is_empty() { shown.clone() } else { fallback };
+    FsEntry { name, path: shown, is_dir: true, size: 0, modified_ms: 0 }
 }
 
 fn listing(inner: &Inner, raw_path: &str, show_hidden: bool) -> Option<FsListing> {
@@ -89,7 +105,7 @@ fn listing(inner: &Inner, raw_path: &str, show_hidden: bool) -> Option<FsListing
     let parent = if &dir == root {
         None
     } else {
-        dir.parent().filter(|p| p.starts_with(root)).map(|p| p.to_string_lossy().into_owned())
+        dir.parent().filter(|p| p.starts_with(root)).map(display_path)
     };
     let mut entries: Vec<FsEntry> = fs::read_dir(&dir)
         .ok()?
@@ -98,7 +114,7 @@ fn listing(inner: &Inner, raw_path: &str, show_hidden: bool) -> Option<FsListing
         .filter_map(|e| entry_of(&e.path()))
         .collect();
     entries.sort_by(|a, b| b.is_dir.cmp(&a.is_dir).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
-    Some(FsListing { path: dir.to_string_lossy().into_owned(), parent, entries })
+    Some(FsListing { path: display_path(&dir), parent, entries })
 }
 
 fn safe_component(name: &str) -> Option<String> {
