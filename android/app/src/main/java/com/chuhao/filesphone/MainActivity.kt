@@ -561,7 +561,36 @@ class MainActivity : Activity() {
             row.addView(restoreBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             box.addView(row)
         }
+        val clearAllBtn = styledButton("清空全部历史", false)
+        clearAllBtn.setOnClickListener { clearBoardHistory(dialog) }
+        box.addView(clearAllBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
         dialog.show()
+    }
+
+    private fun clearBoardHistory(dialog: AlertDialog) {
+        val b = base(); val token = prefs.getString("token", "") ?: ""
+        if (b.isEmpty() || token.isEmpty()) return
+        Thread {
+            try {
+                val r = LanHttp.request("$b/api/board/history/clear", "POST", token, null, ByteArray(0))
+                runOnUiThread {
+                    if (r.code == 200) {
+                        val parsed = parseBoardHistory(JSONObject(r.body))
+                        boardHistory = parsed
+                        boardHistoryKey = historyKey(parsed)
+                        boardStatus.text = "已清空全部历史版本"
+                        Toast.makeText(this, "已清空全部历史版本", Toast.LENGTH_SHORT).show()
+                        dialog.dismiss()
+                    } else if (r.code == 401) {
+                        boardStatus.text = "电脑已取消信任，请重新配对"
+                    } else {
+                        Toast.makeText(this, "清空失败（HTTP ${r.code}）", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread { Toast.makeText(this, "清空失败：${e.message ?: "网络错误"}", Toast.LENGTH_SHORT).show() }
+            }
+        }.start()
     }
 
     private fun deleteBoardHistory(version: Long, dialog: AlertDialog) {

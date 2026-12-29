@@ -32,8 +32,7 @@ pub struct PhoneTransferView {
     remote_query_input: Entity<InputState>,
     debug_open: bool,
     debug_busy: bool,
-    diag_text: String,
-    adb_output: String,
+    debug_output: String,
     adb_pair_code: Entity<InputState>,
     adb_apk_path: Entity<InputState>,
 }
@@ -55,7 +54,7 @@ impl PhoneTransferView {
         let adb_apk_path = cx.new(|cx| InputState::new(window, cx).placeholder("APK 文件完整路径，如 D:\\Files_手机传输_Android.apk"));
         Self {
             info_open: None, edit_open: false, host_input, port_input, board_input, board_synced: None, board_history_open: false, remote_name_input, remote_query_input,
-            debug_open: false, debug_busy: false, diag_text: String::new(), adb_output: String::new(),
+            debug_open: false, debug_busy: false, debug_output: String::new(),
             adb_pair_code, adb_apk_path,
         }
     }
@@ -565,6 +564,14 @@ fn whiteboard(p: &Palette, snap: &PhoneSnapshot, input: &Entity<TextareaState>, 
         if history.is_empty() {
             card = card.child(div().text_size(px(11.)).text_color(p.text_tertiary).child("还没有历史版本：每次更新白板都会自动保留上一版内容。"));
         } else {
+            card = card.child(
+                h_flex().w_full().gap_2().items_center()
+                    .child(div().flex_1().text_size(px(12.)).text_color(p.text_secondary).child(format!("历史版本（{}）", history.len())))
+                    .child(button("pt-board-clear-history", p, "清空历史版本", move |_, cx| {
+                        phone::clear_board_history(cx);
+                        phone::set_notice(cx, "已清空全部历史版本".to_string());
+                    })),
+            );
             for entry in history.iter().take(20) {
                 let version = entry.version;
                 let entry_text = entry.text.clone();
@@ -699,9 +706,6 @@ enum DebugAct {
 }
 
 impl DebugAct {
-    fn is_diag(&self) -> bool {
-        matches!(self, DebugAct::Diag { .. } | DebugAct::Firewall(_))
-    }
     fn run(&self) -> String {
         use crate::wireless_debug as wd;
         match self {
@@ -718,14 +722,9 @@ impl DebugAct {
 }
 
 fn spawn_debug(cx: &mut App, view: Entity<PhoneTransferView>, act: DebugAct) {
-    let diag = act.is_diag();
     view.update(cx, |this, cx| {
         this.debug_busy = true;
-        if diag {
-            this.diag_text = "正在自检…".to_string();
-        } else {
-            this.adb_output = "正在执行…".to_string();
-        }
+        this.debug_output = "正在执行…".to_string();
         cx.notify();
     });
     cx.spawn(async move |cx| {
@@ -733,11 +732,7 @@ fn spawn_debug(cx: &mut App, view: Entity<PhoneTransferView>, act: DebugAct) {
         let _ = cx.update(|cx| {
             view.update(cx, |this, cx| {
                 this.debug_busy = false;
-                if diag {
-                    this.diag_text = out;
-                } else {
-                    this.adb_output = out;
-                }
+                this.debug_output = out;
                 cx.notify();
             });
         });
@@ -809,9 +804,8 @@ fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferV
     }
     card = card
         .child(diag_actions)
-        .child(output_box("pt-debug-diag-out", p, &view.diag_text, "点「立即自检」检查闪传服务、本机端口、局域网地址、Windows 防火墙规则和 adb 是否可用。"))
         .child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).text_color(p.text).child("ADB 无线调试（手机「开发者选项 → 无线调试」）"))
-        .child(div().text_size(px(11.)).text_color(p.text_tertiary).child("先安装 Android Platform Tools 并把 platform-tools 加入 PATH（或设置 ANDROID_HOME）。顺序：手机点「使用配对码配对设备」→ 在下面只输入 6 位配对码点「配对」，电脑会自动发现手机地址并连接（手机和电脑需在同一 Wi‑Fi）。"));
+        .child(div().text_size(px(11.)).text_color(p.text_tertiary).child("不需要手动安装 adb：找不到时会自动下载官方 Android Platform Tools。顺序：手机点「使用配对码配对设备」→ 在下面只输入 6 位配对码点「配对」，电脑会自动发现手机地址并连接（手机和电脑需在同一 Wi‑Fi）。"));
     let pair_row = h_flex().gap_2().items_center().flex_wrap()
         .child(div().w(px(170.)).child(field(&view.adb_pair_code)))
         .child(button("pt-debug-pair", p, "配对（自动获取地址）", {
@@ -849,7 +843,7 @@ fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferV
             let e = entity.clone();
             move |_, cx| spawn_debug(cx, e.clone(), DebugAct::Logcat)
         }));
-    card.child(pair_row).child(connect_row).child(install_row).child(output_box("pt-debug-adb-out", p, &view.adb_output, "ADB 命令输出会显示在这里。")).into_any_element()
+    card.child(pair_row).child(connect_row).child(install_row).child(output_box("pt-debug-output", p, &view.debug_output, "自检结果和 ADB 命令输出都会显示在这里。")).into_any_element()
 }
 
 fn pick_and_send(device_id: String, folder: bool, cx: &mut App) {

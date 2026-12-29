@@ -411,6 +411,16 @@ impl PhoneServer {
         (true, self.inner.set_board_checked(text, by, None, pinned).unwrap_or_else(|b| b))
     }
 
+    /// Clears every saved earlier version from the board's history. The current text is untouched.
+    pub fn clear_board_history(&self) -> Board {
+        let mut b = self.inner.board.lock().unwrap();
+        if !b.history.is_empty() {
+            b.history.clear();
+            save_board(&self.inner.config.state_dir, &b);
+        }
+        b.clone()
+    }
+
     /// Deletes one saved earlier version from the board's history. The current text is untouched.
     pub fn delete_board_history(&self, version: u64) -> Board {
         let mut b = self.inner.board.lock().unwrap();
@@ -841,6 +851,13 @@ fn handle_conn(mut stream: TcpStream, inner: &Arc<Inner>) -> std::io::Result<()>
             }
             None => respond_json(&mut stream, 401, serde_json::json!({"error": "pair first"})),
         },
+        ("POST", "/api/board/history/clear") => match auth(inner, &headers, query) {
+            Some(_) => {
+                let b = inner.clear_board_history();
+                respond_json(&mut stream, 200, serde_json::to_value(b).unwrap_or_default())
+            }
+            None => respond_json(&mut stream, 401, serde_json::json!({"error": "pair first"})),
+        },
         ("POST", "/api/pair") => handle_pair(&mut stream, inner, peer_ip.as_deref(), &body),
         ("POST", "/api/upload/start") => match auth(inner, &headers, query) {
             Some(_) => handle_start(&mut stream, inner, &body),
@@ -932,6 +949,15 @@ impl Inner {
             save_board(&self.config.state_dir, &b);
         }
         Ok(b.clone())
+    }
+
+    fn clear_board_history(&self) -> Board {
+        let mut b = self.board.lock().unwrap();
+        if !b.history.is_empty() {
+            b.history.clear();
+            save_board(&self.config.state_dir, &b);
+        }
+        b.clone()
     }
 
     fn delete_board_history(&self, version: u64) -> Board {
@@ -1700,9 +1726,15 @@ mod tests {
         assert_eq!(v["text"], "three");
         assert_eq!(v["history"].as_array().unwrap().len(), 1);
         assert!(v["history"].as_array().unwrap().iter().all(|h| h["version"].as_u64() != Some(oldest)));
+        let (st, _, body) = call(server.addr(), "POST", "/api/board/history/clear", Some(&token), &[]);
+        assert_eq!(st, 200);
+        let v: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(v["text"], "three");
+        assert_eq!(v["history"].as_array().unwrap().len(), 0);
         drop(server);
         let server = PhoneServer::start(config(tmp.path())).unwrap();
-        assert_eq!(server.board().history.len(), 1);
+        assert_eq!(server.board().history.len(), 0);
+        assert_eq!(server.board().text, "three");
     }
 
 }

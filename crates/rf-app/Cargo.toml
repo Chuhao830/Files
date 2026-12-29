@@ -15,6 +15,7 @@ path = "src/main.rs"
 # feature has no dependencies of its own, and it reaches Velopack's downloads too (one ureq in the tree).
 # (3.5 only: ureq 3.6 makes rustls use aws-lc-rs, a C library built with cmake, which the ARM64 build cannot assume)
 ureq = { version = "~3.5", features = ["socks-proxy"] }
+zip.workspace = true
 sha2.workspace = true
 rf-core.workspace = true
 # the Open/Save dialog request types (the DLL itself is a separate build output)

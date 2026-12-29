@@ -604,6 +604,16 @@ pub(crate) fn set_board(cx: &mut App, text: &str, expected: Option<u64>) -> bool
     ok
 }
 
+/// Clears every older saved version from the shared board's history.
+pub(crate) fn clear_board_history(cx: &mut App) {
+    if let Some(f) = cx.try_global::<Phone>() {
+        if let Some(srv) = f.server.as_ref() {
+            srv.clear_board_history();
+        }
+    }
+    cx.refresh_windows();
+}
+
 /// Deletes one older saved version from the shared board's history.
 pub(crate) fn delete_board_history(cx: &mut App, version: u64) {
     if let Some(f) = cx.try_global::<Phone>() {

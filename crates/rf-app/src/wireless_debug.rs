@@ -1,9 +1,11 @@
 //! 无线调试：闪传连接自检（本机监听、局域网地址、Windows 防火墙规则）+ Android ADB 无线调试辅助
 //! （配对、连接、设备列表、安装 APK、抓取 logcat），全部调用系统自带工具或 PATH 里的 adb。
 
-use std::io::Write;
+use std::io::{Read as _, Write};
 use std::net::{SocketAddr, TcpStream, UdpSocket};
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::OnceLock;
 use std::time::Duration;
 
 const RULE_NAME: &str = "Files 闪传";
@@ -97,30 +99,239 @@ fn run(mut cmd: Command, stdin_text: Option<&str>) -> String {
     }
 }
 
-fn adb_bin() -> String {
-    if let Ok(path) = std::env::var("ADB_PATH") {
-        if !path.trim().is_empty() {
-            return path;
+fn adb_name() -> &'static str {
+    if cfg!(windows) { "adb.exe" } else { "adb" }
+}
+
+fn adb_install_dir() -> PathBuf {
+    dirs::data_local_dir().unwrap_or_else(|| std::env::temp_dir()).join("Files").join("platform-tools")
+}
+
+static FOUND_ADB: OnceLock<PathBuf> = OnceLock::new();
+
+fn valid_adb(p: &Path) -> bool {
+    p.is_file()
+}
+
+fn search_for_platform_tools(dir: &Path, depth: usize) -> Option<PathBuf> {
+    if depth == 0 {
+        return None;
+    }
+    let direct = dir.join("platform-tools").join(adb_name());
+    if valid_adb(&direct) {
+        return Some(direct);
+    }
+    let direct2 = dir.join(adb_name());
+    if valid_adb(&direct2) {
+        return Some(direct2);
+    }
+    let Ok(entries) = std::fs::read_dir(dir) else { return None };
+    for entry in entries.flatten() {
+        let Ok(ft) = entry.file_type() else { continue };
+        if !ft.is_dir() {
+            continue;
+        }
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        let name: &str = &name;
+        let skip = matches!(
+            name,
+            "Windows" | "WinSxS" | "Program Files" | "Program Files (x86)" | "ProgramData" | "$Recycle.Bin" | "System Volume Information" | "AppData" | "node_modules" | ".git" | "target"
+        );
+        if skip {
+            continue;
+        }
+        if let Some(hit) = search_for_platform_tools(&entry.path(), depth - 1) {
+            return Some(hit);
         }
     }
+    None
+}
+
+/// Looks in ADB_PATH, Android SDK env vars, default Android Studio SDK installs, PATH and common tool folders.
+fn find_existing_adb() -> Option<PathBuf> {
+    if let Ok(path) = std::env::var("ADB_PATH") {
+        let p = PathBuf::from(path.trim().trim_matches('"'));
+        if valid_adb(&p) {
+            return Some(p);
+        }
+    }
+    let mut sdk_roots: Vec<PathBuf> = Vec::new();
     for key in ["ANDROID_HOME", "ANDROID_SDK_ROOT"] {
         if let Ok(root) = std::env::var(key) {
-            let p = std::path::Path::new(&root).join("platform-tools").join(if cfg!(windows) { "adb.exe" } else { "adb" });
-            if p.exists() {
-                return p.to_string_lossy().into_owned();
+            if !root.trim().is_empty() {
+                sdk_roots.push(PathBuf::from(root));
             }
         }
     }
-    "adb".to_string()
+    if let Ok(local) = std::env::var("LOCALAPPDATA") {
+        sdk_roots.push(PathBuf::from(&local).join("Android").join("Sdk"));
+        let winget = PathBuf::from(&local).join("Microsoft").join("WinGet").join("Links");
+        if valid_adb(&winget.join(adb_name())) {
+            return Some(winget.join(adb_name()));
+        }
+    }
+    if let Ok(home) = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")) {
+        let home = PathBuf::from(home);
+        sdk_roots.push(home.join("AppData").join("Local").join("Android").join("Sdk"));
+        sdk_roots.push(home.join("Android").join("Sdk"));
+        let candidate = home.join("platform-tools").join(adb_name());
+        if valid_adb(&candidate) {
+            return Some(candidate);
+        }
+    }
+    for root in sdk_roots {
+        let p = root.join("platform-tools").join(adb_name());
+        if valid_adb(&p) {
+            return Some(p);
+        }
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            for p in [dir.join(adb_name()), dir.join("platform-tools").join(adb_name())] {
+                if valid_adb(&p) {
+                    return Some(p);
+                }
+            }
+        }
+    }
+    if let Some(paths) = std::env::var_os("PATH") {
+        for dir in std::env::split_paths(&paths) {
+            let p = dir.join(adb_name());
+            if valid_adb(&p) {
+                return Some(p);
+            }
+        }
+    }
+    let installed = adb_install_dir().join(adb_name());
+    if valid_adb(&installed) {
+        return Some(installed);
+    }
+    // Common manual extractions, then a bounded search of usual download/user folders.
+    #[cfg(windows)]
+    {
+        for drive in ["C", "D", "E", "F"] {
+            let root = PathBuf::from(format!("{drive}:\\"));
+            for rel in ["platform-tools", "adb", "tools\\platform-tools", "Android\\Sdk\\platform-tools", "Android\\platform-tools"] {
+                let p = root.join(rel).join(adb_name());
+                if valid_adb(&p) {
+                    return Some(p);
+                }
+            }
+        }
+        if let Ok(program_data) = std::env::var("ProgramData") {
+            let p = PathBuf::from(program_data).join("chocolatey").join("bin").join(adb_name());
+            if valid_adb(&p) {
+                return Some(p);
+            }
+        }
+        if let Ok(home) = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")) {
+            let home = PathBuf::from(home);
+            for sub in ["Downloads", "Desktop", "Documents", ""] {
+                let root = if sub.is_empty() { home.clone() } else { home.join(sub) };
+                if let Some(hit) = search_for_platform_tools(&root, 4) {
+                    return Some(hit);
+                }
+            }
+        }
+        for drive in ["C", "D", "E", "F"] {
+            let root = PathBuf::from(format!("{drive}:\\"));
+            if let Some(hit) = search_for_platform_tools(&root, 3) {
+                return Some(hit);
+            }
+        }
+    }
+    None
+}
+
+fn download_and_extract_adb(dest: &Path) -> Result<(), String> {
+    let url = if cfg!(windows) {
+        "https://dl.google.com/android/repository/platform-tools-latest-windows.zip"
+    } else if cfg!(target_os = "macos") {
+        "https://dl.google.com/android/repository/platform-tools-latest-darwin.zip"
+    } else {
+        "https://dl.google.com/android/repository/platform-tools-latest-linux.zip"
+    };
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_connect(Some(Duration::from_secs(15)))
+        .timeout_global(Some(Duration::from_secs(240)))
+        .http_status_as_error(false)
+        .tls_config(ureq::tls::TlsConfig::builder().root_certs(ureq::tls::RootCerts::PlatformVerifier).build())
+        .build()
+        .into();
+    let resp = agent.get(url).call().map_err(|e| format!("无法连接 Google 下载服务器：{e}"))?;
+    let status = resp.status().as_u16();
+    if status != 200 {
+        return Err(format!("下载返回 HTTP {status}"));
+    }
+    let mut bytes = Vec::new();
+    resp.into_body().into_reader().take(64 * 1024 * 1024).read_to_end(&mut bytes).map_err(|e| format!("下载中断：{e}"))?;
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|e| format!("下载包损坏：{e}"))?;
+    let dir = dest.parent().ok_or_else(|| "无效的 adb 安装目录".to_string())?;
+    std::fs::create_dir_all(dir).map_err(|e| format!("无法创建目录 {}：{e}", dir.display()))?;
+    let mut found = false;
+    for i in 0..zip.len() {
+        let mut file = zip.by_index(i).map_err(|e| format!("解压失败：{e}"))?;
+        let Some(path) = file.enclosed_name().map(|p| p.to_path_buf()) else { continue };
+        let base = path.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string();
+        let keep = if cfg!(windows) {
+            matches!(base.as_str(), "adb.exe" | "AdbWinApi.dll" | "AdbWinUsbApi.dll")
+        } else {
+            base == "adb"
+        };
+        if !keep {
+            continue;
+        }
+        let out_path = dir.join(&base);
+        let mut out = std::fs::File::create(&out_path).map_err(|e| format!("写入 {} 失败：{e}", out_path.display()))?;
+        std::io::copy(&mut file, &mut out).map_err(|e| format!("写入 {} 失败：{e}", out_path.display()))?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(&out_path, std::fs::Permissions::from_mode(0o755));
+        }
+        if base == adb_name() {
+            found = true;
+        }
+    }
+    if !found || !dest.is_file() {
+        return Err("下载包内没有找到 adb".to_string());
+    }
+    Ok(())
+}
+
+/// Finds adb on this machine; if it is missing, downloads Google's official platform-tools into the app's data folder.
+fn ensure_adb() -> Result<PathBuf, String> {
+    if let Some(p) = FOUND_ADB.get() {
+        if valid_adb(p) {
+            return Ok(p.clone());
+        }
+    }
+    if let Some(p) = find_existing_adb() {
+        let _ = FOUND_ADB.set(p.clone());
+        return Ok(p);
+    }
+    let dest = adb_install_dir().join(adb_name());
+    download_and_extract_adb(&dest)?;
+    let _ = FOUND_ADB.set(dest.clone());
+    Ok(dest)
 }
 
 fn adb(args: &[&str], stdin_text: Option<&str>) -> String {
-    let mut cmd = Command::new(adb_bin());
+    let bin = match ensure_adb() {
+        Ok(p) => p,
+        Err(e) => {
+            return format!(
+                "未找到 adb，自动下载也失败：{e}\n请检查网络后重试；也可以手动设置环境变量 ADB_PATH 指向 adb.exe，或安装 Android Platform Tools 后重新打开 Files。"
+            );
+        }
+    };
+    let mut cmd = Command::new(&bin);
     cmd.args(args);
     hidden(&mut cmd);
     let out = run(cmd, stdin_text);
     if out.starts_with("无法启动命令") {
-        return format!("{out}\n未找到 adb：请安装 Android Platform Tools，把 platform-tools 加入 PATH，或设置环境变量 ANDROID_HOME。");
+        return format!("{out}\n无法运行 adb：{}", bin.display());
     }
     out
 }
@@ -165,8 +376,8 @@ pub(crate) fn adb_pair(code: &str) -> String {
         return "请先输入手机「无线调试 → 使用配对码配对设备」里显示的 6 位配对码".to_string();
     }
     let services = adb(&["mdns", "services"], None);
-    if services.starts_with("无法启动命令") {
-        return format!("{services}\n未找到 adb：请安装 Android Platform Tools，把 platform-tools 加入 PATH，或设置环境变量 ANDROID_HOME。");
+    if services.starts_with("未找到 adb") || services.contains("无法启动命令") || services.contains("无法运行 adb") {
+        return services;
     }
     let (pairing, _) = parse_mdns(&services);
     let Some(pair_addr) = pairing else {
@@ -192,7 +403,7 @@ pub(crate) fn adb_pair(code: &str) -> String {
 /// 已配对过的手机：自动通过 mDNS 找到无线调试连接地址并连接。
 pub(crate) fn adb_connect_auto() -> String {
     let services = adb(&["mdns", "services"], None);
-    if services.starts_with("无法启动命令") {
+    if services.starts_with("未找到 adb") || services.contains("无法启动命令") || services.contains("无法运行 adb") {
         return services;
     }
     let (_, connect) = parse_mdns(&services);
@@ -259,8 +470,8 @@ pub(crate) fn diagnose(url: &str, port: u16, running: bool) -> String {
     let fw = firewall_rule_present();
     lines.push(format!("④ Windows 防火墙：{}", if fw { format!("已存在放行规则「{RULE_NAME}」") } else { format!("未检测到「{RULE_NAME}」放行规则；如果手机打不开地址，点右侧「放行防火墙端口」") }));
     let ver = adb_version();
-    if ver.starts_with("无法启动命令") || ver.contains("无法启动命令") {
-        lines.push("⑤ ADB 无线调试：未找到 adb（不影响闪传；要用无线调试请安装 Android Platform Tools 并加入 PATH）".to_string());
+    if ver.starts_with("无法启动命令") || ver.contains("无法启动命令") || ver.starts_with("未找到 adb") || ver.contains("无法运行 adb") {
+        lines.push("⑤ ADB 无线调试：未找到 adb（不影响闪传；点「配对」时会自动下载官方 Platform Tools，失败时检查网络或手动设置 ADB_PATH）".to_string());
     } else {
         let first = ver.lines().next().unwrap_or("").trim().to_string();
         lines.push(format!("⑤ ADB 无线调试：可用（{first}）"));
