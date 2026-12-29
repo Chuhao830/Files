@@ -884,16 +884,20 @@ class MainActivity : Activity() {
             // repeated "正在传 xxx 43%" rows, and drop that line once the file is saved or fails.
             if (s.startsWith("正在传 ")) {
                 val name = s.removePrefix("正在传 ").substringBefore("：")
-                logs.removeAll { it.startsWith("正在传 $name：") }
+                logs.removeAll { it.startsWith("正在传 $name：") || it.startsWith("正在接收 $name：") }
+            } else if (s.startsWith("正在接收 ")) {
+                val name = s.removePrefix("正在接收 ").substringBefore("：")
+                logs.removeAll { it.startsWith("正在接收 $name：") || it.startsWith("正在传 $name：") }
             }
             val finishedName = when {
                 s.startsWith("已保存：") -> s.removePrefix("已保存：").substringBefore(" · ")
+                s.startsWith("已收到：") -> s.removePrefix("已收到：")
                 s.contains(" 发送失败") -> s.substringBefore(" 发送失败")
                 s.contains("：电脑已取消信任") -> s.substringBefore("：")
                 else -> null
             }
             if (finishedName != null && finishedName.isNotEmpty()) {
-                logs.removeAll { it.startsWith("正在传 $finishedName：") }
+                logs.removeAll { it.startsWith("正在传 $finishedName：") || it.startsWith("正在接收 $finishedName：") }
             }
             logs.addFirst(s)
             while (logs.size > 6) logs.removeLast()

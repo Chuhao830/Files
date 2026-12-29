@@ -14,6 +14,7 @@ import android.os.IBinder
 import android.os.PowerManager
 import org.json.JSONObject
 import java.nio.charset.StandardCharsets
+import java.util.Locale
 
 /**
  * Sends queued files while the screen is locked: a foreground service with a Wi-Fi lock and a partial wake lock, one file at a
@@ -39,6 +40,10 @@ class UploadService : Service() {
     private var wifiLock: WifiManager.WifiLock? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var lastNotify = 0L
+    private var speedSampleAt = 0L
+    private var speedSampleOffset = 0L
+    private var speedBps = 0L
+    private var lastProgressNotify = 0L
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -110,6 +115,10 @@ class UploadService : Service() {
                 var lastError = ""
                 var attempt = 0
                 val startedAt = android.os.SystemClock.elapsedRealtime()
+                speedSampleAt = startedAt
+                speedSampleOffset = item.offset
+                speedBps = 0L
+                lastProgressNotify = 0L
                 while (working && !done && !unauthorized && attempt < 3) {
                     attempt++
                     try {
@@ -217,7 +226,19 @@ class UploadService : Service() {
             if (code != 200) throw RuntimeException("$stage 被电脑拒绝：HTTP $code ${detail(text)}")
             item.offset = JSONObject(text).getLong("received")
             updateTop(item)
-            notifyText("正在传 ${item.name}：${item.offset * 100 / maxOf(1L, item.size)}%", true)
+            val now = android.os.SystemClock.elapsedRealtime()
+            val dt = now - speedSampleAt
+            if (dt >= 400) {
+                val inst = (item.offset - speedSampleOffset).coerceAtLeast(0) * 1000L / dt
+                speedBps = if (speedBps == 0L) inst else (speedBps * 2 + inst) / 3
+                speedSampleAt = now
+                speedSampleOffset = item.offset
+            }
+            if (now - lastProgressNotify >= 400 || item.offset >= item.size) {
+                lastProgressNotify = now
+                val pct = item.offset * 100 / maxOf(1L, item.size)
+                notifyText("正在传 ${item.name}：${pct}% · ${speedText(speedBps)}/s", true)
+            }
         }
         val (code, text) = call("完成上传", "POST", "$root/api/upload/${item.id}/finish", token, null, ByteArray(0))
         if (code == 401) throw Unauthorized()
@@ -225,6 +246,14 @@ class UploadService : Service() {
     }
 
     private fun detail(text: String): String = text.trim().take(120)
+
+    private fun speedText(bytesPerSec: Long): String {
+        if (bytesPerSec < 1024) return "$bytesPerSec B"
+        val kb = bytesPerSec / 1024.0
+        if (kb < 1024) return String.format(Locale.US, "%.1f KB", kb)
+        val mb = kb / 1024.0
+        return String.format(Locale.US, "%.2f MB", mb)
+    }
 
     /** Saves the current upload id and offset so the next run resumes instead of starting over. */
     private fun updateTop(item: QueueItem) {

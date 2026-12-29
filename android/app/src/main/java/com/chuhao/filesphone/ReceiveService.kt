@@ -26,6 +26,7 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
+import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.concurrent.thread
@@ -55,7 +56,12 @@ class ReceiveService : Service() {
         }
     }
 
-    private data class Pending(val name: String, val rel: String, val size: Long, val mtime: Long, val temp: File, var received: Long, val dest: File? = null, val startedAt: Long = SystemClock.elapsedRealtime())
+    private data class Pending(val name: String, val rel: String, val size: Long, val mtime: Long, val temp: File, var received: Long, val dest: File? = null, val startedAt: Long = SystemClock.elapsedRealtime()) {
+        var speedSampleAt: Long = startedAt
+        var speedSampleBytes: Long = 0L
+        var speedBps: Long = 0L
+        var lastProgressAt: Long = 0L
+    }
 
     @Volatile private var running = false
     @Volatile private var port = 0
@@ -522,6 +528,19 @@ class ReceiveService : Service() {
                 raf.write(body)
             }
             p.received = offset + body.size
+            val now = SystemClock.elapsedRealtime()
+            val dt = now - p.speedSampleAt
+            if (dt >= 400) {
+                val inst = (p.received - p.speedSampleBytes).coerceAtLeast(0) * 1000L / dt
+                p.speedBps = if (p.speedBps == 0L) inst else (p.speedBps * 2 + inst) / 3
+                p.speedSampleAt = now
+                p.speedSampleBytes = p.received
+            }
+            if (now - p.lastProgressAt >= 400 || (p.size > 0 && p.received >= p.size)) {
+                p.lastProgressAt = now
+                val pct = p.received * 100 / maxOf(1L, p.size)
+                uploadState("正在接收 ${p.name}：${pct}% · ${speedText(p.speedBps)}/s")
+            }
             respond(out, 200, JSONObject().put("received", p.received).toString())
         } catch (e: Exception) {
             respond(out, 500, JSONObject().put("error", e.message ?: "write failed").put("received", p.temp.length()).toString())
@@ -552,6 +571,14 @@ class ReceiveService : Service() {
             try { p.temp.delete() } catch (_: Exception) {}
             respond(out, 500, JSONObject().put("error", e.message ?: "save failed").toString())
         }
+    }
+
+    private fun speedText(bytesPerSec: Long): String {
+        if (bytesPerSec < 1024) return "$bytesPerSec B"
+        val kb = bytesPerSec / 1024.0
+        if (kb < 1024) return String.format(Locale.US, "%.1f KB", kb)
+        val mb = kb / 1024.0
+        return String.format(Locale.US, "%.2f MB", mb)
     }
 
     private fun customRecvDir(): File? {
