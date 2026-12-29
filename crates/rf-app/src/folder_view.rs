@@ -1715,6 +1715,7 @@ impl FolderView {
             }
             let s = cx.global::<crate::settings::Settings>();
             let (hidden, system, dot) = (s.show_hidden, s.show_system_files, !s.show_dot_files);
+            let hidden_changed = this.filter.show_hidden != hidden;
             if (
                 this.filter.show_hidden,
                 this.filter.show_system,
@@ -1727,6 +1728,11 @@ impl FolderView {
                 // (the side columns were listed with the old rules)
                 this.column_cache.clear();
                 this.rebuild_visible();
+                // Attributes changed in Explorer (e.g. files just hidden on the Desktop) may be missing from the cached listing:
+                // re-read the folder so toggling hidden files always reflects what is on disk now.
+                if hidden_changed {
+                    this.soft_reload(cx);
+                }
             }
             // folders show (and sort by) size on disk or the sum of their files, as set
             this.resort_for_sizes(cx);
@@ -5176,6 +5182,7 @@ impl FolderView {
     pub fn toggle_hidden(&mut self, cx: &mut Context<Self>) {
         let v = !self.filter.show_hidden;
         crate::settings::update(cx, |s| s.show_hidden = v);
+        self.soft_reload(cx);
     }
 
     pub fn set_sort_spec(&mut self, spec: SortSpec, cx: &mut Context<Self>) {

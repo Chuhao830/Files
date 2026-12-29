@@ -419,6 +419,7 @@ const SOURCES: &[(Page, &[Sub])] = &[
     (Page::Files, &[Sub::FilesView, Sub::FilesBehaviour, Sub::FilesDelete, Sub::FilesArchives, Sub::FilesCopy, Sub::FileSearch, Sub::GeneralLanguage, Sub::FilesSizes, Sub::AppearanceSidebar, Sub::Aliases]),
     (Page::Appearance, &[Sub::AppearanceTheme, Sub::AppearanceWindow, Sub::Tabs, Sub::AppearanceBars, Sub::AppearanceSidebar, Sub::FilesView, Sub::FilesPreview, Sub::AppearanceHome]),
     (Page::Advanced, &[Sub::FilesArchives, Sub::GeneralBackup, Sub::GeneralStartup, Sub::GeneralOps, Sub::FilesCopy, Sub::FilesDelete, Sub::Performance, Sub::Integration, Sub::Admin, Sub::ContextMenu, Sub::Diagnostics, Sub::Developer]),
+    (Page::Ferry, &[Sub::Ferry, Sub::PhoneTransfer]),
 ];
 
 /// The subs an old page gives rows to.
@@ -474,7 +475,8 @@ fn all_parts(p: &Palette, s: &Settings, cx: &mut App) -> HashMap<Sub, Vec<AnyEle
 
 /// Whether a sub-page is experimental (marked in its title and on its card).
 fn experimental_sub(sub: Sub) -> bool {
-    old_page_of(sub).is_some_and(experimental)
+    // 手机连接 is a normal settings section now (only the old Ferry page stays marked experimental).
+    !matches!(sub, Sub::PhoneTransfer) && old_page_of(sub).is_some_and(experimental)
 }
 
 fn build_page(page: Page, p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {

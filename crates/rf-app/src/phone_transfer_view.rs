@@ -750,7 +750,7 @@ fn remote_browser(p: &Palette, snap: &PhoneSnapshot, name_input: &Entity<InputSt
                 .child(button("pt-remote-upload", p, "上传电脑文件…", |_, cx| phone::remote_upload_pick(cx)))
                 .child(button("pt-remote-delete", p, "删除所选", |_, cx| phone::remote_delete(cx))))
             .child(h_flex().w_full().gap_2().items_center().flex_wrap()
-                .child(div().w(px(210.)).child(text_field(p, name_input)))
+                .child(div().w(px(250.)).child(text_field(p, name_input)))
                 .child(button("pt-remote-mkdir", p, "新建文件夹", move |_, cx| {
                     let name = name_for_mkdir.read(cx).value().to_string();
                     phone::remote_mkdir(cx, &name);
@@ -760,7 +760,7 @@ fn remote_browser(p: &Palette, snap: &PhoneSnapshot, name_input: &Entity<InputSt
                     phone::remote_rename_selected(cx, &name);
                 })))
             .child(h_flex().w_full().gap_2().items_center().flex_wrap()
-                .child(div().w(px(260.)).child(text_field(p, query_input)))
+                .child(div().w(px(320.)).child(text_field(p, query_input)))
                 .child(button("pt-remote-search", p, "搜索", move |_, cx| {
                     let q = query_for_search.read(cx).value().to_string();
                     phone::remote_search(cx, &q);
@@ -934,8 +934,8 @@ fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferV
         .child(sec("ADB 无线调试（手机「开发者选项 → 无线调试」）"))
         .child(hint("不需要手动安装 adb：找不到时会自动下载官方 Android Platform Tools。手机点「使用配对码配对设备」→ 输入 6 位配对码点「配对」会自动发现并连接；多设备时可指定序列号。"))
         .child(hint_box(p, &crate::wireless_debug::adb_target_hint()));
-    let pair_row = h_flex().gap_2().items_center().flex_wrap()
-        .child(div().w(px(170.)).child(field(&view.adb_pair_code)))
+    let pair_code_row = h_flex().w_full().gap_2().items_center()
+        .child(div().w(px(190.)).child(field(&view.adb_pair_code)))
         .child(button("pt-debug-pair", p, "配对（自动获取地址）", {
             let e = entity.clone();
             let code = view.adb_pair_code.clone();
@@ -943,8 +943,9 @@ fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferV
                 let c = code.read(cx).value().to_string();
                 spawn_debug(cx, e.clone(), DebugAct::Pair(c));
             }
-        }))
-        .child(div().w(px(220.)).child(field(&view.adb_target)))
+        }));
+    let target_row = h_flex().w_full().gap_2().items_center()
+        .child(div().flex_1().min_w(px(240.)).child(field(&view.adb_target)))
         .child(button("pt-debug-target", p, "设为当前设备", {
             let e = entity.clone();
             let input = view.adb_target.clone();
@@ -978,8 +979,9 @@ fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferV
         }));
 
     // APK install options
+    let install_path_row = h_flex().w_full().gap_2().items_center()
+        .child(div().flex_1().min_w(px(260.)).child(field(&view.adb_apk_path)));
     let install_row = h_flex().w_full().gap_2().items_center().flex_wrap()
-        .child(div().w(px(400.)).child(field(&view.adb_apk_path)))
         .child(button("pt-debug-install", p, "普通安装", {
             let e = entity.clone();
             let path = view.adb_apk_path.clone();
@@ -1017,9 +1019,10 @@ fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferV
         }));
 
     // Manual command + favorites + history
-    let command_row = h_flex().w_full().gap_2().items_center()
-        .child(div().flex_1().min_w(px(200.)).child(field(&view.adb_command)))
-        .child(div().w(px(140.)).child(field(&view.adb_fav_name)))
+    let command_input_row = h_flex().w_full().gap_2().items_center()
+        .child(div().flex_1().min_w(px(260.)).child(field(&view.adb_command)));
+    let command_row = h_flex().w_full().gap_2().items_center().flex_wrap()
+        .child(div().w(px(200.)).child(field(&view.adb_fav_name)))
         .child(button("pt-debug-command-run", p, "执行命令", {
             let e = entity.clone();
             let cmd = view.adb_command.clone();
@@ -1085,8 +1088,9 @@ fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferV
     let logcat_live = view.logcat_stream.is_some();
     let stream_opt = view.logcat_stream.clone();
     let paused_now = view.logcat_paused;
+    let logcat_filter_row = h_flex().w_full().gap_2().items_center()
+        .child(div().flex_1().min_w(px(260.)).child(field(&view.adb_logcat_filter)));
     let logcat_row1 = h_flex().w_full().gap_2().items_center().flex_wrap()
-        .child(div().flex_1().min_w(px(220.)).child(field(&view.adb_logcat_filter)))
         .child(button("pt-debug-logcat-once", p, "抓取一次 logcat", {
             let e = entity.clone();
             move |_, cx| spawn_debug(cx, e.clone(), DebugAct::Logcat)
@@ -1187,7 +1191,7 @@ fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferV
         .child(div().text_size(px(11.)).text_color(p.text_tertiary).child("崩溃 / Error / Exception 行会标红"));
 
     // Device info + app management
-    let app_row = h_flex().w_full().gap_2().items_center().flex_wrap()
+    let app_info_row = h_flex().w_full().gap_2().items_center().flex_wrap()
         .child(button("pt-debug-devinfo", p, "设备信息", {
             let e = entity.clone();
             move |_, cx| spawn_debug(cx, e.clone(), DebugAct::DeviceInfo)
@@ -1196,7 +1200,13 @@ fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferV
             let e = entity.clone();
             move |_, cx| spawn_debug(cx, e.clone(), DebugAct::Apps)
         }))
-        .child(div().flex_1().min_w(px(220.)).child(field(&view.adb_app_pkg)))
+        .child(button("pt-debug-crashzip", p, "崩溃日志打包 ZIP", {
+            let e = entity.clone();
+            move |_, cx| spawn_debug(cx, e.clone(), DebugAct::CrashZip)
+        }));
+    let app_pkg_row = h_flex().w_full().gap_2().items_center()
+        .child(div().flex_1().min_w(px(260.)).child(field(&view.adb_app_pkg)));
+    let app_row = h_flex().w_full().gap_2().items_center().flex_wrap()
         .child(button("pt-debug-app-stop", p, "强行停止", {
             let e = entity.clone();
             let pkg_in = view.adb_app_pkg.clone();
@@ -1234,14 +1244,16 @@ fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferV
                 let pkg = pkg_in.read(cx).value().to_string();
                 spawn_debug(cx, e.clone(), DebugAct::Perf(pkg));
             }
-        }))
-        .child(button("pt-debug-crashzip", p, "崩溃日志打包 ZIP", {
-            let e = entity.clone();
-            move |_, cx| spawn_debug(cx, e.clone(), DebugAct::CrashZip)
         }));
 
     // Screenshot / record / scrcpy
     let rec_active = view.screenrecord_active;
+    let saved_dir_now = cx.try_global::<Settings>().map(|s| s.adb_save_dir.trim().to_string()).unwrap_or_default();
+    let screen_hint_text = if saved_dir_now.is_empty() {
+        "保存位置（默认）：截屏「图片\\FilesADB」、录屏「视频\\FilesADB」、日志/崩溃打包「桌面\\FilesADB」".to_string()
+    } else {
+        format!("保存位置（自定义）：{saved_dir_now}（截屏、录屏、日志导出、崩溃打包、默认拉取都存这里）")
+    };
     let screen_row = h_flex().w_full().gap_2().items_center().flex_wrap()
         .child(button("pt-debug-shot", p, "截屏保存到电脑", {
             let e = entity.clone();
@@ -1270,11 +1282,12 @@ fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferV
         .child(button("pt-debug-scrcpy", p, "scrcpy 投屏控制", {
             let e = entity.clone();
             move |_, cx| spawn_debug(cx, e.clone(), DebugAct::Scrcpy)
-        }))
-        .child(div().text_size(px(11.)).text_color(p.text_tertiary).child("截屏存「图片/FilesADB」，录屏存「视频/FilesADB」，日志/打包默认存桌面 FilesADB"));
+        }));
+    let screen_hint = div().w_full().text_size(px(11.)).text_color(p.text_tertiary).child(screen_hint_text);
 
+    let save_dir_input_row = h_flex().w_full().gap_2().items_center()
+        .child(div().flex_1().min_w(px(260.)).child(field(&view.adb_save_dir)));
     let save_dir_row = h_flex().w_full().gap_2().items_center().flex_wrap()
-        .child(div().w(px(400.)).child(field(&view.adb_save_dir)))
         .child(button("pt-debug-save-dir-apply", p, "使用此目录", {
             let e = entity.clone();
             let input = view.adb_save_dir.clone();
@@ -1334,8 +1347,8 @@ fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferV
         }));
 
     // ADB channel file browser
-    let file_row = h_flex().w_full().gap_2().items_center().flex_wrap()
-        .child(div().w(px(300.)).child(field(&view.adb_remote_path)))
+    let file_row = h_flex().w_full().gap_2().items_center()
+        .child(div().flex_1().min_w(px(220.)).child(field(&view.adb_remote_path)))
         .child(button("pt-debug-ls", p, "列出手机目录", {
             let e = entity.clone();
             let input = view.adb_remote_path.clone();
@@ -1354,9 +1367,10 @@ fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferV
                 spawn_debug(cx, e.clone(), DebugAct::Pull(r, l));
             }
         }));
-    let push_row = h_flex().w_full().gap_2().items_center().flex_wrap()
-        .child(div().w(px(300.)).child(field(&view.adb_local_path)))
-        .child(div().w(px(220.)).child(field(&view.adb_remote_dest)))
+    let local_row = h_flex().w_full().gap_2().items_center()
+        .child(div().flex_1().min_w(px(260.)).child(field(&view.adb_local_path)));
+    let push_row = h_flex().w_full().gap_2().items_center()
+        .child(div().flex_1().min_w(px(220.)).child(field(&view.adb_remote_dest)))
         .child(button("pt-debug-push", p, "推送到手机", {
             let e = entity.clone();
             let local = view.adb_local_path.clone();
@@ -1369,8 +1383,9 @@ fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferV
         }));
 
     // Port forward / reverse
+    let ports_input_row = h_flex().w_full().gap_2().items_center()
+        .child(div().flex_1().min_w(px(240.)).child(field(&view.adb_ports)));
     let ports_row = h_flex().w_full().gap_2().items_center().flex_wrap()
-        .child(div().w(px(240.)).child(field(&view.adb_ports)))
         .child(button("pt-debug-port-list", p, "查看端口映射", {
             let e = entity.clone();
             move |_, cx| spawn_debug(cx, e.clone(), DebugAct::Ports("list".to_string(), String::new()))
@@ -1437,26 +1452,36 @@ fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferV
     });
 
     card = card
-        .child(pair_row)
+        .child(pair_code_row)
+        .child(target_row)
         .child(connect_row)
         .child(sec("安装 APK"))
+        .child(install_path_row)
         .child(install_row)
         .child(sec("手动 adb 命令与快捷收藏"))
+        .child(command_input_row)
         .child(command_row)
         .child(fav_row)
         .child(hist_row)
         .child(sec("实时 logcat 日志流（过滤 / 暂停 / 清空 / 导出 / 崩溃标红）"))
+        .child(logcat_filter_row)
         .child(logcat_row1)
         .child(logcat_row2)
         .child(sec("设备信息 / 应用管理 / 性能 / 崩溃报告"))
+        .child(app_info_row)
+        .child(app_pkg_row)
         .child(app_row)
         .child(sec("截屏 / 录屏 / scrcpy 投屏"))
+        .child(save_dir_input_row)
         .child(save_dir_row)
+        .child(screen_hint)
         .child(screen_row)
         .child(sec("ADB 通道文件浏览（/sdcard 浏览 / pull / push）"))
         .child(file_row)
+        .child(local_row)
         .child(push_row)
         .child(sec("端口转发 forward / reverse"))
+        .child(ports_input_row)
         .child(ports_row);
     if let Some(bar) = confirm_bar {
         card = card.child(bar);

@@ -856,7 +856,8 @@ pub(crate) fn page(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         switch("ferry-on", p, on, move |_, cx| settings::update(cx, |s| s.ferry_enabled = !on)),
     )];
     if !on {
-        // (the phone section is independent of Ferry: it stays reachable and searchable while Ferry is off)
+        // (the phone section is independent of Ferry: it lives under Settings > 闪传)
+        crate::settings_view::part_at(v.len(), crate::settings_nav::Sub::PhoneTransfer);
         v.extend(crate::phone::page(p, s, cx));
         return v;
     }
@@ -1009,6 +1010,7 @@ pub(crate) fn page(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             ));
         }
     }
+    crate::settings_view::part_at(v.len(), crate::settings_nav::Sub::PhoneTransfer);
     v.extend(crate::phone::page(p, s, cx));
     v
 }

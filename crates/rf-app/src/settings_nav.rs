@@ -21,6 +21,8 @@ pub enum Cat {
     /// Input devices and the right-click menu (shortcuts, scrolling, context menu).
     InputMenu,
     Search,
+    /// Phone <-> PC transfer, remote browsing, whiteboard and pairing.
+    PhoneTransfer,
     /// Shell integration, add-ons, performance, admin, developer, diagnostics, speed test and about.
     ShellAdvanced,
 }
@@ -58,6 +60,7 @@ pub enum Sub {
     Integration,
     Addons,
     Ferry,
+    PhoneTransfer,
     Organizer,
     Performance,
     Admin,
@@ -68,13 +71,14 @@ pub enum Sub {
 }
 
 /// The categories, in the order of the list: icon and name.
-pub const CATS: [(Cat, L, &str); 7] = [
+pub const CATS: [(Cat, L, &str); 8] = [
     (Cat::General, L::Settings, "Genel"),
     (Cat::Appearance, L::Palette, "Görünüm"),
     (Cat::Files, L::Folder, "Dosyalar"),
     (Cat::Tabs, L::PanelTop, "Sekmeler"),
     (Cat::InputMenu, L::Keyboard, "Girdi ve menü"),
     (Cat::Search, L::Search, "Arama"),
+    (Cat::PhoneTransfer, L::Smartphone, "闪传"),
     (Cat::ShellAdvanced, L::Wrench, "Bütünleşme ve gelişmiş"),
 ];
 
@@ -102,7 +106,7 @@ const fn s(sub: Sub, cat: Cat, icon: L, name: &'static str, blurb: &'static str,
 }
 
 /// Every sub-page, in the order of its category's cards.
-pub static SUBS: [SubInfo; 37] = [
+pub static SUBS: [SubInfo; 38] = [
     s(Sub::GeneralLanguage, Cat::General, L::Languages, "Dil ve bölge", "Arayüzün dili, tarih ve boyut biçimi", true),
     s(Sub::GeneralStartup, Cat::General, L::Power, "Başlangıç", "Açılışta ne açılır, Windows ile başlatma, arka planda çalışma", true),
     s(Sub::GeneralOps, Cat::General, L::ListChecks, "İşlemler ve bildirimler", "Kopyalama ilerlemesi, bitince bildirim ve ses", true),
@@ -133,6 +137,7 @@ pub static SUBS: [SubInfo; 37] = [
     s(Sub::Integration, Cat::ShellAdvanced, L::AppWindow, "Windows ile bütünleşme", "Varsayılan dosya yöneticisi, Windows kabuğu, Aç / Kaydet", true),
     s(Sub::Addons, Cat::ShellAdvanced, L::Package, "Eklentiler", "Eklentileri kurma ve kaldırma", true),
     s(Sub::Ferry, Cat::ShellAdvanced, L::Send, "Ferry", "Yakındaki cihazlara dosya gönderme", true),
+    s(Sub::PhoneTransfer, Cat::PhoneTransfer, L::Smartphone, "手机连接（Wi‑Fi）", "手机与电脑 Wi‑Fi 互传、浏览文件、内容白板与配对", true),
     s(Sub::Organizer, Cat::ShellAdvanced, L::WandSparkles, "Dosya düzenleyici", "Klasörleri kurallarla düzenleme", true),
     s(Sub::Performance, Cat::ShellAdvanced, L::Gauge, "Performans", "Çizim yöntemi, performans bilgisi", true),
     s(Sub::Admin, Cat::ShellAdvanced, L::ShieldCheck, "Yönetici izinleri", "Yönetici izni gereken özellikler", true),
@@ -229,6 +234,7 @@ pub fn arg_of_cat(cat: Cat) -> &'static str {
         Cat::Tabs => "tabs",
         Cat::InputMenu => "inputmenu",
         Cat::Search => "search",
+        Cat::PhoneTransfer => "phone",
         Cat::ShellAdvanced => "advanced",
     }
 }
@@ -267,6 +273,7 @@ pub fn arg_of(sub: Sub) -> &'static str {
         Sub::Integration => "integration",
         Sub::Addons => "addons",
         Sub::Ferry => "ferry",
+        Sub::PhoneTransfer => "phone",
         Sub::Organizer => "organizer",
         Sub::Performance => "performance",
         Sub::Admin => "admin",

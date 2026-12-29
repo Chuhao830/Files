@@ -123,7 +123,7 @@ impl Location {
             Location::Shell { name, .. } => name.clone(),
             Location::DiskUsage(p) => crate::tr::tr("Disk kullanımı — {name}").replace("{name}", &display_name(p)),
             Location::Downloads => "HyperDownload".into(),
-            Location::PhoneTransfer => "闪传".into(),
+            Location::PhoneTransfer => "闪传页".into(),
             Location::Path(p) => display_name(p),
         }
     }

@@ -3264,6 +3264,7 @@ pub const EN: &[(&str, &str)] = &[
     ("找不到应用数据目录", "The app data folder could not be found"),
     ("请先连接 Wi‑Fi（或手机热点），再开启手机传输；数据线 USB 传输不受影响。", "Connect to Wi‑Fi (or a phone hotspot) before turning on phone transfer. USB cable transfer is not affected."),
     ("找不到本机的 Wi‑Fi 地址", "The PC's Wi‑Fi address could not be found"),
+    ("闪传", "Flash Transfer"),
     ("手机连接（Wi‑Fi）", "Phone connection (Wi‑Fi)"),
     ("通过 Wi‑Fi 从手机传输文件", "Transfer files from your phone over Wi‑Fi"),
     ("手机和电脑连同一个 Wi‑Fi（或手机热点），用手机浏览器或 Android 伴侣 App 打开下面的地址即可传文件。传输不走移动数据、USB、蓝牙或云端；原有数据线 USB 传输继续保留。", "Connect the phone and PC to the same Wi‑Fi (or phone hotspot), then open the address below in the phone browser or the Android companion app to send files. Files stay on the local network: no mobile data, USB, Bluetooth or cloud is used, and existing USB cable transfer still works."),
