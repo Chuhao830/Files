@@ -748,6 +748,8 @@ fn output_box(id: &'static str, p: &Palette, text: &str, placeholder: &str) -> A
 
 fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferView, cx: &mut Context<PhoneTransferView>) -> AnyElement {
     let open = view.debug_open;
+    let entity = cx.entity();
+    let toggle_entity = entity.clone();
     let header = h_flex()
         .w_full()
         .items_center()
@@ -755,15 +757,16 @@ fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferV
         .child(Icon::new(L::Activity).size(px(16.)).text_color(p.accent))
         .child(div().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).text_color(p.text).child("无线调试"))
         .child(div().flex_1().text_size(px(11.)).text_color(p.text_secondary).child("闪传连接自检（端口 / 局域网 / 防火墙）与 ADB 无线调试（配对 / 连接 / 装 APK / 抓日志）"))
-        .child(button("pt-debug-toggle", p, if open { "收起" } else { "展开" }, cx.listener(move |this: &mut PhoneTransferView, _, _, cx| {
-            this.debug_open = !open;
-            cx.notify();
-        })));
+        .child(button("pt-debug-toggle", p, if open { "收起" } else { "展开" }, move |_, cx| {
+            toggle_entity.update(cx, |this, cx| {
+                this.debug_open = !open;
+                cx.notify();
+            });
+        }));
     let mut card = panel(p).child(header);
     if !open {
         return card.into_any_element();
     }
-    let entity = cx.entity();
     let busy = view.debug_busy;
     let (url, port, running) = match &snap.info {
         Some((u, _, _)) => (u.clone(), port_of_url(u), true),

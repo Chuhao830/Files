@@ -757,7 +757,7 @@ pub(crate) fn remote_rename_selected(cx: &mut App, name: &str) {
         Ok(mut r) => {
             let Some(path) = r.selected.first().cloned() else {
                 drop(r);
-                set_notice(cx, "请先选中要重命名的文件或文件夹".into());
+                set_notice(cx, "请先选中要重命名的文件或文件夹");
                 return;
             };
             r.busy = true;
