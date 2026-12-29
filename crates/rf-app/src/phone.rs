@@ -216,9 +216,6 @@ pub fn init(cx: &mut App) {
                 let incoming = f.server.as_ref().map(|s| incoming_sig(&s.incoming())).unwrap_or_default();
                 let board = f.server.as_ref().map(|s| { let b = s.board(); format!("{}:{}:{}:{}:{}", b.version, b.updated_ms, b.updated_by, b.text.len(), b.pinned) }).unwrap_or_default();
                 let sig_changed = server_sig != f.signature;
-                if sig_changed {
-                    cx.global_mut::<Phone>().signature = server_sig;
-                }
                 let job_changed = jobs != last_jobs;
                 let saved_list = if job_changed { last_jobs = jobs; Some(job_list) } else { None };
                 let incoming_changed = incoming != last_incoming;
@@ -233,6 +230,9 @@ pub fn init(cx: &mut App) {
                 let auto_text = if board_changed && auto_clip {
                     f.server.as_ref().map(|s| s.board()).filter(|b| b.version > 0 && !b.text.trim().is_empty()).map(|b| b.text)
                 } else { None };
+                if sig_changed {
+                    cx.global_mut::<Phone>().signature = server_sig;
+                }
                 (sig_changed || job_changed || incoming_changed || board_changed, auto_text, saved_list)
             });
             if let Some(list) = saved_list {
@@ -707,7 +707,7 @@ pub(crate) fn remote_select(cx: &mut App, path: &str) {
 pub(crate) fn remote_mkdir(cx: &mut App, name: &str) {
     let name = name.trim().to_string();
     if name.is_empty() {
-        set_notice(cx, "请先在输入框里填写新文件夹名称".into());
+        set_notice(cx, "请先在输入框里填写新文件夹名称");
         return;
     }
     let Some(device) = remote_device(cx) else { return };
@@ -747,7 +747,7 @@ pub(crate) fn remote_mkdir(cx: &mut App, name: &str) {
 pub(crate) fn remote_rename_selected(cx: &mut App, name: &str) {
     let name = name.trim().to_string();
     if name.is_empty() {
-        set_notice(cx, "请先在输入框里填写新名称".into());
+        set_notice(cx, "请先在输入框里填写新名称");
         return;
     }
     let Some(device) = remote_device(cx) else { return };
