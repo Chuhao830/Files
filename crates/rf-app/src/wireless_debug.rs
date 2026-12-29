@@ -139,13 +139,69 @@ pub(crate) fn adb_connect(addr: &str) -> String {
     format!("$ adb connect {addr}\n{}", adb(&["connect", addr], None))
 }
 
-pub(crate) fn adb_pair(addr: &str, code: &str) -> String {
-    let addr = addr.trim();
-    let code = code.trim();
-    if addr.is_empty() || code.is_empty() {
-        return "请填写手机的「IP:端口」和 6 位配对码（都在手机「无线调试 → 使用配对码配对设备」里）".to_string();
+/// 从 `adb mdns services` 输出里找配对服务和连接服务的 IP:端口。
+fn parse_mdns(output: &str) -> (Option<String>, Option<String>) {
+    let mut pairing = None;
+    let mut connect = None;
+    for line in output.lines() {
+        let parts: Vec<&str> = line.split_whitespace().collect();
+        let Some(last) = parts.last() else { continue };
+        if !last.contains(':') || last.starts_with("_") {
+            continue;
+        }
+        if line.contains("_adb-tls-pairing") {
+            pairing = Some(last.to_string());
+        } else if line.contains("_adb-tls-connect") {
+            connect = Some(last.to_string());
+        }
     }
-    format!("$ adb pair {addr}\n{}", adb(&["pair", addr], Some(code)))
+    (pairing, connect)
+}
+
+/// 只输入配对码：自动通过 mDNS 找到手机的配对地址，配对后自动找连接地址并连接。
+pub(crate) fn adb_pair(code: &str) -> String {
+    let code = code.trim();
+    if code.is_empty() {
+        return "请先输入手机「无线调试 → 使用配对码配对设备」里显示的 6 位配对码".to_string();
+    }
+    let services = adb(&["mdns", "services"], None);
+    if services.starts_with("无法启动命令") {
+        return format!("{services}\n未找到 adb：请安装 Android Platform Tools，把 platform-tools 加入 PATH，或设置环境变量 ANDROID_HOME。");
+    }
+    let (pairing, _) = parse_mdns(&services);
+    let Some(pair_addr) = pairing else {
+        return format!(
+            "没有自动发现正在配对中的手机。请确认：\n1) 手机和电脑连同一个 Wi‑Fi；\n2) 手机停留在「无线调试 → 使用配对码配对设备」弹窗页面；\n3) 电脑 platform-tools（adb）是较新版本。\n\n$ adb mdns services\n{services}"
+        );
+    };
+    let mut out = format!("$ adb pair {pair_addr}（自动发现）\n{}\n", adb(&["pair", &pair_addr], Some(code)));
+    std::thread::sleep(std::time::Duration::from_millis(900));
+    let services2 = adb(&["mdns", "services"], None);
+    let (_, connect) = parse_mdns(&services2);
+    match connect {
+        Some(addr) => {
+            out.push_str(&format!("\n$ adb connect {addr}（自动发现）\n{}", adb(&["connect", &addr], None)));
+        }
+        None => {
+            out.push_str("\n已配对，但暂未发现可连接的调试服务；请关闭配对弹窗、回到无线调试主页面后点「连接手机」。");
+        }
+    }
+    out
+}
+
+/// 已配对过的手机：自动通过 mDNS 找到无线调试连接地址并连接。
+pub(crate) fn adb_connect_auto() -> String {
+    let services = adb(&["mdns", "services"], None);
+    if services.starts_with("无法启动命令") {
+        return services;
+    }
+    let (_, connect) = parse_mdns(&services);
+    match connect {
+        Some(addr) => format!("$ adb connect {addr}（自动发现）\n{}", adb(&["connect", &addr], None)),
+        None => format!(
+            "没有自动发现已开启无线调试的手机。请确认手机和电脑在同一 Wi‑Fi，且手机停留在「开发者选项 → 无线调试」页面。\n\n$ adb mdns services\n{services}"
+        ),
+    }
 }
 
 pub(crate) fn adb_disconnect() -> String {

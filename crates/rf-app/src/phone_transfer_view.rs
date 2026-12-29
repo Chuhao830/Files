@@ -34,9 +34,7 @@ pub struct PhoneTransferView {
     debug_busy: bool,
     diag_text: String,
     adb_output: String,
-    adb_pair_addr: Entity<InputState>,
     adb_pair_code: Entity<InputState>,
-    adb_connect_addr: Entity<InputState>,
     adb_apk_path: Entity<InputState>,
 }
 
@@ -53,14 +51,12 @@ impl PhoneTransferView {
         let board_input = cx.new(|cx| TextareaState::new(window, cx).auto_grow(3, 8));
         let remote_name_input = cx.new(|cx| InputState::new(window, cx).placeholder("文件夹名 / 重命名后的新名称"));
         let remote_query_input = cx.new(|cx| InputState::new(window, cx).placeholder("搜索手机当前目录及子目录"));
-        let adb_pair_addr = cx.new(|cx| InputState::new(window, cx).placeholder("配对用 IP:端口，如 192.168.1.23:37099"));
-        let adb_pair_code = cx.new(|cx| InputState::new(window, cx).placeholder("6 位配对码"));
-        let adb_connect_addr = cx.new(|cx| InputState::new(window, cx).placeholder("连接用 IP:端口，如 192.168.1.23:5555"));
+        let adb_pair_code = cx.new(|cx| InputState::new(window, cx).placeholder("手机上显示的 6 位配对码"));
         let adb_apk_path = cx.new(|cx| InputState::new(window, cx).placeholder("APK 文件完整路径，如 D:\\Files_手机传输_Android.apk"));
         Self {
             info_open: None, edit_open: false, host_input, port_input, board_input, board_synced: None, board_history_open: false, remote_name_input, remote_query_input,
             debug_open: false, debug_busy: false, diag_text: String::new(), adb_output: String::new(),
-            adb_pair_addr, adb_pair_code, adb_connect_addr, adb_apk_path,
+            adb_pair_code, adb_apk_path,
         }
     }
 
@@ -683,8 +679,8 @@ enum DebugAct {
     Firewall(u16),
     Devices,
     Disconnect,
-    Pair(String, String),
-    Connect(String),
+    Pair(String),
+    Connect,
     Install(String),
     Logcat,
 }
@@ -700,8 +696,8 @@ impl DebugAct {
             DebugAct::Firewall(port) => wd::allow_firewall(*port),
             DebugAct::Devices => wd::adb_devices(),
             DebugAct::Disconnect => wd::adb_disconnect(),
-            DebugAct::Pair(addr, code) => wd::adb_pair(addr, code),
-            DebugAct::Connect(addr) => wd::adb_connect(addr),
+            DebugAct::Pair(code) => wd::adb_pair(code),
+            DebugAct::Connect => wd::adb_connect_auto(),
             DebugAct::Install(path) => wd::adb_install(path),
             DebugAct::Logcat => wd::adb_logcat(),
         }
@@ -802,29 +798,21 @@ fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferV
         .child(diag_actions)
         .child(output_box("pt-debug-diag-out", p, &view.diag_text, "点「立即自检」检查闪传服务、本机端口、局域网地址、Windows 防火墙规则和 adb 是否可用。"))
         .child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).text_color(p.text).child("ADB 无线调试（手机「开发者选项 → 无线调试」）"))
-        .child(div().text_size(px(11.)).text_color(p.text_tertiary).child("先安装 Android Platform Tools 并把 platform-tools 加入 PATH（或设置 ANDROID_HOME）。顺序：手机上点「使用配对码配对设备」→ 填配对地址和配对码点「配对」→ 填无线调试页显示的 IP:端口点「连接」→ 可查看设备、安装 APK 或抓取 logcat。"));
+        .child(div().text_size(px(11.)).text_color(p.text_tertiary).child("先安装 Android Platform Tools 并把 platform-tools 加入 PATH（或设置 ANDROID_HOME）。顺序：手机点「使用配对码配对设备」→ 在下面只输入 6 位配对码点「配对」，电脑会自动发现手机地址并连接（手机和电脑需在同一 Wi‑Fi）。"));
     let pair_row = h_flex().gap_2().items_center().flex_wrap()
-        .child(div().w(px(260.)).child(field(&view.adb_pair_addr)))
-        .child(div().w(px(110.)).child(field(&view.adb_pair_code)))
-        .child(button("pt-debug-pair", p, "配对", {
+        .child(div().w(px(170.)).child(field(&view.adb_pair_code)))
+        .child(button("pt-debug-pair", p, "配对（自动获取地址）", {
             let e = entity.clone();
-            let addr = view.adb_pair_addr.clone();
             let code = view.adb_pair_code.clone();
             move |_, cx| {
-                let a = addr.read(cx).value().to_string();
                 let c = code.read(cx).value().to_string();
-                spawn_debug(cx, e.clone(), DebugAct::Pair(a, c));
+                spawn_debug(cx, e.clone(), DebugAct::Pair(c));
             }
         }));
     let connect_row = h_flex().gap_2().items_center().flex_wrap()
-        .child(div().w(px(260.)).child(field(&view.adb_connect_addr)))
-        .child(button("pt-debug-connect", p, "连接", {
+        .child(button("pt-debug-connect", p, "连接手机（自动查找）", {
             let e = entity.clone();
-            let addr = view.adb_connect_addr.clone();
-            move |_, cx| {
-                let a = addr.read(cx).value().to_string();
-                spawn_debug(cx, e.clone(), DebugAct::Connect(a));
-            }
+            move |_, cx| spawn_debug(cx, e.clone(), DebugAct::Connect)
         }))
         .child(button("pt-debug-devices", p, "设备列表", {
             let e = entity.clone();
