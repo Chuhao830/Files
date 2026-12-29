@@ -1,6 +1,7 @@
 package com.chuhao.filesphone
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -14,6 +15,8 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
+import android.widget.EditText
+import android.text.InputType
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -84,8 +87,13 @@ class RemoteFilesActivity : Activity() {
         ops2.addView(button("删除所选", false) { deleteSelection() })
         ops2.addView(button("上传手机文件到当前目录", true) { pickUpload() })
         root.addView(ops2)
+        val ops3 = row()
+        ops3.addView(button("新建文件夹", false) { newFolder() })
+        ops3.addView(button("重命名所选", false) { renameSelected() })
+        ops3.addView(button("搜索", false) { searchHere() })
+        root.addView(ops3)
         val hint = TextView(this).apply {
-            text = "点文件夹进入，点文件勾选；复制/剪切后可到其它文件夹点「粘贴」。支持复制、剪切、粘贴、下载到手机，也可以把手机里的文件上传到当前电脑文件夹。"
+            text = "点文件夹进入，点文件勾选；可复制/剪切/粘贴、下载到手机、上传手机文件，也支持新建文件夹、重命名和搜索当前目录。"
             textSize = 11f
             setTextColor(Color.rgb(110, 120, 135))
             setPadding(0, dp(4), 0, dp(8))
@@ -212,6 +220,106 @@ class RemoteFilesActivity : Activity() {
 
     private fun updateSelectionStatus() {
         statusView.text = if (selected.isEmpty()) "共 ${entries.size} 项" else "已选 ${selected.size} 项（共 ${entries.size} 项）"
+    }
+
+    private fun prompt(title: String, initial: String, onOk: (String) -> Unit) {
+        val input = EditText(this).apply {
+            setSingleLine(true)
+            inputType = InputType.TYPE_CLASS_TEXT
+            if (initial.isNotEmpty()) setText(initial)
+            setTextColor(Color.rgb(27, 31, 39))
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+        }
+        AlertDialog.Builder(this).setTitle(title).setView(input)
+            .setPositiveButton("确定") { _, _ -> onOk(input.text.toString().trim()) }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    private fun newFolder() {
+        prompt("新建文件夹", "") { name ->
+            if (name.isEmpty()) return@prompt
+            Thread {
+                try {
+                    val body = JSONObject().put("dir", currentPath).put("name", name).toString()
+                    val r = LanHttp.request("$base/api/fs/mkdir", "POST", token, "application/json", body)
+                    runOnUiThread {
+                        if (r.code == 200) {
+                            Toast.makeText(this, "已新建：$name", Toast.LENGTH_SHORT).show()
+                            load(currentPath)
+                        } else {
+                            Toast.makeText(this, if (r.code == 409) "同名文件或文件夹已存在" else "新建失败（HTTP ${r.code}）", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread { Toast.makeText(this, "新建失败：${e.message ?: "网络错误"}", Toast.LENGTH_LONG).show() }
+                }
+            }.start()
+        }
+    }
+
+    private fun renameSelected() {
+        if (selected.size != 1) {
+            Toast.makeText(this, "请先只勾选一个文件或文件夹再重命名", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val path = selected.first()
+        val old = entries.firstOrNull { it.path == path }?.name ?: File(path).name
+        prompt("重命名为", old) { name ->
+            if (name.isEmpty() || name == old) return@prompt
+            Thread {
+                try {
+                    val body = JSONObject().put("path", path).put("name", name).toString()
+                    val r = LanHttp.request("$base/api/fs/rename", "POST", token, "application/json", body)
+                    runOnUiThread {
+                        if (r.code == 200) {
+                            Toast.makeText(this, "已重命名", Toast.LENGTH_SHORT).show()
+                            load(currentPath)
+                        } else {
+                            Toast.makeText(this, if (r.code == 409) "目标名称已存在" else "重命名失败（HTTP ${r.code}）", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread { Toast.makeText(this, "重命名失败：${e.message ?: "网络错误"}", Toast.LENGTH_LONG).show() }
+                }
+            }.start()
+        }
+    }
+
+    private fun searchHere() {
+        prompt("搜索当前目录及子目录", "") { q ->
+            if (q.isEmpty()) {
+                load(currentPath)
+                return@prompt
+            }
+            statusView.text = "正在搜索…"
+            Thread {
+                try {
+                    val url = "$base/api/fs/search?path=${enc(currentPath)}&q=${enc(q)}"
+                    val r = LanHttp.request(url, "GET", token, null, null)
+                    if (r.code != 200) {
+                        runOnUiThread { statusView.text = "搜索失败（HTTP ${r.code}）" }
+                        return@Thread
+                    }
+                    val j = JSONObject(r.body)
+                    val arr = j.optJSONArray("entries") ?: JSONArray()
+                    val out = ArrayList<Entry>()
+                    for (i in 0 until arr.length()) {
+                        val o = arr.optJSONObject(i) ?: continue
+                        out.add(Entry(o.optString("name", ""), o.optString("path", ""), o.optBoolean("is_dir", false), o.optLong("size", 0)))
+                    }
+                    runOnUiThread {
+                        entries = out
+                        selected.clear()
+                        titleView.text = "搜索：$q"
+                        statusView.text = if (out.isEmpty()) "没有找到匹配项" else "找到 ${out.size} 项（点文件夹进入它所在位置，点文件勾选）"
+                        renderList()
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread { statusView.text = "搜索失败：${e.message ?: "网络错误"}" }
+                }
+            }.start()
+        }
     }
 
     private fun goUp() {
