@@ -465,8 +465,12 @@ pub struct MenuPrefs {
     /// "Yazdır" in the first menu for files Windows can print (issue 1125: "a print shop"). Off by default: it is otherwise under
     /// "Show more options", and most people print from the program.
     pub print: bool,
-    /// "Send to phone": the Wi-Fi transfer item for the selected files (shown while a trusted phone is online).
+    /// "Send to phone": the Wi-Fi transfer item for the selected files (shown while a trusted phone is online). Off by default.
+    #[serde(default)]
     pub send_to_phone: bool,
+    /// "Send via Files Transfer": the Ferry/nearby-device transfer item in the context menu. Off by default.
+    #[serde(default)]
+    pub send_via_ferry: bool,
     /// "Klasöre taşı": the selection into one of this folder's own folders, or into a new one (pull request 1103). Off by default,
     /// as a new row of the item menu is.
     pub move_to: bool,
@@ -564,7 +568,8 @@ impl Default for MenuPrefs {
             terminal: true,
             send_to: true,
             print: false,
-            send_to_phone: true,
+            send_to_phone: false,
+            send_via_ferry: false,
             move_to: false,
             git_menu: true,
             shell_submenu: true,
@@ -1032,6 +1037,9 @@ pub struct Settings {
     /// The one-time hiding of the "Paste shortcut" background-menu item (`migrate`) has been made: it starts off, and the switch in
     /// Settings › Menu can turn it back on.
     pub paste_shortcut_offered: bool,
+    /// One-time move of the two phone/Ferry context-menu switches to off (they now default to off).
+    #[serde(default)]
+    pub phone_menu_off_offered: bool,
     /// The user's own programs for kinds of files (Settings > File types; `rf_core::openrules`): the first program of a list opens
     /// such a file on a double click, all of them stand first under "Open with". Only files follows them.
     pub open_rules: Vec<rf_core::openrules::OpenRule>,
@@ -1733,6 +1741,7 @@ impl Default for Settings {
             du_folder_colors_offered: false,
             recent_default_offered: false,
             paste_shortcut_offered: false,
+            phone_menu_off_offered: false,
             open_rules: Vec::new(),
             open_packaged_alone: false,
             run_in_background: true,
@@ -2457,6 +2466,12 @@ impl Settings {
                 self.home_hidden.push("recent".to_string());
             }
             self.recent_default_offered = true;
+        }
+        // The two phone/Ferry context-menu entries start off in this build; an earlier file that had them on is turned off once.
+        if !self.phone_menu_off_offered {
+            self.menu.send_to_phone = false;
+            self.menu.send_via_ferry = false;
+            self.phone_menu_off_offered = true;
         }
         // The background menu's "Paste shortcut" starts hidden this build: an earlier file turns it off once here, the Menu switch can
         // turn it back on.

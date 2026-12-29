@@ -25,7 +25,17 @@ fn text_field(p: &Palette, input: &Entity<InputState>) -> Div {
         .border_1().border_color(p.border).child(crate::text_menu::input(input).appearance(false).flex_1())
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum DesktopTab {
+    Transfer,
+    Board,
+    Device,
+    Debug,
+}
+
 pub struct PhoneTransferView {
+    tab: DesktopTab,
+    blink_on: bool,
     /// `None` follows the default: collapsed once a phone has been paired, expanded before that.
     info_open: Option<bool>,
     /// The inline editor for a custom pairing address (IPv4 + port).
@@ -42,6 +52,7 @@ pub struct PhoneTransferView {
     debug_output: String,
     adb_pair_code: Entity<InputState>,
     adb_apk_path: Entity<InputState>,
+    adb_apk_pkg: String,
     adb_command: Entity<InputState>,
     adb_target: Entity<InputState>,
     adb_app_pkg: Entity<InputState>,
@@ -90,14 +101,38 @@ impl PhoneTransferView {
                 .placeholder("留空默认：截屏到图片\\FilesADB、录屏到视频\\FilesADB、日志到桌面\\FilesADB")
                 .default_value(saved_adb_dir)
         });
-        Self {
+        let mut view = Self {
+            tab: DesktopTab::Transfer, blink_on: true,
             info_open: None, edit_open: false, host_input, port_input, board_input, board_synced: None, board_history_open: false, remote_name_input, remote_query_input,
             debug_open: false, debug_busy: false, debug_output: String::new(),
-            adb_pair_code, adb_apk_path, adb_command, adb_target, adb_app_pkg, adb_fav_name,
+            adb_pair_code, adb_apk_path, adb_apk_pkg: String::new(), adb_command, adb_target, adb_app_pkg, adb_fav_name,
             adb_remote_path, adb_local_path, adb_remote_dest, adb_ports, adb_logcat_filter, adb_save_dir, pending_save_dir: None,
             adb_history: Vec::new(), logcat_stream: None, logcat_paused: false, screenrecord_active: false,
             confirm_action: None,
-        }
+        };
+        view.start_indicator_blink(cx);
+        view
+    }
+
+    /// Drives the orange "in progress" pulse of the connection indicator. Cheap: only the
+    /// indicator frame uses the flag, and the loop is detached for the lifetime of the view.
+    fn start_indicator_blink(&mut self, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(std::time::Duration::from_millis(480)).await;
+                let alive = this
+                    .update(cx, |v, cx| {
+                        v.blink_on = !v.blink_on;
+                        cx.notify();
+                        true
+                    })
+                    .unwrap_or(false);
+                if !alive {
+                    break;
+                }
+            }
+        })
+        .detach();
     }
 
     fn push_history(&mut self, cmd: &str) {
@@ -208,6 +243,105 @@ impl Drop for PhoneTransferView {
     }
 }
 
+fn link_presentation(p: &Palette, snap: &PhoneSnapshot, blink_on: bool) -> (Rgba, String, String) {
+    let _ = p;
+    let green = rgb(0x16A34A);
+    let orange = if blink_on { rgb(0xF59E0B) } else { rgb(0xFDE68A) };
+    let red = rgb(0xDC2626);
+    let active = snap.jobs.iter().any(|j| matches!(j.state, SendState::Queued | SendState::Sending))
+        || snap.incoming.iter().any(|i| i.state == "receiving");
+    let online_names: Vec<String> = snap.info.as_ref().map(|i| {
+        i.2.iter().filter(|d| online(d)).map(|d| d.name.clone()).collect()
+    }).unwrap_or_default();
+    if !snap.enabled {
+        return (red, "未连接".to_string(), "手机传输未开启，请在「设置 → 闪传」中开启".to_string());
+    }
+    if let Some(problem) = &snap.problem {
+        return (red, "未连接".to_string(), problem.clone());
+    }
+    if snap.info.is_none() {
+        return (orange, "正在启动连接…".to_string(), "正在检查 Wi‑Fi 与本机地址".to_string());
+    }
+    if active {
+        let jobs = snap.jobs.iter().filter(|j| matches!(j.state, SendState::Queued | SendState::Sending)).count();
+        let recv = snap.incoming.iter().filter(|i| i.state == "receiving").count();
+        let detail = match (jobs, recv) {
+            (j, 0) if j > 0 => format!("正在发送 {j} 项，完成后指示灯恢复绿色"),
+            (0, r) if r > 0 => format!("正在接收 {r} 项，完成后指示灯恢复绿色"),
+            (j, r) => format!("正在发送 {j} 项、接收 {r} 项"),
+        };
+        return (orange, "传输中".to_string(), detail);
+    }
+    if !online_names.is_empty() {
+        return (green, "已连接".to_string(), format!("{} · 可收发文件", online_names.join("、")));
+    }
+    (red, "未连接".to_string(), "等待手机打开 Files 闪传 App 后自动上线".to_string())
+}
+
+fn desktop_send_panel(p: &Palette, snap: &PhoneSnapshot) -> AnyElement {
+    let Some((_, _, trusted)) = &snap.info else {
+        return panel(p).child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child("发送到手机"))
+            .child(div().text_size(px(12.)).text_color(p.text_secondary).child("手机传输尚未就绪，请先在「设备」页查看连接信息。"))
+            .into_any_element();
+    };
+    let target = trusted.iter().find(|d| snap.selected.as_deref() == Some(d.id.as_str()) && online(d))
+        .or_else(|| trusted.iter().find(|d| online(d)));
+    let mut box_ = panel(p).child(
+        h_flex().w_full().items_center().gap_2()
+            .child(Icon::new(L::Send).size(px(16.)).text_color(p.accent))
+            .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child("发送到手机"))
+            .child(div().flex_1()),
+    );
+    if let Some(dev) = target {
+        let id1 = dev.id.clone();
+        let id2 = dev.id.clone();
+        let id3 = dev.id.clone();
+        let name3 = dev.name.clone();
+        let host = match (&dev.host, dev.recv_port) {
+            (Some(h), Some(port)) => format!("{h}:{port}"),
+            _ => "等待手机上报接收端口".to_string(),
+        };
+        box_ = box_
+            .child(div().text_size(px(12.)).text_color(p.text_secondary).child(format!("当前发送目标：{} · {host}", dev.name)))
+            .child(h_flex().gap_2().items_center().flex_wrap()
+                .child(button("pt-send-files", p, "选择文件发送…", move |_, cx| pick_and_send(id1.clone(), false, cx)))
+                .child(button("pt-send-folder", p, "发送文件夹…", move |_, cx| pick_and_send(id2.clone(), true, cx)))
+                .child(button("pt-browse-phone", p, "浏览手机文件", move |_, cx| phone::remote_open(cx, &id3, &name3))));
+    } else {
+        box_ = box_.child(div().text_size(px(12.)).text_color(p.text_secondary).child("还没有在线手机。在手机上打开 Files 闪传 App，连接成功后这里会自动出现发送按钮。"));
+    }
+    box_.into_any_element()
+}
+
+fn desktop_tabs(p: &Palette, active: DesktopTab, entity: Entity<PhoneTransferView>) -> AnyElement {
+    let tabs = [
+        (DesktopTab::Transfer, "文件传输"),
+        (DesktopTab::Board, "内容白板"),
+        (DesktopTab::Device, "设备"),
+        (DesktopTab::Debug, "无线调试"),
+    ];
+    let mut row = h_flex().w_full().h(px(40.)).px_5().gap_5().items_end().border_b_1().border_color(p.border).bg(p.bg);
+    for (i, (tab, label)) in tabs.into_iter().enumerate() {
+        let on = tab == active;
+        let e = entity.clone();
+        row = row.child(
+            div().id(("pt-tab", i)).h_full().flex().items_center().cursor_pointer()
+                .text_size(px(13.)).font_weight(if on { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM })
+                .text_color(if on { p.accent } else { p.text_secondary })
+                .when(on, |d| d.border_b_2().border_color(p.accent))
+                .hover(|s| s.text_color(p.text))
+                .child(label)
+                .on_click(move |_, _, cx| {
+                    e.update(cx, |v, cx| {
+                        v.tab = tab;
+                        cx.notify();
+                    });
+                }),
+        );
+    }
+    row.into_any_element()
+}
+
 impl Render for PhoneTransferView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = Palette::for_window(window);
@@ -285,19 +419,53 @@ impl Render for PhoneTransferView {
         let board_entity = cx.entity();
         let edit_panel = ((has_info || snap.problem.is_some()) && self.edit_open).then(|| self.address_editor(&p, cx));
         let warnings = connection_or_warnings(&p, &snap, info_open, toggle, edit_button, edit_panel);
-        let mut page = v_flex().id("phone-transfer-page").size_full().overflow_y_scroll().child(
-            v_flex().w_full().max_w(px(1080.)).px_6().py_5().gap_4().child(header(&p)).children(warnings).child(wireless_debug_panel(&p, &snap, &self, cx)).children(remote_browser(&p, &snap, &self.remote_name_input, &self.remote_query_input, cx)).child(whiteboard(&p, &snap, &self.board_input, board_history_open, board_entity, cx)).children(devices(&p, &snap)).children(incoming(&p, &snap)).children(queue(&p, &snap)),
-        );
-        // A small top-right action to dismiss a transient notice, kept out of the content flow.
-        if let Some(notice) = &snap.notice {
-            let notice = notice.clone();
-            page = page.child(
-                v_flex().absolute().top(px(12.)).right(px(16.)).max_w(px(420.)).rounded(corner(px(8.))).bg(p.card_bg).border_1().border_color(p.border).shadow_lg().px_3().py_2().gap_1()
-                    .child(div().text_size(px(12.)).text_color(p.text).child(notice))
-                    .child(div().id("pt-notice-close").text_size(px(11.)).text_color(p.accent).cursor_pointer().child(t!("关闭")).on_click(cx.listener(|_, _, _, cx| phone::clear_notice(cx)))),
-            );
-        }
-        page
+        let (dot_color, link_title, link_detail) = link_presentation(&p, &snap, self.blink_on);
+
+        let top = h_flex().w_full().h(px(52.)).px_5().items_center().gap_3().bg(p.tile_bg).border_b_1().border_color(p.border)
+            .child(div().size(px(9.)).rounded_full().bg(dot_color))
+            .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).text_color(p.text).child(link_title))
+            .child(div().min_w_0().flex_1().text_size(px(12.)).text_color(p.text_secondary).child(link_detail))
+            .child(div().max_w(px(360.)).text_size(px(11.)).text_color(p.text_tertiary).child(format!("接收文件夹：{}", snap.inbox)));
+
+        let tabs_row = desktop_tabs(&p, self.tab, cx.entity());
+        let fatal_only = !snap.enabled || snap.problem.is_some();
+
+        let body: AnyElement = if fatal_only && self.tab != DesktopTab::Device {
+            v_flex().w_full().gap_4().children(warnings).into_any_element()
+        } else {
+            match self.tab {
+                DesktopTab::Transfer => v_flex().w_full().gap_4()
+                    .child(desktop_send_panel(&p, &snap))
+                    .children(incoming(&p, &snap))
+                    .children(queue(&p, &snap))
+                    .children(remote_browser(&p, &snap, &self.remote_name_input, &self.remote_query_input, cx))
+                    .into_any_element(),
+                DesktopTab::Board => v_flex().w_full().gap_4()
+                    .child(whiteboard(&p, &snap, &self.board_input, board_history_open, board_entity, cx))
+                    .into_any_element(),
+                DesktopTab::Device => v_flex().w_full().gap_4()
+                    .children(warnings)
+                    .children(devices(&p, &snap))
+                    .into_any_element(),
+                DesktopTab::Debug => v_flex().w_full().gap_4()
+                    .child(wireless_debug_panel(&p, &snap, &self, cx, true))
+                    .into_any_element(),
+            }
+        };
+
+        let notice = snap.notice.clone();
+        let status_text = notice.clone().unwrap_or_else(|| "就绪 · 同一 Wi‑Fi 局域网直连，配对一次后自动连接".to_string());
+        let status_bar = h_flex().w_full().h(px(30.)).px_5().items_center().gap_2().bg(p.tile_bg).border_t_1().border_color(p.border)
+            .child(Icon::new(if notice.is_some() { L::Info } else { L::CircleCheck }).size(px(13.)).text_color(if notice.is_some() { p.accent } else { p.text_tertiary }))
+            .child(div().min_w_0().flex_1().text_size(px(11.)).text_color(if notice.is_some() { p.text } else { p.text_secondary }).child(status_text))
+            .when(notice.is_some(), |d| d.child(div().id("pt-bottom-notice-close").cursor_pointer().text_size(px(11.)).text_color(p.accent).child(t!("关闭")).on_click(cx.listener(|_, _, _, cx| phone::clear_notice(cx)))));
+
+        v_flex().id("phone-transfer-page").size_full().bg(p.bg)
+            .child(top)
+            .child(tabs_row)
+            .child(div().id("pt-content-scroll").flex_1().min_h_0().overflow_y_scroll()
+                .child(v_flex().w_full().max_w(px(1080.)).px_6().py_4().gap_4().child(body)))
+            .child(status_bar)
     }
 }
 
@@ -884,8 +1052,8 @@ fn output_box(id: &'static str, p: &Palette, text: &str, placeholder: &str) -> A
         .into_any_element()
 }
 
-fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferView, cx: &mut Context<PhoneTransferView>) -> AnyElement {
-    let open = view.debug_open;
+fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferView, cx: &mut Context<PhoneTransferView>, force_open: bool) -> AnyElement {
+    let open = force_open || view.debug_open;
     let entity = cx.entity();
     let toggle_entity = entity.clone();
     let header = h_flex()
@@ -978,9 +1146,39 @@ fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferV
             }
         }));
 
-    // APK install options
-    let install_path_row = h_flex().w_full().gap_2().items_center()
-        .child(div().flex_1().min_w(px(260.)).child(field(&view.adb_apk_path)));
+    // APK install options: dragging a .apk onto the path box fills the full path and reads its package name.
+    let apk_drop_entity = entity.clone();
+    let apk_drop_input = view.adb_apk_path.clone();
+    let mut install_path_row = v_flex().w_full().gap_1()
+        .child(h_flex().w_full().gap_2().items_center()
+            .child(div().flex_1().min_w(px(260.)).child(field(&view.adb_apk_path)))
+            .child(button("pt-debug-apk-detect", p, "识别包名", {
+                let e = entity.clone();
+                let input = view.adb_apk_path.clone();
+                move |_, cx| {
+                    let path = input.read(cx).value().trim().trim_matches('"').to_string();
+                    let pkg = crate::wireless_debug::apk_package_name(&path);
+                    e.update(cx, |v, cx| {
+                        v.adb_apk_pkg = pkg.clone().map(|k| format!("已识别包名：{k}")).unwrap_or_else(|| "未识别到包名，请确认是有效的 .apk 文件".to_string());
+                        cx.notify();
+                    });
+                }
+            })))
+        .child(div().w_full().text_size(px(11.)).text_color(if view.adb_apk_pkg.starts_with("已识别") { p.accent } else { p.text_tertiary }).child(if view.adb_apk_pkg.is_empty() { "支持把 .apk 文件拖到这里：自动填入完整路径并识别包名，再手动点击安装。".to_string() } else { view.adb_apk_pkg.clone() }))
+        .on_drop(move |paths: &ExternalPaths, window, cx| {
+            let Some(path) = paths.paths().iter().find(|p| p.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("apk"))).cloned() else {
+                apk_drop_entity.update(cx, |v, cx| { v.adb_apk_pkg = "请拖入 .apk 文件".to_string(); cx.notify(); });
+                return;
+            };
+            let full = path.to_string_lossy().to_string();
+            let pkg = crate::wireless_debug::apk_package_name(&full);
+            apk_drop_input.update(cx, |inp, cx| inp.set_value(full.clone(), window, cx));
+            phone::set_notice(cx, format!("已填入 APK 路径：{full}"));
+            apk_drop_entity.update(cx, |v, cx| {
+                v.adb_apk_pkg = pkg.map(|k| format!("已识别包名：{k}")).unwrap_or_else(|| "已填入路径，但未能识别包名".to_string());
+                cx.notify();
+            });
+        });
     let install_row = h_flex().w_full().gap_2().items_center().flex_wrap()
         .child(button("pt-debug-install", p, "普通安装", {
             let e = entity.clone();
@@ -1058,8 +1256,15 @@ fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferV
     for (i, fav) in favs.iter().enumerate() {
         let e = entity.clone();
         let cmd = fav.command.clone();
-        fav_row = fav_row.child(button(("pt-fav-run", i), p, fav.name.clone(), move |_, cx| {
-            spawn_debug(cx, e.clone(), DebugAct::Command(cmd.clone()));
+        let cmd_input = view.adb_command.clone();
+        fav_row = fav_row.child(button(("pt-fav-fill", i), p, fav.name.clone(), move |window, cx| {
+            cmd_input.update(cx, |inp, cx| inp.set_value(cmd.clone(), window, cx));
+            let msg = format!("已填入收藏命令：{}（需要时点「执行命令」）", cmd);
+            phone::set_notice(cx, msg.clone());
+            e.update(cx, |v, cx| {
+                v.debug_output = msg;
+                cx.notify();
+            });
         }));
         let e = entity.clone();
         let name = fav.name.clone();

@@ -2013,7 +2013,7 @@ fn general(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         None,
         move || {
             type Set = fn(&mut Settings, bool);
-            let rows: [(&str, bool, Set); 21] = [
+            let rows: [(&str, bool, Set); 22] = [
                 (t!("Yeni sekmede aç"), m.open_in_new_tab, |s, v| s.menu.open_in_new_tab = v),
                 (t!("Yeni sekmede arka planda aç"), m.open_in_background_tab, |s, v| s.menu.open_in_background_tab = v),
                 (t!("Yeni pencerede aç"), m.open_in_new_window, |s, v| s.menu.open_in_new_window = v),
@@ -2028,6 +2028,7 @@ fn general(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                 (t!("Terminalde aç"), m.terminal, |s, v| s.menu.terminal = v),
                 (t!("Yazdır"), m.print, |s, v| s.menu.print = v),
                 (t!("发送到手机"), m.send_to_phone, |s, v| s.menu.send_to_phone = v),
+                (t!("通过闪传发送"), m.send_via_ferry, |s, v| s.menu.send_via_ferry = v),
                 (t!("Klasöre taşı"), m.move_to, |s, v| s.menu.move_to = v),
                 (t!("Git alt menüsü (depo başlat, klonla)"), m.git_menu, |s, v| s.menu.git_menu = v),
                 (t!("Aç"), m.open, |s, v| s.menu.open = v),

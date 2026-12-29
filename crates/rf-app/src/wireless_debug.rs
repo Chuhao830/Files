@@ -728,6 +728,11 @@ fn axml_strings(data: &[u8]) -> Vec<String> {
     out
 }
 
+/// Public wrapper: read the package name from an APK path (for drag-and-drop path recognition).
+pub(crate) fn apk_package_name(path: &str) -> Option<String> {
+    apk_package(Path::new(path))
+}
+
 /// Reads the `package` attribute from AndroidManifest.xml inside an APK (handles binary AXML string pool).
 fn apk_package(path: &Path) -> Option<String> {
     let bytes = std::fs::read(path).ok()?;
@@ -1528,7 +1533,26 @@ pub(crate) fn adb_start_scrcpy() -> String {
     // window beside the mirror window. Suppress only that console; SDL still creates the mirror window.
     hidden(&mut cmd);
     match cmd.spawn() {
-        Ok(_) => format!("已启动 scrcpy 投屏：{}", exe.display()),
+        Ok(mut child) => {
+            let pid = child.id();
+            #[cfg(windows)]
+            {
+                let adb_run: crate::scrcpy_text::AdbRun = std::sync::Arc::new(|args: &str| {
+                    let parts: Vec<&str> = args.split_whitespace().collect();
+                    adb_dev(&parts, None)
+                });
+                crate::scrcpy_text::install(pid, adb_run);
+            }
+            std::thread::spawn(move || {
+                let _ = child.wait();
+                #[cfg(windows)]
+                crate::scrcpy_text::remove_for_pid(pid);
+            });
+            format!(
+                "已启动 scrcpy 投屏：{}\nAlt + 鼠标左键拖动可选中手机文字，松手自动复制到电脑剪贴板；投屏窗口里 Ctrl+V 可把电脑剪贴板文字粘贴到手机当前输入框（普通拖动仍是触控滑动）。",
+                exe.display()
+            )
+        }
         Err(e) => format!("启动 scrcpy 失败：{e}"),
     }
 }

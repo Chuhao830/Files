@@ -811,8 +811,8 @@ impl FolderView {
                 v.push(Item::sub(t!("发送到手机"), icon(L::Smartphone), sub));
             }
         }
-        if !in_archive && crate::ferry::running(cx) {
-            v.push(Item::sub(t!("Ferry ile gönder"), icon(L::Send), crate::ferry::menu_items(items, cx)));
+        if mp.send_via_ferry && !in_archive && crate::ferry::running(cx) {
+            v.push(Item::sub(t!("通过闪传发送"), icon(L::Send), crate::ferry::menu_items(items, cx)));
         }
         if !self.is_search() && !in_archive && crate::bulk_rename::can_bulk_rename(items) {
             let b = items.to_vec();

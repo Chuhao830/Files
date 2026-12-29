@@ -128,6 +128,8 @@ mod typeahead;
 mod testkit;
 mod win_hwnd;
 mod wireless_debug;
+#[cfg(windows)]
+mod scrcpy_text;
 mod workspace;
 
 use std::path::PathBuf;

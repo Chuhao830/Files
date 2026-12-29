@@ -112,7 +112,9 @@ impl Filter {
         if !self.show_hidden && (e.is_hidden() || (self.dot_hidden && e.name.starts_with('.'))) {
             return false;
         }
-        if !self.show_system && e.is_system() && e.is_hidden() {
+        // Turning hidden items on must reveal them everywhere, including the Desktop: desktop hidden
+        // files can carry HIDDEN|SYSTEM (Explorer's "show hidden items" shows those too).
+        if !self.show_system && !self.show_hidden && e.is_system() && e.is_hidden() {
             return false;
         }
         // (a shortcut is kept whatever the type filter: it may lead to a folder, and Windows' own dialog shows it; issue 1298)
@@ -329,4 +331,21 @@ fn shared_ext(raw: &str) -> Arc<str> {
         }
         a
     })
+}
+
+#[cfg(test)]
+mod hidden_tests {
+    use super::*;
+
+    #[test]
+    fn hidden_and_system_shown_when_hidden_enabled() {
+        let mut e = Entry::new("desktop-hidden.txt", EntryKind::File, 10, 0, 0, attrs::HIDDEN | attrs::SYSTEM);
+        let mut f = Filter { show_hidden: false, show_system: false, ..Default::default() };
+        assert!(!f.accepts(&e));
+        f.show_hidden = true;
+        assert!(f.accepts(&e));
+        e.attrs = attrs::SYSTEM;
+        f.show_hidden = false;
+        assert!(f.accepts(&e));
+    }
 }

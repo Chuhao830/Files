@@ -58,6 +58,13 @@ class MainActivity : Activity() {
         private const val REQ_QR_SCAN = 104
         private const val REQ_PERMISSIONS = 201
         private const val REQ_SCAN_PERMISSION = 202
+        private const val STATE_DISCONNECTED = 0
+        private const val STATE_CONNECTED = 1
+        private const val STATE_ACTIVE = 2
+        private const val STATE_CONNECTING = 3
+        private val LINK_GREEN = Color.rgb(22, 163, 74)
+        private val LINK_ORANGE = Color.rgb(245, 158, 11)
+        private val LINK_RED = Color.rgb(220, 38, 38)
     }
 
     private lateinit var status: TextView
@@ -83,6 +90,37 @@ class MainActivity : Activity() {
     private lateinit var historyBox: LinearLayout
     private lateinit var boardEdit: EditText
     private lateinit var boardStatus: TextView
+    private lateinit var indicatorDot: View
+    private lateinit var statusRow: LinearLayout
+    private lateinit var tabsRow: LinearLayout
+    private lateinit var topBar: LinearLayout
+    private lateinit var gearBtn: Button
+    private lateinit var contentScroll: ScrollView
+    private lateinit var pageHost: LinearLayout
+    private lateinit var settingsPage: LinearLayout
+    private var transferPage: LinearLayout? = null
+    private var boardPage: LinearLayout? = null
+    private var devicePage: LinearLayout? = null
+    private var tabButtons: List<Pair<TextView, View>> = emptyList()
+    private var currentTab = 0
+    private var settingsOpen = false
+    private lateinit var recvDirSettingsLabel: TextView
+    private lateinit var recvCountLabel: TextView
+    private lateinit var statSent: TextView
+    private lateinit var statSize: TextView
+    private lateinit var statSpeed: TextView
+    private var linkState = STATE_DISCONNECTED
+    private var linkPulse = false
+    private val linkHandler = Handler(Looper.getMainLooper())
+    private val linkTicker = object : Runnable {
+        override fun run() {
+            if (linkState == STATE_ACTIVE || linkState == STATE_CONNECTING) {
+                linkPulse = !linkPulse
+                applyIndicator()
+            }
+            linkHandler.postDelayed(this, 460)
+        }
+    }
     private var boardVersion = -1L
     private var boardPinned = false
     private var boardHistory: List<Pair<Long, String>> = emptyList()
@@ -113,56 +151,224 @@ class MainActivity : Activity() {
                 if (text.contains("已收到：")) renderHistory()
             }
             if (!text.contains("正在传") && !text.contains("正在")) status.text = text
+            val progress = text.contains("正在传 ") || text.contains("正在接收 ") || text.contains("正在同步")
+            when {
+                progress && trusted -> setLinkState(STATE_ACTIVE)
+                text.contains("失败") || text.contains("取消信任") || text.contains("断开") -> setLinkState(STATE_DISCONNECTED)
+                trusted && !progress -> setLinkState(STATE_CONNECTED)
+            }
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_PERMISSIONS)
-        val scrollRoot = ScrollView(this).apply {
-            setBackgroundColor(Color.rgb(243, 245, 249))
-            isFillViewport = true
-        }
+
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.rgb(243, 245, 249))
-            setPadding(dp(16), dp(16), dp(16), dp(24))
             fitsSystemWindows = true
         }
 
-        // Header: the Files logo and the app name.
-        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        header.addView(ImageView(this).apply {
+        // Top bar: app title + settings gear (separate settings page).
+        topBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(8))
+        }
+        topBar.addView(ImageView(this).apply {
             setImageResource(R.mipmap.ic_launcher)
-            layoutParams = LinearLayout.LayoutParams(dp(46), dp(46)).apply { rightMargin = dp(12) }
+            layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply { rightMargin = dp(10) }
         })
         val heading = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         heading.addView(TextView(this).apply {
             text = "Files 闪传"
-            textSize = 21f
+            textSize = 20f
             setTextColor(Color.rgb(27, 31, 39))
             setTypeface(Typeface.DEFAULT_BOLD)
         })
         heading.addView(TextView(this).apply {
             text = "仅 Wi‑Fi 局域网 · 锁屏不断传 · 信任设备免重复配对"
-            textSize = 12f
+            textSize = 11f
             setTextColor(Color.rgb(100, 110, 126))
             setPadding(0, dp(2), 0, 0)
         })
-        header.addView(heading)
-        root.addView(header, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
+        topBar.addView(heading, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        gearBtn = styledButton("设置", false).apply {
+            textSize = 12f
+            setPadding(dp(12), dp(7), dp(12), dp(7))
+            minWidth = 0
+            minimumWidth = 0
+        }
+        topBar.addView(gearBtn)
+        root.addView(topBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
-        // Connection state
+        // Fixed connection strip with the three-state indicator light (same colors as desktop):
+        // connected = green, in progress/pairing = orange blinking, disconnected = red.
+        statusRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(Color.rgb(232, 240, 255), 8)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        indicatorDot = View(this).apply {
+            background = rounded(LINK_RED, 99)
+            layoutParams = LinearLayout.LayoutParams(dp(10), dp(10)).apply { rightMargin = dp(8) }
+        }
+        statusRow.addView(indicatorDot)
         status = TextView(this).apply {
             text = "尚未连接电脑"
             textSize = 13f
             setTextColor(Color.rgb(30, 58, 138))
-            background = rounded(Color.rgb(232, 240, 255), 10)
-            setPadding(dp(12), dp(10), dp(12), dp(10))
         }
-        root.addView(status, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
+        statusRow.addView(status, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        root.addView(statusRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            leftMargin = dp(16); rightMargin = dp(16); bottomMargin = dp(8)
+        })
 
-        // Shared text board card: text typed or pasted on one side appears on the other side.
+        // Top segmented tabs: 传输 / 白板 / 设备.
+        tabsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(8), 0, dp(8), 0)
+            background = Color.TRANSPARENT
+        }
+        val labels = listOf("传输", "白板", "设备")
+        val tabs = ArrayList<Pair<TextView, View>>()
+        for (i in labels.indices) {
+            val cell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+            val label = TextView(this).apply {
+                text = labels[i]
+                textSize = 14f
+                gravity = Gravity.CENTER
+                setPadding(0, dp(10), 0, dp(8))
+            }
+            val under = View(this).apply {
+                setBackgroundColor(Color.rgb(37, 99, 235))
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(2))
+            }
+            cell.addView(label, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            cell.addView(under)
+            cell.setOnClickListener {
+                settingsOpen = false
+                selectTab(i)
+            }
+            tabsRow.addView(cell, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            tabs.add(Pair(label, under))
+        }
+        tabButtons = tabs
+        root.addView(tabsRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+
+        // Scrollable page host.
+        contentScroll = ScrollView(this).apply {
+            isFillViewport = true
+            setBackgroundColor(Color.rgb(243, 245, 249))
+        }
+        pageHost = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(10), dp(16), dp(24))
+        }
+        contentScroll.addView(pageHost)
+        root.addView(contentScroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        // ------------------------------- 传输页 -------------------------------
+        val transfer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+
+        val actionsCard = card()
+        actionsCard.addView(cardTitle("发送到电脑"))
+        filesBtn = styledButton("选择文件 / 文件夹发送", true)
+        folderBtn = styledButton("发送整个文件夹", false)
+        albumBtn = styledButton("导入相册照片和视频", false)
+        safBtn = styledButton("使用系统文件选择器（兼容）", false)
+        val remoteBtn = styledButton("浏览电脑文件 …", false)
+        actionsCard.addView(filesBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
+        actionsCard.addView(folderBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(7) })
+        actionsCard.addView(albumBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(7) })
+        actionsCard.addView(safBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(7) })
+        actionsCard.addView(remoteBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(7) })
+        actionsCard.addView(TextView(this).apply {
+            text = "内置文件浏览器可一次勾选多个文件，也可发送整个文件夹并保留子目录结构；传输中锁屏或切到后台会继续，失败自动重试 3 次。"
+            textSize = 11f
+            setTextColor(Color.rgb(110, 120, 135))
+            setPadding(0, dp(9), 0, 0)
+            setLineSpacing(dp(2).toFloat(), 1f)
+        })
+        transfer.addView(actionsCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) })
+
+        // Receive & save card (quick folder entry; full management lives in Settings).
+        val recvCard = card()
+        recvCard.addView(cardTitle("接收与保存"))
+        recvDirLabel = TextView(this).apply {
+            textSize = 12f
+            setTextColor(Color.rgb(60, 72, 90))
+            setPadding(0, dp(6), 0, dp(4))
+            setLineSpacing(dp(2).toFloat(), 1f)
+        }
+        recvCard.addView(recvDirLabel)
+        recvCountLabel = TextView(this).apply {
+            textSize = 12f
+            setTextColor(Color.rgb(60, 72, 90))
+            setPadding(0, dp(2), 0, dp(8))
+        }
+        recvCard.addView(recvCountLabel)
+        val recvButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val recvPickBtn = styledButton("更改文件夹", false)
+        recvResetBtn = styledButton("恢复默认", false)
+        recvButtons.addView(recvPickBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
+        recvButtons.addView(recvResetBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        recvCard.addView(recvButtons)
+        transfer.addView(recvCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) })
+
+        // Session statistics card.
+        val statsCard = card()
+        statsCard.addView(cardTitle("本次传输"))
+        val statsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(8), 0, dp(0)) }
+        fun statColumn(title: String): Pair<LinearLayout, TextView> {
+            val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            col.addView(TextView(this).apply { text = title; textSize = 11f; setTextColor(Color.rgb(100, 110, 126)) })
+            val value = TextView(this).apply { text = "—"; textSize = 16f; setTextColor(Color.rgb(27, 31, 39)); setTypeface(Typeface.DEFAULT_BOLD); setPadding(0, dp(3), 0, 0) }
+            col.addView(value)
+            return Pair(col, value)
+        }
+        val (c1, v1) = statColumn("已发送")
+        val (c2, v2) = statColumn("容量")
+        val (c3, v3) = statColumn("平均速度")
+        statsRow.addView(c1, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        statsRow.addView(c2, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        statsRow.addView(c3, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        statsCard.addView(statsRow)
+        statSent = v1; statSize = v2; statSpeed = v3
+        transfer.addView(statsCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) })
+
+        // Recent transfers card.
+        val historyCard = card()
+        historyCard.addView(cardTitle("最近传输"))
+        queueLabel = TextView(this).apply {
+            textSize = 12f
+            setTextColor(Color.rgb(60, 72, 90))
+            setPadding(0, dp(4), 0, dp(4))
+        }
+        historyCard.addView(queueLabel)
+        logView = TextView(this).apply {
+            text = ""
+            textSize = 12f
+            setTextColor(Color.rgb(70, 80, 95))
+            setPadding(0, dp(2), 0, dp(6))
+            setLineSpacing(dp(2).toFloat(), 1f)
+        }
+        historyCard.addView(logView)
+        historyBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        historyCard.addView(historyBox)
+        val clearBtn = styledButton("清空历史记录", false)
+        clearBtn.setOnClickListener {
+            TransferHistory.clear(applicationContext)
+            renderHistory()
+        }
+        historyCard.addView(clearBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
+        transfer.addView(historyCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        transferPage = transfer
+
+        // ------------------------------- 白板页 -------------------------------
+        val board = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val boardCard = card()
         boardCard.addView(cardTitle("内容白板"))
         boardEdit = EditText(this).apply {
@@ -170,10 +376,10 @@ class MainActivity : Activity() {
             textSize = 14f
             setTextColor(Color.rgb(27, 31, 39))
             setHintTextColor(Color.rgb(130, 140, 155))
-            minLines = 3
-            maxLines = 8
+            minLines = 4
+            maxLines = 10
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-            background = rounded(Color.rgb(250, 251, 253), 6)
+            background = rounded(Color.rgb(250, 251, 253), 5)
             setPadding(dp(10), dp(8), dp(10), dp(8))
         }
         boardEdit.addTextChangedListener(object : TextWatcher {
@@ -199,7 +405,8 @@ class MainActivity : Activity() {
         boardButtons.addView(copyBoardBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
         boardButtons.addView(historyBoardBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         boardCard.addView(boardButtons)
-        root.addView(boardCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
+        board.addView(boardCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        boardPage = board
         updateBoardBtn.setOnClickListener { sendBoardEdit() }
         copyBoardBtn.setOnClickListener {
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -209,29 +416,15 @@ class MainActivity : Activity() {
         }
         historyBoardBtn.setOnClickListener { showBoardHistoryDialog() }
 
-        // File access permission card
-        val permissionCard = card()
-        permissionCard.addView(cardTitle("文件访问权限"))
-        permissionStatus = TextView(this).apply {
-            textSize = 12f
-            setTextColor(Color.rgb(100, 110, 126))
-            setPadding(0, dp(4), 0, dp(8))
-            setLineSpacing(dp(2).toFloat(), 1f)
-        }
-        permissionCard.addView(permissionStatus)
-        permissionBtn = styledButton("授权所有文件访问", true)
-        permissionBtn.setOnClickListener { openAllFilesSettings() }
-        permissionCard.addView(permissionBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        root.addView(permissionCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
-
-        // Pairing card
+        // ------------------------------- 设备页 -------------------------------
+        val device = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val connectCard = card()
         connectCard.addView(cardTitle("连接电脑"))
         connectCard.addView(TextView(this).apply {
-            text = "同一 Wi‑Fi 下点「自动查找电脑」会自动找到并填好地址；也可以点「扫码连接」扫电脑「闪传」页的二维码，自动填入地址和配对码。配对一次后本机就是信任设备，电脑端口和配对码都会保留，不用每次重输。"
+            text = "同一 Wi‑Fi 下点「自动查找电脑」或「扫码连接」；配对一次后本机就是信任设备，电脑端口和配对码都会保留，不用每次重输。"
             textSize = 12f
             setTextColor(Color.rgb(100, 110, 126))
-            setPadding(0, dp(2), 0, dp(8))
+            setPadding(0, dp(4), 0, dp(8))
             setLineSpacing(dp(2).toFloat(), 1f)
         })
         val findRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -257,11 +450,10 @@ class MainActivity : Activity() {
         connectCard.addView(codeEdit)
         pairBtn = styledButton("配对并信任这台手机", true)
         connectCard.addView(pairBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
-
         trustedBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
-            setPadding(0, dp(8), 0, 0)
+            setPadding(0, dp(10), 0, 0)
         }
         trustedName = TextView(this).apply {
             textSize = 13f
@@ -270,7 +462,7 @@ class MainActivity : Activity() {
         }
         trustedBox.addView(trustedName)
         trustedBox.addView(TextView(this).apply {
-            text = "这台电脑已加入信任设备：以后直接选择文件发送，无需再扫码或输入验证码。电脑端可在「闪传」标签页或设置里管理、移除信任设备。"
+            text = "这台电脑已加入信任设备：以后直接选择文件发送，无需再扫码或输入验证码。"
             textSize = 12f
             setTextColor(Color.rgb(100, 110, 126))
             setPadding(0, dp(4), 0, dp(8))
@@ -282,84 +474,99 @@ class MainActivity : Activity() {
         trustButtons.addView(rePairBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         trustedBox.addView(trustButtons)
         connectCard.addView(trustedBox)
-        root.addView(connectCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
+        device.addView(connectCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        devicePage = device
 
-        // Actions card
-        val actionsCard = card()
-        actionsCard.addView(cardTitle("发送文件到电脑"))
-        filesBtn = styledButton("选择文件 / 文件夹发送", true)
-        folderBtn = styledButton("发送整个文件夹", false)
-        albumBtn = styledButton("导入相册照片和视频", false)
-        safBtn = styledButton("使用系统文件选择器（兼容）", false)
-        val remoteBtn = styledButton("浏览电脑文件 …", false)
-        actionsCard.addView(filesBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
-        actionsCard.addView(folderBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
-        actionsCard.addView(albumBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
-        actionsCard.addView(safBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
-        actionsCard.addView(remoteBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
-        actionsCard.addView(TextView(this).apply {
-            text = "内置文件浏览器可一次勾选多个文件，也可发送整个文件夹并保留子目录结构；不用系统文件选择器（部分机型上它会闪退，例如微信里点「选择文件」也会退出）。传输中锁屏或切到后台会继续，失败自动重试 3 次，也能在下方记录里手动重试。"
+        // ------------------------------- 设置页 -------------------------------
+        settingsPage = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        settingsPage.addView(TextView(this).apply {
+            text = "设置"
+            textSize = 18f
+            setTextColor(Color.rgb(27, 31, 39))
+            setTypeface(Typeface.DEFAULT_BOLD)
+            setPadding(dp(2), 0, 0, dp(8))
+        })
+        val permissionCard = card()
+        permissionCard.addView(cardTitle("文件访问权限"))
+        permissionStatus = TextView(this).apply {
             textSize = 12f
             setTextColor(Color.rgb(100, 110, 126))
-            setPadding(0, dp(10), 0, 0)
+            setPadding(0, dp(4), 0, dp(8))
             setLineSpacing(dp(2).toFloat(), 1f)
-        })
-        root.addView(actionsCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
+        }
+        permissionCard.addView(permissionStatus)
+        permissionBtn = styledButton("授权所有文件访问", true)
+        permissionBtn.setOnClickListener { openAllFilesSettings() }
+        permissionCard.addView(permissionBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        settingsPage.addView(permissionCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) })
 
-        // Receive folder card: PC -> phone files are saved here.
-        val recvCard = card()
-        recvCard.addView(cardTitle("接收文件保存位置"))
-        recvDirLabel = TextView(this).apply {
+        val recvSettingsCard = card()
+        recvSettingsCard.addView(cardTitle("接收文件夹"))
+        recvDirSettingsLabel = TextView(this).apply {
             textSize = 12f
             setTextColor(Color.rgb(60, 72, 90))
             setPadding(0, dp(6), 0, dp(8))
             setLineSpacing(dp(2).toFloat(), 1f)
         }
-        recvCard.addView(recvDirLabel)
-        val recvButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val recvPickBtn = styledButton("更改接收文件夹…", false)
-        recvResetBtn = styledButton("恢复默认", false)
-        recvButtons.addView(recvPickBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
-        recvButtons.addView(recvResetBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        recvCard.addView(recvButtons)
-        recvCard.addView(TextView(this).apply {
-            text = "电脑发到手机的文件默认保存到「下载/Files闪传」。也可以点上方按钮从内置文件夹选择器里选手机中的任意文件夹（需要所有文件访问权限）；选好后会记住，重启 App 后仍然有效。"
-            textSize = 11f
-            setTextColor(Color.rgb(120, 130, 145))
-            setPadding(0, dp(8), 0, 0)
+        recvSettingsCard.addView(recvDirSettingsLabel)
+        val recvSettingsButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val recvPickSettingsBtn = styledButton("更改文件夹", true)
+        val recvResetSettingsBtn = styledButton("恢复默认", false)
+        recvSettingsButtons.addView(recvPickSettingsBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
+        recvSettingsButtons.addView(recvResetSettingsBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        recvSettingsCard.addView(recvSettingsButtons)
+        settingsPage.addView(recvSettingsCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) })
+
+        val behaviorCard = card()
+        behaviorCard.addView(cardTitle("锁屏与后台传输"))
+        behaviorCard.addView(TextView(this).apply {
+            text = "传输在系统前台服务中运行，锁屏或切到后台不会中断；失败自动重试 3 次。收到电脑文件时，若已设置默认接收文件夹，会直接保存到该文件夹，不再自动创建日期/发送方子文件夹。"
+            textSize = 12f
+            setTextColor(Color.rgb(100, 110, 126))
+            setPadding(0, dp(6), 0, dp(0))
             setLineSpacing(dp(2).toFloat(), 1f)
         })
-        root.addView(recvCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
+        settingsPage.addView(behaviorCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) })
 
-        // Transfer history card
-        val historyCard = card()
-        historyCard.addView(cardTitle("传输记录"))
-        queueLabel = TextView(this).apply {
+        val aboutCard = card()
+        aboutCard.addView(cardTitle("关于"))
+        val versionName = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { "1.2.55" }
+        aboutCard.addView(TextView(this).apply {
+            text = "Files 闪传 · Android 伴侣 App · 版本 $versionName\n仅局域网直连，不上传云端。"
             textSize = 12f
-            setTextColor(Color.rgb(60, 72, 90))
-            setPadding(0, dp(4), 0, dp(4))
-        }
-        historyCard.addView(queueLabel)
-        logView = TextView(this).apply {
-            text = ""
-            textSize = 12f
-            setTextColor(Color.rgb(70, 80, 95))
-            setPadding(0, dp(2), 0, dp(6))
+            setTextColor(Color.rgb(100, 110, 126))
+            setPadding(0, dp(6), 0, dp(0))
             setLineSpacing(dp(2).toFloat(), 1f)
-        }
-        historyCard.addView(logView)
-        val clearBtn = styledButton("清空历史记录", false)
-        clearBtn.setOnClickListener {
-            TransferHistory.clear(applicationContext)
-            renderHistory()
-        }
-        historyCard.addView(clearBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(6) })
-        historyBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        historyCard.addView(historyBox)
-        root.addView(historyCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        })
+        settingsPage.addView(aboutCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
-        scrollRoot.addView(root)
-        setContentView(scrollRoot)
+        pageHost.addView(transfer)
+        pageHost.addView(board)
+        pageHost.addView(device)
+        pageHost.addView(settingsPage)
+        transfer.visibility = View.VISIBLE
+        board.visibility = View.GONE
+        device.visibility = View.GONE
+        settingsPage.visibility = View.GONE
+        selectTab(0)
+
+        setContentView(root)
+
+        gearBtn.setOnClickListener {
+            if (settingsOpen) {
+                settingsOpen = false
+                selectTab(currentTab)
+            } else {
+                settingsOpen = true
+                tabsRow.visibility = View.GONE
+                transfer?.visibility = View.GONE
+                boardPage?.visibility = View.GONE
+                devicePage?.visibility = View.GONE
+                settingsPage.visibility = View.VISIBLE
+                gearBtn.text = "返回"
+                contentScroll.scrollTo(0, 0)
+            }
+        }
 
         pairBtn.setOnClickListener { pair() }
         discoverBtn.setOnClickListener { autoFind() }
@@ -371,12 +578,15 @@ class MainActivity : Activity() {
         remoteBtn.setOnClickListener { startActivity(Intent(this, RemoteFilesActivity::class.java)) }
         recvPickBtn.setOnClickListener { pickReceiveFolder() }
         recvResetBtn.setOnClickListener { resetReceiveFolder() }
+        recvPickSettingsBtn.setOnClickListener { pickReceiveFolder() }
+        recvResetSettingsBtn.setOnClickListener { resetReceiveFolder() }
         removeTrustBtn.setOnClickListener { removeTrust() }
         rePairBtn.setOnClickListener { rePair() }
 
         updatePermissionUi()
         updateRecvDirUi()
         renderHistory()
+        linkHandler.post(linkTicker)
         val hasToken = (prefs.getString("server", "") ?: "").isNotEmpty() && (prefs.getString("token", "") ?: "").isNotEmpty()
         setTrustedUi(hasToken)
         if (hasToken) {
@@ -387,6 +597,42 @@ class MainActivity : Activity() {
             autoFind()
         }
         handleShareIntent(intent)
+    }
+
+    private fun selectTab(index: Int) {
+        currentTab = index
+        settingsOpen = false
+        gearBtn.text = "设置"
+        tabsRow.visibility = View.VISIBLE
+        transferPage?.visibility = if (index == 0) View.VISIBLE else View.GONE
+        boardPage?.visibility = if (index == 1) View.VISIBLE else View.GONE
+        devicePage?.visibility = if (index == 2) View.VISIBLE else View.GONE
+        settingsPage.visibility = View.GONE
+        tabButtons.forEachIndexed { i, pair ->
+            val on = i == index
+            pair.first.setTextColor(if (on) Color.rgb(37, 99, 235) else Color.rgb(100, 110, 126))
+            pair.first.setTypeface(if (on) Typeface.DEFAULT_BOLD else Typeface.DEFAULT)
+            pair.second.visibility = if (on) View.VISIBLE else View.INVISIBLE
+        }
+        contentScroll.scrollTo(0, 0)
+    }
+
+    private fun setLinkState(state: Int) {
+        if (linkState == state) return
+        linkState = state
+        if (state == STATE_ACTIVE || state == STATE_CONNECTING) linkPulse = true
+        applyIndicator()
+    }
+
+    private fun applyIndicator() {
+        if (!::indicatorDot.isInitialized) return
+        val color = when (linkState) {
+            STATE_CONNECTED -> LINK_GREEN
+            STATE_ACTIVE, STATE_CONNECTING -> LINK_ORANGE
+            else -> LINK_RED
+        }
+        indicatorDot.background = rounded(color, 99)
+        indicatorDot.alpha = if (linkState == STATE_ACTIVE || linkState == STATE_CONNECTING) (if (linkPulse) 1f else 0.25f) else 1f
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -672,7 +918,7 @@ class MainActivity : Activity() {
 
     private fun card(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = rounded(Color.WHITE, 14)
+        background = rounded(Color.WHITE, 10)
         setPadding(dp(14), dp(14), dp(14), dp(14))
         elevation = dp(1).toFloat()
     }
@@ -689,7 +935,7 @@ class MainActivity : Activity() {
         isAllCaps = false
         textSize = 14f
         stateListAnimator = null
-        background = rounded(if (primary) Color.rgb(37, 99, 235) else Color.rgb(232, 237, 247), 8)
+        background = rounded(if (primary) Color.rgb(37, 99, 235) else Color.rgb(232, 237, 247), 6)
         setTextColor(if (primary) Color.WHITE else Color.rgb(36, 48, 68))
         setPadding(dp(12), dp(10), dp(12), dp(10))
         minHeight = 0
@@ -808,13 +1054,15 @@ class MainActivity : Activity() {
 
     private fun updateRecvDirUi() {
         val custom = (prefs.getString("recv_dir", "") ?: "").trim()
-        if (custom.isNotEmpty() && File(custom).isDirectory) {
-            recvDirLabel.text = "当前：$custom（自定义文件夹）"
+        val text = if (custom.isNotEmpty() && File(custom).isDirectory) {
             recvResetBtn.visibility = View.VISIBLE
+            "保存到：$custom（自定义文件夹）"
         } else {
-            recvDirLabel.text = "当前：下载/Files闪传（默认；若未授予所有文件访问权限则使用应用专属目录）"
             recvResetBtn.visibility = View.GONE
+            "保存到：下载/Files闪传（默认；未授权所有文件访问权限时使用应用专属目录）"
         }
+        if (::recvDirLabel.isInitialized) recvDirLabel.text = text
+        if (::recvDirSettingsLabel.isInitialized) recvDirSettingsLabel.text = text
     }
 
     // ---------------------------------------------------------------- permissions
@@ -907,6 +1155,11 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onDestroy() {
+        linkHandler.removeCallbacks(linkTicker)
+        super.onDestroy()
+    }
+
     private fun appendLog(s: String) {
         runOnUiThread {
             // Progress updates arrive for every chunk of the same file: keep one live line per file instead of a wall of
@@ -939,6 +1192,7 @@ class MainActivity : Activity() {
         trusted = on
         boardHandler.removeCallbacks(boardTicker)
         if (on) boardHandler.post(boardTicker)
+        if (!on) setLinkState(STATE_DISCONNECTED)
         status.text = if (on) "已信任此电脑，下次打开 App 自动连接；地址和配对码已记住，无需重复输入。" else "首次使用：点「自动查找电脑」或「扫码连接」；配对一次后自动开启接收入口。"
         codeEdit.visibility = if (on) View.GONE else View.VISIBLE
         pairBtn.visibility = if (on) View.GONE else View.VISIBLE
@@ -958,6 +1212,7 @@ class MainActivity : Activity() {
     private fun checkTrusted(retryWithDiscovery: Boolean = true) {
         val base = base(); val token = prefs.getString("token", "") ?: ""
         if (base.isEmpty() || token.isEmpty()) { setTrustedUi(false); return }
+        setLinkState(STATE_CONNECTING)
         Thread {
             try {
                 val r = LanHttp.request("$base/api/me", "GET", token, null, null)
@@ -969,6 +1224,7 @@ class MainActivity : Activity() {
                         val pcName = j.optString("name", "电脑")
                         prefs.edit().putString("server", base + "/").putString("pc_name", pcName).apply()
                         setTrustedUi(true)
+                        setLinkState(STATE_CONNECTED)
                         trustedName.text = "信任设备：$pcName"
                         status.text = "已连接 $pcName（信任设备：${j.optString("device", Build.MODEL)}）"
                         ReceiveService.start(applicationContext)
@@ -976,9 +1232,11 @@ class MainActivity : Activity() {
                         prefs.edit().remove("token").apply()
                         ReceiveService.stop(applicationContext)
                         setTrustedUi(false)
+                        setLinkState(STATE_DISCONNECTED)
                         status.text = "需要重新配对：电脑已移除这台手机的信任。"
                         autoFind()
                     } else {
+                        setLinkState(STATE_DISCONNECTED)
                         status.text = "连接不到电脑（HTTP $code），请确认同一 Wi‑Fi 且电脑已开启闪传"
                         ReceiveService.start(applicationContext)
                     }
@@ -1000,6 +1258,7 @@ class MainActivity : Activity() {
                 }
                 if (!retried) {
                     runOnUiThread {
+                        setLinkState(STATE_DISCONNECTED)
                         status.text = "暂时连接不到电脑：${e.message ?: "请确认同一 Wi‑Fi 且电脑已开启闪传"}；可点「自动查找电脑」重新搜索"
                         if (trusted) ReceiveService.start(applicationContext)
                     }
@@ -1012,11 +1271,13 @@ class MainActivity : Activity() {
     private fun autoFind() {
         if (discovering) return
         discovering = true
+        setLinkState(STATE_CONNECTING)
         status.text = "正在同一个 Wi‑Fi 里查找电脑…"
         Thread {
             val found = try { Discovery.find(applicationContext) } finally { discovering = false }
             runOnUiThread {
                 if (found == null) {
+                    setLinkState(STATE_DISCONNECTED)
                     status.text = if (trusted) status.text.toString() else "没有找到电脑。请确认手机和电脑连同一个 Wi‑Fi（或手机热点）、电脑已开启闪传；也可以点「扫码连接」。"
                 } else {
                     serverEdit.setText(found.server)
@@ -1025,6 +1286,7 @@ class MainActivity : Activity() {
                         status.text = "已找到电脑「${found.name}」，正在连接…"
                         checkTrusted(false)
                     } else {
+                        setLinkState(STATE_DISCONNECTED)
                         status.text = "已找到电脑「${found.name}」：${found.server}。请输入电脑上显示的 6 位配对码，或直接点「扫码连接」。"
                     }
                 }
@@ -1065,6 +1327,7 @@ class MainActivity : Activity() {
     private fun pair() {
         val base = base(); val code = codeEdit.text.toString().trim()
         if (base.isEmpty() || code.isEmpty()) { status.text = "请填写地址和配对码"; return }
+        setLinkState(STATE_CONNECTING)
         status.text = "正在配对…"
         Thread {
             try {
@@ -1084,6 +1347,7 @@ class MainActivity : Activity() {
                         ReceiveService.start(applicationContext)
                         if (UploadQueue.load(applicationContext).isNotEmpty()) UploadService.start(applicationContext)
                     } else {
+                        setLinkState(STATE_DISCONNECTED)
                         status.text = when (rc) {
                             403 -> "配对码不对或已过期，请核对电脑上显示的 6 位数字（过期会自动换新码）"
                             429 -> "配对码输错次数过多，已锁定 1 分钟；请 1 分钟后再试"
@@ -1092,7 +1356,7 @@ class MainActivity : Activity() {
                     }
                 }
             } catch (e: Exception) {
-                runOnUiThread { status.text = "配对失败：${e.message ?: "网络错误"}" }
+                runOnUiThread { setLinkState(STATE_DISCONNECTED); status.text = "配对失败：${e.message ?: "网络错误"}" }
             }
         }.start()
     }
@@ -1102,6 +1366,7 @@ class MainActivity : Activity() {
         ReceiveService.stop(applicationContext)
         UploadService.start(applicationContext) // let it notice the missing token and stop cleanly
         setTrustedUi(false)
+        setLinkState(STATE_DISCONNECTED)
         status.text = "已移除这台电脑的信任。需要重新输入配对码才能再次连接。"
         renderHistory()
     }
@@ -1110,6 +1375,7 @@ class MainActivity : Activity() {
         prefs.edit().remove("token").apply()
         ReceiveService.stop(applicationContext)
         setTrustedUi(false)
+        setLinkState(STATE_DISCONNECTED)
         status.text = "输入电脑上显示的地址（如未变可保留）和新的 6 位配对码，重新配对。"
         codeEdit.requestFocus()
     }
@@ -1366,6 +1632,17 @@ class MainActivity : Activity() {
             val queue = UploadQueue.load(applicationContext)
             val history = TransferHistory.load(applicationContext)
             queueLabel.text = if (queue.isEmpty()) "待发送：0 项" else "待发送：${queue.size} 项（锁屏也会继续传）"
+            val sent = history.filter { it.direction != "receive" && it.ok }
+            val received = history.count { it.direction == "receive" && it.ok }
+            if (::recvCountLabel.isInitialized) recvCountLabel.text = "本次已接收 $received 个文件"
+            if (::statSent.isInitialized) {
+                statSent.text = "${sent.size} 个文件"
+                statSize.text = sizeText(sent.sumOf { it.size })
+                val totalMs = sent.sumOf { it.elapsedMs }
+                val totalBytes = sent.sumOf { it.size }
+                val avg = if (totalMs > 0) (totalBytes * 1000.0 / totalMs) else 0.0
+                statSpeed.text = if (avg <= 0.0) "—" else if (avg >= 1024 * 1024) String.format(Locale.US, "%.1f MB/s", avg / 1024 / 1024) else String.format(Locale.US, "%.0f KB/s", avg / 1024)
+            }
             historyBox.removeAllViews()
             if (history.isEmpty()) {
                 historyBox.addView(TextView(this).apply {
@@ -1377,10 +1654,10 @@ class MainActivity : Activity() {
                 return@runOnUiThread
             }
             val fmt = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
-            for (h in history.take(60)) {
+            for (h in history.take(15)) {
                 val row = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
-                    background = rounded(Color.rgb(246, 248, 252), 9)
+                    background = rounded(Color.rgb(246, 248, 252), 6)
                     setPadding(dp(10), dp(8), dp(10), dp(8))
                 }
                 val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
