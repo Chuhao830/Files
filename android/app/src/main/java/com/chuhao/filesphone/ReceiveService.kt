@@ -398,6 +398,40 @@ class ReceiveService : Service() {
                     respond(out, 400, JSONObject().put("error", e.message ?: "bad json").toString())
                 }
             }
+            method == "POST" && path == "/api/fs/rename" -> {
+                try {
+                    val j = JSONObject(String(body, StandardCharsets.UTF_8))
+                    val from = fsResolve(j.optString("path", ""))
+                    val name = safeName(j.optString("name", ""))
+                    if (from == null || from == root) return respond(out, 403, JSONObject().put("error", "outside shared storage").toString())
+                    if (name == null) return respond(out, 400, JSONObject().put("error", "invalid name").toString())
+                    val dest = File(from.parentFile, name)
+                    if (dest.canonicalPath != from.canonicalPath && dest.exists()) return respond(out, 409, JSONObject().put("error", "already exists").toString())
+                    if (dest.canonicalPath == from.canonicalPath || from.renameTo(dest)) respond(out, 200, JSONObject().put("entry", fsEntry(dest)).toString())
+                    else respond(out, 500, JSONObject().put("error", "cannot rename").toString())
+                } catch (e: Exception) {
+                    respond(out, 400, JSONObject().put("error", e.message ?: "bad json").toString())
+                }
+            }
+            method == "GET" && path == "/api/fs/search" -> {
+                val raw = queryParam(query, "path").trim()
+                val q = queryParam(query, "q").trim().lowercase()
+                val dirs = if (raw.isEmpty()) listOf(root) else listOfNotNull(fsResolve(raw)?.takeIf { it.isDirectory })
+                if (dirs.isEmpty()) return respond(out, 403, JSONObject().put("error", "folder is outside shared storage").toString())
+                val arr = org.json.JSONArray()
+                fun walk(d: File, depth: Int) {
+                    if (depth > 8 || arr.length() >= 200) return
+                    val kids = d.listFiles() ?: return
+                    for (f in kids) {
+                        if (arr.length() >= 200) return
+                        if (q.isNotEmpty() && f.name.lowercase().contains(q)) fsEntry(f)?.let { arr.put(it) }
+                        if (f.isDirectory) walk(f, depth + 1)
+                    }
+                }
+                if (q.isNotEmpty()) dirs.forEach { walk(it, 0) }
+                val path = if (raw.isEmpty()) "" else dirs[0].canonicalPath
+                respond(out, 200, JSONObject().put("path", path).put("parent", JSONObject.NULL).put("entries", arr).toString())
+            }
             method == "POST" && path == "/api/fs/delete" -> {
                 try {
                     val arr = JSONObject(String(body, StandardCharsets.UTF_8)).optJSONArray("paths") ?: org.json.JSONArray()

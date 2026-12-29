@@ -28,7 +28,8 @@ struct Started {
     port: u16,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub(crate) enum SendState {
     Queued,
     Sending,
@@ -78,6 +79,7 @@ pub(crate) struct SendJob {
     pub(crate) created: u64,
     pub(crate) elapsed_ms: u64,
     pub(crate) avg_bps: u64,
+    pub(crate) retries: u32,
     pub(crate) control: JobControl,
 }
 
@@ -192,6 +194,13 @@ fn incoming_sig(incoming: &[IncomingTransfer]) -> String {
 /// At start, in the main process only.
 pub fn init(cx: &mut App) {
     cx.set_global(Phone::default());
+    let saved_jobs = load_jobs();
+    {
+        let f = cx.global_mut::<Phone>();
+        let max_id = saved_jobs.iter().map(|j| j.id).max().unwrap_or(0);
+        f.next_job = f.next_job.max(max_id + 1);
+        if let Ok(mut list) = f.jobs.lock() { *list = saved_jobs; }
+    }
     // Watches trusted devices and the send queue, redrawing open windows when either changes.
     cx.spawn(async move |cx| {
         let mut last_jobs = String::new();
@@ -199,20 +208,19 @@ pub fn init(cx: &mut App) {
         let mut last_board = String::new();
         loop {
             cx.background_executor().timer(Duration::from_millis(300)).await;
-            let changed = cx.update(|cx| {
-                let Some(f) = cx.try_global::<Phone>() else { return false };
+            let (changed, auto_text, saved_list) = cx.update(|cx| {
+                let Some(f) = cx.try_global::<Phone>() else { return (false, None, None) };
                 let server_sig = f.server.as_ref().map(server_signature).unwrap_or_default();
-                let jobs = f.jobs.lock().map(|v| job_sig(&v)).unwrap_or_default();
+                let job_list = f.jobs.lock().map(|v| v.clone()).unwrap_or_default();
+                let jobs = job_sig(&job_list);
                 let incoming = f.server.as_ref().map(|s| incoming_sig(&s.incoming())).unwrap_or_default();
-                let board = f.server.as_ref().map(|s| { let b = s.board(); format!("{}:{}:{}:{}", b.version, b.updated_ms, b.updated_by, b.text.len()) }).unwrap_or_default();
+                let board = f.server.as_ref().map(|s| { let b = s.board(); format!("{}:{}:{}:{}:{}", b.version, b.updated_ms, b.updated_by, b.text.len(), b.pinned) }).unwrap_or_default();
                 let sig_changed = server_sig != f.signature;
                 if sig_changed {
                     cx.global_mut::<Phone>().signature = server_sig;
                 }
                 let job_changed = jobs != last_jobs;
-                if job_changed {
-                    last_jobs = jobs;
-                }
+                let saved_list = if job_changed { last_jobs = jobs; Some(job_list) } else { None };
                 let incoming_changed = incoming != last_incoming;
                 if incoming_changed {
                     last_incoming = incoming;
@@ -221,8 +229,18 @@ pub fn init(cx: &mut App) {
                 if board_changed {
                     last_board = board;
                 }
-                sig_changed || job_changed || incoming_changed || board_changed
+                let auto_clip = cx.try_global::<Settings>().is_some_and(|s| s.phone_board_auto_clip);
+                let auto_text = if board_changed && auto_clip {
+                    f.server.as_ref().map(|s| s.board()).filter(|b| b.version > 0 && !b.text.trim().is_empty()).map(|b| b.text)
+                } else { None };
+                (sig_changed || job_changed || incoming_changed || board_changed, auto_text, saved_list)
             });
+            if let Some(list) = saved_list {
+                save_jobs(&list);
+            }
+            if let Some(text) = auto_text {
+                cx.update(|cx| cx.write_to_clipboard(ClipboardItem::new_string(text)));
+            }
             if changed {
                 cx.update(|cx| cx.refresh_windows());
             }
@@ -327,6 +345,11 @@ fn finish_job(cx: &mut App, id: u64, result: Result<rf_phone::SendOutcome, Strin
         Err(e) => {
             if job.control.paused.load(Ordering::Relaxed) {
                 job.state = SendState::Paused;
+            } else if job.retries < 2 {
+                job.retries += 1;
+                job.state = SendState::Queued;
+                job.sent = 0;
+                job.error = format!("{e}（自动重试 {}/2）", job.retries);
             } else {
                 job.state = SendState::Failed;
                 job.error = e;
@@ -374,6 +397,7 @@ impl Phone {
                 created,
                 elapsed_ms: 0,
                 avg_bps: 0,
+                retries: 0,
                 control: JobControl::new(),
             });
             next += 1;
@@ -522,6 +546,7 @@ pub(crate) fn resume_job(cx: &mut App, id: u64) {
                 j.state = SendState::Queued;
                 j.sent = 0;
                 j.error.clear();
+                j.retries = 0;
             }
         }
     }
@@ -555,13 +580,36 @@ fn shared_roots() -> Vec<PathBuf> {
 // ---------------------------------------------------------------- shared whiteboard
 
 /// Replaces this PC's whiteboard text; the phone sees it on its next poll (and right after its next request).
-pub(crate) fn set_board(cx: &mut App, text: &str) {
+pub(crate) fn set_board(cx: &mut App, text: &str, expected: Option<u64>) -> bool {
+    let mut ok = true;
     if let Some(f) = cx.try_global::<Phone>() {
         if let Some(srv) = f.server.as_ref() {
-            srv.set_board(text, "电脑");
+            let (written, _) = srv.set_board_versioned(text, "电脑", expected, None);
+            ok = written;
         }
     }
     cx.refresh_windows();
+    ok
+}
+
+pub(crate) fn set_board_pinned(cx: &mut App, pinned: bool) {
+    if let Some(f) = cx.try_global::<Phone>() {
+        if let Some(srv) = f.server.as_ref() {
+            srv.set_board_pinned(pinned);
+        }
+    }
+    cx.refresh_windows();
+}
+
+/// Restores an older text from the board's history.
+pub(crate) fn restore_board(cx: &mut App, version: u64) {
+    let text = cx.try_global::<Phone>().and_then(|f| f.server.as_ref()).and_then(|srv| {
+        srv.board().history.into_iter().find(|h| h.version == version).map(|h| h.text)
+    });
+    if let Some(text) = text {
+        set_board(cx, &text, None);
+        cx.refresh_windows();
+    }
 }
 
 // ---------------------------------------------------------------- remote file browser (PC browses the phone)
@@ -654,6 +702,134 @@ pub(crate) fn remote_select(cx: &mut App, path: &str) {
         }
     }
     cx.refresh_windows();
+}
+
+pub(crate) fn remote_mkdir(cx: &mut App, name: &str) {
+    let name = name.trim().to_string();
+    if name.is_empty() {
+        set_notice(cx, "请先在输入框里填写新文件夹名称".into());
+        return;
+    }
+    let Some(device) = remote_device(cx) else { return };
+    let Some(phone) = cx.try_global::<Phone>() else { return };
+    let remote_arc = phone.remote.clone();
+    let (id, dir) = match remote_arc.lock() {
+        Ok(mut r) => {
+            r.busy = true;
+            r.status = format!("正在新建文件夹 {name}…");
+            (r.device_id.clone(), r.dir.clone())
+        }
+        Err(_) => return,
+    };
+    cx.refresh_windows();
+    let dir_call = dir.clone();
+    cx.spawn(async move |cx| {
+        let result = cx.background_executor().spawn(async move { rf_phone::fs_mkdir(&device, &dir_call, &name) }).await;
+        cx.update(|cx| {
+            if let Some(f) = cx.try_global::<Phone>() {
+                if let Ok(mut r) = f.remote.lock() {
+                    if r.device_id == id {
+                        r.busy = false;
+                        r.status = match result {
+                            Ok(()) => "已新建文件夹".into(),
+                            Err(e) => format!("新建失败：{e}"),
+                        };
+                    }
+                }
+            }
+            remote_load(cx, &dir);
+        });
+    })
+    .detach();
+}
+
+/// Renames the first selected remote entry to `name` (a leaf name).
+pub(crate) fn remote_rename_selected(cx: &mut App, name: &str) {
+    let name = name.trim().to_string();
+    if name.is_empty() {
+        set_notice(cx, "请先在输入框里填写新名称".into());
+        return;
+    }
+    let Some(device) = remote_device(cx) else { return };
+    let Some(phone) = cx.try_global::<Phone>() else { return };
+    let remote_arc = phone.remote.clone();
+    let (id, dir, path) = match remote_arc.lock() {
+        Ok(mut r) => {
+            let Some(path) = r.selected.first().cloned() else {
+                drop(r);
+                set_notice(cx, "请先选中要重命名的文件或文件夹".into());
+                return;
+            };
+            r.busy = true;
+            r.status = "正在重命名…".into();
+            (r.device_id.clone(), r.dir.clone(), path)
+        }
+        Err(_) => return,
+    };
+    cx.refresh_windows();
+    cx.spawn(async move |cx| {
+        let result = cx.background_executor().spawn(async move { rf_phone::fs_rename(&device, &path, &name) }).await;
+        cx.update(|cx| {
+            if let Some(f) = cx.try_global::<Phone>() {
+                if let Ok(mut r) = f.remote.lock() {
+                    if r.device_id == id {
+                        r.busy = false;
+                        r.status = match result {
+                            Ok(()) => "已重命名".into(),
+                            Err(e) => format!("重命名失败：{e}"),
+                        };
+                    }
+                }
+            }
+            remote_load(cx, &dir);
+        });
+    })
+    .detach();
+}
+
+pub(crate) fn remote_search(cx: &mut App, query: &str) {
+    let q = query.trim().to_string();
+    let dir = cx.try_global::<Phone>().and_then(|f| f.remote.lock().ok().map(|r| r.dir.clone())).unwrap_or_default();
+    if q.is_empty() {
+        remote_load(cx, &dir);
+        return;
+    }
+    let Some(device) = remote_device(cx) else { return };
+    let Some(phone) = cx.try_global::<Phone>() else { return };
+    let remote_arc = phone.remote.clone();
+    let id = match remote_arc.lock() {
+        Ok(mut r) => {
+            r.busy = true;
+            r.status = format!("正在搜索“{q}”…");
+            r.device_id.clone()
+        }
+        Err(_) => return,
+    };
+    cx.refresh_windows();
+    let q_call = q.clone();
+    cx.spawn(async move |cx| {
+        let result = cx.background_executor().spawn(async move { rf_phone::fs_search(&device, &dir, &q_call) }).await;
+        cx.update(|cx| {
+            if let Some(f) = cx.try_global::<Phone>() {
+                if let Ok(mut r) = f.remote.lock() {
+                    if r.device_id == id {
+                        r.busy = false;
+                        match result {
+                            Ok(list) => {
+                                r.entries = list.entries;
+                                r.selected.clear();
+                                r.loaded = true;
+                                r.status = format!("搜索“{q}”：{} 项", r.entries.len());
+                            }
+                            Err(e) => r.status = format!("搜索失败：{e}"),
+                        }
+                    }
+                }
+            }
+            cx.refresh_windows();
+        });
+    })
+    .detach();
 }
 
 pub(crate) fn remote_copy(cx: &mut App, cut: bool) {
@@ -923,6 +1099,54 @@ pub(crate) fn remote_upload_pick(cx: &mut App) {
         cx.update(|cx| remote_upload(cx, paths));
     })
     .detach();
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct SavedJob {
+    id: u64,
+    device_id: String,
+    device_name: String,
+    path: PathBuf,
+    name: String,
+    rel: String,
+    total: u64,
+    sent: u64,
+    state: SendState,
+    error: String,
+    remote: String,
+    created: u64,
+    elapsed_ms: u64,
+    avg_bps: u64,
+    #[serde(default)]
+    retries: u32,
+}
+
+fn jobs_file() -> Option<PathBuf> {
+    settings::app_dir().map(|d| d.join("phone").join("jobs.json"))
+}
+
+fn save_jobs(list: &[SendJob]) {
+    let Some(path) = jobs_file() else { return };
+    let saved: Vec<SavedJob> = list.iter().map(|j| SavedJob {
+        id: j.id, device_id: j.device_id.clone(), device_name: j.device_name.clone(), path: j.path.clone(), name: j.name.clone(), rel: j.rel.clone(),
+        total: j.total, sent: j.sent, state: j.state, error: j.error.clone(), remote: j.remote.clone(), created: j.created,
+        elapsed_ms: j.elapsed_ms, avg_bps: j.avg_bps, retries: j.retries,
+    }).collect();
+    if let Some(dir) = path.parent() { let _ = std::fs::create_dir_all(dir); }
+    if let Ok(text) = serde_json::to_string(&saved) {
+        let tmp = path.with_extension("json.tmp");
+        if std::fs::write(&tmp, text).is_ok() { let _ = std::fs::rename(tmp, path); }
+    }
+}
+
+fn load_jobs() -> Vec<SendJob> {
+    let Some(path) = jobs_file() else { return Vec::new() };
+    let list: Vec<SavedJob> = std::fs::read_to_string(path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    list.into_iter().filter(|j| j.path.exists()).map(|j| SendJob {
+        id: j.id, device_id: j.device_id, device_name: j.device_name, path: j.path, name: j.name, rel: j.rel, total: j.total, sent: j.sent,
+        state: match j.state { SendState::Sending => SendState::Paused, other => other }, error: j.error, remote: j.remote,
+        created: j.created, elapsed_ms: j.elapsed_ms, avg_bps: j.avg_bps, retries: j.retries, control: JobControl::new(),
+    }).collect()
 }
 
 fn server_signature(server: &rf_phone::PhoneServer) -> String {

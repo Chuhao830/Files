@@ -26,7 +26,7 @@ mod client;
 mod fsapi;
 mod qr;
 mod send;
-pub use client::{board_get, board_set, fs_delete, fs_list, fs_roots, fs_transfer, get_to_file};
+pub use client::{board_get, board_set, fs_delete, fs_list, fs_mkdir, fs_rename, fs_roots, fs_search, fs_transfer, get_to_file};
 pub use qr::qr_matrix;
 pub use send::{SendOutcome, send_file, send_file_into};
 
@@ -79,6 +79,15 @@ struct Upload {
     dest: Option<PathBuf>,
 }
 
+/// One earlier version of the shared text board, kept so an accidental overwrite can be undone.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct BoardEntry {
+    pub text: String,
+    pub updated_ms: u64,
+    pub updated_by: String,
+    pub version: u64,
+}
+
 /// The shared text board shown on both the PC and the phone.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Board {
@@ -86,6 +95,10 @@ pub struct Board {
     pub updated_ms: u64,
     pub updated_by: String,
     pub version: u64,
+    #[serde(default)]
+    pub pinned: bool,
+    #[serde(default)]
+    pub history: Vec<BoardEntry>,
 }
 
 /// One entry in the remote file browser.
@@ -126,6 +139,9 @@ pub struct IncomingTransfer {
     pub avg_bps: u64,
     /// Unix seconds of the last change.
     pub updated: u64,
+    /// SHA-256 of the finished file (empty until it finishes), so the receive record proves what was written.
+    #[serde(default)]
+    pub sha256: String,
 }
 
 struct IncomingTracker {
@@ -213,6 +229,21 @@ fn now_millis() -> u64 {
 
 fn load_board(state_dir: &Path) -> Board {
     fs::read_to_string(state_dir.join("board.json")).ok().and_then(|t| serde_json::from_str::<Board>(&t).ok()).unwrap_or_default()
+}
+
+fn hash_file(path: &Path) -> String {
+    use ring::digest::{Context, SHA256};
+    let Ok(mut f) = fs::File::open(path) else { return String::new() };
+    let mut ctx = Context::new(&SHA256);
+    let mut buf = [0u8; 64 * 1024];
+    loop {
+        match std::io::Read::read(&mut f, &mut buf) {
+            Ok(0) => break,
+            Ok(n) => ctx.update(&buf[..n]),
+            Err(_) => return String::new(),
+        }
+    }
+    ctx.finish().as_ref().iter().map(|b| format!("{b:02x}")).collect()
 }
 
 fn load_incoming(state_dir: &Path) -> Vec<IncomingTransfer> {
@@ -366,12 +397,29 @@ impl PhoneServer {
 
     /// Replaces the shared whiteboard text and persists it. `by` is the device name shown on the other side.
     pub fn set_board(&self, text: &str, by: &str) -> Board {
+        self.inner.set_board_checked(text, by, None, None).unwrap_or_else(|b| b)
+    }
+
+    /// Like [`set_board`](Self::set_board), but refuses to overwrite a newer version when `expected` is given.
+    /// Returns the current board either way; `.0 == false` means a conflict and nothing was written.
+    pub fn set_board_versioned(&self, text: &str, by: &str, expected: Option<u64>, pinned: Option<bool>) -> (bool, Board) {
+        let current = self.board();
+        let conflict = expected.is_some_and(|v| v != current.version) && text != current.text;
+        if conflict {
+            return (false, current);
+        }
+        (true, self.inner.set_board_checked(text, by, None, pinned).unwrap_or_else(|b| b))
+    }
+
+    /// Pins or unpins the board without changing its text.
+    pub fn set_board_pinned(&self, pinned: bool) -> Board {
         let mut b = self.inner.board.lock().unwrap();
-        b.text = text.to_string();
-        b.updated_ms = now_millis();
-        b.updated_by = by.to_string();
-        b.version = b.version.saturating_add(1);
-        save_board(&self.inner.config.state_dir, &b);
+        if b.pinned != pinned {
+            b.pinned = pinned;
+            b.version = b.version.saturating_add(1);
+            b.updated_ms = now_millis();
+            save_board(&self.inner.config.state_dir, &b);
+        }
         b.clone()
     }
 
@@ -751,11 +799,17 @@ fn handle_conn(mut stream: TcpStream, inner: &Arc<Inner>) -> std::io::Result<()>
         ("PUT", "/api/board") | ("POST", "/api/board") => match auth(inner, &headers, query) {
             Some(dev) => {
                 #[derive(Deserialize)]
-                struct Req { text: String }
+                struct Req { text: String, #[serde(default)] version: Option<u64>, #[serde(default)] pinned: Option<bool> }
                 match serde_json::from_slice::<Req>(&body) {
                     Ok(req) => {
-                        let b = inner.set_board(&req.text, &dev.name);
-                        respond_json(&mut stream, 200, serde_json::to_value(b).unwrap_or_default())
+                        let current = inner.board();
+                        let conflict = req.version.is_some_and(|v| v != current.version) && req.text != current.text;
+                        if conflict {
+                            respond_json(&mut stream, 409, serde_json::to_value(current).unwrap_or_default())
+                        } else {
+                            let b = inner.set_board_checked(&req.text, &dev.name, None, req.pinned).unwrap_or_else(|b| b);
+                            respond_json(&mut stream, 200, serde_json::to_value(b).unwrap_or_default())
+                        }
                     }
                     Err(_) => respond_json(&mut stream, 400, serde_json::json!({"error": "bad json"})),
                 }
@@ -817,13 +871,42 @@ impl Inner {
     }
 
     pub(crate) fn set_board(&self, text: &str, by: &str) -> Board {
+        self.set_board_checked(text, by, None, None).unwrap_or_else(|b| b)
+    }
+
+    /// Writes a new board text, keeping the previous value in `history`; returns `Err(current)` if an
+    /// optional expected version does not match and the text differs (another side edited it).
+    pub(crate) fn set_board_checked(&self, text: &str, by: &str, expected: Option<u64>, pinned: Option<bool>) -> Result<Board, Board> {
         let mut b = self.board.lock().unwrap();
-        b.text = text.to_string();
-        b.updated_ms = now_millis();
-        b.updated_by = by.to_string();
-        b.version = b.version.saturating_add(1);
-        save_board(&self.config.state_dir, &b);
-        b.clone()
+        if let Some(v) = expected {
+            if v != b.version && text != b.text {
+                return Err(b.clone());
+            }
+        }
+        let mut changed = false;
+        if b.text != text {
+            if !b.text.is_empty() {
+                let prev = BoardEntry { text: b.text.clone(), updated_ms: b.updated_ms, updated_by: b.updated_by.clone(), version: b.version };
+                b.history.insert(0, prev);
+                b.history.truncate(20);
+            }
+            b.text = text.to_string();
+            b.version = b.version.saturating_add(1);
+            changed = true;
+        }
+        if let Some(p) = pinned {
+            if b.pinned != p {
+                b.pinned = p;
+                b.version = b.version.saturating_add(1);
+                changed = true;
+            }
+        }
+        if changed {
+            b.updated_ms = now_millis();
+            b.updated_by = by.to_string();
+            save_board(&self.config.state_dir, &b);
+        }
+        Ok(b.clone())
     }
 
     fn incoming_start(&self, id: &str, name: &str, rel: &str, total: u64) {
@@ -850,6 +933,7 @@ impl Inner {
                 elapsed_ms: 0,
                 avg_bps: 0,
                 updated: now_secs(),
+                sha256: String::new(),
             });
             let started = Instant::now();
             t.samples.insert(id.to_string(), (started, 0));
@@ -890,6 +974,7 @@ impl Inner {
     }
 
     fn incoming_finish(&self, id: &str, path: &str, total: u64, ok: bool) {
+        let sha256 = if ok && !path.is_empty() { hash_file(Path::new(path)) } else { String::new() };
         if let Ok(mut t) = self.incoming.lock() {
             let started = t.started.get(id).copied();
             if let Some(item) = t.list.iter_mut().find(|x| x.id == id) {
@@ -897,6 +982,7 @@ impl Inner {
                     item.state = "done".into();
                     item.received = total;
                     item.path = path.to_string();
+                    item.sha256 = sha256;
                 } else {
                     item.state = "failed".into();
                 }

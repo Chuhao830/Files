@@ -110,6 +110,29 @@ fn remove_any(path: &Path) -> io::Result<()> {
     }
 }
 
+fn search_dir(dir: &Path, q: &str, out: &mut Vec<FsEntry>, depth: usize) {
+    if depth > 8 || out.len() >= 200 {
+        return;
+    }
+    let Ok(rd) = fs::read_dir(dir) else { return };
+    for ent in rd.flatten() {
+        if out.len() >= 200 {
+            return;
+        }
+        let path = ent.path();
+        if ent.file_type().map(|t| t.is_symlink()).unwrap_or(false) {
+            continue;
+        }
+        let Some(e) = entry_of(&path) else { continue };
+        if e.name.to_lowercase().contains(q) {
+            out.push(e);
+        }
+        if path.is_dir() {
+            search_dir(&path, q, out, depth + 1);
+        }
+    }
+}
+
 pub(crate) fn handle(method: &str, path: &str, query: &str, body: &[u8], stream: &mut std::net::TcpStream, inner: &Inner) -> io::Result<()> {
     match (method, path) {
         ("GET", "/api/fs/roots") => {
@@ -167,6 +190,56 @@ pub(crate) fn handle(method: &str, path: &str, query: &str, body: &[u8], stream:
                 Ok(()) => respond_json(stream, 200, json!({"entry": entry_of(&target)})),
                 Err(e) => respond_json(stream, 500, json!({"error": e.to_string()})),
             }
+        }
+        ("POST", "/api/fs/rename") => {
+            #[derive(Deserialize)]
+            struct Req { path: String, name: String }
+            let Ok(req) = serde_json::from_slice::<Req>(body) else {
+                return respond_json(stream, 400, json!({"error": "bad json"}));
+            };
+            let Some(from) = resolve_existing(inner, &req.path) else {
+                return respond_json(stream, 403, json!({"error": "outside the shared folders"}));
+            };
+            if roots(inner).iter().any(|r| r == &from) {
+                return respond_json(stream, 403, json!({"error": "cannot rename a shared root"}));
+            }
+            let Some(name) = safe_component(&req.name) else {
+                return respond_json(stream, 400, json!({"error": "invalid name"}));
+            };
+            let Some(parent) = from.parent() else {
+                return respond_json(stream, 400, json!({"error": "no parent"}));
+            };
+            let dest = parent.join(&name);
+            if dest == from {
+                return respond_json(stream, 200, json!({"entry": entry_of(&from)}));
+            }
+            if dest.exists() {
+                return respond_json(stream, 409, json!({"error": "already exists"}));
+            }
+            match fs::rename(&from, &dest) {
+                Ok(()) => respond_json(stream, 200, json!({"entry": entry_of(&dest)})),
+                Err(e) => respond_json(stream, 500, json!({"error": e.to_string()})),
+            }
+        }
+        ("GET", "/api/fs/search") => {
+            let raw_dir = query_param(query, "path").unwrap_or_default();
+            let q = query_param(query, "q").unwrap_or_default().trim().to_lowercase();
+            let all_roots = roots(inner);
+            let dirs: Vec<PathBuf> = if raw_dir.trim().is_empty() { all_roots.clone() } else { resolve_dir(inner, &raw_dir).into_iter().collect() };
+            if dirs.is_empty() {
+                return respond_json(stream, 403, json!({"error": "folder is outside the shared folders"}));
+            }
+            let mut out: Vec<FsEntry> = Vec::new();
+            if !q.is_empty() {
+                for d in &dirs {
+                    search_dir(d, &q, &mut out, 0);
+                    if out.len() >= 200 { break; }
+                }
+            }
+            let dir = if raw_dir.trim().is_empty() { String::new() } else { dirs[0].to_string_lossy().into_owned() };
+            let root = all_roots.iter().filter(|r| !dir.is_empty() && Path::new(&dir).starts_with(r)).max_by_key(|r| r.components().count());
+            let parent = root.and_then(|r| Path::new(&dir).parent().filter(|p| p.starts_with(r))).map(|p| p.to_string_lossy().into_owned());
+            respond_json(stream, 200, serde_json::to_value(FsListing { path: dir, parent, entries: out }).unwrap_or_default())
         }
         ("POST", "/api/fs/delete") => {
             #[derive(Deserialize)]

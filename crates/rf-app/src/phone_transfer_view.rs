@@ -26,6 +26,8 @@ pub struct PhoneTransferView {
     host_input: Entity<InputState>,
     port_input: Entity<InputState>,
     board_input: Entity<TextareaState>,
+    remote_name_input: Entity<InputState>,
+    remote_query_input: Entity<InputState>,
 }
 
 impl PhoneTransferView {
@@ -39,7 +41,9 @@ impl PhoneTransferView {
             InputState::new(window, cx).placeholder("默认 53369").default_value(if port == 0 { String::new() } else { port.to_string() })
         });
         let board_input = cx.new(|cx| TextareaState::new(window, cx).auto_grow(3, 8));
-        Self { info_open: None, edit_open: false, host_input, port_input, board_input }
+        let remote_name_input = cx.new(|cx| InputState::new(window, cx).placeholder("文件夹名 / 重命名后的新名称"));
+        let remote_query_input = cx.new(|cx| InputState::new(window, cx).placeholder("搜索手机当前目录及子目录"));
+        Self { info_open: None, edit_open: false, host_input, port_input, board_input, remote_name_input, remote_query_input }
     }
 
     fn address_editor(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
@@ -175,7 +179,7 @@ impl Render for PhoneTransferView {
         let edit_panel = ((has_info || snap.problem.is_some()) && self.edit_open).then(|| self.address_editor(&p, cx));
         let warnings = connection_or_warnings(&p, &snap, info_open, toggle, edit_button, edit_panel);
         let mut page = v_flex().id("phone-transfer-page").size_full().overflow_y_scroll().child(
-            v_flex().w_full().max_w(px(1080.)).px_6().py_5().gap_4().child(header(&p)).children(warnings).children(remote_browser(&p, &snap, cx)).child(whiteboard(&p, &snap, &self.board_input, cx)).children(devices(&p, &snap)).children(incoming(&p, &snap)).children(queue(&p, &snap)),
+            v_flex().w_full().max_w(px(1080.)).px_6().py_5().gap_4().child(header(&p)).children(warnings).children(remote_browser(&p, &snap, &self.remote_name_input, &self.remote_query_input, cx)).child(whiteboard(&p, &snap, &self.board_input, cx)).children(devices(&p, &snap)).children(incoming(&p, &snap)).children(queue(&p, &snap)),
         );
         // A small top-right action to dismiss a transient notice, kept out of the content flow.
         if let Some(notice) = &snap.notice {
@@ -417,6 +421,10 @@ fn incoming(p: &Palette, snap: &PhoneSnapshot) -> Vec<AnyElement> {
         if item.state == "done" && !item.path.is_empty() {
             row = row.child(div().text_size(px(11.)).text_color(p.text_tertiary).child(format!("已保存到电脑：{}", item.path)));
         }
+        if !item.sha256.is_empty() {
+            let short: String = item.sha256.chars().take(16).collect();
+            row = row.child(div().text_size(px(11.)).text_color(p.text_tertiary).child(format!("SHA-256 校验：{short}…（已写入后计算，用于核对文件完整性）")));
+        }
         card = card.child(row);
     }
     out.push(card.into_any_element());
@@ -490,7 +498,7 @@ fn fmt_elapsed(ms: u64) -> String {
     }
 }
 
-fn whiteboard(p: &Palette, snap: &PhoneSnapshot, input: &Entity<TextareaState>, _cx: &mut App) -> AnyElement {
+fn whiteboard(p: &Palette, snap: &PhoneSnapshot, input: &Entity<TextareaState>, cx: &mut App) -> AnyElement {
     let board = snap.board.clone().unwrap_or_default();
     let copy_text = board.text.clone();
     let display = if board.text.is_empty() { "（白板还是空的：在下面输入或把剪贴板内容粘进来，然后发送到白板）".to_string() } else { board.text.clone() };
@@ -501,8 +509,15 @@ fn whiteboard(p: &Palette, snap: &PhoneSnapshot, input: &Entity<TextareaState>, 
     };
     let input_for_paste = input.clone();
     let input_for_send = input.clone();
-    panel(p)
-        .child(h_flex().w_full().items_center().gap_2().child(Icon::new(L::ClipboardCopy).size(px(16.)).text_color(p.accent)).child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child("内容白板")))
+    let expected = board.version;
+    let pinned = board.pinned;
+    let auto_clip = cx.global::<Settings>().phone_board_auto_clip;
+    let mut card = panel(p)
+        .child(h_flex().w_full().items_center().gap_2()
+            .child(Icon::new(L::ClipboardCopy).size(px(16.)).text_color(p.accent))
+            .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child(if pinned { "内容白板 · 已置顶" } else { "内容白板" }))
+            .child(div().flex_1())
+            .child(button("pt-board-pin", p, if pinned { "取消置顶" } else { "置顶" }, move |_, cx| phone::set_board_pinned(cx, !pinned))))
         .child(div().w_full().min_h(px(54.)).rounded(corner(px(6.))).border_1().border_color(p.border).bg(p.hover.opacity(0.35)).px_3().py_2().text_size(px(13.)).text_color(if board.text.is_empty() { p.text_tertiary } else { p.text }).child(display))
         .child(h_flex().gap_2().items_center()
             .child(Icon::new(L::CircleCheck).size(px(13.)).text_color(p.accent))
@@ -521,16 +536,32 @@ fn whiteboard(p: &Palette, snap: &PhoneSnapshot, input: &Entity<TextareaState>, 
                 let text = input_for_send.read(cx).value().to_string();
                 if text.trim().is_empty() {
                     phone::set_notice(cx, "白板内容为空：请先输入文字或网址".to_string());
-                } else {
-                    phone::set_board(cx, &text);
+                } else if phone::set_board(cx, &text, Some(expected)) {
                     phone::set_notice(cx, "已发送到内容白板，手机上会自动看到".to_string());
+                } else {
+                    phone::set_notice(cx, "白板已在另一端更新，已刷新为最新内容；你刚才的输入仍保留在输入框里，确认后可再发送".to_string());
                 }
-            })))
-        .into_any_element()
+            }))
+            .child(button("pt-board-autoclip", p, if auto_clip { "自动同步剪贴板：开" } else { "自动同步剪贴板：关" }, move |_, cx| {
+                settings::update(cx, |s| s.phone_board_auto_clip = !auto_clip);
+            })));
+    if !board.history.is_empty() {
+        let mut history = h_flex().w_full().gap_2().items_center().flex_wrap();
+        for h in board.history.iter().take(3) {
+            let preview: String = h.text.chars().take(28).collect();
+            let preview = preview.replace(['\n', '\r'], " ");
+            let ver = h.version;
+            history = history.child(button(("pt-board-restore", h.version), p, format!("恢复 v{ver}: {preview}"), move |_, cx| phone::restore_board(cx, ver)));
+        }
+        card = card.child(div().text_size(px(11.)).text_color(p.text_tertiary).child("历史版本")).child(history);
+    }
+    card.into_any_element()
 }
-
-fn remote_browser(p: &Palette, snap: &PhoneSnapshot, _cx: &mut App) -> Option<AnyElement> {
+fn remote_browser(p: &Palette, snap: &PhoneSnapshot, name_input: &Entity<InputState>, query_input: &Entity<InputState>, _cx: &mut App) -> Option<AnyElement> {
     let r = &snap.remote;
+    let name_for_mkdir = name_input.clone();
+    let name_for_rename = name_input.clone();
+    let query_for_search = query_input.clone();
     if r.device_id.is_empty() {
         return None;
     }
@@ -590,6 +621,23 @@ fn remote_browser(p: &Palette, snap: &PhoneSnapshot, _cx: &mut App) -> Option<An
                 .child(button("pt-remote-download", p, "下载所选到电脑", |_, cx| phone::remote_download(cx)))
                 .child(button("pt-remote-upload", p, "上传电脑文件…", |_, cx| phone::remote_upload_pick(cx)))
                 .child(button("pt-remote-delete", p, "删除所选", |_, cx| phone::remote_delete(cx))))
+            .child(h_flex().w_full().gap_2().items_center().flex_wrap()
+                .child(div().h(px(30.)).w(px(210.)).px_2().flex().items_center().rounded(crate::theme::radius_sm()).bg(p.hover).child(crate::text_menu::input(name_input)))
+                .child(button("pt-remote-mkdir", p, "新建文件夹", move |_, cx| {
+                    let name = name_for_mkdir.read(cx).value().to_string();
+                    phone::remote_mkdir(cx, &name);
+                }))
+                .child(button("pt-remote-rename", p, "重命名所选", move |_, cx| {
+                    let name = name_for_rename.read(cx).value().to_string();
+                    phone::remote_rename_selected(cx, &name);
+                })))
+            .child(h_flex().w_full().gap_2().items_center().flex_wrap()
+                .child(div().h(px(30.)).w(px(260.)).px_2().flex().items_center().rounded(crate::theme::radius_sm()).bg(p.hover).child(crate::text_menu::input(query_input)))
+                .child(button("pt-remote-search", p, "搜索", move |_, cx| {
+                    let q = query_for_search.read(cx).value().to_string();
+                    phone::remote_search(cx, &q);
+                }))
+                .child(button("pt-remote-search-clear", p, "清除搜索", move |_, cx| phone::remote_search(cx, ""))))
             .child(div().text_size(px(11.)).text_color(if r.busy { p.accent } else { p.text_secondary }).child(r.status.clone()))
             .child(list)
             .child(div().text_size(px(11.)).text_color(p.text_tertiary).child("提示：也可以直接把电脑上的文件或文件夹拖进这个面板上传到手机当前目录。"))

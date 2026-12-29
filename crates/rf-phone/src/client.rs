@@ -101,6 +101,28 @@ pub fn fs_transfer(device: &TrustedDevice, paths: &[String], to_dir: &str, cut: 
     }
 }
 
+/// Creates a new folder inside `dir` on the phone.
+pub fn fs_mkdir(device: &TrustedDevice, dir: &str, name: &str) -> Result<(), String> {
+    let body = serde_json::json!({"dir": dir, "name": name}).to_string();
+    let (status, body) = http(device, "POST", "/api/fs/mkdir", Some("application/json"), body.as_bytes())?;
+    json_or_error(status, &body, "新建文件夹").map(|_| ())
+}
+
+/// Renames one path on the phone; `name` is the new leaf name (not a full path).
+pub fn fs_rename(device: &TrustedDevice, path: &str, name: &str) -> Result<(), String> {
+    let body = serde_json::json!({"path": path, "name": name}).to_string();
+    let (status, body) = http(device, "POST", "/api/fs/rename", Some("application/json"), body.as_bytes())?;
+    json_or_error(status, &body, "重命名").map(|_| ())
+}
+
+/// Searches names under `dir` on the phone (empty `dir` searches the shared roots).
+pub fn fs_search(device: &TrustedDevice, dir: &str, q: &str) -> Result<FsListing, String> {
+    let url = format!("/api/fs/search?path={}&q={}", encode_path(dir), encode_path(q));
+    let (status, body) = http(device, "GET", &url, None, &[])?;
+    let v = json_or_error(status, &body, "搜索文件")?;
+    serde_json::from_value(v).map_err(|e| format!("搜索结果无效：{e}"))
+}
+
 /// Deletes paths on the phone.
 pub fn fs_delete(device: &TrustedDevice, paths: &[String]) -> Result<(), String> {
     let body = serde_json::json!({"paths": paths}).to_string();

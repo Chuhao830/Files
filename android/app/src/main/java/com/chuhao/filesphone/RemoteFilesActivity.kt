@@ -120,7 +120,7 @@ class RemoteFilesActivity : Activity() {
         isAllCaps = false
         textSize = 13f
         stateListAnimator = null
-        background = rounded(if (primary) Color.rgb(37, 99, 235) else Color.rgb(232, 237, 247), 0)
+        background = rounded(if (primary) Color.rgb(37, 99, 235) else Color.rgb(232, 237, 247), 8)
         setTextColor(if (primary) Color.WHITE else Color.rgb(36, 48, 68))
         setPadding(dp(6), dp(9), dp(6), dp(9))
         minHeight = 0

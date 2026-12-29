@@ -1596,6 +1596,9 @@ pub struct Settings {
     /// Custom TCP port for the phone pairing server; 0: default (53369, or a free nearby port).
     #[serde(default)]
     pub phone_port: u16,
+    /// Mirror the whiteboard into the Windows clipboard whenever the phone updates it.
+    #[serde(default)]
+    pub phone_board_auto_clip: bool,
 }
 
 /// Settings -> General: closing the window's only tab.
@@ -1958,6 +1961,7 @@ impl Default for Settings {
             phone_date_folders: true,
             phone_host: String::new(),
             phone_port: 0,
+            phone_board_auto_clip: false,
         }
     }
 }

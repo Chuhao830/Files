@@ -84,6 +84,8 @@ class MainActivity : Activity() {
     private lateinit var boardEdit: EditText
     private lateinit var boardStatus: TextView
     private var boardVersion = -1L
+    private var boardPinned = false
+    private var pinBoardBtn: Button? = null
     private var boardApplyingRemote = false
     private val boardHandler = Handler(Looper.getMainLooper())
     private val boardTicker = object : Runnable {
@@ -183,9 +185,17 @@ class MainActivity : Activity() {
         val boardButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val copyBoardBtn = styledButton("复制白板内容", true)
         val pasteBoardBtn = styledButton("把剪贴板内容发到白板", true)
+        val pinBoardBtn = styledButton("置顶", false)
+        this.pinBoardBtn = pinBoardBtn
         boardButtons.addView(copyBoardBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
-        boardButtons.addView(pasteBoardBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        boardButtons.addView(pasteBoardBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
+        boardButtons.addView(pinBoardBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.7f))
         boardCard.addView(boardButtons)
+        pinBoardBtn.setOnClickListener {
+            boardPinned = !boardPinned
+            pinBoardBtn.text = if (boardPinned) "已置顶" else "置顶"
+            sendBoardEdit()
+        }
         root.addView(boardCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
         boardEdit.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -468,9 +478,12 @@ class MainActivity : Activity() {
                 val version = j.optLong("version", 0)
                 val text = j.optString("text", "")
                 val by = j.optString("updated_by", "")
+                val pinned = j.optBoolean("pinned", false)
                 if (version <= boardVersion) return@Thread
                 boardVersion = version
+                boardPinned = pinned
                 runOnUiThread {
+                    pinBoardBtn?.text = if (pinned) "已置顶" else "置顶"
                     if (!boardEdit.hasFocus() && boardEdit.text.toString() != text) {
                         boardApplyingRemote = true
                         boardEdit.setText(text)
@@ -478,7 +491,7 @@ class MainActivity : Activity() {
                         boardApplyingRemote = false
                     }
                     val who = if (by.isEmpty()) "已同步" else "${by}刚刚更新"
-                    boardStatus.text = "$who · 版本 $version"
+                    boardStatus.text = "$who · 版本 $version" + (if (pinned) " · 已置顶" else "")
                 }
             } catch (_: Exception) {
             }
@@ -492,13 +505,17 @@ class MainActivity : Activity() {
         boardStatus.text = "正在同步到电脑…"
         Thread {
             try {
-                val body = JSONObject().put("text", text).toString().toByteArray(StandardCharsets.UTF_8)
+                val body = JSONObject().put("text", text).put("version", boardVersion).put("pinned", boardPinned).toString().toByteArray(StandardCharsets.UTF_8)
                 val r = LanHttp.request("$b/api/board", "PUT", token, "application/json", body)
                 runOnUiThread {
                     if (r.code == 200) {
                         val j = JSONObject(r.body)
                         boardVersion = j.optLong("version", boardVersion)
                         boardStatus.text = "已同步到电脑 · 版本 $boardVersion"
+                    } else if (r.code == 409) {
+                        boardStatus.text = "白板已在电脑端更新，已刷新为最新内容；你的输入仍保留在输入框里"
+                        boardVersion = -1L
+                        refreshBoard()
                     } else if (r.code == 401) {
                         boardStatus.text = "电脑已取消信任，请重新配对"
                     } else {
@@ -543,7 +560,7 @@ class MainActivity : Activity() {
         isAllCaps = false
         textSize = 14f
         stateListAnimator = null
-        background = rounded(if (primary) Color.rgb(37, 99, 235) else Color.rgb(232, 237, 247), 0)
+        background = rounded(if (primary) Color.rgb(37, 99, 235) else Color.rgb(232, 237, 247), 8)
         setTextColor(if (primary) Color.WHITE else Color.rgb(36, 48, 68))
         setPadding(dp(12), dp(10), dp(12), dp(10))
         minHeight = 0
