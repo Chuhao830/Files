@@ -35,6 +35,7 @@ pub struct PhoneTransferView {
     debug_output: String,
     adb_pair_code: Entity<InputState>,
     adb_apk_path: Entity<InputState>,
+    adb_command: Entity<InputState>,
 }
 
 impl PhoneTransferView {
@@ -52,10 +53,11 @@ impl PhoneTransferView {
         let remote_query_input = cx.new(|cx| InputState::new(window, cx).placeholder("搜索手机当前目录及子目录"));
         let adb_pair_code = cx.new(|cx| InputState::new(window, cx).placeholder("手机上显示的 6 位配对码"));
         let adb_apk_path = cx.new(|cx| InputState::new(window, cx).placeholder("APK 文件完整路径，如 D:\\Files_手机传输_Android.apk"));
+        let adb_command = cx.new(|cx| InputState::new(window, cx).placeholder("输入 adb 命令，如 devices -l 或 shell getprop ro.product.model（可省略 adb）"));
         Self {
             info_open: None, edit_open: false, host_input, port_input, board_input, board_synced: None, board_history_open: false, remote_name_input, remote_query_input,
             debug_open: false, debug_busy: false, debug_output: String::new(),
-            adb_pair_code, adb_apk_path,
+            adb_pair_code, adb_apk_path, adb_command,
         }
     }
 
@@ -703,6 +705,7 @@ enum DebugAct {
     Connect,
     Install(String),
     Logcat,
+    Command(String),
 }
 
 impl DebugAct {
@@ -717,6 +720,7 @@ impl DebugAct {
             DebugAct::Connect => wd::adb_connect_auto(),
             DebugAct::Install(path) => wd::adb_install(path),
             DebugAct::Logcat => wd::adb_logcat(),
+            DebugAct::Command(cmd) => wd::adb_custom_command(cmd),
         }
     }
 }
@@ -843,7 +847,17 @@ fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferV
             let e = entity.clone();
             move |_, cx| spawn_debug(cx, e.clone(), DebugAct::Logcat)
         }));
-    card.child(pair_row).child(connect_row).child(install_row).child(output_box("pt-debug-output", p, &view.debug_output, "自检结果和 ADB 命令输出都会显示在这里。")).into_any_element()
+    let command_row = h_flex().w_full().gap_2().items_center()
+        .child(div().flex_1().min_w(px(200.)).child(field(&view.adb_command)))
+        .child(button("pt-debug-command-run", p, "执行命令", {
+            let e = entity.clone();
+            let cmd = view.adb_command.clone();
+            move |_, cx| {
+                let c = cmd.read(cx).value().to_string();
+                spawn_debug(cx, e.clone(), DebugAct::Command(c));
+            }
+        }));
+    card.child(pair_row).child(connect_row).child(install_row).child(command_row).child(output_box("pt-debug-output", p, &view.debug_output, "自检结果和 ADB 命令输出都会显示在这里。")).into_any_element()
 }
 
 fn pick_and_send(device_id: String, folder: bool, cx: &mut App) {

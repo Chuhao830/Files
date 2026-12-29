@@ -545,6 +545,69 @@ pub(crate) fn adb_install(path: &str) -> String {
     format!("$ adb install -r {path}\n{}", adb(&["install", "-r", path], None))
 }
 
+/// Split a typed adb command into arguments. Supports single/double quotes; keeps backslashes untouched so Windows
+/// paths such as `D:\\Files\\app.apk` work without escaping.
+fn split_adb_args(input: &str) -> Result<Vec<String>, String> {
+    let mut args = Vec::new();
+    let mut cur = String::new();
+    let mut quote: Option<char> = None;
+    let mut has = false;
+    for ch in input.chars() {
+        match quote {
+            Some(q) => {
+                if ch == q {
+                    quote = None;
+                } else {
+                    cur.push(ch);
+                    has = true;
+                }
+            }
+            None => {
+                if ch == '"' || ch == '\'' {
+                    quote = Some(ch);
+                    has = true;
+                } else if ch.is_whitespace() {
+                    if has {
+                        args.push(std::mem::take(&mut cur));
+                        has = false;
+                    }
+                } else {
+                    cur.push(ch);
+                    has = true;
+                }
+            }
+        }
+    }
+    if quote.is_some() {
+        return Err("命令里的引号没有闭合".to_string());
+    }
+    if has {
+        args.push(cur);
+    }
+    Ok(args)
+}
+
+/// 手动执行一条 adb 命令（开头的 `adb` 可写可不写），输出与内置按钮共用同一个输出框。
+pub(crate) fn adb_custom_command(input: &str) -> String {
+    let trimmed = input.trim();
+    if trimmed.is_empty() {
+        return "请输入 adb 命令，例如：devices -l、mdns services、shell getprop ro.product.model".to_string();
+    }
+    let mut args = match split_adb_args(trimmed) {
+        Ok(v) => v,
+        Err(e) => return e,
+    };
+    if args.first().is_some_and(|a| a.eq_ignore_ascii_case("adb")) {
+        args.remove(0);
+    }
+    if args.is_empty() {
+        return "请输入 adb 后面要执行的命令，例如：devices -l".to_string();
+    }
+    let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+    let out = adb(&refs, None);
+    format!("$ adb {}\n{out}", refs.join(" "))
+}
+
 pub(crate) fn adb_logcat() -> String {
     format!("$ adb logcat -d -t 200\n{}", adb(&["logcat", "-d", "-t", "200"], None))
 }
