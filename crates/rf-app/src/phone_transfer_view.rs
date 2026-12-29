@@ -594,7 +594,7 @@ fn fmt_elapsed(ms: u64) -> String {
     }
 }
 
-fn whiteboard(p: &Palette, snap: &PhoneSnapshot, input: &Entity<TextareaState>, history_open: bool, entity: Entity<PhoneTransferView>, cx: &mut App) -> AnyElement {
+fn whiteboard(p: &Palette, snap: &PhoneSnapshot, input: &Entity<TextareaState>, history_open: bool, entity: Entity<PhoneTransferView>, _cx: &mut App) -> AnyElement {
     let board = snap.board.clone().unwrap_or_default();
     let input_for_copy = input.clone();
     let input_for_send = input.clone();
@@ -679,7 +679,8 @@ fn remote_browser(p: &Palette, snap: &PhoneSnapshot, name_input: &Entity<InputSt
         return None;
     }
     let dir_label = if r.dir.is_empty() { "电脑：手机共享目录".to_string() } else { r.dir.clone() };
-    let mut list = v_flex().w_full().gap_1().id(("pt-remote-list", r.dir.clone())).h(px(300.)).overflow_y_scroll().p_1();
+    let dir_hash = r.dir.bytes().fold(1469598103934665603u64, |h, b| (h ^ b as u64).wrapping_mul(1099511628211));
+    let mut list = v_flex().w_full().gap_1().id(("pt-remote-list", dir_hash)).h(px(300.)).overflow_y_scroll().p_1();
     for (i, e) in r.entries.iter().enumerate() {
         let selected = r.selected.contains(&e.path);
         let size = if e.is_dir { String::new() } else { format!("  {}", format::size(e.size)) };
