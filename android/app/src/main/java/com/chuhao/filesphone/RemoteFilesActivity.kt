@@ -5,6 +5,7 @@ import android.app.AlertDialog
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -15,6 +16,7 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.text.InputType
 import android.widget.LinearLayout
@@ -25,11 +27,14 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
+import java.util.zip.ZipInputStream
 
-/** Browses the PC's shared folders (home folder) like a file manager: open folders, multi-select, copy/cut/paste
- *  within the PC, download to the phone, upload phone files into the current PC folder, and delete. */
+/** Browses the PC's shared folders (home folder) like a file manager: open folders, multi-select files and folders,
+ *  copy/cut/paste, download files and folders (zip), upload phone files, and delete. */
 class RemoteFilesActivity : Activity() {
     private data class Entry(val name: String, val path: String, val isDir: Boolean, val size: Long)
 
@@ -44,7 +49,13 @@ class RemoteFilesActivity : Activity() {
     private lateinit var titleView: TextView
     private lateinit var statusView: TextView
     private lateinit var listBox: LinearLayout
+    private lateinit var multiBtn: Button
+    private lateinit var selectRow: LinearLayout
+    private lateinit var hiddenCheck: CheckBox
     private var currentPath = ""
+    private var lastQuery = ""
+    private var showHidden = false
+    private var multiSelect = false
     private var entries: List<Entry> = emptyList()
     private val selected = linkedSetOf<String>()
 
@@ -75,28 +86,56 @@ class RemoteFilesActivity : Activity() {
 
         val nav = row()
         nav.addView(button("← 上一级", false) { goUp() })
-        nav.addView(button("刷新", false) { load(currentPath) })
-        nav.addView(button("复制", false) { copySelection(false) })
+        nav.addView(button("刷新", false) { reload() })
+        multiBtn = button("多选", false) { toggleMulti() }
+        nav.addView(multiBtn)
         root.addView(nav)
+
+        selectRow = row().apply { visibility = View.GONE }
+        selectRow.addView(button("全选", false) { selectAllVisible() })
+        selectRow.addView(button("取消全选", false) { clearSelection() })
+        root.addView(selectRow)
+
         val ops = row()
+        ops.addView(button("复制", false) { copySelection(false) })
         ops.addView(button("剪切", false) { copySelection(true) })
         ops.addView(button("粘贴到当前目录", true) { pasteHere() })
-        ops.addView(button("下载到手机", false) { downloadSelection() })
         root.addView(ops)
         val ops2 = row()
+        ops2.addView(button("下载到手机", false) { downloadSelection() })
         ops2.addView(button("删除所选", false) { deleteSelection() })
-        ops2.addView(button("上传手机文件到当前目录", true) { pickUpload() })
+        ops2.addView(button("上传手机文件", true) { pickUpload() })
         root.addView(ops2)
         val ops3 = row()
         ops3.addView(button("新建文件夹", false) { newFolder() })
         ops3.addView(button("重命名所选", false) { renameSelected() })
         ops3.addView(button("搜索", false) { searchHere() })
         root.addView(ops3)
+
+        val hiddenRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(6), 0, 0)
+        }
+        hiddenCheck = CheckBox(this).apply {
+            text = "显示隐藏文件"
+            textSize = 13f
+            setTextColor(Color.rgb(36, 48, 68))
+            isChecked = false
+            buttonTintList = ColorStateList.valueOf(Color.rgb(37, 99, 235))
+            setOnCheckedChangeListener { _, checked ->
+                showHidden = checked
+                if (lastQuery.isNotEmpty()) runSearch(lastQuery) else load(currentPath)
+            }
+        }
+        hiddenRow.addView(hiddenCheck)
+        root.addView(hiddenRow)
+
         val hint = TextView(this).apply {
-            text = "点文件夹进入，点文件勾选；可复制/剪切/粘贴、下载到手机、上传手机文件，也支持新建文件夹、重命名和搜索当前目录。"
+            text = "点文件夹进入；左侧勾选框可直接选择文件或文件夹。点「多选」后，点任意一项都是勾选/取消，支持全选。下载文件夹会自动打包成 zip 并解压到手机。"
             textSize = 11f
             setTextColor(Color.rgb(110, 120, 135))
-            setPadding(0, dp(4), 0, dp(8))
+            setPadding(0, dp(2), 0, dp(8))
             setLineSpacing(dp(2).toFloat(), 1f)
         }
         root.addView(hint)
@@ -141,8 +180,18 @@ class RemoteFilesActivity : Activity() {
 
     private fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
 
+    private fun hiddenQuery(): String = if (showHidden) "&show_hidden=1" else "&show_hidden=0"
+
+    private fun visibleEntries(): List<Entry> = if (showHidden) entries else entries.filter { !it.name.startsWith(".") }
+
+    private fun reload() {
+        if (lastQuery.isNotEmpty()) runSearch(lastQuery) else load(currentPath)
+    }
+
     private fun load(path: String) {
-        val url = if (path.isEmpty()) "$base/api/fs/list" else "$base/api/fs/list?path=${enc(path)}"
+        lastQuery = ""
+        val url = if (path.isEmpty()) "$base/api/fs/list?show_hidden=${if (showHidden) 1 else 0}"
+        else "$base/api/fs/list?path=${enc(path)}${hiddenQuery()}"
         statusView.text = "正在读取…"
         Thread {
             try {
@@ -168,7 +217,7 @@ class RemoteFilesActivity : Activity() {
                     entries = out
                     selected.clear()
                     titleView.text = if (actual.isEmpty()) "浏览电脑文件" else actual
-                    statusView.text = if (actual.isEmpty()) "电脑共享目录" else "共 ${out.size} 项"
+                    statusView.text = if (actual.isEmpty()) "电脑共享目录" else "共 ${visibleEntries().size} 项"
                     renderList()
                 }
             } catch (e: Exception) {
@@ -177,49 +226,100 @@ class RemoteFilesActivity : Activity() {
         }.start()
     }
 
+    private fun toggleMulti() {
+        multiSelect = !multiSelect
+        multiBtn.text = if (multiSelect) "完成多选" else "多选"
+        selectRow.visibility = if (multiSelect) View.VISIBLE else View.GONE
+        renderList()
+        updateSelectionStatus()
+    }
+
+    private fun selectAllVisible() {
+        for (e in visibleEntries()) selected.add(e.path)
+        renderList()
+        updateSelectionStatus()
+    }
+
+    private fun clearSelection() {
+        selected.clear()
+        renderList()
+        updateSelectionStatus()
+    }
+
+    private fun toggleSelection(path: String) {
+        if (selected.contains(path)) selected.remove(path) else selected.add(path)
+        renderList()
+        updateSelectionStatus()
+    }
+
     private fun renderList() {
         listBox.removeAllViews()
-        if (entries.isEmpty()) {
+        val visible = visibleEntries()
+        if (visible.isEmpty()) {
             listBox.addView(TextView(this).apply {
-                text = if (currentPath.isEmpty()) "电脑没有共享目录" else "这个文件夹是空的"
+                text = if (currentPath.isEmpty()) "电脑没有共享目录" else if (showHidden) "这个文件夹是空的" else "这个文件夹是空的（有隐藏文件时可勾选上方“显示隐藏文件”）"
                 textSize = 13f
                 setTextColor(Color.rgb(110, 120, 135))
                 setPadding(dp(4), dp(16), dp(4), dp(16))
             })
             return
         }
-        for (e in entries) {
+        for (e in visible) {
             val checked = selected.contains(e.path)
-            val mark = if (checked) "☑" else "☐"
-            val icon = if (e.isDir) "📁" else "📄"
-            val size = if (e.isDir) "" else " · ${sizeText(e.size)}"
-            val tv = TextView(this).apply {
-                text = "$mark $icon ${e.name}$size"
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = rounded(if (checked) Color.rgb(219, 234, 254) else Color.WHITE, 4)
+                setPadding(dp(4), dp(4), dp(10), dp(4))
+            }
+            val cb = CheckBox(this).apply {
+                isChecked = checked
+                isAllCaps = false
+                minimumWidth = 0
+                minimumHeight = 0
+                setPadding(0, 0, 0, 0)
+                buttonTintList = ColorStateList.valueOf(Color.rgb(37, 99, 235))
+                layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
+            }
+            cb.setOnClickListener { toggleSelection(e.path) }
+            item.addView(cb)
+            val kind = TextView(this).apply {
+                text = if (e.isDir) "文件夹" else "文件"
+                textSize = 11f
+                setTextColor(if (e.isDir) Color.rgb(37, 99, 235) else Color.rgb(120, 130, 145))
+                layoutParams = LinearLayout.LayoutParams(dp(46), LinearLayout.LayoutParams.WRAP_CONTENT)
+            }
+            item.addView(kind)
+            val name = TextView(this).apply {
+                text = if (e.isDir) e.name else "${e.name} · ${sizeText(e.size)}"
                 textSize = 14f
                 setTextColor(Color.rgb(27, 31, 39))
                 setTypeface(if (e.isDir) Typeface.DEFAULT_BOLD else Typeface.DEFAULT)
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.MIDDLE
-                background = rounded(if (checked) Color.rgb(219, 234, 254) else Color.WHITE, 4)
-                setPadding(dp(10), dp(10), dp(10), dp(10))
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             }
-            tv.setOnClickListener {
-                if (e.isDir) {
+            item.addView(name)
+            val click = View.OnClickListener {
+                if (multiSelect) {
+                    toggleSelection(e.path)
+                } else if (e.isDir) {
                     load(e.path)
                 } else {
-                    if (checked) selected.remove(e.path) else selected.add(e.path)
-                    renderList()
-                    updateSelectionStatus()
+                    toggleSelection(e.path)
                 }
             }
-            listBox.addView(tv, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            item.setOnClickListener(click)
+            name.setOnClickListener(click)
+            listBox.addView(item, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                 topMargin = dp(3); bottomMargin = dp(3)
             })
         }
     }
 
     private fun updateSelectionStatus() {
-        statusView.text = if (selected.isEmpty()) "共 ${entries.size} 项" else "已选 ${selected.size} 项（共 ${entries.size} 项）"
+        val count = visibleEntries().size
+        statusView.text = if (selected.isEmpty()) "共 $count 项" else "已选 ${selected.size} 项（共 $count 项）"
     }
 
     private fun prompt(title: String, initial: String, onOk: (String) -> Unit) {
@@ -274,7 +374,7 @@ class RemoteFilesActivity : Activity() {
                     runOnUiThread {
                         if (r.code == 200) {
                             Toast.makeText(this, "已重命名", Toast.LENGTH_SHORT).show()
-                            load(currentPath)
+                            reload()
                         } else {
                             Toast.makeText(this, if (r.code == 409) "目标名称已存在" else "重命名失败（HTTP ${r.code}）", Toast.LENGTH_LONG).show()
                         }
@@ -287,39 +387,44 @@ class RemoteFilesActivity : Activity() {
     }
 
     private fun searchHere() {
-        prompt("搜索当前目录及子目录", "") { q ->
+        prompt("搜索当前目录及子目录", lastQuery) { q ->
             if (q.isEmpty()) {
                 load(currentPath)
                 return@prompt
             }
-            statusView.text = "正在搜索…"
-            Thread {
-                try {
-                    val url = "$base/api/fs/search?path=${enc(currentPath)}&q=${enc(q)}"
-                    val r = LanHttp.request(url, "GET", token, null, null)
-                    if (r.code != 200) {
-                        runOnUiThread { statusView.text = "搜索失败（HTTP ${r.code}）" }
-                        return@Thread
-                    }
-                    val j = JSONObject(r.body)
-                    val arr = j.optJSONArray("entries") ?: JSONArray()
-                    val out = ArrayList<Entry>()
-                    for (i in 0 until arr.length()) {
-                        val o = arr.optJSONObject(i) ?: continue
-                        out.add(Entry(o.optString("name", ""), o.optString("path", ""), o.optBoolean("is_dir", false), o.optLong("size", 0)))
-                    }
-                    runOnUiThread {
-                        entries = out
-                        selected.clear()
-                        titleView.text = "搜索：$q"
-                        statusView.text = if (out.isEmpty()) "没有找到匹配项" else "找到 ${out.size} 项（点文件夹进入它所在位置，点文件勾选）"
-                        renderList()
-                    }
-                } catch (e: Exception) {
-                    runOnUiThread { statusView.text = "搜索失败：${e.message ?: "网络错误"}" }
-                }
-            }.start()
+            runSearch(q)
         }
+    }
+
+    private fun runSearch(q: String) {
+        lastQuery = q
+        statusView.text = "正在搜索…"
+        Thread {
+            try {
+                val url = "$base/api/fs/search?path=${enc(currentPath)}&q=${enc(q)}${hiddenQuery()}"
+                val r = LanHttp.request(url, "GET", token, null, null)
+                if (r.code != 200) {
+                    runOnUiThread { statusView.text = "搜索失败（HTTP ${r.code}）" }
+                    return@Thread
+                }
+                val j = JSONObject(r.body)
+                val arr = j.optJSONArray("entries") ?: JSONArray()
+                val out = ArrayList<Entry>()
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    out.add(Entry(o.optString("name", ""), o.optString("path", ""), o.optBoolean("is_dir", false), o.optLong("size", 0)))
+                }
+                runOnUiThread {
+                    entries = out
+                    selected.clear()
+                    titleView.text = "搜索：$q"
+                    statusView.text = if (out.isEmpty()) "没有找到匹配项" else "找到 ${visibleEntries().size} 项（点文件夹进入它所在位置，点左侧勾选框选择）"
+                    renderList()
+                }
+            } catch (e: Exception) {
+                runOnUiThread { statusView.text = "搜索失败：${e.message ?: "网络错误"}" }
+            }
+        }.start()
     }
 
     private fun goUp() {
@@ -374,44 +479,91 @@ class RemoteFilesActivity : Activity() {
         return File(baseDir, "Files闪传").apply { mkdirs() }
     }
 
+    private fun uniqueFile(dir: File, name: String): File {
+        var dest = File(dir, name)
+        if (!dest.exists()) return dest
+        val dot = name.lastIndexOf('.')
+        val stem = if (dot > 0) name.substring(0, dot) else name
+        val ext = if (dot > 0) name.substring(dot) else ""
+        var i = 1
+        while (true) {
+            dest = File(dir, "$stem ($i)$ext")
+            if (!dest.exists()) return dest
+            i++
+        }
+    }
+
+    private fun extractZip(zipFile: File, destDir: File) {
+        val root = destDir.canonicalFile
+        root.mkdirs()
+        ZipInputStream(FileInputStream(zipFile)).use { zis ->
+            while (true) {
+                val entry = zis.nextEntry ?: break
+                val out = File(root, entry.name)
+                val canonical = out.canonicalFile
+                if (canonical == root || canonical.path.startsWith(root.path + File.separator)) {
+                    if (entry.isDirectory) {
+                        canonical.mkdirs()
+                    } else {
+                        canonical.parentFile?.mkdirs()
+                        FileOutputStream(canonical).use { fos -> zis.copyTo(fos, 64 * 1024) }
+                    }
+                }
+                zis.closeEntry()
+            }
+        }
+    }
+
     private fun downloadSelection() {
-        val targets = entries.filter { !it.isDir && selected.contains(it.path) }
+        val targets = visibleEntries().filter { selected.contains(it.path) }
         if (targets.isEmpty()) {
-            Toast.makeText(this, "请先点选要下载的文件", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "请先勾选要下载的文件或文件夹", Toast.LENGTH_SHORT).show()
             return
         }
-        statusView.text = "正在下载 ${targets.size} 个文件到手机…"
+        statusView.text = "正在下载 ${targets.size} 项到手机…"
+        val baseDir = saveDir()
+        val useHidden = showHidden
         Thread {
             var ok = 0
             var lastErr = ""
             for (t in targets) {
                 try {
-                    var name = t.name
-                    var dest = File(saveDir(), name)
-                    var i = 1
-                    while (dest.exists()) {
-                        val dot = name.lastIndexOf('.')
-                        val stem = if (dot > 0) name.substring(0, dot) else name
-                        val ext = if (dot > 0) name.substring(dot) else ""
-                        dest = File(saveDir(), "$stem ($i)$ext")
-                        i++
+                    if (t.isDir) {
+                        val zip = File(cacheDir, "remote_${System.currentTimeMillis()}.zip")
+                        try {
+                            LanHttp.download("$base/api/fs/download_zip?path=${enc(t.path)}&show_hidden=${if (useHidden) 1 else 0}", token, zip)
+                            val dest = uniqueFile(baseDir, t.name)
+                            extractZip(zip, dest)
+                            ok++
+                        } finally {
+                            zip.delete()
+                        }
+                    } else {
+                        val dest = uniqueFile(baseDir, t.name)
+                        LanHttp.download("$base/api/fs/download?path=${enc(t.path)}", token, dest)
+                        ok++
                     }
-                    LanHttp.download("$base/api/fs/download?path=${enc(t.path)}", token, dest)
-                    ok++
                 } catch (e: Exception) {
                     lastErr = e.message ?: "下载失败"
                 }
+                runOnUiThread { statusView.text = "正在下载 $ok/${targets.size} 项…" }
             }
-            val dir = saveDir().absolutePath
             runOnUiThread {
-                statusView.text = if (ok == targets.size) "已下载 $ok 个文件到 $dir" else "已下载 $ok/${targets.size} 个文件" + (if (lastErr.isEmpty()) "" else "：$lastErr")
-                Toast.makeText(this, "下载完成：$ok 个文件", Toast.LENGTH_SHORT).show()
+                statusView.text = if (ok == targets.size) "已下载 $ok 项到 ${baseDir.absolutePath}" else "已下载 $ok/${targets.size} 项" + (if (lastErr.isEmpty()) "" else "：$lastErr")
+                Toast.makeText(this, "下载完成：$ok 项", Toast.LENGTH_SHORT).show()
             }
         }.start()
     }
 
     private fun deleteSelection() {
         if (selected.isEmpty()) return
+        AlertDialog.Builder(this).setTitle("删除所选").setMessage("确定删除选中的 ${selected.size} 项吗？")
+            .setPositiveButton("删除") { _, _ -> doDelete() }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    private fun doDelete() {
         val paths = JSONArray().apply { for (p in selected) put(p) }
         val body = JSONObject().put("paths", paths).toString().toByteArray(StandardCharsets.UTF_8)
         statusView.text = "正在删除…"
@@ -421,7 +573,7 @@ class RemoteFilesActivity : Activity() {
                 runOnUiThread {
                     if (r.code == 200) {
                         statusView.text = "已删除"
-                        load(currentPath)
+                        reload()
                     } else statusView.text = "删除失败（HTTP ${r.code}）"
                 }
             } catch (e: Exception) {
@@ -491,7 +643,7 @@ class RemoteFilesActivity : Activity() {
             }
             runOnUiThread {
                 statusView.text = if (ok == uris.size) "已上传 $ok 个文件到当前电脑文件夹" else "已上传 $ok/${uris.size} 个文件" + (if (lastErr.isEmpty()) "" else "：$lastErr")
-                load(currentPath)
+                reload()
             }
         }.start()
     }

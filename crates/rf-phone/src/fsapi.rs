@@ -4,7 +4,7 @@
 use std::fs;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
-use std::time::{UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Deserialize;
 use serde_json::json;
@@ -41,6 +41,28 @@ fn modified_ms(meta: &fs::Metadata) -> u64 {
     meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_millis() as u64).unwrap_or(0)
 }
 
+/// Hidden files: dot-prefixed everywhere, plus the Windows hidden attribute.
+pub(crate) fn is_hidden(path: &Path, name: &str) -> bool {
+    if name.starts_with('.') {
+        return true;
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt as _;
+        if let Ok(meta) = fs::metadata(path) {
+            // FILE_ATTRIBUTE_HIDDEN = 0x2
+            if meta.file_attributes() & 0x2 != 0 {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn query_flag(query: &str, key: &str) -> bool {
+    matches!(query_param(query, key).as_deref(), Some("1") | Some("true") | Some("yes"))
+}
+
 fn entry_of(path: &Path) -> Option<FsEntry> {
     let meta = fs::metadata(path).ok()?;
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.display().to_string());
@@ -53,7 +75,7 @@ fn root_entry(path: &Path) -> FsEntry {
     FsEntry { name, path: path.to_string_lossy().into_owned(), is_dir: true, size: 0, modified_ms: 0 }
 }
 
-fn listing(inner: &Inner, raw_path: &str) -> Option<FsListing> {
+fn listing(inner: &Inner, raw_path: &str, show_hidden: bool) -> Option<FsListing> {
     let all_roots = roots(inner);
     if raw_path.trim().is_empty() {
         let entries = all_roots.iter().map(|r| root_entry(r)).collect();
@@ -69,7 +91,12 @@ fn listing(inner: &Inner, raw_path: &str) -> Option<FsListing> {
     } else {
         dir.parent().filter(|p| p.starts_with(root)).map(|p| p.to_string_lossy().into_owned())
     };
-    let mut entries: Vec<FsEntry> = fs::read_dir(&dir).ok()?.filter_map(|e| e.ok()).filter_map(|e| entry_of(&e.path())).collect();
+    let mut entries: Vec<FsEntry> = fs::read_dir(&dir)
+        .ok()?
+        .filter_map(|e| e.ok())
+        .filter(|e| show_hidden || !is_hidden(&e.path(), &e.file_name().to_string_lossy()))
+        .filter_map(|e| entry_of(&e.path()))
+        .collect();
     entries.sort_by(|a, b| b.is_dir.cmp(&a.is_dir).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
     Some(FsListing { path: dir.to_string_lossy().into_owned(), parent, entries })
 }
@@ -110,7 +137,7 @@ fn remove_any(path: &Path) -> io::Result<()> {
     }
 }
 
-fn search_dir(dir: &Path, q: &str, out: &mut Vec<FsEntry>, depth: usize) {
+fn search_dir(dir: &Path, q: &str, out: &mut Vec<FsEntry>, depth: usize, show_hidden: bool) {
     if depth > 8 || out.len() >= 200 {
         return;
     }
@@ -123,14 +150,45 @@ fn search_dir(dir: &Path, q: &str, out: &mut Vec<FsEntry>, depth: usize) {
         if ent.file_type().map(|t| t.is_symlink()).unwrap_or(false) {
             continue;
         }
+        if !show_hidden && is_hidden(&path, &ent.file_name().to_string_lossy()) {
+            continue;
+        }
         let Some(e) = entry_of(&path) else { continue };
         if e.name.to_lowercase().contains(q) {
             out.push(e);
         }
         if path.is_dir() {
-            search_dir(&path, q, out, depth + 1);
+            search_dir(&path, q, out, depth + 1, show_hidden);
         }
     }
+}
+
+fn zip_add_tree(zw: &mut zip::ZipWriter<fs::File>, base: &Path, rel: &Path, show_hidden: bool) -> io::Result<()> {
+    let mut children: Vec<_> = fs::read_dir(base)?.filter_map(|e| e.ok()).collect();
+    children.sort_by_key(|e| e.file_name());
+    for ent in children {
+        let path = ent.path();
+        let name = ent.file_name();
+        let name_str = name.to_string_lossy();
+        if !show_hidden && is_hidden(&path, &name_str) {
+            continue;
+        }
+        if ent.file_type().map(|t| t.is_symlink()).unwrap_or(false) {
+            continue;
+        }
+        let child_rel = rel.join(&name);
+        let zip_name = child_rel.to_string_lossy().replace('\\', "/");
+        if path.is_dir() {
+            zw.add_directory(format!("{zip_name}/"), zip::write::SimpleFileOptions::default())?;
+            zip_add_tree(zw, &path, &child_rel, show_hidden)?;
+        } else if path.is_file() {
+            let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+            zw.start_file(zip_name, opts)?;
+            let mut f = fs::File::open(&path)?;
+            io::copy(&mut f, zw)?;
+        }
+    }
+    Ok(())
 }
 
 pub(crate) fn handle(method: &str, path: &str, query: &str, body: &[u8], stream: &mut std::net::TcpStream, inner: &Inner) -> io::Result<()> {
@@ -141,8 +199,9 @@ pub(crate) fn handle(method: &str, path: &str, query: &str, body: &[u8], stream:
         }
         ("GET", "/api/fs/list") => {
             let raw = query_param(query, "path").unwrap_or_default();
+            let show_hidden = query_flag(query, "show_hidden");
             // An empty path is valid (list roots); a non-empty path that cannot be resolved is forbidden, not "empty".
-            match listing(inner, &raw) {
+            match listing(inner, &raw, show_hidden) {
                 Some(list) => respond_json(stream, 200, serde_json::to_value(list).unwrap_or_default()),
                 None if raw.trim().is_empty() => respond_json(stream, 200, serde_json::to_value(FsListing { path: String::new(), parent: None, entries: roots(inner).iter().map(|r| root_entry(r)).collect() }).unwrap_or_default()),
                 None => respond_json(stream, 403, json!({"error": "folder is outside the shared folders"})),
@@ -169,6 +228,39 @@ pub(crate) fn handle(method: &str, path: &str, query: &str, body: &[u8], stream:
                 stream.write_all(&buf[..n])?;
             }
             stream.flush()
+        }
+        ("GET", "/api/fs/download_zip") => {
+            let raw = query_param(query, "path").unwrap_or_default();
+            let show_hidden = query_flag(query, "show_hidden");
+            let Some(dir) = resolve_existing(inner, &raw).filter(|p| p.is_dir()) else {
+                return respond_json(stream, 404, json!({"error": "folder not found"}));
+            };
+            let stamp = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+            let tmp = std::env::temp_dir().join(format!("files-folder-{}-{stamp}.zip", std::process::id()));
+            let build = (|| -> io::Result<()> {
+                let file = fs::File::create(&tmp)?;
+                let mut zw = zip::ZipWriter::new(file);
+                zip_add_tree(&mut zw, &dir, Path::new(""), show_hidden)?;
+                zw.finish()?;
+                Ok(())
+            })();
+            if let Err(e) = build {
+                let _ = fs::remove_file(&tmp);
+                return respond_json(stream, 500, json!({"error": e.to_string()}));
+            }
+            let len = fs::metadata(&tmp).map(|m| m.len()).unwrap_or(0);
+            let head = format!("HTTP/1.1 200 OK\r\nContent-Type: application/zip\r\nContent-Length: {len}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n");
+            let send = (|| -> io::Result<()> {
+                stream.write_all(head.as_bytes())?;
+                let mut f = fs::File::open(&tmp)?;
+                io::copy(&mut f, stream)?;
+                stream.flush()
+            })();
+            let _ = fs::remove_file(&tmp);
+            if let Err(e) = send {
+                return Err(e);
+            }
+            Ok(())
         }
         ("POST", "/api/fs/mkdir") => {
             #[derive(Deserialize)]
@@ -223,6 +315,7 @@ pub(crate) fn handle(method: &str, path: &str, query: &str, body: &[u8], stream:
         }
         ("GET", "/api/fs/search") => {
             let raw_dir = query_param(query, "path").unwrap_or_default();
+            let show_hidden = query_flag(query, "show_hidden");
             let q = query_param(query, "q").unwrap_or_default().trim().to_lowercase();
             let all_roots = roots(inner);
             let dirs: Vec<PathBuf> = if raw_dir.trim().is_empty() { all_roots.clone() } else { resolve_dir(inner, &raw_dir).into_iter().collect() };
@@ -232,7 +325,7 @@ pub(crate) fn handle(method: &str, path: &str, query: &str, body: &[u8], stream:
             let mut out: Vec<FsEntry> = Vec::new();
             if !q.is_empty() {
                 for d in &dirs {
-                    search_dir(d, &q, &mut out, 0);
+                    search_dir(d, &q, &mut out, 0, show_hidden);
                     if out.len() >= 200 { break; }
                 }
             }

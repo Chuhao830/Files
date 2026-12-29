@@ -75,8 +75,9 @@ pub fn board_set(device: &TrustedDevice, text: &str) -> Result<super::Board, Str
 }
 
 /// Lists a remote folder. An empty `path` lists the shared roots.
-pub fn fs_list(device: &TrustedDevice, path: &str) -> Result<FsListing, String> {
-    let url = if path.is_empty() { "/api/fs/list".to_string() } else { format!("/api/fs/list?path={}", encode_path(path)) };
+pub fn fs_list(device: &TrustedDevice, path: &str, show_hidden: bool) -> Result<FsListing, String> {
+    let hidden = if show_hidden { "&show_hidden=1" } else { "" };
+    let url = if path.is_empty() { format!("/api/fs/list?show_hidden={}", if show_hidden { 1 } else { 0 }) } else { format!("/api/fs/list?path={}{hidden}", encode_path(path)) };
     let (status, body) = http(device, "GET", &url, None, &[])?;
     let v = json_or_error(status, &body, "列出文件夹")?;
     serde_json::from_value(v).map_err(|e| format!("文件夹数据无效：{e}"))
@@ -116,8 +117,8 @@ pub fn fs_rename(device: &TrustedDevice, path: &str, name: &str) -> Result<(), S
 }
 
 /// Searches names under `dir` on the phone (empty `dir` searches the shared roots).
-pub fn fs_search(device: &TrustedDevice, dir: &str, q: &str) -> Result<FsListing, String> {
-    let url = format!("/api/fs/search?path={}&q={}", encode_path(dir), encode_path(q));
+pub fn fs_search(device: &TrustedDevice, dir: &str, q: &str, show_hidden: bool) -> Result<FsListing, String> {
+    let url = format!("/api/fs/search?path={}&q={}&show_hidden={}", encode_path(dir), encode_path(q), if show_hidden { 1 } else { 0 });
     let (status, body) = http(device, "GET", &url, None, &[])?;
     let v = json_or_error(status, &body, "搜索文件")?;
     serde_json::from_value(v).map_err(|e| format!("搜索结果无效：{e}"))

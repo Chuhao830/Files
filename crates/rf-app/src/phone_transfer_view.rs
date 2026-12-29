@@ -18,6 +18,13 @@ use crate::t;
 use crate::settings_view::button;
 use crate::theme::Palette;
 
+/// One clean input frame shared by every single-line field on this page: a single outer 1px border and the inner
+/// Input with its own appearance (border/background/focus ring) turned off, so focusing never adds a second frame.
+fn text_field(p: &Palette, input: &Entity<InputState>) -> Div {
+    div().w_full().h(px(30.)).px_2().flex().items_center().rounded(crate::theme::radius_sm()).bg(p.hover)
+        .border_1().border_color(p.border).child(crate::text_menu::input(input).appearance(false).flex_1())
+}
+
 pub struct PhoneTransferView {
     /// `None` follows the default: collapsed once a phone has been paired, expanded before that.
     info_open: Option<bool>,
@@ -36,6 +43,19 @@ pub struct PhoneTransferView {
     adb_pair_code: Entity<InputState>,
     adb_apk_path: Entity<InputState>,
     adb_command: Entity<InputState>,
+    adb_target: Entity<InputState>,
+    adb_app_pkg: Entity<InputState>,
+    adb_fav_name: Entity<InputState>,
+    adb_remote_path: Entity<InputState>,
+    adb_local_path: Entity<InputState>,
+    adb_remote_dest: Entity<InputState>,
+    adb_ports: Entity<InputState>,
+    adb_logcat_filter: Entity<InputState>,
+    adb_history: Vec<String>,
+    logcat_stream: Option<std::sync::Arc<crate::wireless_debug::LogcatStream>>,
+    logcat_paused: bool,
+    screenrecord_active: bool,
+    confirm_action: Option<(String, DebugAct)>,
 }
 
 impl PhoneTransferView {
@@ -54,18 +74,61 @@ impl PhoneTransferView {
         let adb_pair_code = cx.new(|cx| InputState::new(window, cx).placeholder("手机上显示的 6 位配对码"));
         let adb_apk_path = cx.new(|cx| InputState::new(window, cx).placeholder("APK 文件完整路径，如 D:\\Files_手机传输_Android.apk"));
         let adb_command = cx.new(|cx| InputState::new(window, cx).placeholder("输入 adb 命令，如 devices -l 或 shell getprop ro.product.model（可省略 adb）"));
+        let adb_target = cx.new(|cx| InputState::new(window, cx).placeholder("设备序列号（查设备列表后粘贴；留空自动选择第一个在线设备）"));
+        let adb_app_pkg = cx.new(|cx| InputState::new(window, cx).placeholder("应用包名，如 com.tencent.mm（点「应用列表」可查看）"));
+        let adb_fav_name = cx.new(|cx| InputState::new(window, cx).placeholder("收藏名称（可选）"));
+        let adb_remote_path = cx.new(|cx| InputState::new(window, cx).placeholder("手机上的路径，如 /sdcard 或 /sdcard/DCIM").default_value("/sdcard"));
+        let adb_local_path = cx.new(|cx| InputState::new(window, cx).placeholder("电脑文件/保存路径（拉取留空则存到 下载/FilesADB）"));
+        let adb_remote_dest = cx.new(|cx| InputState::new(window, cx).placeholder("推送到手机的目标路径（留空 /sdcard/Download/）"));
+        let adb_ports = cx.new(|cx| InputState::new(window, cx).placeholder("两个端口，如 8080 8080（删除时取第一个）"));
+        let adb_logcat_filter = cx.new(|cx| InputState::new(window, cx).placeholder("实时日志过滤关键词（如 ActivityManager 或包名，立即生效）"));
         Self {
             info_open: None, edit_open: false, host_input, port_input, board_input, board_synced: None, board_history_open: false, remote_name_input, remote_query_input,
             debug_open: false, debug_busy: false, debug_output: String::new(),
-            adb_pair_code, adb_apk_path, adb_command,
+            adb_pair_code, adb_apk_path, adb_command, adb_target, adb_app_pkg, adb_fav_name,
+            adb_remote_path, adb_local_path, adb_remote_dest, adb_ports, adb_logcat_filter,
+            adb_history: Vec::new(), logcat_stream: None, logcat_paused: false, screenrecord_active: false,
+            confirm_action: None,
         }
+    }
+
+    fn push_history(&mut self, cmd: &str) {
+        let cmd = cmd.trim().to_string();
+        if cmd.is_empty() {
+            return;
+        }
+        self.adb_history.retain(|c| c != &cmd);
+        self.adb_history.insert(0, cmd);
+        self.adb_history.truncate(10);
+    }
+
+    fn start_logcat_poll(&mut self, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(std::time::Duration::from_millis(450)).await;
+                let alive = this
+                    .update(cx, |v, cx| {
+                        let Some(stream) = v.logcat_stream.as_ref() else { return false };
+                        let snap = stream.snapshot();
+                        let text = if snap.is_empty() { "（实时日志已启动，等待输出…）".to_string() } else { snap };
+                        if v.debug_output != text {
+                            v.debug_output = text;
+                            cx.notify();
+                        }
+                        true
+                    })
+                    .unwrap_or(false);
+                if !alive {
+                    break;
+                }
+            }
+        })
+        .detach();
     }
 
     fn address_editor(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
         let field = |label: &'static str, input: &Entity<InputState>| {
-            v_flex().gap_1().child(div().text_size(px(11.)).text_color(p.text_tertiary).child(label)).child(
-                div().h(px(30.)).px_2().flex().items_center().rounded(crate::theme::radius_sm()).bg(p.hover).child(crate::text_menu::input(input)),
-            )
+            v_flex().gap_1().child(div().text_size(px(11.)).text_color(p.text_tertiary).child(label)).child(text_field(p, input))
         };
         let save = cx.entity();
         let reset = cx.entity();
@@ -126,6 +189,14 @@ impl PhoneTransferView {
             )
             .child(div().text_size(px(11.)).text_color(p.text_secondary).child("留空电脑地址会自动使用当前 Wi‑Fi 地址；自定义后请确保手机能访问该地址，二维码和复制地址会同步更新。"))
             .into_any_element()
+    }
+}
+
+impl Drop for PhoneTransferView {
+    fn drop(&mut self) {
+        if let Some(stream) = &self.logcat_stream {
+            stream.stop();
+        }
     }
 }
 
@@ -539,14 +610,12 @@ fn whiteboard(p: &Palette, snap: &PhoneSnapshot, input: &Entity<TextareaState>, 
         .child(h_flex().w_full().items_center().gap_2()
             .child(Icon::new(L::ClipboardCopy).size(px(16.)).text_color(p.accent))
             .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child("内容白板")))
-        .child(div().w_full().rounded(corner(px(6.))).border_1().border_color(p.border).bg(p.card_bg).px_2().py_1().child(crate::text_menu::textarea(input)))
+        .child(div().w_full().rounded(corner(px(6.))).border_1().border_color(p.border).bg(p.card_bg).px_2().py_1().child(crate::text_menu::textarea(input).appearance(false).w_full()))
         .child(h_flex().gap_2().items_center().flex_wrap()
             .child(button("pt-board-send", p, "更新白板", move |_, cx| {
                 let text = input_for_send.read(cx).value().to_string();
-                if text.trim().is_empty() {
-                    phone::set_notice(cx, "白板内容为空：请先输入文字或网址".to_string());
-                } else if phone::set_board(cx, &text, Some(expected)) {
-                    phone::set_notice(cx, "白板已更新，手机会自动刷新".to_string());
+                if phone::set_board(cx, &text, Some(expected)) {
+                    phone::set_notice(cx, if text.is_empty() { "白板已清空，手机会自动同步".to_string() } else { "白板已更新，手机会自动刷新".to_string() });
                 } else {
                     phone::set_notice(cx, "白板已在另一端更新，已刷新为最新内容，请确认后再更新".to_string());
                 }
@@ -610,21 +679,23 @@ fn remote_browser(p: &Palette, snap: &PhoneSnapshot, name_input: &Entity<InputSt
         return None;
     }
     let dir_label = if r.dir.is_empty() { "电脑：手机共享目录".to_string() } else { r.dir.clone() };
-    let mut list = v_flex().w_full().gap_1();
+    let mut list = v_flex().w_full().gap_1().id(("pt-remote-list", r.dir.clone())).h(px(300.)).overflow_y_scroll().p_1();
     for (i, e) in r.entries.iter().enumerate() {
         let selected = r.selected.contains(&e.path);
-        let mark = if e.is_dir { "📁" } else if selected { "☑" } else { "☐" };
         let size = if e.is_dir { String::new() } else { format!("  {}", format::size(e.size)) };
-        let label = format!("{mark} {}{size}", e.name);
+        let label = format!("{}{size}", e.name);
+        let path_check = e.path.clone();
         let path = e.path.clone();
         let is_dir = e.is_dir;
-        list = list.child(h_flex().w_full().child(button(("pt-remote-entry", i), p, label, move |_, cx| {
-            if is_dir {
-                phone::remote_load(cx, &path);
-            } else {
-                phone::remote_select(cx, &path);
-            }
-        })));
+        list = list.child(h_flex().w_full().gap_2().items_center()
+            .child(button(("pt-remote-check", i), p, if selected { "已选" } else { "选择" }, move |_, cx| phone::remote_select(cx, &path_check)))
+            .child(div().flex_1().min_w_0().child(button(("pt-remote-entry", i), p, label, move |_, cx| {
+                if is_dir {
+                    phone::remote_load(cx, &path);
+                } else {
+                    phone::remote_select(cx, &path);
+                }
+            }))));
     }
     if r.loaded && r.entries.is_empty() && !r.busy {
         list = list.child(div().text_size(px(12.)).text_color(p.text_tertiary).child(if r.dir.is_empty() { "手机没有共享目录" } else { "这个文件夹是空的" }));
@@ -642,6 +713,7 @@ fn remote_browser(p: &Palette, snap: &PhoneSnapshot, name_input: &Entity<InputSt
                 .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).child(format!("浏览手机文件 · {}", r.device_name)))
                 .child(div().flex_1())
                 .child(div().text_size(px(11.)).text_color(p.text_tertiary).child(clip_hint))
+                .child(button("pt-remote-hidden", p, if r.show_hidden { "显示隐藏文件：开" } else { "显示隐藏文件：关" }, |_, cx| phone::remote_toggle_hidden(cx)))
                 .child(button("pt-remote-close", p, "关闭", |_, cx| phone::remote_close(cx))))
             .child(div().w_full().text_size(px(12.)).text_color(p.text_secondary).child(dir_label))
             .child(h_flex().gap_2().items_center().flex_wrap()
@@ -666,7 +738,7 @@ fn remote_browser(p: &Palette, snap: &PhoneSnapshot, name_input: &Entity<InputSt
                 .child(button("pt-remote-upload", p, "上传电脑文件…", |_, cx| phone::remote_upload_pick(cx)))
                 .child(button("pt-remote-delete", p, "删除所选", |_, cx| phone::remote_delete(cx))))
             .child(h_flex().w_full().gap_2().items_center().flex_wrap()
-                .child(div().h(px(30.)).w(px(210.)).px_2().flex().items_center().rounded(crate::theme::radius_sm()).bg(p.hover).child(crate::text_menu::input(name_input)))
+                .child(div().w(px(210.)).child(text_field(p, name_input)))
                 .child(button("pt-remote-mkdir", p, "新建文件夹", move |_, cx| {
                     let name = name_for_mkdir.read(cx).value().to_string();
                     phone::remote_mkdir(cx, &name);
@@ -676,7 +748,7 @@ fn remote_browser(p: &Palette, snap: &PhoneSnapshot, name_input: &Entity<InputSt
                     phone::remote_rename_selected(cx, &name);
                 })))
             .child(h_flex().w_full().gap_2().items_center().flex_wrap()
-                .child(div().h(px(30.)).w(px(260.)).px_2().flex().items_center().rounded(crate::theme::radius_sm()).bg(p.hover).child(crate::text_menu::input(query_input)))
+                .child(div().w(px(260.)).child(text_field(p, query_input)))
                 .child(button("pt-remote-search", p, "搜索", move |_, cx| {
                     let q = query_for_search.read(cx).value().to_string();
                     phone::remote_search(cx, &q);
@@ -706,6 +778,22 @@ enum DebugAct {
     Install(String),
     Logcat,
     Command(String),
+    Target(String),
+    Reconnect,
+    InstallMode(String, String),
+    Apps,
+    AppAction(String, String),
+    DeviceInfo,
+    Screenshot,
+    RecordStart,
+    RecordStop,
+    FileLs(String),
+    Pull(String, String),
+    Push(String, String),
+    CrashZip,
+    Perf(String),
+    Ports(String, String),
+    Scrcpy,
 }
 
 impl DebugAct {
@@ -721,6 +809,22 @@ impl DebugAct {
             DebugAct::Install(path) => wd::adb_install(path),
             DebugAct::Logcat => wd::adb_logcat(),
             DebugAct::Command(cmd) => wd::adb_custom_command(cmd),
+            DebugAct::Target(serial) => wd::adb_set_target(serial),
+            DebugAct::Reconnect => wd::adb_reconnect_saved(),
+            DebugAct::InstallMode(path, mode) => wd::adb_install_mode(path, mode),
+            DebugAct::Apps => wd::adb_app_list(),
+            DebugAct::AppAction(pkg, action) => wd::adb_app_action(pkg, action),
+            DebugAct::DeviceInfo => wd::adb_device_info(),
+            DebugAct::Screenshot => wd::adb_screenshot(),
+            DebugAct::RecordStart => wd::adb_screenrecord_start(),
+            DebugAct::RecordStop => wd::adb_screenrecord_stop(),
+            DebugAct::FileLs(path) => wd::adb_remote_ls(path),
+            DebugAct::Pull(remote, local) => wd::adb_remote_pull(remote, local),
+            DebugAct::Push(local, remote) => wd::adb_remote_push(local, remote),
+            DebugAct::CrashZip => wd::adb_collect_crash(),
+            DebugAct::Perf(pkg) => wd::adb_perf(pkg),
+            DebugAct::Ports(action, ports) => wd::adb_ports(action, ports),
+            DebugAct::Scrcpy => wd::adb_start_scrcpy(),
         }
     }
 }
@@ -753,14 +857,18 @@ fn output_box(id: &'static str, p: &Palette, text: &str, placeholder: &str) -> A
     v_flex()
         .id(id)
         .w_full()
-        .max_h(px(230.))
+        .max_h(px(300.))
         .overflow_y_scroll()
         .p_2()
         .rounded(corner(px(6.)))
         .bg(p.hover.opacity(0.55))
         .border_1()
         .border_color(p.border)
-        .children(body.lines().map(|line| div().text_size(px(11.)).text_color(p.text_secondary).child(line.to_string())))
+        .children(body.lines().map(|line| {
+            let low = line.to_lowercase();
+            let crash = low.contains("fatal exception") || low.contains("androidruntime") || low.contains("anr in") || low.contains("error") || low.contains("failed") || low.contains("exception") || line.contains("失败");
+            div().text_size(px(11.)).text_color(if crash { p.danger } else { p.text_secondary }).child(line.to_string())
+        }))
         .into_any_element()
 }
 
@@ -774,7 +882,7 @@ fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferV
         .gap_2()
         .child(Icon::new(L::Activity).size(px(16.)).text_color(p.accent))
         .child(div().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).text_color(p.text).child("无线调试"))
-        .child(div().flex_1().text_size(px(11.)).text_color(p.text_secondary).child("闪传连接自检（端口 / 局域网 / 防火墙）与 ADB 无线调试（配对 / 连接 / 装 APK / 抓日志）"))
+        .child(div().flex_1().text_size(px(11.)).text_color(p.text_secondary).child("闪传连接自检 + ADB 无线调试工具箱（日志 / 应用 / 截屏录屏 / 文件 / 性能 / 端口 / 投屏）"))
         .child(button("pt-debug-toggle", p, if open { "收起" } else { "展开" }, move |_, cx| {
             toggle_entity.update(cx, |this, cx| {
                 this.debug_open = !open;
@@ -790,9 +898,10 @@ fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferV
         Some((u, _, _)) => (u.clone(), port_of_url(u), true),
         None => (String::new(), 0, false),
     };
-    let field = |input: &Entity<InputState>| {
-        div().w_full().h(px(30.)).px_2().flex().items_center().rounded(crate::theme::radius_sm()).bg(p.hover).child(crate::text_menu::input(input).flex_1())
-    };
+    let field = |input: &Entity<InputState>| text_field(p, input);
+    let sec = |title: &'static str| div().w_full().pt_1().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).text_color(p.text).child(title);
+    let hint = |text: &'static str| div().w_full().text_size(px(11.)).text_color(p.text_tertiary).child(text);
+
     let mut diag_actions = h_flex().gap_2().items_center().flex_wrap();
     diag_actions = diag_actions.child(button("pt-debug-diag", p, "立即自检", {
         let e = entity.clone();
@@ -806,10 +915,13 @@ fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferV
     if busy {
         diag_actions = diag_actions.child(div().text_size(px(11.)).text_color(p.accent).child("执行中…"));
     }
+    card = card.child(diag_actions);
+
+    // Target device + pairing/connection
     card = card
-        .child(diag_actions)
-        .child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).text_color(p.text).child("ADB 无线调试（手机「开发者选项 → 无线调试」）"))
-        .child(div().text_size(px(11.)).text_color(p.text_tertiary).child("不需要手动安装 adb：找不到时会自动下载官方 Android Platform Tools。顺序：手机点「使用配对码配对设备」→ 在下面只输入 6 位配对码点「配对」，电脑会自动发现手机地址并连接（手机和电脑需在同一 Wi‑Fi）。"));
+        .child(sec("ADB 无线调试（手机「开发者选项 → 无线调试」）"))
+        .child(hint("不需要手动安装 adb：找不到时会自动下载官方 Android Platform Tools。手机点「使用配对码配对设备」→ 输入 6 位配对码点「配对」会自动发现并连接；多设备时可指定序列号。"))
+        .child(hint_box(p, &crate::wireless_debug::adb_target_hint()));
     let pair_row = h_flex().gap_2().items_center().flex_wrap()
         .child(div().w(px(170.)).child(field(&view.adb_pair_code)))
         .child(button("pt-debug-pair", p, "配对（自动获取地址）", {
@@ -819,11 +931,24 @@ fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferV
                 let c = code.read(cx).value().to_string();
                 spawn_debug(cx, e.clone(), DebugAct::Pair(c));
             }
+        }))
+        .child(div().w(px(220.)).child(field(&view.adb_target)))
+        .child(button("pt-debug-target", p, "设为当前设备", {
+            let e = entity.clone();
+            let input = view.adb_target.clone();
+            move |_, cx| {
+                let s = input.read(cx).value().to_string();
+                spawn_debug(cx, e.clone(), DebugAct::Target(s));
+            }
         }));
     let connect_row = h_flex().gap_2().items_center().flex_wrap()
         .child(button("pt-debug-connect", p, "连接手机（自动查找）", {
             let e = entity.clone();
             move |_, cx| spawn_debug(cx, e.clone(), DebugAct::Connect)
+        }))
+        .child(button("pt-debug-reconnect", p, "自动重连上次设备", {
+            let e = entity.clone();
+            move |_, cx| spawn_debug(cx, e.clone(), DebugAct::Reconnect)
         }))
         .child(button("pt-debug-devices", p, "设备列表", {
             let e = entity.clone();
@@ -831,11 +956,19 @@ fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferV
         }))
         .child(button("pt-debug-disconnect", p, "断开全部", {
             let e = entity.clone();
-            move |_, cx| spawn_debug(cx, e.clone(), DebugAct::Disconnect)
+            move |_, cx| {
+                let act = DebugAct::Disconnect;
+                e.update(cx, |v, cx| {
+                    v.confirm_action = Some(("确定断开所有 ADB 无线连接吗？".to_string(), act));
+                    cx.notify();
+                });
+            }
         }));
-    let install_row = h_flex().gap_2().items_center().flex_wrap()
-        .child(div().w(px(420.)).child(field(&view.adb_apk_path)))
-        .child(button("pt-debug-install", p, "安装 APK", {
+
+    // APK install options
+    let install_row = h_flex().w_full().gap_2().items_center().flex_wrap()
+        .child(div().w(px(400.)).child(field(&view.adb_apk_path)))
+        .child(button("pt-debug-install", p, "普通安装", {
             let e = entity.clone();
             let path = view.adb_apk_path.clone();
             move |_, cx| {
@@ -843,21 +976,432 @@ fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferV
                 spawn_debug(cx, e.clone(), DebugAct::Install(pth));
             }
         }))
-        .child(button("pt-debug-logcat", p, "抓取 logcat", {
+        .child(button("pt-debug-install-keep", p, "覆盖安装（保留数据）", {
             let e = entity.clone();
-            move |_, cx| spawn_debug(cx, e.clone(), DebugAct::Logcat)
+            let path = view.adb_apk_path.clone();
+            move |_, cx| {
+                let pth = path.read(cx).value().to_string();
+                spawn_debug(cx, e.clone(), DebugAct::InstallMode(pth, "keep".to_string()));
+            }
+        }))
+        .child(button("pt-debug-install-reinstall", p, "卸载后重装", {
+            let e = entity.clone();
+            let path = view.adb_apk_path.clone();
+            move |_, cx| {
+                let pth = path.read(cx).value().to_string();
+                e.update(cx, |v, cx| {
+                    v.confirm_action = Some(("将卸载已安装的同包名应用并重新安装（会清除该应用数据），确定继续吗？".to_string(), DebugAct::InstallMode(pth, "reinstall".to_string())));
+                    cx.notify();
+                });
+            }
+        }))
+        .child(button("pt-debug-install-launch", p, "安装并启动", {
+            let e = entity.clone();
+            let path = view.adb_apk_path.clone();
+            move |_, cx| {
+                let pth = path.read(cx).value().to_string();
+                spawn_debug(cx, e.clone(), DebugAct::InstallMode(pth, "launch".to_string()));
+            }
         }));
+
+    // Manual command + favorites + history
     let command_row = h_flex().w_full().gap_2().items_center()
         .child(div().flex_1().min_w(px(200.)).child(field(&view.adb_command)))
+        .child(div().w(px(140.)).child(field(&view.adb_fav_name)))
         .child(button("pt-debug-command-run", p, "执行命令", {
             let e = entity.clone();
             let cmd = view.adb_command.clone();
             move |_, cx| {
                 let c = cmd.read(cx).value().to_string();
+                let c2 = c.clone();
+                e.update(cx, |v, cx| {
+                    v.push_history(&c2);
+                    cx.notify();
+                });
                 spawn_debug(cx, e.clone(), DebugAct::Command(c));
             }
+        }))
+        .child(button("pt-debug-fav-save", p, "收藏命令", {
+            let e = entity.clone();
+            let name_in = view.adb_fav_name.clone();
+            let cmd_in = view.adb_command.clone();
+            move |_, cx| {
+                let name = name_in.read(cx).value().to_string();
+                let cmd = cmd_in.read(cx).value().to_string();
+                let msg = crate::wireless_debug::adb_favorite_save(&name, &cmd);
+                e.update(cx, |v, cx| {
+                    v.debug_output = msg;
+                    cx.notify();
+                });
+            }
         }));
-    card.child(pair_row).child(connect_row).child(install_row).child(command_row).child(output_box("pt-debug-output", p, &view.debug_output, "自检结果和 ADB 命令输出都会显示在这里。")).into_any_element()
+    let mut fav_row = h_flex().w_full().gap_2().items_center().flex_wrap().child(div().text_size(px(11.)).text_color(p.text_tertiary).child("收藏："));
+    let favs = crate::wireless_debug::adb_favorites();
+    if favs.is_empty() {
+        fav_row = fav_row.child(div().text_size(px(11.)).text_color(p.text_tertiary).child("还没有收藏的命令"));
+    }
+    for (i, fav) in favs.iter().enumerate() {
+        let e = entity.clone();
+        let cmd = fav.command.clone();
+        fav_row = fav_row.child(button(("pt-fav-run", i), p, fav.name.clone(), move |_, cx| {
+            spawn_debug(cx, e.clone(), DebugAct::Command(cmd.clone()));
+        }));
+        let e = entity.clone();
+        let name = fav.name.clone();
+        fav_row = fav_row.child(button(("pt-fav-del", i), p, "删", move |_, cx| {
+            let msg = crate::wireless_debug::adb_favorite_delete(&name);
+            e.update(cx, |v, cx| {
+                v.debug_output = msg;
+                cx.notify();
+            });
+        }));
+    }
+    let mut hist_row = h_flex().w_full().gap_2().items_center().flex_wrap().child(div().text_size(px(11.)).text_color(p.text_tertiary).child("历史："));
+    if view.adb_history.is_empty() {
+        hist_row = hist_row.child(div().text_size(px(11.)).text_color(p.text_tertiary).child("执行过的命令会出现在这里"));
+    }
+    for (i, hist) in view.adb_history.iter().enumerate() {
+        let input = view.adb_command.clone();
+        let cmd = hist.clone();
+        let label: String = if cmd.chars().count() > 26 { cmd.chars().take(26).collect::<String>() + "…" } else { cmd.clone() };
+        hist_row = hist_row.child(button(("pt-hist", i), p, label, move |window, cx| {
+            input.update(cx, |inp, cx| inp.set_value(cmd.clone(), window, cx));
+        }));
+    }
+
+    // Live logcat
+    let logcat_live = view.logcat_stream.is_some();
+    let stream_opt = view.logcat_stream.clone();
+    let paused_now = view.logcat_paused;
+    let logcat_row1 = h_flex().w_full().gap_2().items_center().flex_wrap()
+        .child(div().flex_1().min_w(px(220.)).child(field(&view.adb_logcat_filter)))
+        .child(button("pt-debug-logcat-once", p, "抓取一次 logcat", {
+            let e = entity.clone();
+            move |_, cx| spawn_debug(cx, e.clone(), DebugAct::Logcat)
+        }))
+        .child(button("pt-debug-logcat-live", p, if logcat_live { "停止实时日志" } else { "开始实时日志" }, {
+            let e = entity.clone();
+            let filter_in = view.adb_logcat_filter.clone();
+            let stream_opt = view.logcat_stream.clone();
+            move |_, cx| {
+                if let Some(stream) = stream_opt.clone() {
+                    stream.stop();
+                    let tail = format!("{}\n\n（已停止实时日志）", stream.snapshot());
+                    e.update(cx, |v, cx| {
+                        v.logcat_stream = None;
+                        v.logcat_paused = false;
+                        v.debug_output = tail;
+                        cx.notify();
+                    });
+                } else {
+                    let f = filter_in.read(cx).value().to_string();
+                    let e2 = e.clone();
+                    cx.spawn(async move |cx| {
+                        let res = cx.background_executor().spawn(async move { crate::wireless_debug::logcat_start(f) }).await;
+                        let _ = cx.update(|cx| {
+                            e2.update(cx, |v, cx| {
+                                match res {
+                                    Ok(stream) => {
+                                        v.logcat_stream = Some(stream);
+                                        v.logcat_paused = false;
+                                        v.debug_output = "（实时日志已启动，等待输出…）".to_string();
+                                        v.start_logcat_poll(cx);
+                                    }
+                                    Err(err) => v.debug_output = err,
+                                }
+                                cx.notify();
+                            });
+                        });
+                    })
+                    .detach();
+                }
+            }
+        }));
+    let logcat_row2 = h_flex().w_full().gap_2().items_center().flex_wrap()
+        .child(button("pt-debug-logcat-apply-filter", p, "应用过滤", {
+            let filter_in = view.adb_logcat_filter.clone();
+            let stream_opt = view.logcat_stream.clone();
+            move |_, cx| {
+                if let Some(stream) = &stream_opt {
+                    let f = filter_in.read(cx).value().to_string();
+                    stream.set_filter(f);
+                }
+            }
+        }))
+        .child(button("pt-debug-logcat-pause", p, if paused_now { "继续滚动" } else { "暂停滚动" }, {
+            let e = entity.clone();
+            let stream_opt = view.logcat_stream.clone();
+            move |_, cx| {
+                if let Some(stream) = &stream_opt {
+                    let next = !paused_now;
+                    stream.set_paused(next);
+                    e.update(cx, |v, cx| {
+                        v.logcat_paused = next;
+                        cx.notify();
+                    });
+                }
+            }
+        }))
+        .child(button("pt-debug-logcat-clear", p, "清空日志", {
+            let e = entity.clone();
+            let stream_opt = view.logcat_stream.clone();
+            move |_, cx| {
+                if let Some(stream) = &stream_opt {
+                    stream.clear();
+                    e.update(cx, |v, cx| {
+                        v.debug_output = "（实时日志已清空，等待新输出…）".to_string();
+                        cx.notify();
+                    });
+                }
+            }
+        }))
+        .child(button("pt-debug-logcat-export", p, "导出日志", {
+            let e = entity.clone();
+            let stream_opt = view.logcat_stream.clone();
+            move |_, cx| {
+                if let Some(stream) = &stream_opt {
+                    let msg = stream.export();
+                    let snap = stream.snapshot();
+                    phone::set_notice(cx, msg.clone());
+                    e.update(cx, |v, cx| {
+                        v.debug_output = format!("{}\n\n{}", snap, msg);
+                        cx.notify();
+                    });
+                } else {
+                    phone::set_notice(cx, "请先开始实时日志，再导出".to_string());
+                }
+            }
+        }))
+        .child(div().text_size(px(11.)).text_color(p.text_tertiary).child("崩溃 / Error / Exception 行会标红"));
+
+    // Device info + app management
+    let app_row = h_flex().w_full().gap_2().items_center().flex_wrap()
+        .child(button("pt-debug-devinfo", p, "设备信息", {
+            let e = entity.clone();
+            move |_, cx| spawn_debug(cx, e.clone(), DebugAct::DeviceInfo)
+        }))
+        .child(button("pt-debug-apps", p, "应用列表", {
+            let e = entity.clone();
+            move |_, cx| spawn_debug(cx, e.clone(), DebugAct::Apps)
+        }))
+        .child(div().flex_1().min_w(px(220.)).child(field(&view.adb_app_pkg)))
+        .child(button("pt-debug-app-stop", p, "强行停止", {
+            let e = entity.clone();
+            let pkg_in = view.adb_app_pkg.clone();
+            move |_, cx| {
+                let pkg = pkg_in.read(cx).value().to_string();
+                spawn_debug(cx, e.clone(), DebugAct::AppAction(pkg, "force-stop".to_string()));
+            }
+        }))
+        .child(button("pt-debug-app-clear", p, "清除数据", {
+            let e = entity.clone();
+            let pkg_in = view.adb_app_pkg.clone();
+            move |_, cx| {
+                let pkg = pkg_in.read(cx).value().trim().to_string();
+                e.update(cx, |v, cx| {
+                    v.confirm_action = Some((format!("确定清除应用 {pkg} 的全部数据吗？此操作不可恢复。"), DebugAct::AppAction(pkg.clone(), "clear".to_string())));
+                    cx.notify();
+                });
+            }
+        }))
+        .child(button("pt-debug-app-uninstall", p, "卸载应用", {
+            let e = entity.clone();
+            let pkg_in = view.adb_app_pkg.clone();
+            move |_, cx| {
+                let pkg = pkg_in.read(cx).value().trim().to_string();
+                e.update(cx, |v, cx| {
+                    v.confirm_action = Some((format!("确定卸载应用 {pkg} 吗？"), DebugAct::AppAction(pkg.clone(), "uninstall".to_string())));
+                    cx.notify();
+                });
+            }
+        }))
+        .child(button("pt-debug-perf", p, "性能查看", {
+            let e = entity.clone();
+            let pkg_in = view.adb_app_pkg.clone();
+            move |_, cx| {
+                let pkg = pkg_in.read(cx).value().to_string();
+                spawn_debug(cx, e.clone(), DebugAct::Perf(pkg));
+            }
+        }))
+        .child(button("pt-debug-crashzip", p, "崩溃日志打包 ZIP", {
+            let e = entity.clone();
+            move |_, cx| spawn_debug(cx, e.clone(), DebugAct::CrashZip)
+        }));
+
+    // Screenshot / record / scrcpy
+    let rec_active = view.screenrecord_active;
+    let screen_row = h_flex().w_full().gap_2().items_center().flex_wrap()
+        .child(button("pt-debug-shot", p, "截屏保存到电脑", {
+            let e = entity.clone();
+            move |_, cx| spawn_debug(cx, e.clone(), DebugAct::Screenshot)
+        }))
+        .child(button("pt-debug-rec-start", p, if rec_active { "正在录屏…（重新开始）" } else { "开始录屏" }, {
+            let e = entity.clone();
+            move |_, cx| {
+                spawn_debug(cx, e.clone(), DebugAct::RecordStart);
+                e.update(cx, |v, cx| {
+                    v.screenrecord_active = true;
+                    cx.notify();
+                });
+            }
+        }))
+        .child(button("pt-debug-rec-stop", p, "停止并保存录屏", {
+            let e = entity.clone();
+            move |_, cx| {
+                spawn_debug(cx, e.clone(), DebugAct::RecordStop);
+                e.update(cx, |v, cx| {
+                    v.screenrecord_active = false;
+                    cx.notify();
+                });
+            }
+        }))
+        .child(button("pt-debug-scrcpy", p, "scrcpy 投屏控制", {
+            let e = entity.clone();
+            move |_, cx| spawn_debug(cx, e.clone(), DebugAct::Scrcpy)
+        }))
+        .child(div().text_size(px(11.)).text_color(p.text_tertiary).child("截屏存「图片/FilesADB」，录屏存「视频/FilesADB」，日志/打包默认存桌面 FilesADB"));
+
+    // ADB channel file browser
+    let file_row = h_flex().w_full().gap_2().items_center().flex_wrap()
+        .child(div().w(px(300.)).child(field(&view.adb_remote_path)))
+        .child(button("pt-debug-ls", p, "列出手机目录", {
+            let e = entity.clone();
+            let input = view.adb_remote_path.clone();
+            move |_, cx| {
+                let pth = input.read(cx).value().to_string();
+                spawn_debug(cx, e.clone(), DebugAct::FileLs(pth));
+            }
+        }))
+        .child(button("pt-debug-pull", p, "拉取到电脑", {
+            let e = entity.clone();
+            let remote = view.adb_remote_path.clone();
+            let local = view.adb_local_path.clone();
+            move |_, cx| {
+                let r = remote.read(cx).value().to_string();
+                let l = local.read(cx).value().to_string();
+                spawn_debug(cx, e.clone(), DebugAct::Pull(r, l));
+            }
+        }));
+    let push_row = h_flex().w_full().gap_2().items_center().flex_wrap()
+        .child(div().w(px(300.)).child(field(&view.adb_local_path)))
+        .child(div().w(px(220.)).child(field(&view.adb_remote_dest)))
+        .child(button("pt-debug-push", p, "推送到手机", {
+            let e = entity.clone();
+            let local = view.adb_local_path.clone();
+            let remote = view.adb_remote_dest.clone();
+            move |_, cx| {
+                let l = local.read(cx).value().to_string();
+                let r = remote.read(cx).value().to_string();
+                spawn_debug(cx, e.clone(), DebugAct::Push(l, r));
+            }
+        }));
+
+    // Port forward / reverse
+    let ports_row = h_flex().w_full().gap_2().items_center().flex_wrap()
+        .child(div().w(px(240.)).child(field(&view.adb_ports)))
+        .child(button("pt-debug-port-list", p, "查看端口映射", {
+            let e = entity.clone();
+            move |_, cx| spawn_debug(cx, e.clone(), DebugAct::Ports("list".to_string(), String::new()))
+        }))
+        .child(button("pt-debug-port-fwd", p, "添加 forward", {
+            let e = entity.clone();
+            let input = view.adb_ports.clone();
+            move |_, cx| {
+                let s = input.read(cx).value().to_string();
+                spawn_debug(cx, e.clone(), DebugAct::Ports("forward".to_string(), s));
+            }
+        }))
+        .child(button("pt-debug-port-rev", p, "添加 reverse", {
+            let e = entity.clone();
+            let input = view.adb_ports.clone();
+            move |_, cx| {
+                let s = input.read(cx).value().to_string();
+                spawn_debug(cx, e.clone(), DebugAct::Ports("reverse".to_string(), s));
+            }
+        }))
+        .child(button("pt-debug-port-rmf", p, "删除 forward", {
+            let e = entity.clone();
+            let input = view.adb_ports.clone();
+            move |_, cx| {
+                let s = input.read(cx).value().to_string();
+                e.update(cx, |v, cx| {
+                    v.confirm_action = Some((format!("确定删除 forward 映射（端口输入：{s}）吗？"), DebugAct::Ports("remove_forward".to_string(), s.clone())));
+                    cx.notify();
+                });
+            }
+        }))
+        .child(button("pt-debug-port-rmr", p, "删除 reverse", {
+            let e = entity.clone();
+            let input = view.adb_ports.clone();
+            move |_, cx| {
+                let s = input.read(cx).value().to_string();
+                e.update(cx, |v, cx| {
+                    v.confirm_action = Some((format!("确定删除 reverse 映射（端口输入：{s}）吗？"), DebugAct::Ports("remove_reverse".to_string(), s.clone())));
+                    cx.notify();
+                });
+            }
+        }));
+
+    let confirm_bar = view.confirm_action.clone().map(|(label, act)| {
+        let e_yes = entity.clone();
+        let e_no = entity.clone();
+        h_flex().w_full().gap_2().items_center().flex_wrap()
+            .px_2().py_2().rounded(corner(px(6.))).bg(p.danger.opacity(0.08)).border_1().border_color(p.danger.opacity(0.4))
+            .child(div().flex_1().min_w(px(200.)).text_size(px(12.)).text_color(p.danger).child(label))
+            .child(button("pt-debug-confirm-yes", p, "确认执行", move |_, cx| {
+                e_yes.update(cx, |v, cx| {
+                    v.confirm_action = None;
+                    cx.notify();
+                });
+                spawn_debug(cx, e_yes.clone(), act.clone());
+            }))
+            .child(button("pt-debug-confirm-no", p, "取消", move |_, cx| {
+                e_no.update(cx, |v, cx| {
+                    v.confirm_action = None;
+                    cx.notify();
+                });
+            }))
+            .into_any_element()
+    });
+
+    card = card
+        .child(pair_row)
+        .child(connect_row)
+        .child(sec("安装 APK"))
+        .child(install_row)
+        .child(sec("手动 adb 命令与快捷收藏"))
+        .child(command_row)
+        .child(fav_row)
+        .child(hist_row)
+        .child(sec("实时 logcat 日志流（过滤 / 暂停 / 清空 / 导出 / 崩溃标红）"))
+        .child(logcat_row1)
+        .child(logcat_row2)
+        .child(sec("设备信息 / 应用管理 / 性能 / 崩溃报告"))
+        .child(app_row)
+        .child(sec("截屏 / 录屏 / scrcpy 投屏"))
+        .child(screen_row)
+        .child(sec("ADB 通道文件浏览（/sdcard 浏览 / pull / push）"))
+        .child(file_row)
+        .child(push_row)
+        .child(sec("端口转发 forward / reverse"))
+        .child(ports_row);
+    if let Some(bar) = confirm_bar {
+        card = card.child(bar);
+    }
+    card.child(output_box("pt-debug-output", p, &view.debug_output, "自检结果和 ADB 命令输出都会显示在这里。")).into_any_element()
+}
+
+fn hint_box(p: &Palette, text: &str) -> AnyElement {
+    div()
+        .w_full()
+        .px_2()
+        .py_1()
+        .rounded(corner(px(6.)))
+        .bg(p.hover.opacity(0.5))
+        .text_size(px(11.))
+        .text_color(p.text_secondary)
+        .child(text.to_string())
+        .into_any_element()
 }
 
 fn pick_and_send(device_id: String, folder: bool, cx: &mut App) {

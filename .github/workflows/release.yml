@@ -70,6 +70,14 @@ jobs:
           New-Item -ItemType Directory ${{ matrix.dir }} | Out-Null
           $a = '${{ matrix.out }}'
           Copy-Item "$a/files.exe", "$a/files-elevated.exe", "$a/files-launcher.exe", "$a/files_dialog.dll", LICENSE ${{ matrix.dir }}
+          if ('${{ matrix.arch }}' -eq 'x64') {
+            Invoke-WebRequest -Uri "https://github.com/Genymobile/scrcpy/releases/download/v5.2/scrcpy-win64-v5.2.zip" -OutFile "scrcpy.zip"
+            Expand-Archive -Path "scrcpy.zip" -DestinationPath "scrcpy-tmp" -Force
+            New-Item -ItemType Directory "${{ matrix.dir }}/scrcpy" -Force | Out-Null
+            $sc = Get-ChildItem "scrcpy-tmp" -Directory | Select-Object -First 1
+            Copy-Item "$($sc.FullName)\*" "${{ matrix.dir }}/scrcpy" -Recurse -Force
+            Copy-Item "scrcpy-tmp\*" "${{ matrix.dir }}/scrcpy" -Recurse -Force -ErrorAction SilentlyContinue
+          }
       - name: Upload
         # v7.0.2, pinned to its commit
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

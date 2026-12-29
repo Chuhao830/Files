@@ -112,6 +112,8 @@ pub(crate) struct RemoteUi {
     pub(crate) status: String,
     pub(crate) busy: bool,
     pub(crate) loaded: bool,
+    /// Show dot-prefixed/hidden entries in the remote phone browser. Off by default.
+    pub(crate) show_hidden: bool,
 }
 
 /// The running phone server and what it was started with.
@@ -673,6 +675,20 @@ pub(crate) fn remote_close(cx: &mut App) {
     cx.refresh_windows();
 }
 
+pub(crate) fn remote_toggle_hidden(cx: &mut App) {
+    let dir = if let Some(f) = cx.try_global::<Phone>() {
+        if let Ok(mut r) = f.remote.lock() {
+            r.show_hidden = !r.show_hidden;
+            r.dir.clone()
+        } else {
+            return;
+        }
+    } else {
+        return;
+    };
+    remote_load(cx, &dir);
+}
+
 pub(crate) fn remote_load(cx: &mut App, path: &str) {
     let Some(device) = remote_device(cx) else {
         if let Some(f) = cx.try_global::<Phone>() {
@@ -686,7 +702,7 @@ pub(crate) fn remote_load(cx: &mut App, path: &str) {
     };
     let Some(phone) = cx.try_global::<Phone>() else { return };
     let remote_arc = phone.remote.clone();
-    let id = remote_arc.lock().ok().map(|r| r.device_id.clone()).unwrap_or_default();
+    let (id, show_hidden) = remote_arc.lock().ok().map(|r| (r.device_id.clone(), r.show_hidden)).unwrap_or_default();
     if let Ok(mut r) = remote_arc.lock() {
         r.busy = true;
         r.status = "正在读取手机文件夹…".into();
@@ -695,7 +711,7 @@ pub(crate) fn remote_load(cx: &mut App, path: &str) {
     let path_for_call = path.to_string();
     let path_for_state = path.to_string();
     cx.spawn(async move |cx| {
-        let result = cx.background_executor().spawn(async move { rf_phone::fs_list(&device, &path_for_call) }).await;
+        let result = cx.background_executor().spawn(async move { rf_phone::fs_list(&device, &path_for_call, show_hidden) }).await;
         cx.update(|cx| {
             if let Some(f) = cx.try_global::<Phone>() {
                 if let Ok(mut r) = f.remote.lock() {
@@ -829,18 +845,18 @@ pub(crate) fn remote_search(cx: &mut App, query: &str) {
     let Some(device) = remote_device(cx) else { return };
     let Some(phone) = cx.try_global::<Phone>() else { return };
     let remote_arc = phone.remote.clone();
-    let id = match remote_arc.lock() {
+    let (id, show_hidden) = match remote_arc.lock() {
         Ok(mut r) => {
             r.busy = true;
             r.status = format!("正在搜索“{q}”…");
-            r.device_id.clone()
+            (r.device_id.clone(), r.show_hidden)
         }
         Err(_) => return,
     };
     cx.refresh_windows();
     let q_call = q.clone();
     cx.spawn(async move |cx| {
-        let result = cx.background_executor().spawn(async move { rf_phone::fs_search(&device, &dir, &q_call) }).await;
+        let result = cx.background_executor().spawn(async move { rf_phone::fs_search(&device, &dir, &q_call, show_hidden) }).await;
         cx.update(|cx| {
             if let Some(f) = cx.try_global::<Phone>() {
                 if let Ok(mut r) = f.remote.lock() {
@@ -958,13 +974,13 @@ pub(crate) fn remote_download(cx: &mut App) {
     let Some(device) = remote_device(cx) else { return };
     let Some(phone) = cx.try_global::<Phone>() else { return };
     let remote_arc = phone.remote.clone();
-    let targets: Vec<FsEntry> = {
+    let (targets, show_hidden): (Vec<FsEntry>, bool) = {
         let Ok(r) = remote_arc.lock() else { return };
-        r.entries.iter().filter(|e| !e.is_dir && r.selected.contains(&e.path)).cloned().collect()
+        (r.entries.iter().filter(|e| r.selected.contains(&e.path)).cloned().collect(), r.show_hidden)
     };
     if targets.is_empty() {
         if let Ok(mut r) = remote_arc.lock() {
-            r.status = "请先点选要下载到电脑的文件".into();
+            r.status = "请先点选要下载到电脑的文件或文件夹".into();
         }
         cx.refresh_windows();
         return;
@@ -981,12 +997,35 @@ pub(crate) fn remote_download(cx: &mut App) {
         let (ok, total, last_err) = cx
             .background_executor()
             .spawn(async move {
+                fn pull_tree(device: &TrustedDevice, remote: &str, local: &Path, show_hidden: bool, depth: usize) -> Result<usize, String> {
+                    if depth > 12 {
+                        return Err("目录层级太深".into());
+                    }
+                    let list = rf_phone::fs_list(device, remote, show_hidden)?;
+                    std::fs::create_dir_all(local).map_err(|e| format!("无法创建目录：{e}"))?;
+                    let mut count = 0usize;
+                    for e in list.entries {
+                        let dest = unique_local(local, &e.name);
+                        if e.is_dir {
+                            count += pull_tree(device, &e.path, &dest, show_hidden, depth + 1)?;
+                        } else {
+                            rf_phone::get_to_file(device, &e.path, &dest)?;
+                            count += 1;
+                        }
+                    }
+                    Ok(count)
+                }
                 let _ = std::fs::create_dir_all(&dest_dir_for_call);
                 let mut ok = 0usize;
                 let mut last_err = String::new();
                 for t in &targets {
                     let dest = unique_local(&dest_dir_for_call, &t.name);
-                    match rf_phone::get_to_file(&device, &t.path, &dest) {
+                    let r = if t.is_dir {
+                        pull_tree(&device, &t.path, &dest, show_hidden, 0)
+                    } else {
+                        rf_phone::get_to_file(&device, &t.path, &dest).map(|_| 1)
+                    };
+                    match r {
                         Ok(_) => ok += 1,
                         Err(e) => last_err = e,
                     }
@@ -1000,9 +1039,9 @@ pub(crate) fn remote_download(cx: &mut App) {
                     if r.device_id == id {
                         r.busy = false;
                         r.status = if ok == total {
-                            format!("已下载 {ok} 个文件到电脑：{}", dest_dir.display())
+                            format!("已下载 {ok} 项到电脑：{}", dest_dir.display())
                         } else {
-                            format!("已下载 {ok}/{total} 个文件{}", if last_err.is_empty() { String::new() } else { format!("：{last_err}") })
+                            format!("已下载 {ok}/{total} 项{}", if last_err.is_empty() { String::new() } else { format!("：{last_err}") })
                         };
                         r.selected.clear();
                     }

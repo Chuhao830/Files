@@ -322,7 +322,9 @@ class ReceiveService : Service() {
         } catch (_: Exception) { null }
     }
 
-    private fun fsListing(raw: String): JSONObject? {
+    private fun isHiddenEntry(f: File): Boolean = f.name.startsWith(".")
+
+    private fun fsListing(raw: String, showHidden: Boolean = false): JSONObject? {
         val root = fsRoot().canonicalFile
         if (raw.isBlank()) {
             val arr = org.json.JSONArray().put(fsRootEntry())
@@ -330,7 +332,7 @@ class ReceiveService : Service() {
         }
         val dir = fsResolve(raw) ?: return null
         if (!dir.isDirectory) return null
-        val files = (dir.listFiles() ?: emptyArray()).filter { it.exists() && it.name != "." && it.name != ".." }
+        val files = (dir.listFiles() ?: emptyArray()).filter { it.exists() && it.name != "." && it.name != ".." && (showHidden || !isHiddenEntry(it)) }
         val sorted = files.sortedWith(compareBy<File> { if (it.isDirectory) 0 else 1 }.thenBy { it.name.lowercase() })
         val arr = org.json.JSONArray()
         for (f in sorted) fsEntry(f)?.let { arr.put(it) }
@@ -375,7 +377,8 @@ class ReceiveService : Service() {
         when {
             method == "GET" && path == "/api/fs/roots" -> respond(out, 200, JSONObject().put("roots", org.json.JSONArray().put(fsRootEntry())).toString())
             method == "GET" && path == "/api/fs/list" -> {
-                val list = fsListing(queryParam(query, "path"))
+                val showHidden = queryParam(query, "show_hidden").let { it == "1" || it == "true" || it == "yes" }
+                val list = fsListing(queryParam(query, "path"), showHidden)
                 if (list == null) respond(out, 403, JSONObject().put("error", "folder is outside shared storage").toString())
                 else respond(out, 200, list.toString())
             }
@@ -422,6 +425,7 @@ class ReceiveService : Service() {
             method == "GET" && path == "/api/fs/search" -> {
                 val raw = queryParam(query, "path").trim()
                 val q = queryParam(query, "q").trim().lowercase()
+                val showHidden = queryParam(query, "show_hidden").let { it == "1" || it == "true" || it == "yes" }
                 val dirs = if (raw.isEmpty()) listOf(root) else listOfNotNull(fsResolve(raw)?.takeIf { it.isDirectory })
                 if (dirs.isEmpty()) return respond(out, 403, JSONObject().put("error", "folder is outside shared storage").toString())
                 val arr = org.json.JSONArray()
@@ -430,6 +434,7 @@ class ReceiveService : Service() {
                     val kids = d.listFiles() ?: return
                     for (f in kids) {
                         if (arr.length() >= 200) return
+                        if (!showHidden && isHiddenEntry(f)) continue
                         if (q.isNotEmpty() && f.name.lowercase().contains(q)) fsEntry(f)?.let { arr.put(it) }
                         if (f.isDirectory) walk(f, depth + 1)
                     }
