@@ -787,7 +787,7 @@ fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferV
         None => (String::new(), 0, false),
     };
     let field = |input: &Entity<InputState>| {
-        div().h(px(30.)).px_2().flex().items_center().rounded(crate::theme::radius_sm()).bg(p.hover).child(crate::text_menu::input(input))
+        div().w_full().h(px(30.)).px_2().flex().items_center().rounded(crate::theme::radius_sm()).bg(p.hover).child(crate::text_menu::input(input).flex_1())
     };
     let mut diag_actions = h_flex().gap_2().items_center().flex_wrap();
     diag_actions = diag_actions.child(button("pt-debug-diag", p, "立即自检", {

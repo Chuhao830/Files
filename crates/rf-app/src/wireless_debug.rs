@@ -350,6 +350,117 @@ pub(crate) fn adb_connect(addr: &str) -> String {
     format!("$ adb connect {addr}\n{}", adb(&["connect", addr], None))
 }
 
+/// Native mDNS browse layered under adb's own `adb mdns services`, so an empty adb list (common on Windows) does not
+/// block wireless debugging. Uses mdns-sd (already in the app for nearby devices).
+fn native_mdns_scan(service: &str, timeout: Duration) -> Vec<String> {
+    static DAEMON: OnceLock<Option<mdns_sd::ServiceDaemon>> = OnceLock::new();
+    let Some(daemon) = DAEMON.get_or_init(|| mdns_sd::ServiceDaemon::new().ok()).as_ref() else {
+        return Vec::new();
+    };
+    let Ok(rx) = daemon.browse(service) else {
+        return Vec::new();
+    };
+    let deadline = std::time::Instant::now() + timeout;
+    let mut out = Vec::new();
+    loop {
+        let now = std::time::Instant::now();
+        if now >= deadline {
+            break;
+        }
+        match rx.recv_timeout(deadline - now) {
+            Ok(mdns_sd::ServiceEvent::ServiceResolved(info)) => {
+                let port = info.get_port();
+                if port == 0 {
+                    continue;
+                }
+                let mut addrs: Vec<std::net::IpAddr> = info.get_addresses().iter().copied().collect();
+                addrs.sort_by_key(|a| !a.is_ipv4());
+                if let Some(ip) = addrs.into_iter().next() {
+                    let addr = format!("{ip}:{port}");
+                    if !out.contains(&addr) {
+                        out.push(addr);
+                    }
+                }
+            }
+            Ok(mdns_sd::ServiceEvent::SearchStopped(_)) => break,
+            Ok(_) => {}
+            Err(_) => break,
+        }
+    }
+    let _ = daemon.stop_browse(service);
+    out
+}
+
+/// Finds one wireless-debug service (`_adb-tls-pairing` or `_adb-tls-connect`). Polls `adb mdns services` for a few
+/// seconds, restarts the adb server once when the list stays empty, and simultaneously browses mDNS natively.
+/// Returns `(address, diagnostic_log)`.
+fn discover_target(kind: &str, timeout: Duration) -> (Option<String>, String) {
+    let service = format!("{kind}._tcp.local.");
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = tx.send(native_mdns_scan(&service, timeout));
+    });
+    let start = std::time::Instant::now();
+    let deadline = start + timeout;
+    let mut adb_log = String::new();
+    let mut adb_hit: Option<String> = None;
+    let mut native_hit: Option<String> = None;
+    let mut restarted = false;
+    let mut attempts = 0;
+    let mut rx_open = Some(rx);
+    loop {
+        if adb_hit.is_none() {
+            let services = adb(&["mdns", "services"], None);
+            if services.starts_with("未找到 adb") || services.contains("无法启动命令") || services.contains("无法运行 adb") {
+                return (None, services);
+            }
+            adb_log = services.clone();
+            let (pairing, connect) = parse_mdns(&services);
+            let hit = if kind.contains("pairing") { pairing } else { connect };
+            if hit.is_some() {
+                adb_hit = hit;
+            }
+        }
+        if native_hit.is_none() {
+            if let Some(r) = &rx_open {
+                match r.try_recv() {
+                    Ok(addrs) => {
+                        native_hit = addrs.into_iter().next();
+                        rx_open = None;
+                    }
+                    Err(std::sync::mpsc::TryRecvError::Empty) => {}
+                    Err(_) => rx_open = None,
+                }
+            }
+        }
+        if adb_hit.is_some() || native_hit.is_some() {
+            break;
+        }
+        attempts += 1;
+        if attempts == 3 && !restarted && start.elapsed() >= Duration::from_millis(700) {
+            restarted = true;
+            let _ = adb(&["kill-server"], None);
+            let _ = adb(&["start-server"], None);
+        }
+        if std::time::Instant::now() >= deadline {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(300));
+    }
+    let hit = adb_hit.or(native_hit);
+    let mut log = String::new();
+    if restarted {
+        log.push_str("已自动重启 adb server 重试（adb mDNS 无结果时）\n");
+    }
+    log.push_str(&format!("$ adb mdns services\n{adb_log}\n"));
+    log.push_str(if hit.is_some() {
+        "Files 内置 mDNS 发现：已找到服务\n"
+    } else {
+        "Files 内置 mDNS 发现：未发现服务\n"
+    });
+    (hit, log)
+}
+
 /// 从 `adb mdns services` 输出里找配对服务和连接服务的 IP:端口。
 fn parse_mdns(output: &str) -> (Option<String>, Option<String>) {
     let mut pairing = None;
@@ -375,26 +486,31 @@ pub(crate) fn adb_pair(code: &str) -> String {
     if code.is_empty() {
         return "请先输入手机「无线调试 → 使用配对码配对设备」里显示的 6 位配对码".to_string();
     }
-    let services = adb(&["mdns", "services"], None);
-    if services.starts_with("未找到 adb") || services.contains("无法启动命令") || services.contains("无法运行 adb") {
-        return services;
-    }
-    let (pairing, _) = parse_mdns(&services);
+    let (pairing, log) = discover_target("_adb-tls-pairing", Duration::from_secs(10));
     let Some(pair_addr) = pairing else {
+        if log.starts_with("未找到 adb") {
+            return log;
+        }
         return format!(
-            "没有自动发现正在配对中的手机。请确认：\n1) 手机和电脑连同一个 Wi‑Fi；\n2) 手机停留在「无线调试 → 使用配对码配对设备」弹窗页面；\n3) 电脑 platform-tools（adb）是较新版本。\n\n$ adb mdns services\n{services}"
+            "没有自动发现正在配对中的手机。请确认：\n1) 手机和电脑连同一个 Wi‑Fi；\n2) 手机停留在「无线调试 → 使用配对码配对设备」弹窗页面；\n3) Windows 防火墙未拦截 mDNS（UDP 5353），路由器未开启 AP 隔离。\n\n{log}"
         );
     };
-    let mut out = format!("$ adb pair {pair_addr}（自动发现）\n{}\n", adb(&["pair", &pair_addr], Some(code)));
-    std::thread::sleep(std::time::Duration::from_millis(900));
-    let services2 = adb(&["mdns", "services"], None);
-    let (_, connect) = parse_mdns(&services2);
+    let pair_out = adb(&["pair", &pair_addr], Some(code));
+    let mut out = format!("$ adb pair {pair_addr}（自动发现）\n{pair_out}");
+    if !pair_out.to_lowercase().contains("successfully paired") {
+        out.push_str("\n配对未成功：请确认手机上的 6 位配对码正确且未过期（关闭配对弹窗后配对码会失效）。");
+        return out;
+    }
+    std::thread::sleep(Duration::from_millis(600));
+    let (connect, log2) = discover_target("_adb-tls-connect", Duration::from_secs(10));
     match connect {
         Some(addr) => {
-            out.push_str(&format!("\n$ adb connect {addr}（自动发现）\n{}", adb(&["connect", &addr], None)));
+            out.push_str(&format!("\n\n$ adb connect {addr}（自动发现）\n{}", adb(&["connect", &addr], None)));
         }
         None => {
-            out.push_str("\n已配对，但暂未发现可连接的调试服务；请关闭配对弹窗、回到无线调试主页面后点「连接手机」。");
+            out.push_str(&format!(
+                "\n\n已配对，但暂未发现可连接的调试服务；请关闭配对弹窗、回到无线调试主页面后点「连接手机」。\n{log2}"
+            ));
         }
     }
     out
@@ -402,17 +518,16 @@ pub(crate) fn adb_pair(code: &str) -> String {
 
 /// 已配对过的手机：自动通过 mDNS 找到无线调试连接地址并连接。
 pub(crate) fn adb_connect_auto() -> String {
-    let services = adb(&["mdns", "services"], None);
-    if services.starts_with("未找到 adb") || services.contains("无法启动命令") || services.contains("无法运行 adb") {
-        return services;
-    }
-    let (_, connect) = parse_mdns(&services);
-    match connect {
-        Some(addr) => format!("$ adb connect {addr}（自动发现）\n{}", adb(&["connect", &addr], None)),
-        None => format!(
-            "没有自动发现已开启无线调试的手机。请确认手机和电脑在同一 Wi‑Fi，且手机停留在「开发者选项 → 无线调试」页面。\n\n$ adb mdns services\n{services}"
-        ),
-    }
+    let (connect, log) = discover_target("_adb-tls-connect", Duration::from_secs(8));
+    let Some(addr) = connect else {
+        if log.starts_with("未找到 adb") {
+            return log;
+        }
+        return format!(
+            "没有自动发现已开启无线调试的手机。请确认手机和电脑在同一 Wi‑Fi，且手机停留在「开发者选项 → 无线调试」页面。\n\n{log}"
+        );
+    };
+    format!("$ adb connect {addr}（自动发现）\n{}", adb(&["connect", &addr], None))
 }
 
 pub(crate) fn adb_disconnect() -> String {
