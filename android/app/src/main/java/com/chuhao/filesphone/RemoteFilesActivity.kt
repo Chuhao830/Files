@@ -241,7 +241,7 @@ class RemoteFilesActivity : Activity() {
             if (name.isEmpty()) return@prompt
             Thread {
                 try {
-                    val body = JSONObject().put("dir", currentPath).put("name", name).toString()
+                    val body = JSONObject().put("dir", currentPath).put("name", name).toString().toByteArray(StandardCharsets.UTF_8)
                     val r = LanHttp.request("$base/api/fs/mkdir", "POST", token, "application/json", body)
                     runOnUiThread {
                         if (r.code == 200) {
@@ -269,7 +269,7 @@ class RemoteFilesActivity : Activity() {
             if (name.isEmpty() || name == old) return@prompt
             Thread {
                 try {
-                    val body = JSONObject().put("path", path).put("name", name).toString()
+                    val body = JSONObject().put("path", path).put("name", name).toString().toByteArray(StandardCharsets.UTF_8)
                     val r = LanHttp.request("$base/api/fs/rename", "POST", token, "application/json", body)
                     runOnUiThread {
                         if (r.code == 200) {
