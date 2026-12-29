@@ -1602,6 +1602,9 @@ pub struct Settings {
     /// Mirror the whiteboard into the Windows clipboard whenever the phone updates it.
     #[serde(default)]
     pub phone_board_auto_clip: bool,
+    /// Where ADB tools save screenshots / recordings / exported logs; empty: Pictures/Video/Desktop FilesADB folders.
+    #[serde(default)]
+    pub adb_save_dir: String,
 }
 
 /// Settings -> General: closing the window's only tab.
@@ -1966,6 +1969,7 @@ impl Default for Settings {
             phone_host: String::new(),
             phone_port: 0,
             phone_board_auto_clip: false,
+            adb_save_dir: String::new(),
         }
     }
 }

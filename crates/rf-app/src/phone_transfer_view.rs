@@ -51,6 +51,8 @@ pub struct PhoneTransferView {
     adb_remote_dest: Entity<InputState>,
     adb_ports: Entity<InputState>,
     adb_logcat_filter: Entity<InputState>,
+    adb_save_dir: Entity<InputState>,
+    pending_save_dir: Option<String>,
     adb_history: Vec<String>,
     logcat_stream: Option<std::sync::Arc<crate::wireless_debug::LogcatStream>>,
     logcat_paused: bool,
@@ -60,10 +62,11 @@ pub struct PhoneTransferView {
 
 impl PhoneTransferView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let (host, port) = {
+        let (host, port, saved_adb_dir) = {
             let s = cx.global::<Settings>();
-            (s.phone_host.clone(), s.phone_port)
+            (s.phone_host.clone(), s.phone_port, s.adb_save_dir.clone())
         };
+        crate::wireless_debug::set_adb_save_dir(&saved_adb_dir);
         let host_input = cx.new(|cx| InputState::new(window, cx).placeholder("留空自动使用 Wi‑Fi 地址").default_value(host));
         let port_input = cx.new(|cx| {
             InputState::new(window, cx).placeholder("默认 53369").default_value(if port == 0 { String::new() } else { port.to_string() })
@@ -82,11 +85,16 @@ impl PhoneTransferView {
         let adb_remote_dest = cx.new(|cx| InputState::new(window, cx).placeholder("推送到手机的目标路径（留空 /sdcard/Download/）"));
         let adb_ports = cx.new(|cx| InputState::new(window, cx).placeholder("两个端口，如 8080 8080（删除时取第一个）"));
         let adb_logcat_filter = cx.new(|cx| InputState::new(window, cx).placeholder("实时日志过滤关键词（如 ActivityManager 或包名，立即生效）"));
+        let adb_save_dir = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("留空默认：截屏到图片\\FilesADB、录屏到视频\\FilesADB、日志到桌面\\FilesADB")
+                .default_value(saved_adb_dir)
+        });
         Self {
             info_open: None, edit_open: false, host_input, port_input, board_input, board_synced: None, board_history_open: false, remote_name_input, remote_query_input,
             debug_open: false, debug_busy: false, debug_output: String::new(),
             adb_pair_code, adb_apk_path, adb_command, adb_target, adb_app_pkg, adb_fav_name,
-            adb_remote_path, adb_local_path, adb_remote_dest, adb_ports, adb_logcat_filter,
+            adb_remote_path, adb_local_path, adb_remote_dest, adb_ports, adb_logcat_filter, adb_save_dir, pending_save_dir: None,
             adb_history: Vec::new(), logcat_stream: None, logcat_paused: false, screenrecord_active: false,
             confirm_action: None,
         }
@@ -262,6 +270,9 @@ impl Render for PhoneTransferView {
                 })))
                 .into_any_element()
         });
+        if let Some(d) = self.pending_save_dir.take() {
+            self.adb_save_dir.update(cx, |inp, cx| inp.set_value(d, window, cx));
+        }
         if let Some(board) = &snap.board {
             let key = (board.version, board.text.clone());
             if self.board_synced.as_ref() != Some(&key) {
@@ -1262,6 +1273,66 @@ fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferV
         }))
         .child(div().text_size(px(11.)).text_color(p.text_tertiary).child("截屏存「图片/FilesADB」，录屏存「视频/FilesADB」，日志/打包默认存桌面 FilesADB"));
 
+    let save_dir_row = h_flex().w_full().gap_2().items_center().flex_wrap()
+        .child(div().w(px(400.)).child(field(&view.adb_save_dir)))
+        .child(button("pt-debug-save-dir-apply", p, "使用此目录", {
+            let e = entity.clone();
+            let input = view.adb_save_dir.clone();
+            move |window, cx| {
+                let d = input.read(cx).value().to_string().trim().to_string();
+                settings::update(cx, |s| s.adb_save_dir = d.clone());
+                crate::wireless_debug::set_adb_save_dir(&d);
+                input.update(cx, |inp, cx| inp.set_value(d.clone(), window, cx));
+                let msg = if d.is_empty() { "已恢复默认保存目录（图片/视频/桌面的 FilesADB）".to_string() } else { format!("截屏/录屏/日志导出将保存到：{d}") };
+                phone::set_notice(cx, msg.clone());
+                e.update(cx, |v, cx| {
+                    v.debug_output = msg;
+                    cx.notify();
+                });
+            }
+        }))
+        .child(button("pt-debug-save-dir-pick", p, "选择文件夹…", {
+            let e = entity.clone();
+            move |window, cx| {
+                let (tx, rx) = futures::channel::oneshot::channel::<Option<std::path::PathBuf>>();
+                let title = "选择截屏 / 录屏 / 日志保存目录".to_string();
+                rf_win::sta::run(move |owner| {
+                    let _ = tx.send(rf_win::dialogs::pick(owner, &title, rf_win::dialogs::Pick::Folder));
+                });
+                let _ = window;
+                cx.spawn(async move |cx| {
+                    let Ok(Some(dir)) = rx.await else { return };
+                    let d = dir.to_string_lossy().to_string();
+                    let d_for_view = d.clone();
+                    let _ = cx.update(|cx| {
+                        settings::update(cx, |s| s.adb_save_dir = d.clone());
+                        crate::wireless_debug::set_adb_save_dir(&d);
+                        e.update(cx, |v, cx| {
+                            v.pending_save_dir = Some(d_for_view.clone());
+                            v.debug_output = format!("截屏/录屏/日志导出将保存到：{d_for_view}");
+                            cx.notify();
+                        });
+                        phone::set_notice(cx, format!("已设置保存目录：{d}"));
+                    });
+                })
+                .detach();
+            }
+        }))
+        .child(button("pt-debug-save-dir-reset", p, "恢复默认", {
+            let e = entity.clone();
+            let input = view.adb_save_dir.clone();
+            move |window, cx| {
+                settings::update(cx, |s| s.adb_save_dir.clear());
+                crate::wireless_debug::set_adb_save_dir("");
+                input.update(cx, |inp, cx| inp.set_value("", window, cx));
+                phone::set_notice(cx, "已恢复默认保存目录（图片/视频/桌面的 FilesADB）".to_string());
+                e.update(cx, |v, cx| {
+                    v.debug_output = "已恢复默认保存目录（图片/视频/桌面的 FilesADB）".to_string();
+                    cx.notify();
+                });
+            }
+        }));
+
     // ADB channel file browser
     let file_row = h_flex().w_full().gap_2().items_center().flex_wrap()
         .child(div().w(px(300.)).child(field(&view.adb_remote_path)))
@@ -1380,6 +1451,7 @@ fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferV
         .child(sec("设备信息 / 应用管理 / 性能 / 崩溃报告"))
         .child(app_row)
         .child(sec("截屏 / 录屏 / scrcpy 投屏"))
+        .child(save_dir_row)
         .child(screen_row)
         .child(sec("ADB 通道文件浏览（/sdcard 浏览 / pull / push）"))
         .child(file_row)

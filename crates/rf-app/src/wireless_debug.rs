@@ -959,7 +959,34 @@ fn now_ms() -> u128 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0)
 }
 
+static ADB_SAVE_DIR: OnceLock<Mutex<String>> = OnceLock::new();
+
+fn adb_save_dir_cell() -> &'static Mutex<String> {
+    ADB_SAVE_DIR.get_or_init(|| Mutex::new(String::new()))
+}
+
+/// Sets the user-configured directory used by screenshots, screen recordings, exported logs, crash zips and
+/// default pull targets. Empty restores the per-kind Pictures/Video/Desktop `FilesADB` folders.
+pub(crate) fn set_adb_save_dir(dir: &str) {
+    if let Ok(mut d) = adb_save_dir_cell().lock() {
+        *d = dir.trim().to_string();
+    }
+}
+
+fn custom_save_dir() -> Option<PathBuf> {
+    let dir = adb_save_dir_cell().lock().ok().map(|s| s.trim().to_string()).unwrap_or_default();
+    if dir.is_empty() {
+        None
+    } else {
+        Some(PathBuf::from(dir))
+    }
+}
+
 fn out_folder(kind: &str) -> PathBuf {
+    if let Some(dir) = custom_save_dir() {
+        let _ = std::fs::create_dir_all(&dir);
+        return dir;
+    }
     let base = match kind {
         "pictures" => dirs::picture_dir(),
         "videos" => dirs::video_dir(),
@@ -1497,6 +1524,9 @@ pub(crate) fn adb_start_scrcpy() -> String {
         cmd.current_dir(dir);
     }
     cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    // scrcpy.exe is a console executable: without CREATE_NO_WINDOW Windows opens an extra black console
+    // window beside the mirror window. Suppress only that console; SDL still creates the mirror window.
+    hidden(&mut cmd);
     match cmd.spawn() {
         Ok(_) => format!("已启动 scrcpy 投屏：{}", exe.display()),
         Err(e) => format!("启动 scrcpy 失败：{e}"),
