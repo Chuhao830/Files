@@ -567,12 +567,25 @@ fn whiteboard(p: &Palette, snap: &PhoneSnapshot, input: &Entity<TextareaState>, 
         } else {
             for entry in history.iter().take(20) {
                 let version = entry.version;
+                let entry_text = entry.text.clone();
                 let snippet: String = entry.text.chars().take(60).collect();
                 let label = if snippet.contains('\n') { snippet.replace('\n', " ") + "…" } else if entry.text.chars().count() > 60 { snippet + "…" } else { snippet };
-                card = card.child(h_flex().w_full().gap_2().items_center().child(div().flex_1().text_size(px(12.)).text_color(p.text_secondary).child(format!("v{version} · {label}"))).child(button(("pt-board-restore", version as usize), p, "恢复此版本", move |_, cx| {
-                    phone::restore_board(cx, version);
-                    phone::set_notice(cx, "已把白板恢复到这个历史版本，另一端会自动刷新".to_string());
-                })));
+                card = card.child(
+                    h_flex().w_full().gap_2().items_center()
+                        .child(div().flex_1().text_size(px(12.)).text_color(p.text_secondary).child(format!("v{version} · {label}")))
+                        .child(button(("pt-board-restore", version as usize), p, "恢复此版本", move |_, cx| {
+                            phone::restore_board(cx, version);
+                            phone::set_notice(cx, "已把白板恢复到这个历史版本，另一端会自动刷新".to_string());
+                        }))
+                        .child(button(("pt-board-copy-version", version as usize), p, "复制", move |_, cx| {
+                            cx.write_to_clipboard(ClipboardItem::new_string(entry_text.clone()));
+                            phone::set_notice(cx, format!("已复制历史版本 v{version} 的内容"));
+                        }))
+                        .child(button(("pt-board-delete-version", version as usize), p, "删除", move |_, cx| {
+                            phone::delete_board_history(cx, version);
+                            phone::set_notice(cx, format!("已删除历史版本 v{version}"));
+                        })),
+                );
             }
         }
     }

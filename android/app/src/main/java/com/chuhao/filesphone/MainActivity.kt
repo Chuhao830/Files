@@ -86,12 +86,14 @@ class MainActivity : Activity() {
     private var boardVersion = -1L
     private var boardPinned = false
     private var boardHistory: List<Pair<Long, String>> = emptyList()
+    private var boardHistoryKey = ""
     private var boardApplyingRemote = false
+    private var boardDirty = false
     private val boardHandler = Handler(Looper.getMainLooper())
     private val boardTicker = object : Runnable {
         override fun run() {
             refreshBoard()
-            boardHandler.postDelayed(this, 2500)
+            boardHandler.postDelayed(this, 800)
         }
     }
     private val boardSendDebounce = Runnable { sendBoardEdit() }
@@ -174,6 +176,13 @@ class MainActivity : Activity() {
             background = rounded(Color.rgb(250, 251, 253), 6)
             setPadding(dp(10), dp(8), dp(10), dp(8))
         }
+        boardEdit.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                if (!boardApplyingRemote) boardDirty = true
+            }
+        })
         boardCard.addView(boardEdit, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
         boardStatus = TextView(this).apply {
             text = "直接在这里修改，改完点「更新白板」，电脑端会自动刷新"
@@ -198,22 +207,7 @@ class MainActivity : Activity() {
             boardStatus.text = "已复制白板内容到剪贴板"
             Toast.makeText(this, "已复制白板内容", Toast.LENGTH_SHORT).show()
         }
-        historyBoardBtn.setOnClickListener {
-            if (boardHistory.isEmpty()) {
-                Toast.makeText(this, "还没有历史版本：每次更新白板都会自动保留上一版内容", Toast.LENGTH_SHORT).show()
-            } else {
-                val labels = boardHistory.map { (v, t) -> "v$v · " + t.replace("\n", " ").take(60) }.toTypedArray()
-                AlertDialog.Builder(this).setTitle("历史版本（点一个恢复）").setItems(labels) { _, which ->
-                    val (_, oldText) = boardHistory[which]
-                    boardApplyingRemote = true
-                    boardEdit.setText(oldText)
-                    boardEdit.setSelection(boardEdit.text.length)
-                    boardApplyingRemote = false
-                    boardStatus.text = "正在恢复历史版本…"
-                    sendBoardEdit()
-                }.setNegativeButton("取消", null).show()
-            }
-        }
+        historyBoardBtn.setOnClickListener { showBoardHistoryDialog() }
 
         // File access permission card
         val permissionCard = card()
@@ -457,6 +451,21 @@ class MainActivity : Activity() {
 
     // ---------------------------------------------------------------- whiteboard
 
+    private fun parseBoardHistory(j: JSONObject): ArrayList<Pair<Long, String>> {
+        val out = ArrayList<Pair<Long, String>>()
+        val hist = j.optJSONArray("history")
+        if (hist != null) {
+            for (i in hist.length() - 1 downTo 0) {
+                val o = hist.optJSONObject(i) ?: continue
+                out.add(Pair(o.optLong("version", 0), o.optString("text", "")))
+            }
+        }
+        return out
+    }
+
+    private fun historyKey(list: List<Pair<Long, String>>): String =
+        list.joinToString("|") { "${it.first}:${it.second.hashCode()}" }
+
     private fun refreshBoard() {
         val b = base(); val token = prefs.getString("token", "") ?: ""
         if (b.isEmpty() || token.isEmpty()) return
@@ -468,28 +477,117 @@ class MainActivity : Activity() {
                 val version = j.optLong("version", 0)
                 val text = j.optString("text", "")
                 val by = j.optString("updated_by", "")
-                val hist = j.optJSONArray("history")
-                val parsedHist = ArrayList<Pair<Long, String>>()
-                if (hist != null) {
-                    for (i in hist.length() - 1 downTo 0) {
-                        val o = hist.optJSONObject(i) ?: continue
-                        parsedHist.add(Pair(o.optLong("version", 0), o.optString("text", "")))
-                    }
-                }
-                if (version <= boardVersion) return@Thread
-                boardVersion = version
+                val parsedHist = parseBoardHistory(j)
+                val hkey = historyKey(parsedHist)
                 runOnUiThread {
-                    boardHistory = parsedHist
-                    if (!boardEdit.hasFocus() && boardEdit.text.toString() != text) {
-                        boardApplyingRemote = true
-                        boardEdit.setText(text)
-                        boardEdit.setSelection(boardEdit.text.length)
-                        boardApplyingRemote = false
+                    if (hkey != boardHistoryKey) {
+                        boardHistoryKey = hkey
+                        boardHistory = parsedHist
                     }
-                    val who = if (by.isEmpty()) "已同步" else "${by}刚刚更新"
-                    boardStatus.text = "$who · 版本 $version"
+                    if (version > boardVersion) {
+                        if (boardDirty) {
+                            boardStatus.text = "电脑端已更新为版本 $version，你的草稿尚未同步；点「更新白板」可覆盖电脑端内容"
+                        } else {
+                            boardVersion = version
+                            if (boardEdit.text.toString() != text) {
+                                boardApplyingRemote = true
+                                boardEdit.setText(text)
+                                boardEdit.setSelection(boardEdit.text.length)
+                                boardApplyingRemote = false
+                            }
+                            val who = if (by.isEmpty()) "已同步" else "${by}刚刚更新"
+                            boardStatus.text = "$who · 版本 $version"
+                        }
+                    }
                 }
             } catch (_: Exception) {
+            }
+        }.start()
+    }
+
+    private fun showBoardHistoryDialog() {
+        if (boardHistory.isEmpty()) {
+            Toast.makeText(this, "还没有历史版本：每次更新白板都会自动保留上一版内容", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val entries = ArrayList(boardHistory)
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+        }
+        val smallButton = { label: String, primary: Boolean ->
+            styledButton(label, primary).apply {
+                textSize = 12f
+                setPadding(dp(8), dp(6), dp(8), dp(6))
+                minWidth = 0
+                minimumWidth = 0
+            }
+        }
+        val dialog = AlertDialog.Builder(this).setTitle("历史版本").setView(ScrollView(this).apply { addView(box) }).setNegativeButton("关闭", null).create()
+        for ((v, t) in entries) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(5), 0, dp(5))
+            }
+            val label = TextView(this).apply {
+                text = "v$v · " + t.replace("\n", " ").take(50)
+                textSize = 13f
+                setTextColor(Color.rgb(36, 48, 68))
+                maxLines = 2
+            }
+            row.addView(label, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
+            val copyBtn = smallButton("复制", false)
+            copyBtn.setOnClickListener {
+                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("Files 白板历史", t))
+                Toast.makeText(this, "已复制历史版本 v$v 的内容", Toast.LENGTH_SHORT).show()
+            }
+            row.addView(copyBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(4) })
+            val delBtn = smallButton("删除", false)
+            delBtn.setOnClickListener { deleteBoardHistory(v, dialog) }
+            row.addView(delBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(4) })
+            val restoreBtn = smallButton("恢复", true)
+            restoreBtn.setOnClickListener {
+                boardApplyingRemote = true
+                boardEdit.setText(t)
+                boardEdit.setSelection(boardEdit.text.length)
+                boardApplyingRemote = false
+                boardDirty = true
+                boardStatus.text = "正在恢复历史版本…"
+                sendBoardEdit()
+                dialog.dismiss()
+            }
+            row.addView(restoreBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            box.addView(row)
+        }
+        dialog.show()
+    }
+
+    private fun deleteBoardHistory(version: Long, dialog: AlertDialog) {
+        val b = base(); val token = prefs.getString("token", "") ?: ""
+        if (b.isEmpty() || token.isEmpty()) return
+        Thread {
+            try {
+                val body = JSONObject().put("version", version).toString().toByteArray(StandardCharsets.UTF_8)
+                val r = LanHttp.request("$b/api/board/history/delete", "POST", token, "application/json", body)
+                runOnUiThread {
+                    if (r.code == 200) {
+                        val j = JSONObject(r.body)
+                        val parsed = parseBoardHistory(j)
+                        boardHistory = parsed
+                        boardHistoryKey = historyKey(parsed)
+                        boardStatus.text = "已删除历史版本 v$version"
+                        Toast.makeText(this, "已删除历史版本 v$version", Toast.LENGTH_SHORT).show()
+                        dialog.dismiss()
+                    } else if (r.code == 401) {
+                        boardStatus.text = "电脑已取消信任，请重新配对"
+                    } else {
+                        Toast.makeText(this, "删除失败（HTTP ${r.code}）", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread { Toast.makeText(this, "删除失败：${e.message ?: "网络错误"}", Toast.LENGTH_SHORT).show() }
             }
         }.start()
     }
@@ -507,11 +605,17 @@ class MainActivity : Activity() {
                     if (r.code == 200) {
                         val j = JSONObject(r.body)
                         boardVersion = j.optLong("version", boardVersion)
+                        boardDirty = false
+                        val parsed = parseBoardHistory(j)
+                        boardHistory = parsed
+                        boardHistoryKey = historyKey(parsed)
                         boardStatus.text = "已同步到电脑 · 版本 $boardVersion"
                     } else if (r.code == 409) {
-                        boardStatus.text = "白板已在电脑端更新，已刷新为最新内容；你的输入仍保留在输入框里"
-                        boardVersion = -1L
-                        refreshBoard()
+                        boardStatus.text = "白板已在电脑端更新，你的输入仍保留；再点一次「更新白板」会用你的内容覆盖电脑端"
+                        try {
+                            boardVersion = JSONObject(r.body).optLong("version", boardVersion)
+                        } catch (_: Exception) {
+                        }
                     } else if (r.code == 401) {
                         boardStatus.text = "电脑已取消信任，请重新配对"
                     } else {
@@ -785,6 +889,8 @@ class MainActivity : Activity() {
 
     private fun setTrustedUi(on: Boolean) {
         trusted = on
+        boardHandler.removeCallbacks(boardTicker)
+        if (on) boardHandler.post(boardTicker)
         status.text = if (on) "已信任此电脑，下次打开 App 自动连接；地址和配对码已记住，无需重复输入。" else "首次使用：点「自动查找电脑」或「扫码连接」；配对一次后自动开启接收入口。"
         codeEdit.visibility = if (on) View.GONE else View.VISIBLE
         pairBtn.visibility = if (on) View.GONE else View.VISIBLE

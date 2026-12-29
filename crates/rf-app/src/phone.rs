@@ -215,7 +215,11 @@ pub fn init(cx: &mut App) {
                 let job_list = f.jobs.lock().map(|v| v.clone()).unwrap_or_default();
                 let jobs = job_sig(&job_list);
                 let incoming = f.server.as_ref().map(|s| incoming_sig(&s.incoming())).unwrap_or_default();
-                let board = f.server.as_ref().map(|s| { let b = s.board(); format!("{}:{}:{}:{}:{}", b.version, b.updated_ms, b.updated_by, b.text.len(), b.pinned) }).unwrap_or_default();
+                let board = f.server.as_ref().map(|s| {
+                    let b = s.board();
+                    let history = b.history.iter().map(|h| h.version.to_string()).collect::<Vec<_>>().join(",");
+                    format!("{}:{}:{}:{}:{}:{}", b.version, b.updated_ms, b.updated_by, b.text.len(), b.pinned, history)
+                }).unwrap_or_default();
                 let sig_changed = server_sig != f.signature;
                 let job_changed = jobs != last_jobs;
                 let saved_list = if job_changed { last_jobs = jobs; Some(job_list) } else { None };
@@ -598,6 +602,16 @@ pub(crate) fn set_board(cx: &mut App, text: &str, expected: Option<u64>) -> bool
     }
     cx.refresh_windows();
     ok
+}
+
+/// Deletes one older saved version from the shared board's history.
+pub(crate) fn delete_board_history(cx: &mut App, version: u64) {
+    if let Some(f) = cx.try_global::<Phone>() {
+        if let Some(srv) = f.server.as_ref() {
+            srv.delete_board_history(version);
+        }
+    }
+    cx.refresh_windows();
 }
 
 pub(crate) fn set_board_pinned(cx: &mut App, pinned: bool) {
