@@ -880,6 +880,21 @@ class MainActivity : Activity() {
 
     private fun appendLog(s: String) {
         runOnUiThread {
+            // Progress updates arrive for every chunk of the same file: keep one live line per file instead of a wall of
+            // repeated "正在传 xxx 43%" rows, and drop that line once the file is saved or fails.
+            if (s.startsWith("正在传 ")) {
+                val name = s.removePrefix("正在传 ").substringBefore("：")
+                logs.removeAll { it.startsWith("正在传 $name：") }
+            }
+            val finishedName = when {
+                s.startsWith("已保存：") -> s.removePrefix("已保存：").substringBefore(" · ")
+                s.contains(" 发送失败") -> s.substringBefore(" 发送失败")
+                s.contains("：电脑已取消信任") -> s.substringBefore("：")
+                else -> null
+            }
+            if (finishedName != null && finishedName.isNotEmpty()) {
+                logs.removeAll { it.startsWith("正在传 $finishedName：") }
+            }
             logs.addFirst(s)
             while (logs.size > 6) logs.removeLast()
             logView.text = logs.joinToString("\n")
