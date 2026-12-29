@@ -1142,7 +1142,7 @@ fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferV
     let (status_color, device_line, status_note) = if running {
         (rgb(0x16A34A), format!("当前设备：{url}"), "闪传服务运行中，可在下方自检或连接手机。".to_string())
     } else {
-        (p.danger, "当前设备：未连接".to_string(), "闪传服务未运行，请先在「设备」页开启手机传输。".to_string())
+        (rgb(0xDC2626), "当前设备：未连接".to_string(), "闪传服务未运行，请先在「设备」页开启手机传输。".to_string())
     };
     let mut overview = h_flex().w_full().gap_2().items_center().flex_wrap()
         .child(div().flex_1().min_w(px(260.)).child(
