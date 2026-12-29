@@ -99,7 +99,7 @@ jobs:
           Start-Sleep -Milliseconds 120
           [Win32.NativeWindow]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
           Write-Host "clicked wireless debug tab at (481,161)"
-          Start-Sleep -Seconds 4
+          Start-Sleep -Seconds 12
           Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'verify-wireless-debug.png')
 
           if ($top) {
