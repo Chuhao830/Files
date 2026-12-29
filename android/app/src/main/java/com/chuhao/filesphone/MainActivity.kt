@@ -230,7 +230,7 @@ class MainActivity : Activity() {
         tabsRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(8), 0, dp(8), 0)
-            background = Color.TRANSPARENT
+            setBackgroundColor(Color.TRANSPARENT)
         }
         val labels = listOf("传输", "白板", "设备")
         val tabs = ArrayList<Pair<TextView, View>>()

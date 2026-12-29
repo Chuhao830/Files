@@ -53,7 +53,8 @@ static HOOK: Mutex<Option<HookThread>> = Mutex::new(None);
 static ACTIVE_PID: AtomicU32 = AtomicU32::new(0);
 
 fn alt_down() -> bool {
-    unsafe { GetAsyncKeyState(VK_MENU.0 as i32) } < 0
+    let state = unsafe { GetAsyncKeyState(VK_MENU.0 as i32) };
+    state < 0
 }
 
 fn pid_of(hwnd: HWND) -> u32 {

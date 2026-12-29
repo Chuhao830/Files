@@ -320,7 +320,7 @@ fn desktop_tabs(p: &Palette, active: DesktopTab, entity: Entity<PhoneTransferVie
         (DesktopTab::Device, "设备"),
         (DesktopTab::Debug, "无线调试"),
     ];
-    let mut row = h_flex().w_full().h(px(40.)).px_5().gap_5().items_end().border_b_1().border_color(p.border).bg(p.bg);
+    let mut row = h_flex().w_full().h(px(40.)).px_5().gap_5().items_end().border_b_1().border_color(p.border).bg(p.content_bg);
     for (i, (tab, label)) in tabs.into_iter().enumerate() {
         let on = tab == active;
         let e = entity.clone();
@@ -460,7 +460,7 @@ impl Render for PhoneTransferView {
             .child(div().min_w_0().flex_1().text_size(px(11.)).text_color(if notice.is_some() { p.text } else { p.text_secondary }).child(status_text))
             .when(notice.is_some(), |d| d.child(div().id("pt-bottom-notice-close").cursor_pointer().text_size(px(11.)).text_color(p.accent).child(t!("关闭")).on_click(cx.listener(|_, _, _, cx| phone::clear_notice(cx)))));
 
-        v_flex().id("phone-transfer-page").size_full().bg(p.bg)
+        v_flex().id("phone-transfer-page").size_full().bg(p.content_bg)
             .child(top)
             .child(tabs_row)
             .child(div().id("pt-content-scroll").flex_1().min_h_0().overflow_y_scroll()
