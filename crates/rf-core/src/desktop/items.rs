@@ -432,12 +432,14 @@ mod tests {
         let mut m = DesktopModel::new(Visibility::default());
         m.set_files(FolderOrigin::User, files);
         assert_eq!(names(&m), ["u:.gitignore", "u:a.txt"], "hidden and system are out by default");
-        // show hidden: the hidden file comes in, dimmed; desktop.ini is hidden AND system, so it stays out
+        // show hidden: the hidden file comes in, dimmed; desktop hidden files can be HIDDEN|SYSTEM
+        // (like desktop.ini), and Explorer's "show hidden items" reveals those too, so it comes in as well.
         m.set_visibility(Visibility { show_hidden: true, ..Default::default() });
-        assert_eq!(names(&m), ["u:.gitignore", "u:a.txt", "u:secret.txt"]);
+        assert_eq!(names(&m), ["u:.gitignore", "u:a.txt", "u:desktop.ini", "u:secret.txt"]);
         assert!(m.items().iter().find(|i| i.name == "secret.txt").unwrap().dimmed);
+        assert!(m.items().iter().find(|i| i.name == "desktop.ini").unwrap().dimmed);
         assert!(!m.items().iter().find(|i| i.name == "a.txt").unwrap().dimmed);
-        // show system as well: desktop.ini appears
+        // show system as well: the same items stay visible
         m.set_visibility(Visibility { show_hidden: true, show_system: true, dot_hidden: false });
         assert_eq!(names(&m), ["u:.gitignore", "u:a.txt", "u:desktop.ini", "u:secret.txt"]);
         // dot files count as hidden when asked to
