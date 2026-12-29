@@ -1590,6 +1590,9 @@ pub struct Settings {
     pub phone_inbox: String,
     /// Put phone files under year/month/date folders (on).
     pub phone_date_folders: bool,
+    /// Folder the phone may browse on this PC; empty: the user's home folder.
+    #[serde(default)]
+    pub phone_shared_dir: String,
     /// Custom IPv4 address for the phone pairing URL; empty: automatically use this PC's Wi-Fi address.
     #[serde(default)]
     pub phone_host: String,
@@ -1959,6 +1962,7 @@ impl Default for Settings {
             phone_enabled: false,
             phone_inbox: String::new(),
             phone_date_folders: true,
+            phone_shared_dir: String::new(),
             phone_host: String::new(),
             phone_port: 0,
             phone_board_auto_clip: false,

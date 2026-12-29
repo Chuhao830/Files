@@ -24,6 +24,7 @@ struct Started {
     inbox: String,
     date_folders: bool,
     flat_inbox: bool,
+    shared: String,
     host: String,
     port: u16,
 }
@@ -571,7 +572,14 @@ pub(crate) fn remove_job(cx: &mut App, id: u64) {
 }
 
 /// Folders the phone may browse on this PC: the user's home folder (Desktop, Documents, Downloads live inside it).
-fn shared_roots() -> Vec<PathBuf> {
+fn shared_roots(custom: &str) -> Vec<PathBuf> {
+    let custom = custom.trim();
+    if !custom.is_empty() {
+        let p = PathBuf::from(custom);
+        if p.is_dir() {
+            return vec![p];
+        }
+    }
     let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(PathBuf::from);
     home.into_iter().filter(|p| p.is_dir()).collect()
 }
@@ -1202,6 +1210,21 @@ pub(crate) fn pick_inbox(cx: &mut App) {
     .detach();
 }
 
+/// Opens the folder picker and saves the folder the phone is allowed to browse on this PC.
+pub(crate) fn pick_shared(cx: &mut App) {
+    let (tx, rx) = futures::channel::oneshot::channel::<Option<PathBuf>>();
+    let title = t!("选择允许手机浏览的电脑文件夹");
+    rf_win::sta::run(move |owner| {
+        let _ = tx.send(rf_win::dialogs::pick(owner, title, rf_win::dialogs::Pick::Folder));
+    });
+    cx.spawn(async move |cx| {
+        if let Ok(Some(path)) = rx.await {
+            let _ = cx.update(|cx| settings::update(cx, |s| s.phone_shared_dir = path.to_string_lossy().into_owned()));
+        }
+    })
+    .detach();
+}
+
 /// Checks the custom pairing address fields. An empty host means the automatic Wi-Fi IPv4 address and an empty port
 /// means the default 53369 (or a free nearby port). Returns the normalized values or a user-facing error.
 pub(crate) fn parse_address_fields(host: &str, port: &str) -> Result<(String, u16), String> {
@@ -1230,6 +1253,7 @@ pub fn apply(cx: &mut App) {
         inbox: inbox_of(s).to_string_lossy().into_owned(),
         date_folders: s.phone_date_folders && !custom_inbox,
         flat_inbox: custom_inbox,
+        shared: s.phone_shared_dir.trim().to_string(),
         host: s.phone_host.trim().to_string(),
         port: s.phone_port,
     });
@@ -1330,7 +1354,7 @@ fn start(w: Started, cx: &mut App) {
                 date_folders: w.date_folders,
                 flat_inbox: w.flat_inbox,
                 state_dir: state_dir.clone(),
-                shared_roots: shared_roots(),
+                shared_roots: shared_roots(&w.shared),
             };
             match PhoneServer::start(config) {
                 Ok(server) => {
@@ -1481,6 +1505,23 @@ pub(crate) fn page(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             switch("phone-date", p, date, move |_, cx| settings::update(cx, |s| s.phone_date_folders = !date)),
         ));
     }
+    let shared_custom = !s.phone_shared_dir.trim().is_empty();
+    let shared_desc = if shared_custom {
+        format!("手机端「浏览电脑文件」只能看到这个文件夹：{}", s.phone_shared_dir.trim())
+    } else {
+        "默认共享电脑用户主文件夹（桌面、文档、下载都在其中）。可改为只共享某个文件夹，缩小手机可浏览的范围。".to_string()
+    };
+    v.push(card(
+        p,
+        L::Folder,
+        t!("共享给手机浏览的文件夹"),
+        Some(shared_desc.as_str()),
+        h_flex()
+            .gap_2()
+            .children(shared_custom.then(|| button("phone-shared-reset", p, "恢复默认", |_, cx| settings::update(cx, |s| s.phone_shared_dir.clear()))))
+            .child(button("phone-shared", p, "更改文件夹…", |_, cx| pick_shared(cx)))
+            .into_any_element(),
+    ));
     if trusted.is_empty() {
         v.push(card(p, L::Smartphone, t!("信任设备"), Some(t!("还没有信任设备。手机第一次输入配对码后会出现在这里。")), div().into_any_element()));
     } else {
