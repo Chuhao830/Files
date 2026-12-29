@@ -1313,6 +1313,7 @@ fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferV
                     let _ = tx.send(rf_win::dialogs::pick(owner, &title, rf_win::dialogs::Pick::Folder));
                 });
                 let _ = window;
+                let e = e.clone();
                 cx.spawn(async move |cx| {
                     let Ok(Some(dir)) = rx.await else { return };
                     let d = dir.to_string_lossy().to_string();
