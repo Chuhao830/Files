@@ -52,7 +52,6 @@ import java.util.UUID
  */
 class MainActivity : Activity() {
     companion object {
-        private const val REQ_PICK_FILES = 101
         private const val REQ_PICK_FOLDER = 102
         private const val REQ_BROWSER = 103
         private const val REQ_QR_SCAN = 104
@@ -82,7 +81,6 @@ class MainActivity : Activity() {
     private lateinit var filesBtn: Button
     private lateinit var folderBtn: Button
     private lateinit var albumBtn: Button
-    private lateinit var safBtn: Button
     private lateinit var recvDirLabel: TextView
     private lateinit var recvResetBtn: Button
     private lateinit var logView: TextView
@@ -278,12 +276,10 @@ class MainActivity : Activity() {
         filesBtn = styledButton("选择文件 / 文件夹发送", true)
         folderBtn = styledButton("发送整个文件夹", false)
         albumBtn = styledButton("导入相册照片和视频", false)
-        safBtn = styledButton("使用系统文件选择器（兼容）", false)
         val remoteBtn = styledButton("浏览电脑文件 …", false)
         actionsCard.addView(filesBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
         actionsCard.addView(folderBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(7) })
         actionsCard.addView(albumBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(7) })
-        actionsCard.addView(safBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(7) })
         actionsCard.addView(remoteBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(7) })
         actionsCard.addView(TextView(this).apply {
             text = "内置文件浏览器可一次勾选多个文件，也可发送整个文件夹并保留子目录结构；传输中锁屏或切到后台会继续，失败自动重试 3 次。"
@@ -530,7 +526,7 @@ class MainActivity : Activity() {
 
         val aboutCard = card()
         aboutCard.addView(cardTitle("关于"))
-        val versionName = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { "1.2.55" }
+        val versionName = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { "1.2.56" }
         aboutCard.addView(TextView(this).apply {
             text = "Files 闪传 · Android 伴侣 App · 版本 $versionName\n仅局域网直连，不上传云端。"
             textSize = 12f
@@ -574,7 +570,6 @@ class MainActivity : Activity() {
         filesBtn.setOnClickListener { openBrowser() }
         folderBtn.setOnClickListener { openBrowser() }
         albumBtn.setOnClickListener { ensureAlbumPermissionThenImport() }
-        safBtn.setOnClickListener { pickFilesSaf() }
         remoteBtn.setOnClickListener { startActivity(Intent(this, RemoteFilesActivity::class.java)) }
         recvPickBtn.setOnClickListener { pickReceiveFolder() }
         recvResetBtn.setOnClickListener { resetReceiveFolder() }
@@ -1075,11 +1070,11 @@ class MainActivity : Activity() {
     private fun updatePermissionUi() {
         val ok = hasAllFiles()
         if (ok) {
-            permissionStatus.text = "已授权所有文件访问权限。可以浏览手机存储、批量选择文件和发送整个文件夹。"
-            permissionBtn.text = "重新检查权限"
-            permissionBtn.visibility = View.GONE
+            permissionStatus.text = "已授权所有文件访问权限。可以浏览手机存储、批量选择文件和发送整个文件夹。如不再使用，可在下方进入系统设置关闭。"
+            permissionBtn.text = "关闭所有文件访问权限"
+            permissionBtn.visibility = View.VISIBLE
         } else {
-            permissionStatus.text = "未授权「所有文件访问权限」：内置文件浏览器无法读取手机存储，发送任意文件/文件夹会失败。手机自带文件选择器在这台机型上点开就会闪退，所以请先点下方按钮授权。"
+            permissionStatus.text = "未授权「所有文件访问权限」：内置文件浏览器无法读取手机存储，发送任意文件/文件夹会失败。请先点下方按钮授权。"
             permissionBtn.text = "授权所有文件访问"
             permissionBtn.visibility = View.VISIBLE
         }
@@ -1104,6 +1099,12 @@ class MainActivity : Activity() {
             } catch (_: Exception) {
             }
             Toast.makeText(this, "无法打开权限设置页，请在系统设置 → 应用 → Files 闪传 → 权限里允许所有文件访问", Toast.LENGTH_LONG).show()
+        } else if (hasAllFiles()) {
+            try {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            } catch (_: Exception) {
+                Toast.makeText(this, "请在系统设置 → 应用 → Files 闪传 → 权限里关闭存储权限", Toast.LENGTH_LONG).show()
+            }
         } else {
             requestPermissions(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE), REQ_PERMISSIONS)
         }
@@ -1198,9 +1199,9 @@ class MainActivity : Activity() {
         pairBtn.visibility = if (on) View.GONE else View.VISIBLE
         trustedBox.visibility = if (on) View.VISIBLE else View.GONE
         serverEdit.isEnabled = !on
-        filesBtn.isEnabled = on; folderBtn.isEnabled = on; albumBtn.isEnabled = on; safBtn.isEnabled = on
+        filesBtn.isEnabled = on; folderBtn.isEnabled = on; albumBtn.isEnabled = on
         val a = if (on) 1f else 0.45f
-        filesBtn.alpha = a; folderBtn.alpha = a; albumBtn.alpha = a; safBtn.alpha = a
+        filesBtn.alpha = a; folderBtn.alpha = a; albumBtn.alpha = a
     }
 
     private fun base(): String {
@@ -1395,21 +1396,6 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun pickFilesSaf() {
-        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "*/*"
-            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-        }
-        try {
-            startActivityForResult(i, REQ_PICK_FILES)
-        } catch (e: Exception) {
-            status.text = "这台手机的系统文件选择器不可用（会闪退），请改用上面的「选择文件 / 文件夹发送」。"
-            appendLog("系统文件选择器不可用：${e.message ?: "无法启动"}")
-        }
-    }
-
     private fun pickFolderSaf() {
         val i = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
@@ -1488,24 +1474,6 @@ class MainActivity : Activity() {
                             "已扫描文件夹的 $total 个文件，加入队列 $n 个（已跳过重复项）" + (if (skipped > 0) "，$skipped 个目录无法读取" else "")
                         } else "已加入 $n 个文件")
                         if (n > 0) UploadService.start(applicationContext)
-                        renderHistory()
-                    }
-                }.start()
-            }
-            REQ_PICK_FILES -> {
-                val uris = mutableListOf<Uri>()
-                val clip = data.clipData
-                if (clip != null) {
-                    for (i in 0 until clip.itemCount) clip.getItemAt(i).uri?.let { uris.add(it) }
-                } else data.data?.let { uris.add(it) }
-                Thread {
-                    for (u in uris) {
-                        keep(u)
-                        UploadQueue.add(applicationContext, u)
-                    }
-                    runOnUiThread {
-                        appendLog("已加入 ${uris.size} 个文件到传输队列")
-                        if (uris.isNotEmpty()) UploadService.start(applicationContext)
                         renderHistory()
                     }
                 }.start()

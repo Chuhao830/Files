@@ -1,0 +1,120 @@
+name: Verify v1.2.56 UI
+
+on:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+        with:
+          toolchain: stable
+      - name: Build cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ui-shot
+          save-if: false
+      - name: Build current Files
+        run: cargo build --release --locked -p rf-app -p rf-dialog -p rf-elevate -p rf-launcher
+      - name: Portable copy
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory C:\verify\files -Force | Out-Null
+          Copy-Item target\release\files.exe, target\release\files_dialog.dll, target\release\files-elevated.exe, target\release\files-launcher.exe C:\verify\files\ -Force
+      - name: Verify wireless debug page C on Windows
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
+          Add-Type -Name NativeWindow -Namespace Win32 -MemberDefinition '[DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int nWidth, int nHeight, bool bRepaint); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);'
+
+          $configDir = 'C:\verify\files\data'
+          New-Item -ItemType Directory -Path $configDir -Force | Out-Null
+          $settings = @(
+            'square_corners = true',
+            'single_click = "never"',
+            'phone_enabled = true'
+          )
+          Set-Content -Path "$configDir\settings.toml" -Value $settings -Encoding UTF8
+
+          function Save-Screen([string]$Path) {
+            $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bitmap = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+            $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+            try {
+              $graphics.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+              $bitmap.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
+            } finally {
+              $graphics.Dispose(); $bitmap.Dispose()
+            }
+          }
+
+          Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 1
+          $env:RUSTYFILES_CONFIG_DIR = $configDir
+          $proc = Start-Process C:\verify\files\Files.exe -PassThru
+          Start-Sleep -Seconds 12
+          $window = Get-Process Files -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+          if (-not $window) {
+            if (Test-Path "$configDir\files.log") { Get-Content "$configDir\files.log" -Tail 160 }
+            throw 'Files main window not found'
+          }
+          [Win32.NativeWindow]::MoveWindow($window.MainWindowHandle, 0, 0, 1400, 900, $true) | Out-Null
+          [Win32.NativeWindow]::SetForegroundWindow($window.MainWindowHandle) | Out-Null
+          Start-Sleep -Seconds 3
+
+          $root = [System.Windows.Automation.AutomationElement]::RootElement
+          $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $window.Id)
+          $top = $root.FindFirst([System.Windows.Automation.TreeScope]::Children, $cond)
+          if (-not $top) { $top = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond) }
+
+          function Invoke-ByName([string]$Pattern) {
+            if (-not $top) { return $false }
+            $all = $top.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+            foreach ($el in $all) {
+              $n = $el.Current.Name
+              if ($n -and $n -match $Pattern) {
+                try {
+                  $pat = $el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+                  $pat.Invoke()
+                  return $true
+                } catch {}
+                try {
+                  $lp = $el.GetCurrentPattern([System.Windows.Automation.LegacyIAccessiblePattern]::Pattern)
+                  $lp.DoDefaultAction()
+                  return $true
+                } catch {}
+              }
+            }
+            return $false
+          }
+
+          $openedPhone = Invoke-ByName '闪传'
+          Write-Host "phone nav opened=$openedPhone"
+          Start-Sleep -Seconds 4
+          $openedDebug = Invoke-ByName '无线调试'
+          Write-Host "debug tab opened=$openedDebug"
+          Start-Sleep -Seconds 4
+          Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'verify-wireless-debug.png')
+
+          if ($top) {
+            $all = $top.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+            $names = @()
+            foreach ($el in $all) {
+              $n = $el.Current.Name
+              if ($n) { $names += "$n [$($el.Current.ControlType.ProgrammaticName)]" }
+            }
+            $names | Set-Content -Path (Join-Path $env:GITHUB_WORKSPACE 'verify-uia-v1256.txt') -Encoding UTF8
+          }
+          if (Test-Path "$configDir\files.log") { Copy-Item "$configDir\files.log" (Join-Path $env:GITHUB_WORKSPACE 'verify-files-v1256.log') -Force }
+          Stop-Process -Id $window.Id -Force -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verify-v1256
+          path: |
+            verify-wireless-debug.png
+            verify-uia-v1256.txt
+            verify-files-v1256.log
+          if-no-files-found: warn
