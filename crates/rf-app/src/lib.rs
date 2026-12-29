@@ -127,6 +127,7 @@ mod snip_palette;
 mod typeahead;
 mod testkit;
 mod win_hwnd;
+mod wireless_debug;
 mod workspace;
 
 use std::path::PathBuf;

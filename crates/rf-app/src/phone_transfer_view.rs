@@ -28,6 +28,14 @@ pub struct PhoneTransferView {
     board_input: Entity<TextareaState>,
     remote_name_input: Entity<InputState>,
     remote_query_input: Entity<InputState>,
+    debug_open: bool,
+    debug_busy: bool,
+    diag_text: String,
+    adb_output: String,
+    adb_pair_addr: Entity<InputState>,
+    adb_pair_code: Entity<InputState>,
+    adb_connect_addr: Entity<InputState>,
+    adb_apk_path: Entity<InputState>,
 }
 
 impl PhoneTransferView {
@@ -43,7 +51,15 @@ impl PhoneTransferView {
         let board_input = cx.new(|cx| TextareaState::new(window, cx).auto_grow(3, 8));
         let remote_name_input = cx.new(|cx| InputState::new(window, cx).placeholder("文件夹名 / 重命名后的新名称"));
         let remote_query_input = cx.new(|cx| InputState::new(window, cx).placeholder("搜索手机当前目录及子目录"));
-        Self { info_open: None, edit_open: false, host_input, port_input, board_input, remote_name_input, remote_query_input }
+        let adb_pair_addr = cx.new(|cx| InputState::new(window, cx).placeholder("配对用 IP:端口，如 192.168.1.23:37099"));
+        let adb_pair_code = cx.new(|cx| InputState::new(window, cx).placeholder("6 位配对码"));
+        let adb_connect_addr = cx.new(|cx| InputState::new(window, cx).placeholder("连接用 IP:端口，如 192.168.1.23:5555"));
+        let adb_apk_path = cx.new(|cx| InputState::new(window, cx).placeholder("APK 文件完整路径，如 D:\\Files_手机传输_Android.apk"));
+        Self {
+            info_open: None, edit_open: false, host_input, port_input, board_input, remote_name_input, remote_query_input,
+            debug_open: false, debug_busy: false, diag_text: String::new(), adb_output: String::new(),
+            adb_pair_addr, adb_pair_code, adb_connect_addr, adb_apk_path,
+        }
     }
 
     fn address_editor(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
@@ -179,7 +195,7 @@ impl Render for PhoneTransferView {
         let edit_panel = ((has_info || snap.problem.is_some()) && self.edit_open).then(|| self.address_editor(&p, cx));
         let warnings = connection_or_warnings(&p, &snap, info_open, toggle, edit_button, edit_panel);
         let mut page = v_flex().id("phone-transfer-page").size_full().overflow_y_scroll().child(
-            v_flex().w_full().max_w(px(1080.)).px_6().py_5().gap_4().child(header(&p)).children(warnings).children(remote_browser(&p, &snap, &self.remote_name_input, &self.remote_query_input, cx)).child(whiteboard(&p, &snap, &self.board_input, cx)).children(devices(&p, &snap)).children(incoming(&p, &snap)).children(queue(&p, &snap)),
+            v_flex().w_full().max_w(px(1080.)).px_6().py_5().gap_4().child(header(&p)).children(warnings).child(wireless_debug_panel(&p, &snap, &self, cx)).children(remote_browser(&p, &snap, &self.remote_name_input, &self.remote_query_input, cx)).child(whiteboard(&p, &snap, &self.board_input, cx)).children(devices(&p, &snap)).children(incoming(&p, &snap)).children(queue(&p, &snap)),
         );
         // A small top-right action to dismiss a transient notice, kept out of the content flow.
         if let Some(notice) = &snap.notice {
@@ -649,6 +665,176 @@ fn remote_browser(p: &Palette, snap: &PhoneSnapshot, name_input: &Entity<InputSt
             })
             .into_any_element(),
     )
+}
+
+#[derive(Clone)]
+enum DebugAct {
+    Diag { url: String, port: u16, running: bool },
+    Firewall(u16),
+    Devices,
+    Disconnect,
+    Pair(String, String),
+    Connect(String),
+    Install(String),
+    Logcat,
+}
+
+impl DebugAct {
+    fn is_diag(&self) -> bool {
+        matches!(self, DebugAct::Diag { .. } | DebugAct::Firewall(_))
+    }
+    fn run(&self) -> String {
+        use crate::wireless_debug as wd;
+        match self {
+            DebugAct::Diag { url, port, running } => wd::diagnose(url, *port, *running),
+            DebugAct::Firewall(port) => wd::allow_firewall(*port),
+            DebugAct::Devices => wd::adb_devices(),
+            DebugAct::Disconnect => wd::adb_disconnect(),
+            DebugAct::Pair(addr, code) => wd::adb_pair(addr, code),
+            DebugAct::Connect(addr) => wd::adb_connect(addr),
+            DebugAct::Install(path) => wd::adb_install(path),
+            DebugAct::Logcat => wd::adb_logcat(),
+        }
+    }
+}
+
+fn spawn_debug(cx: &mut App, view: Entity<PhoneTransferView>, act: DebugAct) {
+    let diag = act.is_diag();
+    view.update(cx, |this, cx| {
+        this.debug_busy = true;
+        if diag {
+            this.diag_text = "正在自检…".to_string();
+        } else {
+            this.adb_output = "正在执行…".to_string();
+        }
+        cx.notify();
+    });
+    cx.spawn(async move |cx| {
+        let out = cx.background_executor().spawn(async move { act.run() }).await;
+        let _ = cx.update(|cx| {
+            view.update(cx, |this, cx| {
+                this.debug_busy = false;
+                if diag {
+                    this.diag_text = out;
+                } else {
+                    this.adb_output = out;
+                }
+                cx.notify();
+            });
+        });
+    })
+    .detach();
+}
+
+fn port_of_url(url: &str) -> u16 {
+    url.trim_end_matches('/').rsplit(':').next().and_then(|p| p.parse::<u16>().ok()).unwrap_or(0)
+}
+
+fn output_box(p: &Palette, text: &str, placeholder: &str) -> AnyElement {
+    let body = if text.trim().is_empty() { placeholder.to_string() } else { text.to_string() };
+    v_flex()
+        .w_full()
+        .max_h(px(230.))
+        .overflow_y_scroll()
+        .p_2()
+        .rounded(corner(px(6.)))
+        .bg(p.hover.opacity(0.55))
+        .border_1()
+        .border_color(p.border)
+        .children(body.lines().map(|line| div().text_size(px(11.)).text_color(p.text_secondary).child(line.to_string())))
+        .into_any_element()
+}
+
+fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferView, cx: &mut Context<Self>) -> AnyElement {
+    let open = view.debug_open;
+    let header = h_flex()
+        .w_full()
+        .items_center()
+        .gap_2()
+        .child(Icon::new(L::Activity).size(px(16.)).text_color(p.accent))
+        .child(div().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).text_color(p.text).child("无线调试"))
+        .child(div().flex_1().text_size(px(11.)).text_color(p.text_secondary).child("闪传连接自检（端口 / 局域网 / 防火墙）与 ADB 无线调试（配对 / 连接 / 装 APK / 抓日志）"))
+        .child(button("pt-debug-toggle", p, if open { "收起" } else { "展开" }, cx.listener(move |this: &mut Self, _, _, cx| {
+            this.debug_open = !open;
+            cx.notify();
+        })));
+    let mut card = panel(p).child(header);
+    if !open {
+        return card.into_any_element();
+    }
+    let entity = cx.entity();
+    let busy = view.debug_busy;
+    let (url, port, running) = match &snap.info {
+        Some((u, _, _)) => (u.clone(), port_of_url(u), true),
+        None => (String::new(), 0, false),
+    };
+    let field = |input: &Entity<InputState>| {
+        div().h(px(30.)).px_2().flex().items_center().rounded(crate::theme::radius_sm()).bg(p.hover).child(crate::text_menu::input(input))
+    };
+    let mut diag_actions = h_flex().gap_2().items_center().flex_wrap();
+    diag_actions = diag_actions.child(button("pt-debug-diag", p, "立即自检", {
+        let e = entity.clone();
+        let url = url.clone();
+        move |_, cx| spawn_debug(cx, e.clone(), DebugAct::Diag { url: url.clone(), port, running })
+    }));
+    diag_actions = diag_actions.child(button("pt-debug-fw", p, "放行防火墙端口", {
+        let e = entity.clone();
+        move |_, cx| spawn_debug(cx, e.clone(), DebugAct::Firewall(port))
+    }));
+    if busy {
+        diag_actions = diag_actions.child(div().text_size(px(11.)).text_color(p.accent).child("执行中…"));
+    }
+    card = card
+        .child(diag_actions)
+        .child(output_box(p, &view.diag_text, "点「立即自检」检查闪传服务、本机端口、局域网地址、Windows 防火墙规则和 adb 是否可用。"))
+        .child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).text_color(p.text).child("ADB 无线调试（手机「开发者选项 → 无线调试」）"))
+        .child(div().text_size(px(11.)).text_color(p.text_tertiary).child("先安装 Android Platform Tools 并把 platform-tools 加入 PATH（或设置 ANDROID_HOME）。顺序：手机上点「使用配对码配对设备」→ 填配对地址和配对码点「配对」→ 填无线调试页显示的 IP:端口点「连接」→ 可查看设备、安装 APK 或抓取 logcat。"));
+    let pair_row = h_flex().gap_2().items_center().flex_wrap()
+        .child(div().w(px(260.)).child(field(&view.adb_pair_addr)))
+        .child(div().w(px(110.)).child(field(&view.adb_pair_code)))
+        .child(button("pt-debug-pair", p, "配对", {
+            let e = entity.clone();
+            let addr = view.adb_pair_addr.clone();
+            let code = view.adb_pair_code.clone();
+            move |_, cx| {
+                let a = addr.read(cx).value().to_string();
+                let c = code.read(cx).value().to_string();
+                spawn_debug(cx, e.clone(), DebugAct::Pair(a, c));
+            }
+        }));
+    let connect_row = h_flex().gap_2().items_center().flex_wrap()
+        .child(div().w(px(260.)).child(field(&view.adb_connect_addr)))
+        .child(button("pt-debug-connect", p, "连接", {
+            let e = entity.clone();
+            let addr = view.adb_connect_addr.clone();
+            move |_, cx| {
+                let a = addr.read(cx).value().to_string();
+                spawn_debug(cx, e.clone(), DebugAct::Connect(a));
+            }
+        }))
+        .child(button("pt-debug-devices", p, "设备列表", {
+            let e = entity.clone();
+            move |_, cx| spawn_debug(cx, e.clone(), DebugAct::Devices)
+        }))
+        .child(button("pt-debug-disconnect", p, "断开全部", {
+            let e = entity.clone();
+            move |_, cx| spawn_debug(cx, e.clone(), DebugAct::Disconnect)
+        }));
+    let install_row = h_flex().gap_2().items_center().flex_wrap()
+        .child(div().w(px(420.)).child(field(&view.adb_apk_path)))
+        .child(button("pt-debug-install", p, "安装 APK", {
+            let e = entity.clone();
+            let path = view.adb_apk_path.clone();
+            move |_, cx| {
+                let pth = path.read(cx).value().to_string();
+                spawn_debug(cx, e.clone(), DebugAct::Install(pth));
+            }
+        }))
+        .child(button("pt-debug-logcat", p, "抓取 logcat", {
+            let e = entity.clone();
+            move |_, cx| spawn_debug(cx, e.clone(), DebugAct::Logcat)
+        }));
+    card.child(pair_row).child(connect_row).child(install_row).child(output_box(p, &view.adb_output, "ADB 命令输出会显示在这里。")).into_any_element()
 }
 
 fn pick_and_send(device_id: String, folder: bool, cx: &mut App) {
