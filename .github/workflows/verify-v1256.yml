@@ -28,7 +28,7 @@ jobs:
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
-          Add-Type -Name NativeWindow -Namespace Win32 -MemberDefinition '[DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int nWidth, int nHeight, bool bRepaint); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);'
+          Add-Type -Name NativeWindow -Namespace Win32 -MemberDefinition '[DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int nWidth, int nHeight, bool bRepaint); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd); [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y); [DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, uint dx, uint dy, uint dwData, UIntPtr dwExtraInfo);'
 
           $configDir = 'C:\verify\files\data'
           New-Item -ItemType Directory -Path $configDir -Force | Out-Null
@@ -61,7 +61,7 @@ jobs:
             if (Test-Path "$configDir\files.log") { Get-Content "$configDir\files.log" -Tail 160 }
             throw 'Files main window not found'
           }
-          [Win32.NativeWindow]::MoveWindow($window.MainWindowHandle, 0, 0, 1400, 900, $true) | Out-Null
+          [Win32.NativeWindow]::MoveWindow($window.MainWindowHandle, 0, 0, 1024, 740, $true) | Out-Null
           [Win32.NativeWindow]::SetForegroundWindow($window.MainWindowHandle) | Out-Null
           Start-Sleep -Seconds 3
 
@@ -94,8 +94,11 @@ jobs:
           $openedPhone = Invoke-ByName '闪传'
           Write-Host "phone nav opened=$openedPhone"
           Start-Sleep -Seconds 4
-          $openedDebug = Invoke-ByName '无线调试'
-          Write-Host "debug tab opened=$openedDebug"
+          [Win32.NativeWindow]::SetCursorPos(481, 161) | Out-Null
+          [Win32.NativeWindow]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+          Start-Sleep -Milliseconds 120
+          [Win32.NativeWindow]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+          Write-Host "clicked wireless debug tab at (481,161)"
           Start-Sleep -Seconds 4
           Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'verify-wireless-debug.png')
 
