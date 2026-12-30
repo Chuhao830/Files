@@ -206,6 +206,18 @@ jobs:
         continue-on-error: true
         # (a beta is packed against the newest release of any kind, a release against the newest release that is not a beta)
         run: vpk download github --repoUrl https://github.com/${{ github.repository }} --token ${{ github.token }} ${{ steps.v.outputs.pre == 'true' && '--pre' || '' }}
+      - name: Drop packages of this same version
+        # (refreshing the assets of a release that is already out: vpk refuses to pack a version that is
+        #  already in Releases/, so the packages downloaded for deltas are dropped when they are this one)
+        shell: pwsh
+        run: |
+          if (-not (Test-Path Releases)) { exit 0 }
+          $v = '${{ steps.v.outputs.version }}'
+          $same = @(Get-ChildItem Releases -Recurse -File | Where-Object { $_.Name -like "*$v*" })
+          if ($same.Count -gt 0) {
+            Remove-Item Releases -Recurse -Force
+            Write-Host "Refreshing $v: dropped $($same.Count) package(s) of the same version so it can be packed again"
+          }
       - name: Pack
         # (--signTemplate: Velopack hands every file it would sign to scripts/vpk-sign.ps1, which puts our launcher in place of its
         # stub, the file antivirus engines flag; issues 1200 and 1507)
