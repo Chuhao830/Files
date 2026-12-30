@@ -52,7 +52,7 @@ class QrScanActivity : Activity(), SurfaceHolder.Callback {
             root.addView(it, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         }
         val hint = TextView(this).apply {
-            text = getString(R.string.s0137)
+            text = getString(R.string.s0154)
             setTextColor(Color.WHITE)
             textSize = 15f
             gravity = Gravity.CENTER
@@ -74,7 +74,7 @@ class QrScanActivity : Activity(), SurfaceHolder.Callback {
             if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 openCamera()
             } else {
-                Toast.makeText(this, getString(R.string.s0138), Toast.LENGTH_LONG).show()
+                Toast.makeText(this, getString(R.string.s0155), Toast.LENGTH_LONG).show()
                 finish()
             }
         }

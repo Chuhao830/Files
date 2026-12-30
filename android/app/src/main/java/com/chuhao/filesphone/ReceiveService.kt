@@ -64,7 +64,7 @@ class ReceiveService : Service() {
                 val canWrite = ctx.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED
                 if (canWrite) Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS) else (ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: ctx.filesDir)
             }
-            return File(base, ctx.getString(R.string.s0149))
+            return File(base, getString(R.string.s0165))
         }
     }
 
@@ -90,8 +90,8 @@ class ReceiveService : Service() {
     override fun onCreate() {
         super.onCreate()
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.s0150), NotificationManager.IMPORTANCE_LOW))
-        val n = buildNotification(getString(R.string.s0151))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.s0166), NotificationManager.IMPORTANCE_LOW))
+        val n = buildNotification(getString(R.string.s0167))
         if (Build.VERSION.SDK_INT >= 29) startForeground(2, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE) else startForeground(2, n)
         val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
         wifiLock = wifi.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "files-phone-receive").also {
@@ -179,6 +179,7 @@ class ReceiveService : Service() {
                 if (port > 0) {
                     try {
                         val body = JSONObject().put("recv_port", port).put("name", DeviceInfo.name(applicationContext)).toString().toByteArray(StandardCharsets.UTF_8)
+                        getSharedPreferences("files_phone", Context.MODE_PRIVATE).edit().putInt("recv_port", port).apply()
                         val resp = LanHttp.request("$base/api/device", "POST", token, "application/json", body)
                         val code = resp.code
                         if (code == 200) {

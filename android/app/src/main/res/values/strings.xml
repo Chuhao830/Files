@@ -24,7 +24,7 @@
     <string name="s0022">选择文件 / 文件夹发送</string>
     <string name="s0023">发送整个文件夹</string>
     <string name="s0024">导入相册照片和视频</string>
-    <string name="s0025">浏览电脑文件 …</string>
+    <string name="s0025">浏览电脑文件</string>
     <string name="s0026">内置文件浏览器可一次勾选多个文件，也可发送整个文件夹并保留子目录结构；传输中锁屏或切到后台会继续，失败自动重试 3 次。</string>
     <string name="s0027">接收与保存</string>
     <string name="s0028">更改文件夹</string>
@@ -43,112 +43,167 @@
     <string name="s0041">取消</string>
     <string name="s0042">清空</string>
     <string name="s0043">最近传输</string>
-    <string name="s0044">清空历史记录</string>
-    <string name="s0045">内容白板</string>
-    <string name="s0046">在这里输入或粘贴文字、网址，电脑和手机会自动同步</string>
-    <string name="s0047">直接在这里修改，改完点「更新白板」，电脑端会自动刷新</string>
-    <string name="s0048">更新白板</string>
-    <string name="s0049">复制内容</string>
-    <string name="s0050">历史版本</string>
-    <string name="s0051">Files 白板</string>
-    <string name="s0052">已复制白板内容到剪贴板</string>
-    <string name="s0053">已复制白板内容</string>
-    <string name="s0054">连接电脑</string>
-    <string name="s0055">同一 Wi‑Fi 下点「自动查找电脑」或「扫码连接」；配对一次后本机就是信任设备，电脑端口和配对码都会保留，不用每次重输。</string>
-    <string name="s0056">自动查找电脑</string>
-    <string name="s0057">扫码连接</string>
-    <string name="s0058">电脑地址（自动查找或扫码后自动填写）</string>
-    <string name="s0059">首次配对码（6 位数字）</string>
-    <string name="s0060">配对并信任这台手机</string>
-    <string name="s0061">这台电脑已加入信任设备：以后直接选择文件发送，无需再扫码或输入验证码。</string>
-    <string name="s0062">移除这台电脑的信任</string>
-    <string name="s0063">重新配对</string>
-    <string name="s0064">文件访问权限</string>
-    <string name="s0065">授权所有文件访问</string>
-    <string name="s0066">接收文件夹</string>
-    <string name="s0067">复制接收路径</string>
-    <string name="s0068">Files 闪传接收路径</string>
-    <string name="s0069">锁屏与后台传输</string>
-    <string name="s0070">传输在系统前台服务中运行，锁屏或切到后台不会中断；失败自动重试 3 次。收到电脑文件时，若已设置默认接收文件夹，会直接保存到该文件夹，不再自动创建日期/发送方子文件夹。</string>
-    <string name="s0071">外观</string>
-    <string name="s0072">整端配色随这里切换；「跟随系统」会跟着手机的深色模式自动变。</string>
-    <string name="s0073">跟随系统</string>
-    <string name="s0074">浅色</string>
-    <string name="s0075">深色</string>
-    <string name="s0076">设备与网络</string>
-    <string name="s0077">这台手机在电脑「信任设备」里显示的名字</string>
-    <string name="s0078">设备名称</string>
-    <string name="s0079">保存名称</string>
-    <string name="s0080">名称不能为空</string>
-    <string name="s0081">已保存，电脑下次连接会显示新名称</string>
-    <string name="s0082">只在 Wi‑Fi 下传输</string>
-    <string name="s0083">已开启：非 Wi‑Fi 时不会发起传输</string>
-    <string name="s0084">已关闭 Wi‑Fi 限制</string>
-    <string name="s0085">清理</string>
-    <string name="s0086">历史记录最多保留 100 条；缓存是解码和缩略图留下的临时文件，可随时清掉。</string>
-    <string name="s0087">清空历史</string>
-    <string name="s0088">清理缓存</string>
-    <string name="s0089">历史记录已清空</string>
-    <string name="s0090">关于</string>
-    <string name="s0091">返回</string>
-    <string name="s0092">这些文件早就在传输队列里了</string>
-    <string name="s0093">已同步</string>
-    <string name="s0094">还没有历史版本：每次更新白板都会自动保留上一版内容</string>
-    <string name="s0095">关闭</string>
-    <string name="s0096">复制</string>
-    <string name="s0097">Files 白板历史</string>
-    <string name="s0098">删除</string>
-    <string name="s0099">恢复</string>
-    <string name="s0100">正在恢复历史版本…</string>
-    <string name="s0101">清空全部历史</string>
-    <string name="s0102">已清空全部历史版本</string>
-    <string name="s0103">电脑已取消信任，请重新配对</string>
-    <string name="s0104">名称 ↑</string>
-    <string name="s0105">名称 ↓</string>
-    <string name="s0106">大小 ↓</string>
-    <string name="s0107">修改时间 ↓</string>
-    <string name="s0108">浏览电脑文件</string>
-    <string name="s0109">正在读取电脑目录…</string>
-    <string name="s0110">← 上一级</string>
-    <string name="s0111">刷新</string>
-    <string name="s0112">排序：名称 ↑</string>
-    <string name="s0113">多选</string>
-    <string name="s0114">重试</string>
-    <string name="s0115">全选</string>
-    <string name="s0116">取消全选</string>
-    <string name="s0117">剪切</string>
-    <string name="s0118">粘贴到当前目录</string>
-    <string name="s0119">下载到手机</string>
-    <string name="s0120">上传手机文件</string>
-    <string name="s0121">新建文件夹</string>
-    <string name="s0122">重命名所选</string>
-    <string name="s0123">搜索</string>
-    <string name="s0124">显示隐藏文件</string>
-    <string name="s0125">点文件夹进入，点文件下载或勾选；长按任意一项可打开、下载、复制、剪切、重命名或粘贴到这里。手机上不会删除电脑文件。</string>
-    <string name="s0126">搜索结果</string>
-    <string name="s0127">电脑共享目录</string>
-    <string name="s0128">电脑</string>
-    <string name="s0129">正在读取…</string>
-    <string name="s0130">上一级</string>
-    <string name="s0131">上传当前文件夹</string>
-    <string name="s0132">上传选中 (0)</string>
-    <string name="s0133">全选 (0)</string>
-    <string name="s0134">点文件夹进入；点文件勾选，可一次勾多个。发送文件夹会连同子文件夹一起发送，并在电脑上保留原目录名。</string>
-    <string name="s0135">尚未授权「所有文件访问权限」，无法浏览共享存储。请回到 Files App 点「授权所有文件访问」。</string>
-    <string name="s0136">这个文件夹是空的，或者没有读取权限。</string>
-    <string name="s0137">对准电脑「闪传」页上的二维码</string>
-    <string name="s0138">没有相机权限，无法扫码；可以改用「自动查找电脑」或手填地址</string>
-    <string name="s0139">闪传传输</string>
-    <string name="s0140">正在后台传输，锁屏不会中断</string>
-    <string name="s0141">发送队列已暂停</string>
-    <string name="s0142">尚未连接电脑，请先在 App 里输入地址并配对</string>
-    <string name="s0143">网络错误</string>
-    <string name="s0144">已保存到电脑</string>
-    <string name="s0145">开始上传</string>
-    <string name="s0146">无法读取手机里的文件</string>
-    <string name="s0147">读取手机文件中断</string>
-    <string name="s0148">完成上传</string>
-    <string name="s0149">Files闪传</string>
-    <string name="s0150">Files 闪传接收入口</string>
-    <string name="s0151">正在启动闪传接收…</string>
+    <string name="s0044">全部</string>
+    <string name="s0045">发送</string>
+    <string name="s0046">接收</string>
+    <string name="s0047">查看全部</string>
+    <string name="s0048">只看最近</string>
+    <string name="s0049">清空历史记录</string>
+    <string name="s0050">内容白板</string>
+    <string name="s0051">在这里输入或粘贴文字、网址，电脑和手机会自动同步</string>
+    <string name="s0052">直接在这里修改，改完点「更新白板」，电脑端会自动刷新</string>
+    <string name="s0053">更新白板</string>
+    <string name="s0054">复制内容</string>
+    <string name="s0055">历史版本</string>
+    <string name="s0056">Files 白板</string>
+    <string name="s0057">已复制白板内容到剪贴板</string>
+    <string name="s0058">已复制白板内容</string>
+    <string name="s0059">连接电脑</string>
+    <string name="s0060">同一 Wi‑Fi 下点「自动查找电脑」或「扫码连接」；配对一次后本机就是信任设备，电脑端口和配对码都会保留，不用每次重输。</string>
+    <string name="s0061">自动查找电脑</string>
+    <string name="s0062">扫码连接</string>
+    <string name="s0063">电脑地址（自动查找或扫码后自动填写）</string>
+    <string name="s0064">首次配对码（6 位数字）</string>
+    <string name="s0065">配对并信任这台手机</string>
+    <string name="s0066">这台电脑已加入信任设备：以后直接选择文件发送，无需再扫码或输入验证码。</string>
+    <string name="s0067">移除这台电脑的信任</string>
+    <string name="s0068">重新配对</string>
+    <string name="s0069">信任的电脑</string>
+    <string name="s0070">配对过的电脑都会留在这里；换电脑时点「切换」即可，不用重新扫码。</string>
+    <string name="s0071">文件访问权限</string>
+    <string name="s0072">授权所有文件访问</string>
+    <string name="s0073">接收文件夹</string>
+    <string name="s0074">复制接收路径</string>
+    <string name="s0075">Files 闪传接收路径</string>
+    <string name="s0076">锁屏与后台传输</string>
+    <string name="s0077">传输在系统前台服务中运行，锁屏或切到后台不会中断；失败自动重试 3 次。收到电脑文件时，若已设置默认接收文件夹，会直接保存到该文件夹，不再自动创建日期/发送方子文件夹。</string>
+    <string name="s0078">外观</string>
+    <string name="s0079">整端配色随这里切换；「跟随系统」会跟着手机的深色模式自动变。</string>
+    <string name="s0080">跟随系统</string>
+    <string name="s0081">浅色</string>
+    <string name="s0082">深色</string>
+    <string name="s0083">设备与网络</string>
+    <string name="s0084">这台手机在电脑「信任设备」里显示的名字</string>
+    <string name="s0085">设备名称</string>
+    <string name="s0086">保存名称</string>
+    <string name="s0087">名称不能为空</string>
+    <string name="s0088">已保存，电脑下次连接会显示新名称</string>
+    <string name="s0089">只在 Wi‑Fi 下传输</string>
+    <string name="s0090">已开启：非 Wi‑Fi 时不会发起传输</string>
+    <string name="s0091">已关闭 Wi‑Fi 限制</string>
+    <string name="s0092">开机后自动保持可接收</string>
+    <string name="s0093">开机后会在已配对时自动启动接收服务</string>
+    <string name="s0094">已关闭开机自启</string>
+    <string name="s0095">传输完成时通知我</string>
+    <string name="s0096">接收端口：尚未启动（配对成功并保持 App 在后台后会分配，并自动通报给电脑）</string>
+    <string name="s0097">刷新端口信息</string>
+    <string name="s0098">清理</string>
+    <string name="s0099">历史记录最多保留 100 条；缓存是解码和缩略图留下的临时文件，可随时清掉。</string>
+    <string name="s0100">清空历史</string>
+    <string name="s0101">清理缓存</string>
+    <string name="s0102">历史记录已清空</string>
+    <string name="s0103">关于</string>
+    <string name="s0104">返回</string>
+    <string name="s0105">这些文件早就在传输队列里了</string>
+    <string name="s0106">已同步</string>
+    <string name="s0107">还没有历史版本：每次更新白板都会自动保留上一版内容</string>
+    <string name="s0108">关闭</string>
+    <string name="s0109">复制</string>
+    <string name="s0110">Files 白板历史</string>
+    <string name="s0111">删除</string>
+    <string name="s0112">恢复</string>
+    <string name="s0113">正在恢复历史版本…</string>
+    <string name="s0114">清空全部历史</string>
+    <string name="s0115">已清空全部历史版本</string>
+    <string name="s0116">电脑已取消信任，请重新配对</string>
+    <string name="s0117">名称 ↑</string>
+    <string name="s0118">名称 ↓</string>
+    <string name="s0119">大小 ↓</string>
+    <string name="s0120">修改时间 ↓</string>
+    <string name="s0121">正在读取电脑目录…</string>
+    <string name="s0122">← 上一级</string>
+    <string name="s0123">刷新</string>
+    <string name="s0124">排序：名称 ↑</string>
+    <string name="s0125">多选</string>
+    <string name="s0126">重试</string>
+    <string name="s0127">全选</string>
+    <string name="s0128">取消全选</string>
+    <string name="s0129">剪切</string>
+    <string name="s0130">粘贴到当前目录</string>
+    <string name="s0131">下载到手机</string>
+    <string name="s0132">上传手机文件</string>
+    <string name="s0133">新建文件夹</string>
+    <string name="s0134">重命名所选</string>
+    <string name="s0135">搜索</string>
+    <string name="s0136">显示隐藏文件</string>
+    <string name="s0137">点文件夹进入，点文件下载或勾选；长按任意一项可打开、下载、复制、剪切、重命名或粘贴到这里。手机上不会删除电脑文件。</string>
+    <string name="s0138">已重新连接电脑</string>
+    <string name="s0139">搜索结果</string>
+    <string name="s0140">电脑共享目录</string>
+    <string name="s0141">电脑</string>
+    <string name="s0142">正在读取…</string>
+    <string name="s0143">
+                textSize = 14f
+                setTextColor(Theme.textPrimary)
+                setTypeface(if (e.isDir) Typeface.DEFAULT_BOLD else Typeface.DEFAULT)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.MIDDLE
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            item.addView(name)
+            val click = View.OnClickListener {
+                if (multiSelect) {
+                    toggleSelection(e.path)
+                } else if (e.isDir) {
+                    load(e.path)
+                } else {
+                    toggleSelection(e.path)
+                }
+            }
+            item.setOnClickListener(click)
+            name.setOnClickListener(click)
+            // 长按：常用动作都放这里，不用先回顶部按钮区
+            val longPress = View.OnLongClickListener { showItemMenu(e); true }
+            item.setOnLongClickListener(longPress)
+            name.setOnLongClickListener(longPress)
+            listBox.addView(item, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(3); bottomMargin = dp(3)
+            })
+        }
+    }
+
+    private fun updateSelectionStatus() {
+        val count = visibleEntries().size
+        setStatus(if (selected.isEmpty()) </string>
+    <string name="s0144">网络错误</string>
+    <string name="s0145">: custom folder first, else 下载/Files闪传. */
+    private fun recvRoot(): File {
+        val custom = (getSharedPreferences(</string>
+    <string name="s0146">共享目录</string>
+    <string name="s0147">上一级</string>
+    <string name="s0148">上传当前文件夹</string>
+    <string name="s0149">上传选中 (0)</string>
+    <string name="s0150">全选 (0)</string>
+    <string name="s0151">点文件夹进入；点文件勾选，可一次勾多个。发送文件夹会连同子文件夹一起发送，并在电脑上保留原目录名。</string>
+    <string name="s0152">尚未授权「所有文件访问权限」，无法浏览共享存储。请回到 Files App 点「授权所有文件访问」。</string>
+    <string name="s0153">这个文件夹是空的，或者没有读取权限。</string>
+    <string name="s0154">对准电脑「闪传」页上的二维码</string>
+    <string name="s0155">没有相机权限，无法扫码；可以改用「自动查找电脑」或手填地址</string>
+    <string name="s0156">闪传传输</string>
+    <string name="s0157">正在后台传输，锁屏不会中断</string>
+    <string name="s0158">发送队列已暂停</string>
+    <string name="s0159">尚未连接电脑，请先在 App 里输入地址并配对</string>
+    <string name="s0160">已保存到电脑</string>
+    <string name="s0161">开始上传</string>
+    <string name="s0162">无法读取手机里的文件</string>
+    <string name="s0163">读取手机文件中断</string>
+    <string name="s0164">完成上传</string>
+    <string name="s0165">Files闪传</string>
+    <string name="s0166">Files 闪传接收入口</string>
+    <string name="s0167">正在启动闪传接收…</string>
+    <string name="s0168">闪传下载</string>
+    <string name="s0169">准备下载…</string>
+    <string name="s0170">已取消下载</string>
+    <string name="s0171">Files 闪传 · 下载</string>
+    <string name="s0172">没有可下载的项目</string>
 </resources>
