@@ -445,6 +445,67 @@ pub fn items_selected(n: usize) -> String {
     counted(n, "{n} öğe seçildi", "@selected_one", "@selected_other", "{n} item selected", "{n} items selected")
 }
 
+/// Translates a Chinese UI text added for phone transfer / wireless debugging.
+/// Chinese locales keep the source text; English, Turkish and other languages fall back to the
+/// English entry in `EN` (locale-specific translations can be added under the key's own id later).
+pub fn zh(s: &'static str) -> &'static str {
+    match active() {
+        Lang::Other(i) if LOCALES.get(i as usize).is_some_and(|l| l.0.starts_with("zh")) => s,
+        _ => EN.get(s).copied().unwrap_or(s),
+    }
+}
+
+/// Runtime replacement of `{name}` / `{}` placeholders for templates translated by [`zh`].
+pub fn zfmt(tpl: &str, args: &[(&str, String)]) -> String {
+    let mut out = String::with_capacity(tpl.len() + 32);
+    let mut next_pos = 0usize;
+    let mut i = 0usize;
+    while i < tpl.len() {
+        let rest = &tpl[i..];
+        if rest.starts_with("{{") {
+            out.push('{');
+            i += 2;
+            continue;
+        }
+        if rest.starts_with("}}") {
+            out.push('}');
+            i += 2;
+            continue;
+        }
+        if let Some(after) = rest.strip_prefix('{') {
+            if let Some(end) = after.find('}') {
+                let key = after[..end].split(':').next().unwrap_or("");
+                if key.is_empty() {
+                    if let Some(a) = args.get(next_pos) {
+                        out.push_str(&a.1);
+                    }
+                    next_pos += 1;
+                } else if let Some(a) = args.iter().find(|a| a.0 == key) {
+                    out.push_str(&a.1);
+                } else {
+                    out.push('{');
+                    out.push_str(key);
+                    out.push('}');
+                }
+                i += 1 + end + 1;
+                continue;
+            }
+        }
+        let ch = rest.chars().next().unwrap();
+        out.push(ch);
+        i += ch.len_utf8();
+    }
+    out
+}
+
+#[macro_export]
+macro_rules! zfmt {
+    ($s:literal $(, $arg:expr)* $(,)?) => {{
+        let __zargs: &[(&str, String)] = &[$( (stringify!($arg), format!("{}", $arg)) ),*];
+        $crate::i18n::zfmt($crate::i18n::zh($s), __zargs)
+    }};
+}
+
 #[macro_export]
 macro_rules! t {
     ($s:literal) => {

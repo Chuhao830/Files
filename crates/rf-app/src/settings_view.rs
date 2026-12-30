@@ -21,6 +21,7 @@ use crate::settings::{
 use crate::folder_view::ViewKind;
 use crate::settings_nav::{self as nav, Cat, Place, Sub};
 use crate::t;
+use crate::i18n::zh;
 use crate::theme::{self, Palette};
 
 /// Drag payload for reordering the quick-action strip rows in Settings (dragging a row onto another moves it there).
@@ -2099,12 +2100,12 @@ fn general(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                     "share" => ("Paylaş", None, None),
                     "delete" => ("Sil", None, None),
                     "properties" => ("Özellikler", None, None),
-                    "copy_path" => ("复制路径", Some(m.quick_copy_path), Some(|s, v| s.menu.quick_copy_path = v)),
-                    "batch_rename" => ("批量重命名", Some(m.quick_batch_rename), Some(|s, v| s.menu.quick_batch_rename = v)),
-                    "folder_size" => ("计算文件夹大小", Some(m.quick_folder_size), Some(|s, v| s.menu.quick_folder_size = v)),
-                    "terminal" => ("在终端中打开", Some(m.quick_terminal), Some(|s, v| s.menu.quick_terminal = v)),
-                    "compress" => ("压缩", Some(m.quick_compress), Some(|s, v| s.menu.quick_compress = v)),
-                    "compare" => ("比较两侧文件夹", Some(m.quick_compare), Some(|s, v| s.menu.quick_compare = v)),
+                    "copy_path" => (zh("复制路径"), Some(m.quick_copy_path), Some(|s, v| s.menu.quick_copy_path = v)),
+                    "batch_rename" => (zh("批量重命名"), Some(m.quick_batch_rename), Some(|s, v| s.menu.quick_batch_rename = v)),
+                    "folder_size" => (zh("计算文件夹大小"), Some(m.quick_folder_size), Some(|s, v| s.menu.quick_folder_size = v)),
+                    "terminal" => (zh("在终端中打开"), Some(m.quick_terminal), Some(|s, v| s.menu.quick_terminal = v)),
+                    "compress" => (zh("压缩"), Some(m.quick_compress), Some(|s, v| s.menu.quick_compress = v)),
+                    "compare" => (zh("比较两侧文件夹"), Some(m.quick_compare), Some(|s, v| s.menu.quick_compare = v)),
                     _ => continue,
                 };
                 let (up, down) = (quick_order.clone(), quick_order.clone());

@@ -14,6 +14,7 @@ use rf_core::format;
 use rf_win::dialogs::Pick;
 
 use crate::t;
+use crate::i18n::zh;
 use crate::theme::{self, Palette};
 
 const AUTO_LOCK: Duration = Duration::from_secs(300);
@@ -36,8 +37,8 @@ pub struct VaultView {
 impl VaultView {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let default_path = crate::settings::app_dir()
-            .map(|d| d.join("vault").join("我的保险箱.rfvault"))
-            .unwrap_or_else(|| PathBuf::from("我的保险箱.rfvault"));
+            .map(|d| d.join("vault").join(zh("我的保险箱.rfvault")))
+            .unwrap_or_else(|| PathBuf::from(zh("我的保险箱.rfvault")));
         let path_input = cx.new(|cx| {
             let mut s = InputState::new(window, cx).placeholder(t!("保险箱文件路径（.rfvault）"));
             s.set_value(default_path.display().to_string(), window, cx);

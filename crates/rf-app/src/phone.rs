@@ -16,6 +16,8 @@ use rf_phone::{Board, Config, FsEntry, IncomingTransfer, PhoneServer, TrustedDev
 
 use crate::settings::{self, Settings};
 use crate::t;
+use crate::i18n::zh;
+use crate::zfmt;
 use crate::theme::Palette;
 
 #[derive(Clone, PartialEq, Eq)]
@@ -42,11 +44,11 @@ pub(crate) enum SendState {
 impl SendState {
     pub(crate) fn label(self) -> &'static str {
         match self {
-            SendState::Queued => "等待中",
-            SendState::Sending => "正在发送",
-            SendState::Paused => "已暂停",
-            SendState::Done => "已完成",
-            SendState::Failed => "失败",
+            SendState::Queued => zh("等待中"),
+            SendState::Sending => zh("正在发送"),
+            SendState::Paused => zh("已暂停"),
+            SendState::Done => zh("已完成"),
+            SendState::Failed => zh("失败"),
         }
     }
 }
@@ -303,12 +305,12 @@ fn claim_next_job(cx: &mut App) -> Option<(SendJob, TrustedDevice)> {
     let device_id = list[ix].device_id.clone();
     let Some(device) = server.device(&device_id) else {
         list[ix].state = SendState::Failed;
-        list[ix].error = "这台手机已不在信任设备里，请重新配对".into();
+        list[ix].error = zh("这台手机已不在信任设备里，请重新配对").into();
         return None;
     };
     if device.recv_port.is_none() || device.host.is_none() {
         list[ix].state = SendState::Failed;
-        list[ix].error = "手机未连接：请打开手机上的 Files 闪传 App，并保持与电脑同一 Wi‑Fi".into();
+        list[ix].error = zh("手机未连接：请打开手机上的 Files 闪传 App，并保持与电脑同一 Wi‑Fi").into();
         return None;
     }
     let job = &mut list[ix];
@@ -356,7 +358,7 @@ fn finish_job(cx: &mut App, id: u64, result: Result<rf_phone::SendOutcome, Strin
                 job.retries += 1;
                 job.state = SendState::Queued;
                 job.sent = 0;
-                job.error = format!("{e}（自动重试 {}/2）", job.retries);
+                job.error = zfmt!("{e}（自动重试 {}/2）", job.retries, e);
             } else {
                 job.state = SendState::Failed;
                 job.error = e;
@@ -370,21 +372,21 @@ impl Phone {
     pub(crate) fn queue(cx: &mut App, paths: &[PathBuf], device_id: Option<&str>) -> Result<usize, String> {
         let server_trusted = cx.try_global::<Phone>().and_then(|f| f.server.as_ref().map(|s| (s.trusted(), f.selected.clone())));
         let Some((trusted, selected)) = server_trusted else {
-            return Err("手机传输还没有开启：请连接 Wi‑Fi 并打开「设置 → 闪传 → 手机连接（Wi‑Fi）」".into());
+            return Err(zh("手机传输还没有开启：请连接 Wi‑Fi 并打开「设置 → 闪传 → 手机连接（Wi‑Fi）」").into());
         };
         let chosen = device_id.map(str::to_string).or(selected).and_then(|id| trusted.iter().find(|d| d.id == id && online(d)).cloned()).or_else(|| trusted.iter().find(|d| online(d)).cloned());
         let Some(device) = chosen else {
-            return Err("没有在线的已信任手机：请在手机上打开最新版 Files 闪传 App，并保持与电脑同一 Wi‑Fi".into());
+            return Err(zh("没有在线的已信任手机：请在手机上打开最新版 Files 闪传 App，并保持与电脑同一 Wi‑Fi").into());
         };
         let mut files: Vec<(PathBuf, String, u64)> = Vec::new();
         for p in paths {
             collect_files(p, "", &mut files, 0);
         }
         if files.is_empty() {
-            return Err("没有找到可以发送的文件".into());
+            return Err(zh("没有找到可以发送的文件").into());
         }
         let jobs = cx.global::<Phone>().jobs.clone();
-        let mut list = jobs.lock().map_err(|_| "发送队列不可用".to_string())?;
+        let mut list = jobs.lock().map_err(|_| zh("发送队列不可用").to_string())?;
         let mut next = cx.global::<Phone>().next_job;
         let created = now_secs();
         for (path, rel, total) in &files {
@@ -420,7 +422,7 @@ impl Phone {
         let f = cx.global_mut::<Phone>();
         f.next_job = next;
         f.selected = Some(device.id);
-        f.notice = Some(format!("已加入 {} 个文件，正在发送到「{}」", files.len(), device.name));
+        f.notice = Some(zfmt!("已加入 {} 个文件，正在发送到「{}」", files.len(), device.name));
         cx.refresh_windows();
         Ok(files.len())
     }
@@ -598,7 +600,7 @@ pub(crate) fn set_board(cx: &mut App, text: &str, expected: Option<u64>) -> bool
     let mut ok = true;
     if let Some(f) = cx.try_global::<Phone>() {
         if let Some(srv) = f.server.as_ref() {
-            let (written, _) = srv.set_board_versioned(text, "电脑", expected, None);
+            let (written, _) = srv.set_board_versioned(text, zh("电脑"), expected, None);
             ok = written;
         }
     }
@@ -660,7 +662,7 @@ fn remote_device(cx: &App) -> Option<TrustedDevice> {
 pub(crate) fn remote_open(cx: &mut App, device_id: &str, device_name: &str) {
     if let Some(f) = cx.try_global::<Phone>() {
         if let Ok(mut r) = f.remote.lock() {
-            *r = RemoteUi { device_id: device_id.to_string(), device_name: device_name.to_string(), status: "正在连接手机…".into(), ..RemoteUi::default() };
+            *r = RemoteUi { device_id: device_id.to_string(), device_name: device_name.to_string(), status: zh("正在连接手机…").into(), ..RemoteUi::default() };
         }
     }
     remote_load(cx, "");
@@ -693,7 +695,7 @@ pub(crate) fn remote_load(cx: &mut App, path: &str) {
     let Some(device) = remote_device(cx) else {
         if let Some(f) = cx.try_global::<Phone>() {
             if let Ok(mut r) = f.remote.lock() {
-                r.status = "这台手机已离线或不在信任设备里".into();
+                r.status = zh("这台手机已离线或不在信任设备里").into();
                 r.busy = false;
             }
         }
@@ -705,7 +707,7 @@ pub(crate) fn remote_load(cx: &mut App, path: &str) {
     let (id, show_hidden) = remote_arc.lock().ok().map(|r| (r.device_id.clone(), r.show_hidden)).unwrap_or_default();
     if let Ok(mut r) = remote_arc.lock() {
         r.busy = true;
-        r.status = "正在读取手机文件夹…".into();
+        r.status = zh("正在读取手机文件夹…").into();
     }
     cx.refresh_windows();
     let path_for_call = path.to_string();
@@ -724,10 +726,10 @@ pub(crate) fn remote_load(cx: &mut App, path: &str) {
                                 r.entries = list.entries;
                                 r.selected.clear();
                                 r.loaded = true;
-                                r.status = if r.dir.is_empty() { "手机共享目录".into() } else { format!("{} 项", r.entries.len()) };
+                                r.status = if r.dir.is_empty() { zh("手机共享目录").into() } else { zfmt!("{} 项", r.entries.len()) };
                             }
                             Err(e) => {
-                                r.status = format!("读取失败：{e}");
+                                r.status = zfmt!("读取失败：{e}", e);
                             }
                         }
                     }
@@ -755,7 +757,7 @@ pub(crate) fn remote_select(cx: &mut App, path: &str) {
 pub(crate) fn remote_mkdir(cx: &mut App, name: &str) {
     let name = name.trim().to_string();
     if name.is_empty() {
-        set_notice(cx, "请先在输入框里填写新文件夹名称");
+        set_notice(cx, zh("请先在输入框里填写新文件夹名称"));
         return;
     }
     let Some(device) = remote_device(cx) else { return };
@@ -764,7 +766,7 @@ pub(crate) fn remote_mkdir(cx: &mut App, name: &str) {
     let (id, dir) = match remote_arc.lock() {
         Ok(mut r) => {
             r.busy = true;
-            r.status = format!("正在新建文件夹 {name}…");
+            r.status = zfmt!("正在新建文件夹 {name}…", name);
             (r.device_id.clone(), r.dir.clone())
         }
         Err(_) => return,
@@ -779,8 +781,8 @@ pub(crate) fn remote_mkdir(cx: &mut App, name: &str) {
                     if r.device_id == id {
                         r.busy = false;
                         r.status = match result {
-                            Ok(()) => "已新建文件夹".into(),
-                            Err(e) => format!("新建失败：{e}"),
+                            Ok(()) => zh("已新建文件夹").into(),
+                            Err(e) => zfmt!("新建失败：{e}", e),
                         };
                     }
                 }
@@ -795,7 +797,7 @@ pub(crate) fn remote_mkdir(cx: &mut App, name: &str) {
 pub(crate) fn remote_rename_selected(cx: &mut App, name: &str) {
     let name = name.trim().to_string();
     if name.is_empty() {
-        set_notice(cx, "请先在输入框里填写新名称");
+        set_notice(cx, zh("请先在输入框里填写新名称"));
         return;
     }
     let Some(device) = remote_device(cx) else { return };
@@ -805,11 +807,11 @@ pub(crate) fn remote_rename_selected(cx: &mut App, name: &str) {
         Ok(mut r) => {
             let Some(path) = r.selected.first().cloned() else {
                 drop(r);
-                set_notice(cx, "请先选中要重命名的文件或文件夹");
+                set_notice(cx, zh("请先选中要重命名的文件或文件夹"));
                 return;
             };
             r.busy = true;
-            r.status = "正在重命名…".into();
+            r.status = zh("正在重命名…").into();
             (r.device_id.clone(), r.dir.clone(), path)
         }
         Err(_) => return,
@@ -823,8 +825,8 @@ pub(crate) fn remote_rename_selected(cx: &mut App, name: &str) {
                     if r.device_id == id {
                         r.busy = false;
                         r.status = match result {
-                            Ok(()) => "已重命名".into(),
-                            Err(e) => format!("重命名失败：{e}"),
+                            Ok(()) => zh("已重命名").into(),
+                            Err(e) => zfmt!("重命名失败：{e}", e),
                         };
                     }
                 }
@@ -848,7 +850,7 @@ pub(crate) fn remote_search(cx: &mut App, query: &str) {
     let (id, show_hidden) = match remote_arc.lock() {
         Ok(mut r) => {
             r.busy = true;
-            r.status = format!("正在搜索“{q}”…");
+            r.status = zfmt!("正在搜索“{q}”…", q);
             (r.device_id.clone(), r.show_hidden)
         }
         Err(_) => return,
@@ -867,9 +869,9 @@ pub(crate) fn remote_search(cx: &mut App, query: &str) {
                                 r.entries = list.entries;
                                 r.selected.clear();
                                 r.loaded = true;
-                                r.status = format!("搜索“{q}”：{} 项", r.entries.len());
+                                r.status = zfmt!("搜索“{q}”：{} 项", r.entries.len(), q);
                             }
-                            Err(e) => r.status = format!("搜索失败：{e}"),
+                            Err(e) => r.status = zfmt!("搜索失败：{e}", e),
                         }
                     }
                 }
@@ -884,11 +886,11 @@ pub(crate) fn remote_copy(cx: &mut App, cut: bool) {
     if let Some(f) = cx.try_global::<Phone>() {
         if let Ok(mut r) = f.remote.lock() {
             if r.selected.is_empty() {
-                r.status = "请先点选要复制或剪切的文件/文件夹".into();
+                r.status = zh("请先点选要复制或剪切的文件/文件夹").into();
             } else {
                 let count = r.selected.len();
                 r.clipboard = Some(RemoteClipboard { paths: r.selected.clone(), cut });
-                r.status = format!("已{} {} 项，进入目标文件夹后点「粘贴到手机当前目录」", if cut { "剪切" } else { "复制" }, count);
+                r.status = zfmt!("已{} {} 项，进入目标文件夹后点「粘贴到手机当前目录」", if cut { zh("剪切") } else { zh("复制") }, count);
             }
         }
     }
@@ -905,21 +907,21 @@ pub(crate) fn remote_paste(cx: &mut App) {
     };
     let Some(clip) = clip else {
         if let Ok(mut r) = remote_arc.lock() {
-            r.status = "剪贴板为空：请先点选手机文件并点「复制」或「剪切」".into();
+            r.status = zh("剪贴板为空：请先点选手机文件并点「复制」或「剪切」").into();
         }
         cx.refresh_windows();
         return;
     };
     if dir.is_empty() {
         if let Ok(mut r) = remote_arc.lock() {
-            r.status = "请先进入目标文件夹再粘贴".into();
+            r.status = zh("请先进入目标文件夹再粘贴").into();
         }
         cx.refresh_windows();
         return;
     }
     if let Ok(mut r) = remote_arc.lock() {
         r.busy = true;
-        r.status = "正在粘贴…".into();
+        r.status = zh("正在粘贴…").into();
     }
     cx.refresh_windows();
     let paths = clip.paths.clone();
@@ -934,7 +936,7 @@ pub(crate) fn remote_paste(cx: &mut App) {
                         match result {
                             Ok(()) => {
                                 r.clipboard = None;
-                                r.status = "已粘贴完成".into();
+                                r.status = zh("已粘贴完成").into();
                             }
                             Err(e) => {
                                 r.status = e;
@@ -980,7 +982,7 @@ pub(crate) fn remote_download(cx: &mut App) {
     };
     if targets.is_empty() {
         if let Ok(mut r) = remote_arc.lock() {
-            r.status = "请先点选要下载到电脑的文件或文件夹".into();
+            r.status = zh("请先点选要下载到电脑的文件或文件夹").into();
         }
         cx.refresh_windows();
         return;
@@ -989,7 +991,7 @@ pub(crate) fn remote_download(cx: &mut App) {
     let id = remote_arc.lock().ok().map(|r| r.device_id.clone()).unwrap_or_default();
     if let Ok(mut r) = remote_arc.lock() {
         r.busy = true;
-        r.status = format!("正在下载 {} 个文件到电脑…", targets.len());
+        r.status = zfmt!("正在下载 {} 个文件到电脑…", targets.len());
     }
     cx.refresh_windows();
     let dest_dir_for_call = dest_dir.clone();
@@ -999,10 +1001,10 @@ pub(crate) fn remote_download(cx: &mut App) {
             .spawn(async move {
                 fn pull_tree(device: &TrustedDevice, remote: &str, local: &Path, show_hidden: bool, depth: usize) -> Result<usize, String> {
                     if depth > 12 {
-                        return Err("目录层级太深".into());
+                        return Err(zh("目录层级太深").into());
                     }
                     let list = rf_phone::fs_list(device, remote, show_hidden)?;
-                    std::fs::create_dir_all(local).map_err(|e| format!("无法创建目录：{e}"))?;
+                    std::fs::create_dir_all(local).map_err(|e| zfmt!("无法创建目录：{e}", e))?;
                     let mut count = 0usize;
                     for e in list.entries {
                         let dest = unique_local(local, &e.name);
@@ -1039,9 +1041,9 @@ pub(crate) fn remote_download(cx: &mut App) {
                     if r.device_id == id {
                         r.busy = false;
                         r.status = if ok == total {
-                            format!("已下载 {ok} 项到电脑：{}", dest_dir.display())
+                            zfmt!("已下载 {ok} 项到电脑：{}", dest_dir.display(), ok)
                         } else {
-                            format!("已下载 {ok}/{total} 项{}", if last_err.is_empty() { String::new() } else { format!("：{last_err}") })
+                            zfmt!("已下载 {ok}/{total} 项{}", if last_err.is_empty() { String::new() } else { format!("：{last_err}") }, ok, total)
                         };
                         r.selected.clear();
                     }
@@ -1063,14 +1065,14 @@ pub(crate) fn remote_delete(cx: &mut App) {
     };
     if paths.is_empty() {
         if let Ok(mut r) = remote_arc.lock() {
-            r.status = "请先点选要删除的文件/文件夹".into();
+            r.status = zh("请先点选要删除的文件/文件夹").into();
         }
         cx.refresh_windows();
         return;
     }
     if let Ok(mut r) = remote_arc.lock() {
         r.busy = true;
-        r.status = "正在删除…".into();
+        r.status = zh("正在删除…").into();
     }
     cx.refresh_windows();
     let dir_after = dir.clone();
@@ -1081,7 +1083,7 @@ pub(crate) fn remote_delete(cx: &mut App) {
                 if let Ok(mut r) = f.remote.lock() {
                     if r.device_id == id {
                         match result {
-                            Ok(()) => r.status = "已删除".into(),
+                            Ok(()) => r.status = zh("已删除").into(),
                             Err(e) => r.status = e,
                         }
                     }
@@ -1103,7 +1105,7 @@ pub(crate) fn remote_upload(cx: &mut App, files: Vec<PathBuf>) {
     };
     if dir.is_empty() {
         if let Ok(mut r) = remote_arc.lock() {
-            r.status = "请先进入目标文件夹，再上传电脑文件".into();
+            r.status = zh("请先进入目标文件夹，再上传电脑文件").into();
         }
         cx.refresh_windows();
         return;
@@ -1114,7 +1116,7 @@ pub(crate) fn remote_upload(cx: &mut App, files: Vec<PathBuf>) {
     }
     if let Ok(mut r) = remote_arc.lock() {
         r.busy = true;
-        r.status = format!("正在上传 {} 个文件到手机当前目录…", files.len());
+        r.status = zfmt!("正在上传 {} 个文件到手机当前目录…", files.len());
     }
     cx.refresh_windows();
     let dir_after = dir.clone();
@@ -1130,7 +1132,7 @@ pub(crate) fn remote_upload(cx: &mut App, files: Vec<PathBuf>) {
                     let mut noop = |_: u64, _: u64| {};
                     match rf_phone::send_file_into(&device, file, &dir_call, &keep, &mut noop) {
                         Ok(rf_phone::SendOutcome::Done { .. }) => ok += 1,
-                        Ok(rf_phone::SendOutcome::Paused) => last_err = "已暂停".into(),
+                        Ok(rf_phone::SendOutcome::Paused) => last_err = zh("已暂停").into(),
                         Err(e) => last_err = e,
                     }
                 }
@@ -1142,9 +1144,9 @@ pub(crate) fn remote_upload(cx: &mut App, files: Vec<PathBuf>) {
                 if let Ok(mut r) = f.remote.lock() {
                     if r.device_id == id {
                         r.status = if ok == total {
-                            format!("已上传 {ok} 个文件到手机当前目录")
+                            zfmt!("已上传 {ok} 个文件到手机当前目录", ok)
                         } else {
-                            format!("已上传 {ok}/{total} 个文件{}", if last_err.is_empty() { String::new() } else { format!("：{last_err}") })
+                            zfmt!("已上传 {ok}/{total} 个文件{}", if last_err.is_empty() { String::new() } else { format!("：{last_err}") }, ok, total)
                         };
                     }
                 }
@@ -1157,9 +1159,9 @@ pub(crate) fn remote_upload(cx: &mut App, files: Vec<PathBuf>) {
 
 pub(crate) fn remote_upload_pick(cx: &mut App) {
     let (tx, rx) = futures::channel::oneshot::channel::<Vec<PathBuf>>();
-    let title = "选择要上传到手机当前目录的文件（可多选）".to_string();
+    let title = zh("选择要上传到手机当前目录的文件（可多选）").to_string();
     rf_win::sta::run(move |owner| {
-        let paths = rf_win::dialogs::pick_many(owner, &title, &[("所有文件", "*.*")]);
+        let paths = rf_win::dialogs::pick_many(owner, &title, &[(zh("所有文件"), "*.*")]);
         let _ = tx.send(paths);
     });
     cx.spawn(async move |cx| {
@@ -1241,7 +1243,7 @@ pub fn inbox_of(s: &Settings) -> PathBuf {
     if !custom.is_empty() {
         return PathBuf::from(custom);
     }
-    dirs::download_dir().or_else(|| dirs::home_dir().map(|h| h.join("Downloads"))).unwrap_or_default().join("手机传输")
+    dirs::download_dir().or_else(|| dirs::home_dir().map(|h| h.join("Downloads"))).unwrap_or_default().join(zh("手机传输"))
 }
 
 /// Opens the receive folder in Windows Explorer so a finished transfer is one click away.
@@ -1293,13 +1295,13 @@ pub(crate) fn pick_shared(cx: &mut App) {
 pub(crate) fn parse_address_fields(host: &str, port: &str) -> Result<(String, u16), String> {
     let host = host.trim().to_string();
     if !host.is_empty() && host.parse::<std::net::Ipv4Addr>().is_err() {
-        return Err("请输入有效的 IPv4 地址，例如 192.168.1.20；留空则自动使用 Wi‑Fi 地址。".to_string());
+        return Err(zh("请输入有效的 IPv4 地址，例如 192.168.1.20；留空则自动使用 Wi‑Fi 地址。").to_string());
     }
     let port_text = port.trim();
     let port = if port_text.is_empty() {
         0
     } else {
-        port_text.parse::<u16>().ok().filter(|p| *p > 0).ok_or_else(|| "端口需为 1–65535；留空使用默认端口。".to_string())?
+        port_text.parse::<u16>().ok().filter(|p| *p > 0).ok_or_else(|| zh("端口需为 1–65535；留空使用默认端口。").to_string())?
     };
     Ok((host, port))
 }
@@ -1340,14 +1342,14 @@ fn bind_in_use(e: &std::io::Error) -> bool {
 fn start_error_message(custom_host: &str, port: u16, e: &std::io::Error) -> String {
     if bind_unavailable(e) {
         if !custom_host.is_empty() {
-            format!("自定义配对地址 {custom_host} 不是这台电脑当前可用的地址（可能换了 Wi‑Fi 或网络地址已变）。请点「编辑地址」改成本机当前地址，或点「恢复默认」使用自动 Wi‑Fi 地址。")
+            zfmt!("自定义配对地址 {custom_host} 不是这台电脑当前可用的地址（可能换了 Wi‑Fi 或网络地址已变）。请点「编辑地址」改成本机当前地址，或点「恢复默认」使用自动 Wi‑Fi 地址。", custom_host)
         } else {
             t!("找不到本机的 Wi‑Fi 地址").to_string()
         }
     } else if bind_in_use(e) {
-        format!("端口 {port} 已被占用，请在「编辑地址」换一个端口或点「恢复默认」。")
+        zfmt!("端口 {port} 已被占用，请在「编辑地址」换一个端口或点「恢复默认」。", port)
     } else {
-        format!("无法启动手机传输服务（{e}）。请检查网络后点「重新检查」，或点「编辑地址」修改地址和端口。")
+        zfmt!("无法启动手机传输服务（{e}）。请检查网络后点「重新检查」，或点「编辑地址」修改地址和端口。", e)
     }
 }
 
@@ -1363,7 +1365,7 @@ fn start(w: Started, cx: &mut App) {
         match custom_host.parse::<std::net::Ipv4Addr>() {
             Ok(v4) => std::net::IpAddr::V4(v4),
             Err(_) => {
-                let problem = "自定义配对地址不是有效的 IPv4 地址，请在「编辑地址」里修改。".to_string();
+                let problem = zh("自定义配对地址不是有效的 IPv4 地址，请在「编辑地址」里修改。").to_string();
                 cx.global_mut::<Phone>().problem = Some(problem);
                 return;
             }
@@ -1431,7 +1433,7 @@ fn start(w: Started, cx: &mut App) {
                     f.started = Some(w);
                     f.problem = None;
                     if candidate_ip != ip {
-                        f.notice = Some(format!("自定义配对地址 {custom_host} 当前不可用，已自动使用本机 Wi‑Fi 地址 {candidate_ip}:{actual}；网络恢复后可在「编辑地址」改回。"));
+                        f.notice = Some(zfmt!("自定义配对地址 {custom_host} 当前不可用，已自动使用本机 Wi‑Fi 地址 {candidate_ip}:{actual}；网络恢复后可在「编辑地址」改回。", custom_host, candidate_ip, actual));
                     }
                     return;
                 }
@@ -1457,7 +1459,7 @@ fn start(w: Started, cx: &mut App) {
         }
     }
     let f = cx.global_mut::<Phone>();
-    f.problem = Some(last_problem.unwrap_or_else(|| "无法启动手机传输服务".into()));
+    f.problem = Some(last_problem.unwrap_or_else(|| zh("无法启动手机传输服务").into()));
 }
 
 fn stop(cx: &mut App) {
@@ -1554,8 +1556,8 @@ pub(crate) fn page(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         Some(inbox.as_str()),
         h_flex()
             .gap_2()
-            .children(custom.then(|| button("phone-inbox-reset", p, "恢复默认", |_, cx| settings::update(cx, |s| s.phone_inbox.clear()))))
-            .child(button("phone-inbox", p, "更改文件夹…", |_, cx| pick_inbox(cx)))
+            .children(custom.then(|| button("phone-inbox-reset", p, zh("恢复默认"), |_, cx| settings::update(cx, |s| s.phone_inbox.clear()))))
+            .child(button("phone-inbox", p, zh("更改文件夹…"), |_, cx| pick_inbox(cx)))
             .into_any_element(),
     ));
     if !custom {
@@ -1570,9 +1572,9 @@ pub(crate) fn page(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
     }
     let shared_custom = !s.phone_shared_dir.trim().is_empty();
     let shared_desc = if shared_custom {
-        format!("手机端「浏览电脑文件」只能看到这个文件夹：{}", s.phone_shared_dir.trim())
+        zfmt!("手机端「浏览电脑文件」只能看到这个文件夹：{}", s.phone_shared_dir.trim())
     } else {
-        "默认共享电脑用户主文件夹（桌面、文档、下载都在其中）。可改为只共享某个文件夹，缩小手机可浏览的范围。".to_string()
+        zh("默认共享电脑用户主文件夹（桌面、文档、下载都在其中）。可改为只共享某个文件夹，缩小手机可浏览的范围。").to_string()
     };
     v.push(card(
         p,
@@ -1581,8 +1583,8 @@ pub(crate) fn page(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         Some(shared_desc.as_str()),
         h_flex()
             .gap_2()
-            .children(shared_custom.then(|| button("phone-shared-reset", p, "恢复默认", |_, cx| settings::update(cx, |s| s.phone_shared_dir.clear()))))
-            .child(button("phone-shared", p, "更改文件夹…", |_, cx| pick_shared(cx)))
+            .children(shared_custom.then(|| button("phone-shared-reset", p, zh("恢复默认"), |_, cx| settings::update(cx, |s| s.phone_shared_dir.clear()))))
+            .child(button("phone-shared", p, zh("更改文件夹…"), |_, cx| pick_shared(cx)))
             .into_any_element(),
     ));
     if trusted.is_empty() {

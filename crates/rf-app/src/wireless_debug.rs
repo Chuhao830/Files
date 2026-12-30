@@ -10,7 +10,10 @@ use std::process::{Command, Stdio};
 use std::sync::OnceLock;
 use std::time::Duration;
 
-const RULE_NAME: &str = "Files 闪传";
+use crate::i18n::zh;
+use crate::zfmt;
+
+const RULE_NAME: &str = zh("Files 闪传");
 
 fn hidden(cmd: &mut Command) -> &mut Command {
     #[cfg(windows)]
@@ -72,7 +75,7 @@ fn run(mut cmd: Command, stdin_text: Option<&str>) -> String {
     }
     let mut child = match cmd.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn() {
         Ok(c) => c,
-        Err(e) => return format!("无法启动命令：{e}"),
+        Err(e) => return zfmt!("无法启动命令：{e}", e),
     };
     if let Some(text) = stdin_text {
         if let Some(mut sin) = child.stdin.take() {
@@ -92,12 +95,12 @@ fn run(mut cmd: Command, stdin_text: Option<&str>) -> String {
             }
             let s = s.trim().to_string();
             if s.is_empty() {
-                format!("（无输出，退出码 {}）", out.status.code().unwrap_or(-1))
+                zfmt!("（无输出，退出码 {}）", out.status.code().unwrap_or(-1))
             } else {
                 s
             }
         }
-        Err(e) => format!("命令执行失败：{e}"),
+        Err(e) => zfmt!("命令执行失败：{e}", e),
     }
 }
 
@@ -261,19 +264,19 @@ fn download_and_extract_adb(dest: &Path) -> Result<(), String> {
         .tls_config(ureq::tls::TlsConfig::builder().root_certs(ureq::tls::RootCerts::PlatformVerifier).build())
         .build()
         .into();
-    let resp = agent.get(url).call().map_err(|e| format!("无法连接 Google 下载服务器：{e}"))?;
+    let resp = agent.get(url).call().map_err(|e| zfmt!("无法连接 Google 下载服务器：{e}", e))?;
     let status = resp.status().as_u16();
     if status != 200 {
-        return Err(format!("下载返回 HTTP {status}"));
+        return Err(zfmt!("下载返回 HTTP {status}", status));
     }
     let mut bytes = Vec::new();
-    resp.into_body().into_reader().take(64 * 1024 * 1024).read_to_end(&mut bytes).map_err(|e| format!("下载中断：{e}"))?;
-    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|e| format!("下载包损坏：{e}"))?;
-    let dir = dest.parent().ok_or_else(|| "无效的 adb 安装目录".to_string())?;
-    std::fs::create_dir_all(dir).map_err(|e| format!("无法创建目录 {}：{e}", dir.display()))?;
+    resp.into_body().into_reader().take(64 * 1024 * 1024).read_to_end(&mut bytes).map_err(|e| zfmt!("下载中断：{e}", e))?;
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|e| zfmt!("下载包损坏：{e}", e))?;
+    let dir = dest.parent().ok_or_else(|| zh("无效的 adb 安装目录").to_string())?;
+    std::fs::create_dir_all(dir).map_err(|e| zfmt!("无法创建目录 {}：{e}", dir.display(), e))?;
     let mut found = false;
     for i in 0..zip.len() {
-        let mut file = zip.by_index(i).map_err(|e| format!("解压失败：{e}"))?;
+        let mut file = zip.by_index(i).map_err(|e| zfmt!("解压失败：{e}", e))?;
         let Some(path) = file.enclosed_name().map(|p| p.to_path_buf()) else { continue };
         let base = path.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string();
         let keep = if cfg!(windows) {
@@ -285,8 +288,8 @@ fn download_and_extract_adb(dest: &Path) -> Result<(), String> {
             continue;
         }
         let out_path = dir.join(&base);
-        let mut out = std::fs::File::create(&out_path).map_err(|e| format!("写入 {} 失败：{e}", out_path.display()))?;
-        std::io::copy(&mut file, &mut out).map_err(|e| format!("写入 {} 失败：{e}", out_path.display()))?;
+        let mut out = std::fs::File::create(&out_path).map_err(|e| zfmt!("写入 {} 失败：{e}", out_path.display(), e))?;
+        std::io::copy(&mut file, &mut out).map_err(|e| zfmt!("写入 {} 失败：{e}", out_path.display(), e))?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -297,7 +300,7 @@ fn download_and_extract_adb(dest: &Path) -> Result<(), String> {
         }
     }
     if !found || !dest.is_file() {
-        return Err("下载包内没有找到 adb".to_string());
+        return Err(zh("下载包内没有找到 adb").to_string());
     }
     Ok(())
 }
@@ -323,17 +326,16 @@ fn adb(args: &[&str], stdin_text: Option<&str>) -> String {
     let bin = match ensure_adb() {
         Ok(p) => p,
         Err(e) => {
-            return format!(
-                "未找到 adb，自动下载也失败：{e}\n请检查网络后重试；也可以手动设置环境变量 ADB_PATH 指向 adb.exe，或安装 Android Platform Tools 后重新打开 Files。"
-            );
+            return zfmt!(
+                "未找到 adb，自动下载也失败：{e}\n请检查网络后重试；也可以手动设置环境变量 ADB_PATH 指向 adb.exe，或安装 Android Platform Tools 后重新打开 Files。", e);
         }
     };
     let mut cmd = Command::new(&bin);
     cmd.args(args);
     hidden(&mut cmd);
     let out = run(cmd, stdin_text);
-    if out.starts_with("无法启动命令") {
-        return format!("{out}\n无法运行 adb：{}", bin.display());
+    if out.starts_with(zh("无法启动命令")) {
+        return zfmt!("{out}\n无法运行 adb：{}", bin.display(), out);
     }
     out
 }
@@ -347,7 +349,7 @@ pub(crate) fn adb_devices() -> String {
 pub(crate) fn adb_connect(addr: &str) -> String {
     let addr = addr.trim();
     if addr.is_empty() {
-        return "请先填写手机的 IP:端口（在手机「开发者选项 → 无线调试」页面查看）".to_string();
+        return zh("请先填写手机的 IP:端口（在手机「开发者选项 → 无线调试」页面查看）").to_string();
     }
     let out = adb(&["connect", addr], None);
     if out.to_lowercase().contains("connected to") {
@@ -390,7 +392,7 @@ fn resolved_serial() -> Option<String> {
 
 fn adb_dev(args: &[&str], stdin_text: Option<&str>) -> String {
     let Some(serial) = resolved_serial() else {
-        return "没有已连接的安卓设备：请先完成无线调试配对/连接，或在“目标设备”里填写设备序列号".to_string();
+        return zh("没有已连接的安卓设备：请先完成无线调试配对/连接，或在“目标设备”里填写设备序列号").to_string();
     };
     let mut owned = vec!["-s".to_string(), serial];
     owned.extend(args.iter().map(|s| s.to_string()));
@@ -416,9 +418,9 @@ pub(crate) fn adb_set_target(serial: &str) -> String {
     }
     let auto = resolved_serial().unwrap_or_default();
     if serial.is_empty() {
-        format!("已切换为自动选择设备：{}\n\n{}", if auto.is_empty() { "当前没有在线设备".to_string() } else { auto }, adb_devices())
+        zfmt!("已切换为自动选择设备：{}\n\n{}", if auto.is_empty() { zh("当前没有在线设备").to_string() } else { auto }, adb_devices())
     } else {
-        format!("目标设备已设为：{serial}\n\n{}", adb_devices())
+        zfmt!("目标设备已设为：{serial}\n\n{}", adb_devices(), serial)
     }
 }
 
@@ -426,11 +428,11 @@ pub(crate) fn adb_target_hint() -> String {
     let chosen = selected_target();
     if chosen.is_empty() {
         match resolved_serial() {
-            Some(s) => format!("当前自动选择：{s}"),
-            None => "当前没有已连接设备".to_string(),
+            Some(s) => zfmt!("当前自动选择：{s}", s),
+            None => zh("当前没有已连接设备").to_string(),
         }
     } else {
-        format!("当前目标：{chosen}")
+        zfmt!("当前目标：{chosen}", chosen)
     }
 }
 
@@ -512,7 +514,7 @@ fn discover_target(kind: &str, timeout: Duration) -> (Option<String>, String) {
     loop {
         if adb_hit.is_none() {
             let services = adb(&["mdns", "services"], None);
-            if services.starts_with("未找到 adb") || services.contains("无法启动命令") || services.contains("无法运行 adb") {
+            if services.starts_with(zh("未找到 adb")) || services.contains(zh("无法启动命令")) || services.contains(zh("无法运行 adb")) {
                 return (None, services);
             }
             adb_log = services.clone();
@@ -551,13 +553,13 @@ fn discover_target(kind: &str, timeout: Duration) -> (Option<String>, String) {
     let hit = adb_hit.or(native_hit);
     let mut log = String::new();
     if restarted {
-        log.push_str("已自动重启 adb server 重试（adb mDNS 无结果时）\n");
+        log.push_str(zh("已自动重启 adb server 重试（adb mDNS 无结果时）\n"));
     }
     log.push_str(&format!("$ adb mdns services\n{adb_log}\n"));
     log.push_str(if hit.is_some() {
-        "Files 内置 mDNS 发现：已找到服务\n"
+        zh("Files 内置 mDNS 发现：已找到服务\n")
     } else {
-        "Files 内置 mDNS 发现：未发现服务\n"
+        zh("Files 内置 mDNS 发现：未发现服务\n")
     });
     (hit, log)
 }
@@ -585,21 +587,20 @@ fn parse_mdns(output: &str) -> (Option<String>, Option<String>) {
 pub(crate) fn adb_pair(code: &str) -> String {
     let code = code.trim();
     if code.is_empty() {
-        return "请先输入手机「无线调试 → 使用配对码配对设备」里显示的 6 位配对码".to_string();
+        return zh("请先输入手机「无线调试 → 使用配对码配对设备」里显示的 6 位配对码").to_string();
     }
     let (pairing, log) = discover_target("_adb-tls-pairing", Duration::from_secs(10));
     let Some(pair_addr) = pairing else {
-        if log.starts_with("未找到 adb") {
+        if log.starts_with(zh("未找到 adb")) {
             return log;
         }
-        return format!(
-            "没有自动发现正在配对中的手机。请确认：\n1) 手机和电脑连同一个 Wi‑Fi；\n2) 手机停留在「无线调试 → 使用配对码配对设备」弹窗页面；\n3) Windows 防火墙未拦截 mDNS（UDP 5353），路由器未开启 AP 隔离。\n\n{log}"
-        );
+        return zfmt!(
+            "没有自动发现正在配对中的手机。请确认：\n1) 手机和电脑连同一个 Wi‑Fi；\n2) 手机停留在「无线调试 → 使用配对码配对设备」弹窗页面；\n3) Windows 防火墙未拦截 mDNS（UDP 5353），路由器未开启 AP 隔离。\n\n{log}", log);
     };
     let pair_out = adb(&["pair", &pair_addr], Some(code));
-    let mut out = format!("$ adb pair {pair_addr}（自动发现）\n{pair_out}");
+    let mut out = zfmt!("$ adb pair {pair_addr}（自动发现）\n{pair_out}", pair_addr, pair_out);
     if !pair_out.to_lowercase().contains("successfully paired") {
-        out.push_str("\n配对未成功：请确认手机上的 6 位配对码正确且未过期（关闭配对弹窗后配对码会失效）。");
+        out.push_str(zh("\n配对未成功：请确认手机上的 6 位配对码正确且未过期（关闭配对弹窗后配对码会失效）。"));
         return out;
     }
     std::thread::sleep(Duration::from_millis(600));
@@ -610,12 +611,11 @@ pub(crate) fn adb_pair(code: &str) -> String {
             if c.to_lowercase().contains("connected to") {
                 remember_last_addr(&addr);
             }
-            out.push_str(&format!("\n\n$ adb connect {addr}（自动发现）\n{c}"));
+            out.push_str(&zfmt!("\n\n$ adb connect {addr}（自动发现）\n{c}", addr, c));
         }
         None => {
-            out.push_str(&format!(
-                "\n\n已配对，但暂未发现可连接的调试服务；请关闭配对弹窗、回到无线调试主页面后点「连接手机」。\n{log2}"
-            ));
+            out.push_str(&zfmt!(
+                "\n\n已配对，但暂未发现可连接的调试服务；请关闭配对弹窗、回到无线调试主页面后点「连接手机」。\n{log2}", log2));
         }
     }
     out
@@ -625,18 +625,17 @@ pub(crate) fn adb_pair(code: &str) -> String {
 pub(crate) fn adb_connect_auto() -> String {
     let (connect, log) = discover_target("_adb-tls-connect", Duration::from_secs(8));
     let Some(addr) = connect else {
-        if log.starts_with("未找到 adb") {
+        if log.starts_with(zh("未找到 adb")) {
             return log;
         }
-        return format!(
-            "没有自动发现已开启无线调试的手机。请确认手机和电脑在同一 Wi‑Fi，且手机停留在「开发者选项 → 无线调试」页面。\n\n{log}"
-        );
+        return zfmt!(
+            "没有自动发现已开启无线调试的手机。请确认手机和电脑在同一 Wi‑Fi，且手机停留在「开发者选项 → 无线调试」页面。\n\n{log}", log);
     };
     let out = adb(&["connect", &addr], None);
     if out.to_lowercase().contains("connected to") {
         remember_last_addr(&addr);
     }
-    format!("$ adb connect {addr}（自动发现）\n{out}")
+    zfmt!("$ adb connect {addr}（自动发现）\n{out}", addr, out)
 }
 
 /// Reconnects the last known wireless-debug address first, then falls back to fresh mDNS discovery.
@@ -644,9 +643,9 @@ pub(crate) fn adb_reconnect_saved() -> String {
     let mut out = String::new();
     if let Some(addr) = last_addr() {
         let c = adb(&["connect", &addr], None);
-        out.push_str(&format!("$ adb connect {addr}（上次地址）\n{c}\n"));
+        out.push_str(&zfmt!("$ adb connect {addr}（上次地址）\n{c}\n", addr, c));
         if c.to_lowercase().contains("connected to") {
-            out.push_str("\n已重新连接。\n");
+            out.push_str(zh("\n已重新连接。\n"));
             out.push_str(&adb_devices());
             return out;
         }
@@ -658,10 +657,10 @@ pub(crate) fn adb_reconnect_saved() -> String {
             if c.to_lowercase().contains("connected to") {
                 remember_last_addr(&addr);
             }
-            out.push_str(&format!("$ adb connect {addr}（mDNS 重新发现）\n{c}"));
+            out.push_str(&zfmt!("$ adb connect {addr}（mDNS 重新发现）\n{c}", addr, c));
             out
         }
-        None => format!("{}未能自动重连：请确认手机已开启无线调试并停留在「开发者选项 → 无线调试」页面。\n{log}", out),
+        None => zfmt!("{}未能自动重连：请确认手机已开启无线调试并停留在「开发者选项 → 无线调试」页面。\n{log}", out, log),
     }
 }
 
@@ -790,30 +789,30 @@ fn apk_package(path: &Path) -> Option<String> {
 pub(crate) fn adb_install_mode(path: &str, mode: &str) -> String {
     let path = path.trim().trim_matches('"');
     if path.is_empty() {
-        return "请先填写 APK 文件路径".to_string();
+        return zh("请先填写 APK 文件路径").to_string();
     }
     if !Path::new(path).exists() {
-        return format!("APK 文件不存在：{path}");
+        return zfmt!("APK 文件不存在：{path}", path);
     }
     let pkg = apk_package(Path::new(path));
     let mut out = String::new();
     match mode {
         "reinstall" => {
             let Some(pkg) = pkg.clone() else {
-                return "无法从 APK 解析包名，不能卸载后重装；可改用“覆盖安装”或先填写包名卸载。".to_string();
+                return zh("无法从 APK 解析包名，不能卸载后重装；可改用“覆盖安装”或先填写包名卸载。").to_string();
             };
             out.push_str(&format!("$ adb uninstall {pkg}\n{}\n", adb_dev(&["uninstall", &pkg], None)));
             out.push_str(&format!("$ adb install {path}\n{}", adb_dev(&["install", path], None)));
         }
         "keep" => {
-            out.push_str(&format!("$ adb install -r -d {path}（覆盖并保留数据）\n{}", adb_dev(&["install", "-r", "-d", path], None)));
+            out.push_str(&zfmt!("$ adb install -r -d {path}（覆盖并保留数据）\n{}", adb_dev(&["install", "-r", "-d", path], None), path));
         }
         "launch" => {
             out.push_str(&format!("$ adb install -r {path}\n{}\n", adb_dev(&["install", "-r", path], None)));
             if let Some(pkg) = pkg {
                 out.push_str(&format!("$ adb shell monkey -p {pkg} -c android.intent.category.LAUNCHER 1\n{}", adb_dev(&["shell", "monkey", "-p", &pkg, "-c", "android.intent.category.LAUNCHER", "1"], None)));
             } else {
-                out.push_str("\n安装完成，但未能解析包名，未自动启动。");
+                out.push_str(zh("\n安装完成，但未能解析包名，未自动启动。"));
             }
         }
         _ => {
@@ -857,7 +856,7 @@ fn split_adb_args(input: &str) -> Result<Vec<String>, String> {
         }
     }
     if quote.is_some() {
-        return Err("命令里的引号没有闭合".to_string());
+        return Err(zh("命令里的引号没有闭合").to_string());
     }
     if has {
         args.push(cur);
@@ -869,7 +868,7 @@ fn split_adb_args(input: &str) -> Result<Vec<String>, String> {
 pub(crate) fn adb_custom_command(input: &str) -> String {
     let trimmed = input.trim();
     if trimmed.is_empty() {
-        return "请输入 adb 命令，例如：devices -l、mdns services、shell getprop ro.product.model".to_string();
+        return zh("请输入 adb 命令，例如：devices -l、mdns services、shell getprop ro.product.model").to_string();
     }
     let mut args = match split_adb_args(trimmed) {
         Ok(v) => v,
@@ -879,7 +878,7 @@ pub(crate) fn adb_custom_command(input: &str) -> String {
         args.remove(0);
     }
     if args.is_empty() {
-        return "请输入 adb 后面要执行的命令，例如：devices -l".to_string();
+        return zh("请输入 adb 后面要执行的命令，例如：devices -l").to_string();
     }
     let refs: Vec<&str> = args.iter().map(String::as_str).collect();
     let out = adb(&refs, None);
@@ -905,32 +904,32 @@ fn firewall_rule_present() -> bool {
     cmd.args(["advfirewall", "firewall", "show", "rule", &format!("name={RULE_NAME}")]);
     hidden(&mut cmd);
     let out = run(cmd, None);
-    !out.contains("没有与指定标准相匹配的规则") && !out.to_ascii_lowercase().contains("no rules match") && !out.starts_with("无法启动命令") && !out.contains("退出码 1")
+    !out.contains("没有与指定标准相匹配的规则") && !out.to_ascii_lowercase().contains("no rules match") && !out.starts_with(zh("无法启动命令")) && !out.contains(zh("退出码 1"))
 }
 
 /// 闪传连接自检：本机监听、局域网地址、防火墙规则、ADB 是否可用。
 pub(crate) fn diagnose(url: &str, port: u16, running: bool) -> String {
     let mut lines = Vec::new();
-    lines.push(format!("① 闪传服务：{}", if running { format!("已启动  {url}") } else { "未启动（请先打开顶部开关或检查提示）".to_string() }));
+    lines.push(zfmt!("① 闪传服务：{}", if running { zfmt!("已启动  {url}", url) } else { zh("未启动（请先打开顶部开关或检查提示）").to_string() }));
     if port > 0 {
         let addr: SocketAddr = format!("127.0.0.1:{port}").parse().unwrap();
         let ok = TcpStream::connect_timeout(&addr, Duration::from_millis(600)).is_ok();
-        lines.push(format!("② 本机端口 {port}：{}", if ok { "监听正常，本机可连通" } else { "无法连通（端口未监听或被拦截）" }));
+        lines.push(zfmt!("② 本机端口 {port}：{}", if ok { zh("监听正常，本机可连通") } else { zh("无法连通（端口未监听或被拦截）") }, port));
         if let Some(ip) = local_ipv4() {
             let lan_ok = TcpStream::connect_timeout(&SocketAddr::new(ip.parse().unwrap(), port), Duration::from_millis(800)).is_ok();
-            lines.push(format!("③ 局域网地址：{ip}  →  {ip}:{port} {}", if lan_ok { "可连通（请让手机连同一个 Wi‑Fi 后访问）" } else { "本机不可达，检查是否被防火墙拦截" }));
+            lines.push(zfmt!("③ 局域网地址：{ip}  →  {ip}:{port} {}", if lan_ok { zh("可连通（请让手机连同一个 Wi‑Fi 后访问）") } else { zh("本机不可达，检查是否被防火墙拦截") }, ip, port));
         } else {
-            lines.push("③ 局域网地址：未检测到可用 IPv4（请确认已连 Wi‑Fi 或网线）".to_string());
+            lines.push(zh("③ 局域网地址：未检测到可用 IPv4（请确认已连 Wi‑Fi 或网线）").to_string());
         }
     }
     let fw = firewall_rule_present();
-    lines.push(format!("④ Windows 防火墙：{}", if fw { format!("已存在放行规则「{RULE_NAME}」") } else { format!("未检测到「{RULE_NAME}」放行规则；如果手机打不开地址，点右侧「放行防火墙端口」") }));
+    lines.push(zfmt!("④ Windows 防火墙：{}", if fw { zfmt!("已存在放行规则「{RULE_NAME}」", RULE_NAME) } else { zfmt!("未检测到「{RULE_NAME}」放行规则；如果手机打不开地址，点右侧「放行防火墙端口」", RULE_NAME) }));
     let ver = adb_version();
-    if ver.starts_with("无法启动命令") || ver.contains("无法启动命令") || ver.starts_with("未找到 adb") || ver.contains("无法运行 adb") {
-        lines.push("⑤ ADB 无线调试：未找到 adb（不影响闪传；点「配对」时会自动下载官方 Platform Tools，失败时检查网络或手动设置 ADB_PATH）".to_string());
+    if ver.starts_with(zh("无法启动命令")) || ver.contains(zh("无法启动命令")) || ver.starts_with(zh("未找到 adb")) || ver.contains(zh("无法运行 adb")) {
+        lines.push(zh("⑤ ADB 无线调试：未找到 adb（不影响闪传；点「配对」时会自动下载官方 Platform Tools，失败时检查网络或手动设置 ADB_PATH）").to_string());
     } else {
         let first = ver.lines().next().unwrap_or("").trim().to_string();
-        lines.push(format!("⑤ ADB 无线调试：可用（{first}）"));
+        lines.push(zfmt!("⑤ ADB 无线调试：可用（{first}）", first));
     }
     lines.join("\n")
 }
@@ -938,7 +937,7 @@ pub(crate) fn diagnose(url: &str, port: u16, running: bool) -> String {
 /// 用 UAC 提权添加 Windows 入站放行规则（TCP 指定端口）。
 pub(crate) fn allow_firewall(port: u16) -> String {
     if port == 0 {
-        return "闪传服务尚未启动，无法确定端口".to_string();
+        return zh("闪传服务尚未启动，无法确定端口").to_string();
     }
     let inner = format!(
         "New-NetFirewallRule -DisplayName '{RULE_NAME}' -Direction Inbound -Protocol TCP -LocalPort {port} -Action Allow -Profile Any -Force | Out-Null"
@@ -949,12 +948,12 @@ pub(crate) fn allow_firewall(port: u16) -> String {
     let mut cmd = Command::new("powershell");
     cmd.args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", &script]);
     let out = run(cmd, None);
-    if out.contains("退出码 0") || out.trim().is_empty() {
-        format!("已添加入站放行规则「{RULE_NAME}」TCP {port}（若已存在会覆盖更新）。如手机仍打不开，请确认路由器没有开启 AP 隔离。")
-    } else if out.contains("退出码 1") || out.contains("canceled") || out.contains("取消") {
-        format!("未获得管理员授权，未修改防火墙。可右键以管理员身份运行 Files 后重试。\n{out}")
+    if out.contains("退出码 0") || out.contains(zh("退出码 0")) || out.trim().is_empty() {
+        zfmt!("已添加入站放行规则「{RULE_NAME}」TCP {port}（若已存在会覆盖更新）。如手机仍打不开，请确认路由器没有开启 AP 隔离。", RULE_NAME, port)
+    } else if out.contains("退出码 1") || out.contains(zh("退出码 1")) || out.contains("canceled") || out.contains("取消") {
+        zfmt!("未获得管理员授权，未修改防火墙。可右键以管理员身份运行 Files 后重试。\n{out}", out)
     } else {
-        format!("放行结果：\n{out}")
+        zfmt!("放行结果：\n{out}", out)
     }
 }
 
@@ -1015,7 +1014,7 @@ fn tail_lines(text: &str, n: usize) -> String {
 /// Lists third-party apps installed on the phone.
 pub(crate) fn adb_app_list() -> String {
     if resolved_serial().is_none() {
-        return "没有已连接的安卓设备：请先完成无线调试配对/连接".to_string();
+        return zh("没有已连接的安卓设备：请先完成无线调试配对/连接").to_string();
     }
     let out = adb_dev(&["shell", "pm", "list", "packages", "-3"], None);
     let mut apps = Vec::new();
@@ -1028,42 +1027,42 @@ pub(crate) fn adb_app_list() -> String {
         }
     }
     if apps.is_empty() {
-        return format!("没有读取到第三方应用。原始输出：\n{out}");
+        return zfmt!("没有读取到第三方应用。原始输出：\n{out}", out);
     }
     apps.sort();
-    format!("已安装第三方应用（{} 个）：\n{}", apps.len(), apps.join("\n"))
+    zfmt!("已安装第三方应用（{} 个）：\n{}", apps.len(), apps.join("\n"))
 }
 
 /// action: force-stop / clear / uninstall.
 pub(crate) fn adb_app_action(package: &str, action: &str) -> String {
     let package = package.trim();
     if package.is_empty() {
-        return "请先填写应用包名（可点「应用列表」查看）".to_string();
+        return zh("请先填写应用包名（可点「应用列表」查看）").to_string();
     }
     if resolved_serial().is_none() {
-        return "没有已连接的安卓设备：请先完成无线调试配对/连接".to_string();
+        return zh("没有已连接的安卓设备：请先完成无线调试配对/连接").to_string();
     }
     match action {
         "force-stop" => format!("$ adb shell am force-stop {package}\n{}", adb_dev(&["shell", "am", "force-stop", package], None)),
         "clear" => format!("$ adb shell pm clear {package}\n{}", adb_dev(&["shell", "pm", "clear", package], None)),
         "uninstall" => format!("$ adb uninstall {package}\n{}", adb_dev(&["uninstall", package], None)),
-        _ => "未知应用操作".to_string(),
+        _ => zh("未知应用操作").to_string(),
     }
 }
 
 /// Collects basic hardware/software/battery/storage/screen info of the target device.
 pub(crate) fn adb_device_info() -> String {
     if resolved_serial().is_none() {
-        return "没有已连接的安卓设备：请先完成无线调试配对/连接".to_string();
+        return zh("没有已连接的安卓设备：请先完成无线调试配对/连接").to_string();
     }
     let mut out = String::new();
     let props: &[(&str, &str)] = &[
-        ("厂商", "ro.product.manufacturer"),
-        ("型号", "ro.product.model"),
-        ("设备名", "ro.product.device"),
-        ("Android 版本", "ro.build.version.release"),
+        (zh("厂商"), "ro.product.manufacturer"),
+        (zh("型号"), "ro.product.model"),
+        (zh("设备名"), "ro.product.device"),
+        (zh("Android 版本"), "ro.build.version.release"),
         ("SDK", "ro.build.version.sdk"),
-        ("序列号", "ro.serialno"),
+        (zh("序列号"), "ro.serialno"),
         ("ABI", "ro.product.cpu.abi"),
     ];
     for (label, key) in props {
@@ -1071,20 +1070,20 @@ pub(crate) fn adb_device_info() -> String {
         out.push_str(&format!("{label}: {}\n", v.trim()));
     }
     let battery = adb_dev(&["shell", "dumpsys battery | grep -E 'level|status|temperature'"], None);
-    out.push_str(&format!("电池:\n{}\n", battery.trim()));
+    out.push_str(&zfmt!("电池:\n{}\n", battery.trim()));
     let storage = adb_dev(&["shell", "df -h /data | tail -n 1"], None);
-    out.push_str(&format!("数据分区: {}\n", storage.trim()));
+    out.push_str(&zfmt!("数据分区: {}\n", storage.trim()));
     let size = adb_dev(&["shell", "wm size"], None);
     let density = adb_dev(&["shell", "wm density"], None);
-    out.push_str(&format!("屏幕: {} / {}\n", size.trim(), density.trim()));
-    out.push_str(&format!("目标设备: {}", resolved_serial().unwrap_or_default()));
+    out.push_str(&zfmt!("屏幕: {} / {}\n", size.trim(), density.trim()));
+    out.push_str(&zfmt!("目标设备: {}", resolved_serial().unwrap_or_default()));
     out
 }
 
 /// Takes a screenshot directly to PNG on the PC (no path escaping issues).
 pub(crate) fn adb_screenshot() -> String {
     if resolved_serial().is_none() {
-        return "没有已连接的安卓设备：请先完成无线调试配对/连接".to_string();
+        return zh("没有已连接的安卓设备：请先完成无线调试配对/连接").to_string();
     }
     let mut cmd = match adb_cmd(&["exec-out", "screencap", "-p"]) {
         Ok(c) => c,
@@ -1095,23 +1094,23 @@ pub(crate) fn adb_screenshot() -> String {
         Ok(o) if o.status.success() => {
             if !o.stdout.starts_with(&[0x89, 0x50, 0x4e, 0x47]) {
                 let err = String::from_utf8_lossy(&o.stderr);
-                return format!("截图失败：返回的不是 PNG 数据。\n{err}");
+                return zfmt!("截图失败：返回的不是 PNG 数据。\n{err}", err);
             }
             let dir = out_folder("pictures");
             let dest = dir.join(format!("screenshot-{}.png", now_ms()));
             match std::fs::write(&dest, &o.stdout) {
-                Ok(_) => format!("截图已保存（{} KB）：\n{}", o.stdout.len() / 1024, dest.display()),
-                Err(e) => format!("保存截图失败：{e}"),
+                Ok(_) => zfmt!("截图已保存（{} KB）：\n{}", o.stdout.len() / 1024, dest.display()),
+                Err(e) => zfmt!("保存截图失败：{e}", e),
             }
         }
-        Ok(o) => format!("截图失败：{}", String::from_utf8_lossy(&o.stderr)),
-        Err(e) => format!("截图失败：{e}"),
+        Ok(o) => zfmt!("截图失败：{}", String::from_utf8_lossy(&o.stderr)),
+        Err(e) => zfmt!("截图失败：{e}", e),
     }
 }
 
 pub(crate) fn adb_screenrecord_start() -> String {
     if resolved_serial().is_none() {
-        return "没有已连接的安卓设备：请先完成无线调试配对/连接".to_string();
+        return zh("没有已连接的安卓设备：请先完成无线调试配对/连接").to_string();
     }
     let mut cmd = match adb_cmd(&["shell", "screenrecord", "--time-limit", "180", "/sdcard/files-record.mp4"]) {
         Ok(c) => c,
@@ -1123,15 +1122,15 @@ pub(crate) fn adb_screenrecord_start() -> String {
             std::thread::spawn(move || {
                 let _ = child.wait();
             });
-            "已开始录屏（最长 180 秒，最长 3 分钟会自动停止）。点「停止并保存录屏」把视频拉回电脑。".to_string()
+            zh("已开始录屏（最长 180 秒，最长 3 分钟会自动停止）。点「停止并保存录屏」把视频拉回电脑。").to_string()
         }
-        Err(e) => format!("启动录屏失败：{e}"),
+        Err(e) => zfmt!("启动录屏失败：{e}", e),
     }
 }
 
 pub(crate) fn adb_screenrecord_stop() -> String {
     if resolved_serial().is_none() {
-        return "没有已连接的安卓设备：请先完成无线调试配对/连接".to_string();
+        return zh("没有已连接的安卓设备：请先完成无线调试配对/连接").to_string();
     }
     let _ = adb_dev(&["shell", "pkill", "-INT", "screenrecord"], None);
     std::thread::sleep(Duration::from_millis(1200));
@@ -1142,9 +1141,9 @@ pub(crate) fn adb_screenrecord_stop() -> String {
     let mut msg = format!("$ adb pull /sdcard/files-record.mp4\n{}\n", out.trim());
     if ok {
         let kb = std::fs::metadata(&dest).map(|m| m.len() / 1024).unwrap_or(0);
-        msg.push_str(&format!("录屏已保存（{kb} KB）：\n{}", dest.display()));
+        msg.push_str(&zfmt!("录屏已保存（{kb} KB）：\n{}", dest.display(), kb));
     } else {
-        msg.push_str("未取到录屏文件：可能还没开始录，或手机未授予录屏权限。");
+        msg.push_str(zh("未取到录屏文件：可能还没开始录，或手机未授予录屏权限。"));
     }
     msg
 }
@@ -1152,7 +1151,7 @@ pub(crate) fn adb_screenrecord_stop() -> String {
 /// Lists files under /sdcard on the phone through ADB.
 pub(crate) fn adb_remote_ls(path: &str) -> String {
     if resolved_serial().is_none() {
-        return "没有已连接的安卓设备：请先完成无线调试配对/连接".to_string();
+        return zh("没有已连接的安卓设备：请先完成无线调试配对/连接").to_string();
     }
     let path = path.trim();
     let path = if path.is_empty() { "/sdcard" } else { path };
@@ -1163,11 +1162,11 @@ pub(crate) fn adb_remote_ls(path: &str) -> String {
 /// Pulls a file or folder from the phone to the PC (defaults to Downloads/FilesADB).
 pub(crate) fn adb_remote_pull(remote: &str, local: &str) -> String {
     if resolved_serial().is_none() {
-        return "没有已连接的安卓设备：请先完成无线调试配对/连接".to_string();
+        return zh("没有已连接的安卓设备：请先完成无线调试配对/连接").to_string();
     }
     let remote = remote.trim().trim_matches('"');
     if remote.is_empty() {
-        return "请先填写手机上的文件或文件夹路径（如 /sdcard/DCIM）".to_string();
+        return zh("请先填写手机上的文件或文件夹路径（如 /sdcard/DCIM）").to_string();
     }
     let local = local.trim().trim_matches('"');
     let dest = if local.is_empty() { out_folder("downloads").to_string_lossy().into_owned() } else { local.to_string() };
@@ -1183,14 +1182,14 @@ pub(crate) fn adb_remote_pull(remote: &str, local: &str) -> String {
 /// Pushes a file from the PC to the phone (defaults to /sdcard/Download/).
 pub(crate) fn adb_remote_push(local: &str, remote: &str) -> String {
     if resolved_serial().is_none() {
-        return "没有已连接的安卓设备：请先完成无线调试配对/连接".to_string();
+        return zh("没有已连接的安卓设备：请先完成无线调试配对/连接").to_string();
     }
     let local = local.trim().trim_matches('"');
     if local.is_empty() {
-        return "请先填写电脑上的文件路径".to_string();
+        return zh("请先填写电脑上的文件路径").to_string();
     }
     if !Path::new(local).exists() {
-        return format!("文件不存在：{local}");
+        return zfmt!("文件不存在：{local}", local);
     }
     let remote = remote.trim().trim_matches('"');
     let remote = if remote.is_empty() { "/sdcard/Download/" } else { remote };
@@ -1201,13 +1200,13 @@ pub(crate) fn adb_remote_push(local: &str, remote: &str) -> String {
 /// One-click crash report package: logcat (3000 lines) + device info + installed packages in a zip.
 pub(crate) fn adb_collect_crash() -> String {
     if resolved_serial().is_none() {
-        return "没有已连接的安卓设备：请先完成无线调试配对/连接".to_string();
+        return zh("没有已连接的安卓设备：请先完成无线调试配对/连接").to_string();
     }
     let dir = out_folder("desktop");
     let dest = dir.join(format!("crash-report-{}.zip", now_ms()));
     let file = match std::fs::File::create(&dest) {
         Ok(f) => f,
-        Err(e) => return format!("创建压缩包失败：{e}"),
+        Err(e) => return zfmt!("创建压缩包失败：{e}", e),
     };
     let logcat = adb_dev(&["logcat", "-d", "-v", "time", "-t", "3000"], None);
     let info = adb_device_info();
@@ -1226,25 +1225,25 @@ pub(crate) fn adb_collect_crash() -> String {
         }
     }
     match zip.finish() {
-        Ok(_) => format!("崩溃日志已打包：\n{}\n（内含 logcat.txt / device.txt / apps.txt / crash-lines.txt）", dest.display()),
-        Err(e) => format!("写入压缩包失败：{e}"),
+        Ok(_) => zfmt!("崩溃日志已打包：\n{}\n（内含 logcat.txt / device.txt / apps.txt / crash-lines.txt）", dest.display()),
+        Err(e) => zfmt!("写入压缩包失败：{e}", e),
     }
 }
 
 /// Performance snapshot: top processes, memory, resumed activity, optional gfxinfo for a package.
 pub(crate) fn adb_perf(package: &str) -> String {
     if resolved_serial().is_none() {
-        return "没有已连接的安卓设备：请先完成无线调试配对/连接".to_string();
+        return zh("没有已连接的安卓设备：请先完成无线调试配对/连接").to_string();
     }
     let mut out = String::new();
     let top = adb_dev(&["shell", "top -b -n 1 | head -n 25"], None);
-    out.push_str("== 进程 TOP ==\n");
+    out.push_str(zh("== 进程 TOP ==\n"));
     out.push_str(&top);
     let mem = adb_dev(&["shell", "cat /proc/meminfo | head -n 10"], None);
-    out.push_str("\n\n== 内存 ==\n");
+    out.push_str(zh("\n\n== 内存 ==\n"));
     out.push_str(&mem);
     let act = adb_dev(&["shell", "dumpsys activity activities | grep -E 'ResumedActivity|mFocusedApp' | head -n 5"], None);
-    out.push_str("\n\n== 前台 Activity ==\n");
+    out.push_str(zh("\n\n== 前台 Activity ==\n"));
     out.push_str(&act);
     let pkg = package.trim();
     if !pkg.is_empty() {
@@ -1253,9 +1252,9 @@ pub(crate) fn adb_perf(package: &str) -> String {
             .lines()
             .filter(|l| l.contains("Total frames") || l.contains("Janky frames") || l.contains("50th percentile") || l.contains("90th percentile") || l.contains("95th percentile") || l.contains("99th percentile"))
             .collect();
-        out.push_str(&format!("\n\n== 渲染性能 {pkg} ==\n"));
+        out.push_str(&zfmt!("\n\n== 渲染性能 {pkg} ==\n", pkg));
         if picked.is_empty() {
-            out.push_str("（没有读取到 gfxinfo；请确认包名正确且应用有绘制过界面）");
+            out.push_str(zh("（没有读取到 gfxinfo；请确认包名正确且应用有绘制过界面）"));
         } else {
             out.push_str(&picked.join("\n"));
         }
@@ -1289,7 +1288,7 @@ pub(crate) fn adb_ports(action: &str, ports: &str) -> String {
         }
         "forward" => {
             let Some((a, b)) = parse_two_ports(ports) else {
-                return "请填写两个端口，例如：8080 8080（电脑端口 手机端口）".to_string();
+                return zh("请填写两个端口，例如：8080 8080（电脑端口 手机端口）").to_string();
             };
             let la = format!("tcp:{a}");
             let lb = format!("tcp:{b}");
@@ -1297,23 +1296,23 @@ pub(crate) fn adb_ports(action: &str, ports: &str) -> String {
         }
         "reverse" => {
             let Some((a, b)) = parse_two_ports(ports) else {
-                return "请填写两个端口，例如：8080 8080（手机端口 电脑端口）".to_string();
+                return zh("请填写两个端口，例如：8080 8080（手机端口 电脑端口）").to_string();
             };
             let la = format!("tcp:{a}");
             let lb = format!("tcp:{b}");
             format!("$ adb reverse {la} {lb}\n{}", adb_dev(&["reverse", &la, &lb], None))
         }
         "remove_forward" => {
-            let Some(a) = parse_first_port(ports) else { return "请填写要删除的电脑端口（取输入里的第一个数字）".to_string() };
+            let Some(a) = parse_first_port(ports) else { return zh("请填写要删除的电脑端口（取输入里的第一个数字）").to_string() };
             let la = format!("tcp:{a}");
             format!("$ adb forward --remove {la}\n{}", adb_dev(&["forward", "--remove", &la], None))
         }
         "remove_reverse" => {
-            let Some(a) = parse_first_port(ports) else { return "请填写要删除的手机端口（取输入里的第一个数字）".to_string() };
+            let Some(a) = parse_first_port(ports) else { return zh("请填写要删除的手机端口（取输入里的第一个数字）").to_string() };
             let la = format!("tcp:{a}");
             format!("$ adb reverse --remove {la}\n{}", adb_dev(&["reverse", "--remove", &la], None))
         }
-        _ => "未知端口操作".to_string(),
+        _ => zh("未知端口操作").to_string(),
     }
 }
 
@@ -1361,7 +1360,7 @@ pub(crate) fn adb_favorite_save(name: &str, command: &str) -> String {
     let name = name.trim();
     let command = command.trim();
     if command.is_empty() {
-        return "请先填写要收藏的 adb 命令".to_string();
+        return zh("请先填写要收藏的 adb 命令").to_string();
     }
     let name = if name.is_empty() { command.chars().take(22).collect::<String>() } else { name.to_string() };
     let mut list = adb_favorites();
@@ -1371,8 +1370,8 @@ pub(crate) fn adb_favorite_save(name: &str, command: &str) -> String {
         list.push(AdbFavorite { name: name.clone(), command: command.to_string() });
     }
     match write_favorites(&list) {
-        Ok(_) => format!("已收藏命令「{name}」"),
-        Err(e) => format!("保存收藏失败：{e}"),
+        Ok(_) => zfmt!("已收藏命令「{name}」", name),
+        Err(e) => zfmt!("保存收藏失败：{e}", e),
     }
 }
 
@@ -1381,11 +1380,11 @@ pub(crate) fn adb_favorite_delete(name: &str) -> String {
     let before = list.len();
     list.retain(|f| f.name != name);
     if list.len() == before {
-        return format!("没有找到收藏「{name}」");
+        return zfmt!("没有找到收藏「{name}」", name);
     }
     match write_favorites(&list) {
-        Ok(_) => format!("已删除收藏「{name}」"),
-        Err(e) => format!("删除收藏失败：{e}"),
+        Ok(_) => zfmt!("已删除收藏「{name}」", name),
+        Err(e) => zfmt!("删除收藏失败：{e}", e),
     }
 }
 
@@ -1428,25 +1427,25 @@ impl LogcatStream {
     pub(crate) fn export(&self) -> String {
         let text = self.snapshot();
         if text.trim().is_empty() {
-            return "当前还没有日志内容可导出".to_string();
+            return zh("当前还没有日志内容可导出").to_string();
         }
         let dir = out_folder("desktop");
         let dest = dir.join(format!("logcat-{}.txt", now_ms()));
         match std::fs::write(&dest, text) {
-            Ok(_) => format!("日志已导出：\n{}", dest.display()),
-            Err(e) => format!("导出日志失败：{e}"),
+            Ok(_) => zfmt!("日志已导出：\n{}", dest.display()),
+            Err(e) => zfmt!("导出日志失败：{e}", e),
         }
     }
 }
 
 pub(crate) fn logcat_start(filter: String) -> Result<Arc<LogcatStream>, String> {
     if resolved_serial().is_none() {
-        return Err("没有已连接的安卓设备：请先完成无线调试配对/连接".to_string());
+        return Err(zh("没有已连接的安卓设备：请先完成无线调试配对/连接").to_string());
     }
     let mut cmd = adb_cmd(&["logcat", "-v", "time"])?;
     cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
-    let mut child = cmd.spawn().map_err(|e| format!("启动 logcat 失败：{e}"))?;
-    let stdout = child.stdout.take().ok_or_else(|| "无法读取 logcat 输出".to_string())?;
+    let mut child = cmd.spawn().map_err(|e| zfmt!("启动 logcat 失败：{e}", e))?;
+    let stdout = child.stdout.take().ok_or_else(|| zh("无法读取 logcat 输出").to_string())?;
     let stream = Arc::new(LogcatStream {
         stop: Arc::new(AtomicBool::new(false)),
         paused: Arc::new(AtomicBool::new(false)),
@@ -1518,13 +1517,13 @@ fn find_scrcpy() -> Option<PathBuf> {
 /// Launches the bundled scrcpy mirror window for the selected device.
 pub(crate) fn adb_start_scrcpy() -> String {
     let Some(exe) = find_scrcpy() else {
-        return "未找到内置 scrcpy。请使用安装版/便携版（内含 scrcpy 文件夹），或把 scrcpy-win64 解压到程序目录下的 scrcpy 文件夹后重试。".to_string();
+        return zh("未找到内置 scrcpy。请使用安装版/便携版（内含 scrcpy 文件夹），或把 scrcpy-win64 解压到程序目录下的 scrcpy 文件夹后重试。").to_string();
     };
     let mut cmd = Command::new(&exe);
     if let Some(serial) = resolved_serial() {
         cmd.arg("-s").arg(serial);
     }
-    cmd.arg("--window-title").arg("Files 手机投屏");
+    cmd.arg("--window-title").arg(zh("Files 手机投屏"));
     if let Some(dir) = exe.parent() {
         cmd.current_dir(dir);
     }
@@ -1548,11 +1547,11 @@ pub(crate) fn adb_start_scrcpy() -> String {
                 #[cfg(windows)]
                 crate::scrcpy_text::remove_for_pid(pid);
             });
-            format!(
+            zfmt!(
                 "已启动 scrcpy 投屏：{}\nAlt + 鼠标左键拖动可选中手机文字，松手自动复制到电脑剪贴板；投屏窗口里 Ctrl+V 可把电脑剪贴板文字粘贴到手机当前输入框（普通拖动仍是触控滑动）。",
                 exe.display()
             )
         }
-        Err(e) => format!("启动 scrcpy 失败：{e}"),
+        Err(e) => zfmt!("启动 scrcpy 失败：{e}", e),
     }
 }
