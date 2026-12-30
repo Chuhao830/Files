@@ -11,7 +11,6 @@
 use gpui_kit::assets::IconName as L;
 
 use crate::settings_view::Page;
-use crate::i18n::zh;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Cat {
@@ -79,7 +78,7 @@ pub const CATS: [(Cat, L, &str); 8] = [
     (Cat::Tabs, L::PanelTop, "Sekmeler"),
     (Cat::InputMenu, L::Keyboard, "Girdi ve menü"),
     (Cat::Search, L::Search, "Arama"),
-    (Cat::PhoneTransfer, L::Smartphone, zh("闪传")),
+    (Cat::PhoneTransfer, L::Smartphone, "闪传"),
     (Cat::ShellAdvanced, L::Wrench, "Bütünleşme ve gelişmiş"),
 ];
 
@@ -138,7 +137,7 @@ pub static SUBS: [SubInfo; 38] = [
     s(Sub::Integration, Cat::ShellAdvanced, L::AppWindow, "Windows ile bütünleşme", "Varsayılan dosya yöneticisi, Windows kabuğu, Aç / Kaydet", true),
     s(Sub::Addons, Cat::ShellAdvanced, L::Package, "Eklentiler", "Eklentileri kurma ve kaldırma", true),
     s(Sub::Ferry, Cat::ShellAdvanced, L::Send, "Ferry", "Yakındaki cihazlara dosya gönderme", true),
-    s(Sub::PhoneTransfer, Cat::PhoneTransfer, L::Smartphone, zh("手机连接（Wi‑Fi）"), zh("手机与电脑 Wi‑Fi 互传、浏览文件、内容白板与配对"), true),
+    s(Sub::PhoneTransfer, Cat::PhoneTransfer, L::Smartphone, "手机连接（Wi‑Fi）", "手机与电脑 Wi‑Fi 互传、浏览文件、内容白板与配对", true),
     s(Sub::Organizer, Cat::ShellAdvanced, L::WandSparkles, "Dosya düzenleyici", "Klasörleri kurallarla düzenleme", true),
     s(Sub::Performance, Cat::ShellAdvanced, L::Gauge, "Performans", "Çizim yöntemi, performans bilgisi", true),
     s(Sub::Admin, Cat::ShellAdvanced, L::ShieldCheck, "Yönetici izinleri", "Yönetici izni gereken özellikler", true),
