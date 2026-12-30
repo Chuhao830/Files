@@ -35,8 +35,9 @@ import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.util.zip.ZipInputStream
 
-/** Browses the PC's shared folders (home folder) like a file manager: open folders, multi-select files and folders,
- *  copy/cut/paste, download files and folders (zip), upload phone files, and delete. */
+/** Browses the PC's shared folders like a file manager, in the toolbar layout: one breadcrumb row with
+ *  sort / multi-select / more as icons, a plain list, and a bottom action bar that only appears with a
+ *  selection. The phone never deletes files on the PC. */
 class RemoteFilesActivity : Activity() {
     private data class Entry(val name: String, val path: String, val isDir: Boolean, val size: Long, val mtime: Long = 0L)
 
@@ -48,15 +49,17 @@ class RemoteFilesActivity : Activity() {
 
     private lateinit var base: String
     private lateinit var token: String
-    private lateinit var titleView: TextView
     private lateinit var statusView: TextView
     private lateinit var listBox: LinearLayout
-    private lateinit var multiBtn: Button
-    private lateinit var selectRow: LinearLayout
-    private lateinit var hiddenCheck: CheckBox
+    private lateinit var multiBtn: android.widget.ImageButton
+    private lateinit var sortBtn: android.widget.ImageButton
     private lateinit var breadcrumbBox: LinearLayout
-    private lateinit var retryBtn: Button
-    private lateinit var sortBtn: Button
+    private lateinit var retryBtn: TextView
+    private lateinit var bottomBar: LinearLayout
+    private lateinit var uploadBtn: TextView
+    private lateinit var opsRow: LinearLayout
+    private lateinit var selectAllBtn: TextView
+    private lateinit var topDivider: View
     private var sortMode = 0
     private var currentPath = ""
     private var lastQuery = ""
@@ -93,110 +96,173 @@ class RemoteFilesActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Theme.bg)
-            setPadding(dp(14), dp(14), dp(14), dp(20))
         }
-        titleView = TextView(this).apply {
-            text = "浏览电脑文件"
-            textSize = 19f
-            setTextColor(Theme.textPrimary)
-            setTypeface(Typeface.DEFAULT_BOLD)
-        }
-        root.addView(titleView)
-        statusView = TextView(this).apply {
-            text = "正在读取电脑目录…"
-            textSize = 12f
-            setTextColor(Theme.textSecondary)
-            setPadding(0, dp(6), 0, dp(8))
-        }
-        root.addView(statusView)
 
-        // 面包屑：任何一层都能点回去
+        // 顶栏：返回箭头 + 可横滑的面包屑 + 排序 / 多选 / 更多 三个图标。全屏只占这一行。
+        val topBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(6), dp(6), dp(6))
+        }
+        topBar.addView(iconButton(R.drawable.ic_back) { goUp() })
         val crumbScroll = android.widget.HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
         }
         breadcrumbBox = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(2), 0, dp(6))
         }
         crumbScroll.addView(breadcrumbBox)
-        root.addView(crumbScroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        topBar.addView(crumbScroll, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        sortBtn = iconButton(R.drawable.ic_sort) { showSortMenu() }
+        multiBtn = iconButton(R.drawable.ic_select) { toggleMulti() }
+        topBar.addView(sortBtn)
+        topBar.addView(multiBtn)
+        topBar.addView(iconButton(R.drawable.ic_more) { showMoreMenu() })
+        root.addView(topBar)
 
-        val nav = row()
-        nav.addView(button("← 上一级", false) { goUp() })
-        nav.addView(button("刷新", false) { reload() })
-        sortBtn = button("排序：名称 ↑", false) {
-            sortMode = (sortMode + 1) % sortNames.size
-            sortBtn.text = "排序：${sortNames[sortMode]}"
-            renderList()
-        }
-        nav.addView(sortBtn)
-        multiBtn = button("多选", false) { toggleMulti() }
-        nav.addView(multiBtn)
-        root.addView(nav)
+        topDivider = View(this).apply { setBackgroundColor(Theme.divider) }
+        root.addView(topDivider, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
 
-        retryBtn = button("重试", true) { retryLast() }
-        retryBtn.visibility = View.GONE
-        val retryRow = row()
-        retryRow.addView(retryBtn)
-        root.addView(retryRow)
-
-        selectRow = row().apply { visibility = View.GONE }
-        selectRow.addView(button("全选", false) { selectAllVisible() })
-        selectRow.addView(button("取消全选", false) { clearSelection() })
-        root.addView(selectRow)
-
-        val ops = row()
-        ops.addView(button("复制", false) { copySelection(false) })
-        ops.addView(button("剪切", false) { copySelection(true) })
-        ops.addView(button("粘贴到当前目录", true) { pasteHere() })
-        root.addView(ops)
-        val ops2 = row()
-        ops2.addView(button("下载到手机", false) { downloadSelection() })
-        ops2.addView(button("上传手机文件", true) { pickUpload() })
-        root.addView(ops2)
-        val ops3 = row()
-        ops3.addView(button("新建文件夹", false) { newFolder() })
-        ops3.addView(button("重命名所选", false) { renameSelected() })
-        ops3.addView(button("搜索", false) { searchHere() })
-        root.addView(ops3)
-
-        val hiddenRow = LinearLayout(this).apply {
+        // 状态行：一句小字（共 N 项 / 进度 / 错误），出错时右侧出现「重试」。
+        val statusRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(6), 0, 0)
+            setPadding(dp(16), dp(6), dp(14), dp(6))
         }
-        hiddenCheck = CheckBox(this).apply {
-            text = "显示隐藏文件"
-            textSize = 13f
-            setTextColor(Theme.chipText)
-            isChecked = false
-            buttonTintList = ColorStateList.valueOf(Theme.accent)
-            setOnCheckedChangeListener { _, checked ->
-                showHidden = checked
-                if (lastQuery.isNotEmpty()) runSearch(lastQuery) else load(currentPath)
-            }
+        statusView = TextView(this).apply {
+            text = "正在读取电脑目录…"
+            textSize = 12f
+            setTextColor(Theme.textSecondary)
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
         }
-        hiddenRow.addView(hiddenCheck)
-        root.addView(hiddenRow)
+        statusRow.addView(statusView, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        retryBtn = TextView(this).apply {
+            text = "重试"
+            textSize = 12f
+            setTextColor(Theme.accent)
+            setPadding(dp(10), dp(4), dp(2), dp(4))
+            visibility = View.GONE
+            setOnClickListener { retryLast() }
+        }
+        statusRow.addView(retryBtn)
+        root.addView(statusRow)
 
-        val hint = TextView(this).apply {
-            text = "点文件夹进入，点文件下载或勾选；长按任意一项可打开、下载、复制、剪切、重命名或粘贴到这里。手机上不会删除电脑文件。"
-            textSize = 11f
-            setTextColor(Theme.textMuted)
-            setPadding(0, dp(2), 0, dp(8))
-            setLineSpacing(dp(2).toFloat(), 1f)
-        }
-        root.addView(hint)
-        val scroll = ScrollView(this).apply {
-            setBackgroundColor(Theme.bg)
-        }
+        val scroll = ScrollView(this).apply { setBackgroundColor(Theme.bg) }
         listBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scroll.addView(listBox)
         root.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        // 底部操作栏：平时只有「上传」；一旦勾选就换成整条操作。
+        bottomBar = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Theme.card)
+            setPadding(dp(14), dp(8), dp(14), dp(10))
+        }
+        uploadBtn = chipButton("上传", true, false) { pickUpload() }
+        bottomBar.addView(uploadBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(40)))
+        val opsScroll = android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            visibility = View.GONE
+        }
+        opsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        selectAllBtn = chipButton("全选", false, false) { toggleSelectAll() }
+        opsRow.addView(selectAllBtn)
+        opsRow.addView(chipButton("下载到手机", true, false) { downloadSelection() })
+        opsRow.addView(chipButton("复制", false, false) { copySelection(false) })
+        opsRow.addView(chipButton("剪切", false, false) { copySelection(true) })
+        opsRow.addView(chipButton("粘贴到此", false, false) { pasteHere() })
+        opsRow.addView(chipButton("重命名", false, false) { renameSelected() })
+        opsRow.addView(chipButton("复制路径", false, false) { copySelectedPath() })
+        opsRow.addView(chipButton("上传", false, false) { pickUpload() })
+        opsScroll.addView(opsRow)
+        bottomBar.addView(opsScroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(40)))
+        root.addView(bottomBar)
+
         setContentView(root)
         load("")
     }
+
+    private fun iconButton(icon: Int, click: () -> Unit): android.widget.ImageButton =
+        android.widget.ImageButton(this).apply {
+            setImageResource(icon)
+            imageTintList = ColorStateList.valueOf(Theme.chipText)
+            background = null
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
+            setOnClickListener { click() }
+        }
+
+    private fun chipButton(text: String, primary: Boolean, weighted: Boolean, click: () -> Unit): TextView =
+        TextView(this).apply {
+            this.text = text
+            textSize = 13f
+            gravity = Gravity.CENTER
+            isClickable = true
+            isFocusable = true
+            setTextColor(if (primary) Theme.onAccent else Theme.chipText)
+            background = rounded(if (primary) Theme.accent else Theme.chip, 10)
+            setPadding(dp(14), dp(9), dp(14), dp(9))
+            layoutParams = LinearLayout.LayoutParams(
+                if (weighted) 0 else LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                if (weighted) 1f else 0f
+            ).apply { leftMargin = dp(3); rightMargin = dp(3) }
+            setOnClickListener { click() }
+        }
+
+    /** Sort is a menu now instead of a button that cycled through the four orders. */
+    private fun showSortMenu() {
+        val checked = sortMode
+        AlertDialog.Builder(this).setTitle("排序")
+            .setSingleChoiceItems(sortNames.toTypedArray(), checked) { d, which ->
+                sortMode = which
+                d.dismiss()
+                renderList()
+                updateSelectionStatus()
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    /** Everything that used to sit in two rows of buttons: new folder, search, hidden files, refresh. */
+    private fun showMoreMenu() {
+        val items = arrayOf(
+            "新建文件夹",
+            "搜索",
+            (if (showHidden) "隐藏隐藏文件" else "显示隐藏文件"),
+            "刷新",
+            "回到共享目录"
+        )
+        AlertDialog.Builder(this).setTitle("更多")
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> newFolder()
+                    1 -> searchHere()
+                    2 -> {
+                        showHidden = !showHidden
+                        load(currentPath)
+                    }
+                    3 -> reload()
+                    else -> load("")
+                }
+            }
+            .setNegativeButton("关闭", null)
+            .show()
+    }
+
+    /** Copies the single selected item's PC path, so it can be pasted into the desktop app. */
+    private fun copySelectedPath() {
+        if (selected.size != 1) {
+            Toast.makeText(this, "请先只勾选一项", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(android.content.ClipData.newPlainText("电脑路径", selected.first()))
+        Toast.makeText(this, "已复制路径：${selected.first()}", Toast.LENGTH_LONG).show()
+    }
+
 
     override fun onStart() {
         super.onStart()
@@ -380,10 +446,22 @@ class RemoteFilesActivity : Activity() {
 
     private fun toggleMulti() {
         multiSelect = !multiSelect
-        multiBtn.text = if (multiSelect) "完成多选" else "多选"
-        selectRow.visibility = if (multiSelect) View.VISIBLE else View.GONE
+        if (!multiSelect) selected.clear()
+        multiBtn.imageTintList = ColorStateList.valueOf(if (multiSelect) Theme.accent else Theme.chipText)
+        multiBtn.background = if (multiSelect) rounded(Theme.selectedChip, 10) else null
         renderList()
         updateSelectionStatus()
+    }
+
+    private fun toggleSelectAll() {
+        val all = visibleEntries()
+        if (all.isNotEmpty() && all.all { selected.contains(it.path) }) {
+            clearSelection()
+        } else {
+            for (e in all) selected.add(e.path)
+            renderList()
+            updateSelectionStatus()
+        }
     }
 
     private fun selectAllVisible() {
@@ -396,6 +474,18 @@ class RemoteFilesActivity : Activity() {
         selected.clear()
         renderList()
         updateSelectionStatus()
+    }
+
+    /** Bottom bar swaps between the single Upload button and the full action row. */
+    private fun updateBottomBar() {
+        if (!::bottomBar.isInitialized) return
+        val showOps = multiSelect || selected.isNotEmpty()
+        uploadBtn.visibility = if (showOps) View.GONE else View.VISIBLE
+        opsRow.parent?.let { (it as View).visibility = if (showOps) View.VISIBLE else View.GONE }
+        if (showOps && ::selectAllBtn.isInitialized) {
+            val all = visibleEntries()
+            selectAllBtn.text = if (all.isNotEmpty() && all.all { selected.contains(it.path) }) "取消全选" else "全选"
+        }
     }
 
     private fun toggleSelection(path: String) {
@@ -460,72 +550,99 @@ class RemoteFilesActivity : Activity() {
         val visible = visibleEntries()
         if (visible.isEmpty()) {
             listBox.addView(TextView(this).apply {
-                text = if (currentPath.isEmpty()) "电脑没有共享目录" else if (showHidden) "这个文件夹是空的" else "这个文件夹是空的（有隐藏文件时可勾选上方“显示隐藏文件”）"
+                text = if (currentPath.isEmpty()) "电脑没有共享目录" else if (showHidden) "这个文件夹是空的" else "这个文件夹是空的（更多里可显示隐藏文件）"
                 textSize = 13f
                 setTextColor(Theme.textMuted)
-                setPadding(dp(4), dp(16), dp(4), dp(16))
+                setPadding(dp(16), dp(20), dp(16), dp(20))
             })
+            updateBottomBar()
             return
         }
         for (e in visible) {
             val checked = selected.contains(e.path)
-            val item = LinearLayout(this).apply {
+            val rowBox = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                background = rounded(if (checked) Theme.selectedChip else Theme.card, 4)
-                setPadding(dp(4), dp(4), dp(10), dp(4))
+                setBackgroundColor(if (checked) Theme.selectedChip else Color.TRANSPARENT)
+                setPadding(dp(if (multiSelect) 6 else 16), 0, dp(14), 0)
+                minimumHeight = dp(56)
             }
-            val cb = CheckBox(this).apply {
-                isChecked = checked
-                isAllCaps = false
-                minimumWidth = 0
-                minimumHeight = 0
-                setPadding(0, 0, 0, 0)
-                buttonTintList = ColorStateList.valueOf(Theme.accent)
-                layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
+            if (multiSelect) {
+                val cb = CheckBox(this).apply {
+                    isChecked = checked
+                    minimumWidth = 0
+                    minimumHeight = 0
+                    setPadding(0, 0, 0, 0)
+                    buttonTintList = ColorStateList.valueOf(Theme.accent)
+                    layoutParams = LinearLayout.LayoutParams(dp(38), dp(38))
+                }
+                cb.setOnClickListener { toggleSelection(e.path) }
+                rowBox.addView(cb)
             }
-            cb.setOnClickListener { toggleSelection(e.path) }
-            item.addView(cb)
             val icon = android.widget.ImageView(this).apply {
                 setImageResource(iconFor(e))
                 imageTintList = ColorStateList.valueOf(if (e.isDir) Theme.accent else Theme.textMuted)
-                layoutParams = LinearLayout.LayoutParams(dp(20), dp(20)).apply { rightMargin = dp(8) }
-            }
-            item.addView(icon)
-            val name = TextView(this).apply {
-                text = if (e.isDir) e.name else "${e.name} · ${sizeText(e.size)}"
-                textSize = 14f
-                setTextColor(Theme.textPrimary)
-                setTypeface(if (e.isDir) Typeface.DEFAULT_BOLD else Typeface.DEFAULT)
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.MIDDLE
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            }
-            item.addView(name)
-            val click = View.OnClickListener {
-                if (multiSelect) {
-                    toggleSelection(e.path)
-                } else if (e.isDir) {
-                    load(e.path)
-                } else {
-                    toggleSelection(e.path)
+                layoutParams = LinearLayout.LayoutParams(dp(22), dp(22)).apply {
+                    leftMargin = dp(4); rightMargin = dp(12)
                 }
             }
-            item.setOnClickListener(click)
-            name.setOnClickListener(click)
-            // 长按：常用动作都放这里，不用先回顶部按钮区
+            rowBox.addView(icon)
+            val column = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val name = TextView(this).apply {
+                text = e.name
+                textSize = 14f
+                setTextColor(Theme.textPrimary)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.MIDDLE
+            }
+            column.addView(name)
+            val sub = TextView(this).apply {
+                text = subText(e)
+                textSize = 11f
+                setTextColor(Theme.textMuted)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            }
+            column.addView(sub)
+            rowBox.addView(column)
+            val click = View.OnClickListener {
+                if (multiSelect) toggleSelection(e.path) else if (e.isDir) load(e.path) else toggleSelection(e.path)
+            }
+            rowBox.setOnClickListener(click)
             val longPress = View.OnLongClickListener { showItemMenu(e); true }
-            item.setOnLongClickListener(longPress)
-            name.setOnLongClickListener(longPress)
-            listBox.addView(item, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = dp(3); bottomMargin = dp(3)
-            })
+            rowBox.setOnLongClickListener(longPress)
+            listBox.addView(rowBox, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            listBox.addView(View(this).apply { setBackgroundColor(Theme.divider) },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply {
+                    leftMargin = dp(if (multiSelect) 6 else 54)
+                })
         }
+        updateBottomBar()
+    }
+
+    /** Right-hand second line: size and modified time, like the desktop list's detail column. */
+    private fun subText(e: Entry): String {
+        val size = if (e.isDir) "文件夹" else sizeText(e.size)
+        val when_ = if (e.mtime > 0) timeText(e.mtime) else ""
+        return if (when_.isEmpty()) size else "$size · $when_"
+    }
+
+    private fun timeText(ms: Long): String {
+        val cal = java.util.Calendar.getInstance().apply { timeInMillis = ms }
+        val now = java.util.Calendar.getInstance()
+        val sameYear = cal.get(java.util.Calendar.YEAR) == now.get(java.util.Calendar.YEAR)
+        val fmt = java.text.SimpleDateFormat(if (sameYear) "MM-dd HH:mm" else "yyyy-MM-dd", java.util.Locale.CHINA)
+        return fmt.format(cal.time)
     }
 
     private fun updateSelectionStatus() {
         val count = visibleEntries().size
         setStatus(if (selected.isEmpty()) "共 $count 项" else "已选 ${selected.size} 项（共 $count 项）")
+        updateBottomBar()
     }
 
     private fun prompt(title: String, initial: String, onOk: (String) -> Unit) {
