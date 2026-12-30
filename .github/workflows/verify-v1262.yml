@@ -1,0 +1,119 @@
+name: Verify v1.2.62 menu switches and reveal
+
+on:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release-x64
+          save-if: false
+      - name: Build Files
+        run: cargo build --release --locked -p rf-app -p rf-dialog -p rf-elevate -p rf-launcher
+      - name: Verify menu flags and reveal
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type -Name Native -Namespace Win32 -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd); [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int W, int H, bool bRepaint); [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y); [DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, uint dx, uint dy, uint dwData, UIntPtr dwExtraInfo);'
+          [Win32.Native]::SetProcessDPIAware() | Out-Null
+          function Click-Right([int]$x, [int]$y) {
+            [Win32.Native]::SetCursorPos($x, $y) | Out-Null
+            [Win32.Native]::mouse_event(0x0008, 0, 0, 0, [UIntPtr]::Zero)
+            [Win32.Native]::mouse_event(0x0010, 0, 0, 0, [UIntPtr]::Zero)
+          }
+          function Save-Screen([string]$Path) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            try { $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $bmp.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png) }
+            finally { $g.Dispose(); $bmp.Dispose() }
+          }
+          New-Item -ItemType Directory C:\verify\files -Force | Out-Null
+          Copy-Item target\release\files.exe, target\release\files_dialog.dll, target\release\files-elevated.exe, target\release\files-launcher.exe C:\verify\files\ -Force
+          $deep = 'C:\probe\deep'
+          Remove-Item $deep -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Path $deep -Force | Out-Null
+          1..120 | ForEach-Object { Set-Content -LiteralPath (Join-Path $deep ('file_{0:d3}.txt' -f $_)) -Value 'x' }
+          Set-Content -LiteralPath (Join-Path $deep 'target_last_file.txt') -Value 'target'
+          $target = Join-Path $deep 'target_last_file.txt'
+          function Stop-Files {
+            Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Milliseconds 800
+          }
+          function Start-Files([string]$cfg, [string]$arg) {
+            Stop-Files
+            New-Item -ItemType Directory -Path $cfg -Force | Out-Null
+            $env:RUSTYFILES_CONFIG_DIR = $cfg
+            Start-Process C:\verify\files\files.exe -ArgumentList $arg
+            Start-Sleep -Seconds 9
+            $w = Get-Process Files -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+            if (-not $w) { throw 'Files window not found' }
+            [Win32.Native]::SetForegroundWindow($w.MainWindowHandle) | Out-Null
+            [Win32.Native]::MoveWindow($w.MainWindowHandle, 0, 0, 1024, 740, $true) | Out-Null
+            Start-Sleep -Seconds 2
+            return $w
+          }
+          # Background menu switches off: no Pin / Copy path rows.
+          $cfgOff = 'C:\verify\files\data-menu-off'
+          Remove-Item $cfgOff -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Path $cfgOff -Force | Out-Null
+          @('square_corners = true','language = "zh-Hans"','single_click = "never"','[menu]','pin = false','copy_path = false') | Set-Content -Path "$cfgOff\settings.toml" -Encoding UTF8
+          $null = Start-Files $cfgOff $deep
+          Click-Right 900 600
+          Start-Sleep -Milliseconds 800
+          Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'menu-off.png')
+          [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+          Start-Sleep -Milliseconds 400
+          # Background menu switches on: both rows are present.
+          $cfgOn = 'C:\verify\files\data-menu-on'
+          Remove-Item $cfgOn -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Path $cfgOn -Force | Out-Null
+          @('square_corners = true','language = "zh-Hans"','single_click = "never"','[menu]','pin = true','copy_path = true') | Set-Content -Path "$cfgOn\settings.toml" -Encoding UTF8
+          $null = Start-Files $cfgOn $deep
+          Click-Right 900 600
+          Start-Sleep -Milliseconds 800
+          Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'menu-on.png')
+          [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+          Stop-Files
+
+          # /select fresh and in an already-running window.
+          $cfgSelect = 'C:\verify\files\data-select'
+          Remove-Item $cfgSelect -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Path $cfgSelect -Force | Out-Null
+          @('square_corners = true','language = "zh-Hans"','single_click = "never"') | Set-Content -Path "$cfgSelect\settings.toml" -Encoding UTF8
+          $env:RUSTYFILES_CONFIG_DIR = $cfgSelect
+          Start-Process C:\verify\files\files.exe -ArgumentList "/select,`"$target`""
+          Start-Sleep -Seconds 9
+          $w = Get-Process Files -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+          if ($w) {
+            [Win32.Native]::SetForegroundWindow($w.MainWindowHandle) | Out-Null
+            [Win32.Native]::MoveWindow($w.MainWindowHandle, 0, 0, 1024, 740, $true) | Out-Null
+            Start-Sleep -Seconds 2
+          }
+          Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'reveal-fresh.png')
+          # Same folder, second /select switches to the first file: must scroll back to the top.
+          $first = Join-Path $deep 'file_001.txt'
+          Start-Process C:\verify\files\files.exe -ArgumentList "/select,`"$first`""
+          Start-Sleep -Seconds 4
+          $w = Get-Process Files -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+          if ($w) {
+            [Win32.Native]::SetForegroundWindow($w.MainWindowHandle) | Out-Null
+            [Win32.Native]::MoveWindow($w.MainWindowHandle, 0, 0, 1024, 740, $true) | Out-Null
+            Start-Sleep -Seconds 2
+          }
+          Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'reveal-second.png')
+          Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verify-v1262
+          path: |
+            menu-off.png
+            menu-on.png
+            reveal-fresh.png
+            reveal-second.png
+          if-no-files-found: error
