@@ -442,6 +442,7 @@ pub(crate) fn strip(ops: &Entity<Ops>, p: &Palette, avail: f32, cx: &App) -> Opt
     }
 
     let accent = if v.paused { p.text_tertiary } else { p.accent };
+    let bar_color = if v.paused { p.text_tertiary } else { p.progress };
     let pct = v.frac.map(|f| crate::i18n::pct(f * 100.0)).unwrap_or_default();
     let speed = v.pace.speed.filter(|s| *s >= 1.0 && fit.speed).map(speed_text);
     let eta = v.pace.eta_secs.filter(|_| fit.eta).map(eta_text);
@@ -490,7 +491,7 @@ pub(crate) fn strip(ops: &Entity<Ops>, p: &Palette, avail: f32, cx: &App) -> Opt
             .child(
                 main()
                     .when(fit.text, |d| d.child(words(text, p.text)))
-                    .child(bar(p, v.frac, accent, Some(96.)))
+                    .child(bar(p, v.frac, bar_color, Some(96.)))
                     .child(div().w(px(36.)).flex_shrink_0().text_right().text_color(p.text).child(pct))
                     // (fixed widths: the speed and the time change every moment, and the strip must not shake)
                     .children(speed.map(|s| div().w(px(xfer::SPEED_W)).flex_shrink_0().text_right().whitespace_nowrap().child(s)))
@@ -635,6 +636,7 @@ fn running_card(ops: &Entity<Ops>, p: &Palette, v: &OpView, shell: Stateful<Div>
     let id = v.id as usize;
     let vid = v.id;
     let accent = if v.paused { p.text_tertiary } else { p.accent };
+    let bar_color = if v.paused { p.text_tertiary } else { p.progress };
     let fold = {
         let ops = ops.clone();
         icon_button(("card-fold", id), p, if v.collapsed { L::ChevronUp } else { L::ChevronDown }, if v.collapsed { t!("Genişlet") } else { t!("Küçült") }, move |_, cx| {
@@ -663,7 +665,7 @@ fn running_card(ops: &Entity<Ops>, p: &Palette, v: &OpView, shell: Stateful<Div>
                     .items_center()
                     .child(Icon::new(L::LoaderCircle).size(px(14.)).text_color(accent))
                     .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().text_size(px(12.)).text_color(p.text_secondary).child(pace))
-                    .child(bar(p, v.frac, accent, Some(56.)))
+                    .child(bar(p, v.frac, bar_color, Some(56.)))
                     .child(fold)
                     .child(cancel),
             );
@@ -687,7 +689,7 @@ fn running_card(ops: &Entity<Ops>, p: &Palette, v: &OpView, shell: Stateful<Div>
                 .child(fold),
         )
         .children(current.map(|c| div().text_size(px(12.)).text_color(p.text_secondary).overflow_hidden().whitespace_nowrap().child(c)))
-        .child(h_flex().gap_2().items_center().child(div().flex_1().child(bar(p, v.frac, accent, None))).child(div().w(px(36.)).text_size(px(12.)).text_right().child(pct)))
+        .child(h_flex().gap_2().items_center().child(div().flex_1().child(bar(p, v.frac, bar_color, None))).child(div().w(px(36.)).text_size(px(12.)).text_right().child(pct)))
         .child(
             h_flex()
                 .gap_2()
