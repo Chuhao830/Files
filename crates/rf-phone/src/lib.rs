@@ -867,7 +867,7 @@ fn handle_conn(mut stream: TcpStream, inner: &Arc<Inner>) -> std::io::Result<()>
             if auth(inner, &headers, query).is_none() {
                 return respond_json(&mut stream, 401, serde_json::json!({"error": "pair first"}));
             }
-            fsapi::handle(&method, path, query, &body, &mut stream, inner)
+            fsapi::handle(&method, path, query, &headers, &body, &mut stream, inner)
         }
         _ if path.starts_with("/api/upload/") => {
             let rest = &path["/api/upload/".len()..];

@@ -2,7 +2,7 @@
 //! roots; requests that try to escape them (`..`, another drive, a symlink pointing outside) are rejected.
 
 use std::fs;
-use std::io::{self, Read, Write};
+use std::io::{self, Read, Seek, Write};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -61,6 +61,59 @@ pub(crate) fn is_hidden(path: &Path, name: &str) -> bool {
 
 fn query_flag(query: &str, key: &str) -> bool {
     matches!(query_param(query, key).as_deref(), Some("1") | Some("true") | Some("yes"))
+}
+
+fn header_value<'a>(headers: &'a str, key: &str) -> Option<&'a str> {
+    headers.lines().find_map(|line| {
+        let (name, value) = line.split_once(':')?;
+        name.trim().eq_ignore_ascii_case(key).then(|| value.trim())
+    })
+}
+
+/// `Range: bytes=START-` or `bytes=START-END`, the one form the phone sends when it resumes a `.part` file.
+fn parse_range(value: &str) -> Option<(u64, Option<u64>)> {
+    let spec = value.trim().strip_prefix("bytes=")?;
+    let (start, end) = spec.split_once('-')?;
+    let start: u64 = start.trim().parse().ok()?;
+    let end = end.trim();
+    let end = if end.is_empty() { None } else { Some(end.parse::<u64>().ok()?) };
+    Some((start, end))
+}
+
+/// Files under `dir`, each with the path relative to it (folders are implied by those paths). Symlinks are
+/// skipped, hidden entries follow the phone's switch, and the walk stops at a depth and an entry cap so a
+/// huge folder cannot stall the request.
+fn tree_walk(base: &Path, dir: &Path, show_hidden: bool, depth: usize, out: &mut Vec<serde_json::Value>) {
+    if depth > 24 || out.len() >= 20_000 {
+        return;
+    }
+    let Ok(rd) = fs::read_dir(dir) else { return };
+    let mut children: Vec<_> = rd.flatten().collect();
+    children.sort_by_key(|e| e.file_name());
+    for ent in children {
+        if out.len() >= 20_000 {
+            return;
+        }
+        let path = ent.path();
+        if ent.file_type().map(|t| t.is_symlink()).unwrap_or(false) {
+            continue;
+        }
+        if !show_hidden && is_hidden(&path, &ent.file_name().to_string_lossy()) {
+            continue;
+        }
+        let Ok(rel) = path.strip_prefix(base) else { continue };
+        let rel = rel.to_string_lossy().replace('\\', "/");
+        if path.is_dir() {
+            tree_walk(base, &path, show_hidden, depth + 1, out);
+        } else if let Some(e) = entry_of(&path) {
+            out.push(json!({
+                "name": e.name,
+                "rel": rel,
+                "path": e.path,
+                "size": e.size,
+            }));
+        }
+    }
 }
 
 /// Windows `canonicalize` returns verbatim paths (`\\?\C:\Users\...`); showing that prefix to the phone (or
@@ -207,11 +260,26 @@ fn zip_add_tree(zw: &mut zip::ZipWriter<fs::File>, base: &Path, rel: &Path, show
     Ok(())
 }
 
-pub(crate) fn handle(method: &str, path: &str, query: &str, body: &[u8], stream: &mut std::net::TcpStream, inner: &Inner) -> io::Result<()> {
+pub(crate) fn handle(method: &str, path: &str, query: &str, headers: &str, body: &[u8], stream: &mut std::net::TcpStream, inner: &Inner) -> io::Result<()> {
     match (method, path) {
         ("GET", "/api/fs/roots") => {
             let entries: Vec<FsEntry> = roots(inner).iter().map(|r| root_entry(r)).collect();
             respond_json(stream, 200, json!({"roots": entries}))
+        }
+        // Every file under a folder, with its path relative to that folder: the phone downloads a folder as
+        // one file at a time instead of asking the PC to zip it first.
+        ("GET", "/api/fs/tree") => {
+            let raw = query_param(query, "path").unwrap_or_default();
+            let show_hidden = query_flag(query, "show_hidden");
+            let Some(dir) = resolve_existing(inner, &raw).filter(|p| p.is_dir()) else {
+                return respond_json(stream, 404, json!({"error": "folder not found"}));
+            };
+            let mut entries = Vec::new();
+            tree_walk(&dir, &dir, show_hidden, 0, &mut entries);
+            respond_json(stream, 200, json!({
+                "path": display_path(&dir),
+                "entries": entries,
+            }))
         }
         ("GET", "/api/fs/list") => {
             let raw = query_param(query, "path").unwrap_or_default();
@@ -233,17 +301,48 @@ pub(crate) fn handle(method: &str, path: &str, query: &str, body: &[u8], stream:
                 Err(_) => return respond_json(stream, 404, json!({"error": "cannot open file"})),
             };
             let len = f.metadata().map(|m| m.len()).unwrap_or(0);
-            let head = format!("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: {len}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n");
-            stream.write_all(head.as_bytes())?;
-            let mut buf = [0u8; 64 * 1024];
-            loop {
-                let n = f.read(&mut buf)?;
-                if n == 0 {
-                    break;
+            // A resumed download asks for the rest of the file: answer 206 with the range, or 200 with the
+            // whole file when the range starts past the end (the phone rewrites its `.part` from zero).
+            let range = header_value(headers, "range").and_then(parse_range);
+            let (start, end) = match range {
+                Some((start, end)) if start < len => (start, Some(end.unwrap_or(len - 1).min(len - 1))),
+                _ => (0, None),
+            };
+            match end {
+                Some(end) => {
+                    let count = end - start + 1;
+                    let head = format!(
+                        "HTTP/1.1 206 Partial Content\r\nContent-Type: application/octet-stream\r\nContent-Length: {count}\r\nContent-Range: bytes {start}-{end}/{len}\r\nAccept-Ranges: bytes\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
+                    );
+                    stream.write_all(head.as_bytes())?;
+                    f.seek(io::SeekFrom::Start(start))?;
+                    let mut left = count;
+                    let mut buf = [0u8; 64 * 1024];
+                    while left > 0 {
+                        let want = (buf.len() as u64).min(left) as usize;
+                        let n = f.read(&mut buf[..want])?;
+                        if n == 0 {
+                            break;
+                        }
+                        stream.write_all(&buf[..n])?;
+                        left -= n as u64;
+                    }
+                    stream.flush()
                 }
-                stream.write_all(&buf[..n])?;
+                None => {
+                    let head = format!("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: {len}\r\nAccept-Ranges: bytes\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n");
+                    stream.write_all(head.as_bytes())?;
+                    let mut buf = [0u8; 64 * 1024];
+                    loop {
+                        let n = f.read(&mut buf)?;
+                        if n == 0 {
+                            break;
+                        }
+                        stream.write_all(&buf[..n])?;
+                    }
+                    stream.flush()
+                }
             }
-            stream.flush()
         }
         ("GET", "/api/fs/download_zip") => {
             let raw = query_param(query, "path").unwrap_or_default();

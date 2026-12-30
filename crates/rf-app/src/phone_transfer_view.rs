@@ -446,8 +446,8 @@ impl Render for PhoneTransferView {
             match self.tab {
                 DesktopTab::Transfer => v_flex().w_full().gap_4()
                     .child(desktop_send_panel(&p, &snap))
-                    .children(incoming(&p, &snap))
                     .children(queue(&p, &snap))
+                    .children(incoming(&p, &snap))
                     .children(remote_browser(&p, &snap, &self.remote_name_input, &self.remote_query_input, cx))
                     .into_any_element(),
                 DesktopTab::Board => v_flex().w_full().gap_4()

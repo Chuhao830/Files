@@ -125,7 +125,7 @@ class DownloadService : Service() {
         )
         val b = Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle("还没有配对的电脑。配对一次后会自动记录在这里。")
+            .setContentTitle("Files 闪传 · 下载")
             .setContentText(text)
             .setContentIntent(open)
             .addAction(
@@ -193,21 +193,56 @@ class DownloadService : Service() {
             try {
                 if (t.isDir) {
                     val dest = uniqueFile(root, t.name)
-                    val zip = File(cacheDir, "remote_${System.currentTimeMillis()}.zip")
-                    try {
-                        LanHttp.download(
-                            "$base/api/fs/download_zip?path=${enc(t.path)}&show_hidden=0", token, zip, 0L,
-                            onProgress = { got, total ->
-                                updateNotification("$label 正在打包 ${t.name}：${sizeText(got)}", got to total, t.name, got, total, index, targets.size)
-                            },
-                            shouldStop = { cancelRequested }
-                        )
-                        extractZip(zip, dest)
+                    // New PCs answer /api/fs/tree: each file comes down on its own, with the same progress,
+                    // speed, cancel and .part resume as a single-file download. Older PCs only zip.
+                    val tree = fetchTree(t.path)
+                    if (tree != null) {
+                        dest.mkdirs()
+                        val totalBytes = tree.sumOf { it.second }
+                        var doneBytes = 0L
+                        for ((rel, size) in tree) {
+                            if (cancelRequested) break
+                            val out = File(dest, rel)
+                            out.parentFile?.mkdirs()
+                            val part = File(out.parentFile, out.name + ".part")
+                            val already = if (part.isFile) part.length() else 0L
+                            var last = already
+                            LanHttp.download(
+                                "$base/api/fs/download?path=${enc(t.path.trimEnd('\\', '/') + "/" + rel)}", token, part, already,
+                                onProgress = { got, _ ->
+                                    val shown = doneBytes + got
+                                    updateNotification("$label 正在下载 ${t.name}/$rel：${sizeText(shown)} / ${sizeText(totalBytes)}", shown to totalBytes, "$t.name/$rel", shown, totalBytes, index, targets.size)
+                                    last = got
+                                },
+                                shouldStop = { cancelRequested }
+                            )
+                            if (out.exists()) out.delete()
+                            if (!part.renameTo(out)) {
+                                part.copyTo(out, overwrite = true)
+                                part.delete()
+                            }
+                            doneBytes += if (last > 0) last else size
+                        }
                         ok++
                         val elapsed = (System.currentTimeMillis() - startedAt).coerceAtLeast(1)
-                        TransferHistory.record(this, HistoryItem("receive", t.name, zip.length(), true, "已解压到 ${dest.absolutePath}", "", t.name, System.currentTimeMillis(), elapsed, zip.length() * 1000L / elapsed))
-                    } finally {
-                        zip.delete()
+                        TransferHistory.record(this, HistoryItem("receive", t.name, doneBytes, true, "已下载 ${tree.size} 个文件到 ${dest.absolutePath}", "", t.name, System.currentTimeMillis(), elapsed, doneBytes * 1000L / elapsed))
+                    } else {
+                        val zip = File(cacheDir, "remote_${System.currentTimeMillis()}.zip")
+                        try {
+                            LanHttp.download(
+                                "$base/api/fs/download_zip?path=${enc(t.path)}&show_hidden=0", token, zip, 0L,
+                                onProgress = { got, total ->
+                                    updateNotification("$label 电脑不支持逐文件下载，正在打包 ${t.name}：${sizeText(got)}", got to total, t.name, got, total, index, targets.size)
+                                },
+                                shouldStop = { cancelRequested }
+                            )
+                            extractZip(zip, dest)
+                            ok++
+                            val elapsed = (System.currentTimeMillis() - startedAt).coerceAtLeast(1)
+                            TransferHistory.record(this, HistoryItem("receive", t.name, zip.length(), true, "已解压到 ${dest.absolutePath}", "", t.name, System.currentTimeMillis(), elapsed, zip.length() * 1000L / elapsed))
+                        } finally {
+                            zip.delete()
+                        }
                     }
                 } else {
                     val dest = uniqueFile(root, t.name)
@@ -263,6 +298,25 @@ class DownloadService : Service() {
     }
 
     private data class Item(val name: String, val path: String, val size: Long, val isDir: Boolean)
+
+    /** Files under a folder, as (relative path, size); null when this PC is too old to list them. */
+    private fun fetchTree(path: String): List<Pair<String, Long>>? {
+        return try {
+            val r = LanHttp.request("$base/api/fs/tree?path=${enc(path)}&show_hidden=0", "GET", token, null, null)
+            if (r.code != 200) return null
+            val arr = JSONObject(r.body).optJSONArray("entries") ?: return emptyList()
+            val out = ArrayList<Pair<String, Long>>()
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val rel = o.optString("rel", "")
+                if (rel.isEmpty()) continue
+                out.add(rel to o.optLong("size", 0))
+            }
+            out
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     private fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
 
