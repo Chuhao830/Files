@@ -1,0 +1,155 @@
+name: Verify eight layouts against Explorer
+
+on:
+  workflow_dispatch:
+
+jobs:
+  explorer:
+    runs-on: windows-latest
+    steps:
+      - name: Capture Explorer eight layouts
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
+          Add-Type -Name LNative -Namespace Win32 -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd); [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int W, int H, bool bRepaint);'
+          [Win32.LNative]::SetProcessDPIAware() | Out-Null
+          $sample = 'C:\probe\sound'
+          Remove-Item $sample -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Path $sample -Force | Out-Null
+          foreach ($d in @('Data','Driver','Factsoft','Fonts')) { New-Item -ItemType Directory -Path (Join-Path $sample $d) -Force | Out-Null }
+          $files = @(
+            @{ Name = 'DriverInstall.exe'; Bytes = 206848 },
+            @{ Name = 'FxSound.exe'; Bytes = 6291456 },
+            @{ Name = 'FxSound-portable-Sound.zip'; Bytes = 52743373 },
+            @{ Name = 'README.txt'; Bytes = 2744 },
+            @{ Name = '驱动安装卸载.bat'; Bytes = 3246 }
+          )
+          $when = [datetime]'2026-12-30T13:09:00'
+          foreach ($f in $files) {
+            $p = Join-Path $sample $f.Name
+            [IO.File]::WriteAllBytes($p, (New-Object byte[] $f.Bytes))
+            (Get-Item -LiteralPath $p).LastWriteTime = $when
+          }
+          Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name HideFileExt -Value 0 -Type DWord
+          $shell = New-Object -ComObject Shell.Application
+          $shell.Open($sample)
+          $window = $null
+          for ($i=0; $i -lt 20 -and -not $window; $i++) {
+            $window = $shell.Windows() | Where-Object { $_.LocationURL -like '*probe/sound*' } | Select-Object -First 1
+            if (-not $window) { Start-Sleep -Milliseconds 500 }
+          }
+          if (-not $window) { throw 'Explorer window not found' }
+          $hwnd = [IntPtr]$window.HWND
+          [Win32.LNative]::SetForegroundWindow($hwnd) | Out-Null
+          [Win32.LNative]::MoveWindow($hwnd, 0, 0, 1024, 740, $true) | Out-Null
+          Start-Sleep -Seconds 1
+          function Save-Screen([string]$Path) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            try { $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $bmp.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png) }
+            finally { $g.Dispose(); $bmp.Dispose() }
+          }
+          $modes = @(
+            @{ Name='extra_large'; Fvm=1; IconSize=256 },
+            @{ Name='large'; Fvm=1; IconSize=96 },
+            @{ Name='medium'; Fvm=1; IconSize=48 },
+            @{ Name='small'; Fvm=1; IconSize=16; ReportFvm=2 },
+            @{ Name='list'; Fvm=3; IconSize=$null },
+            @{ Name='details'; Fvm=4; IconSize=$null },
+            @{ Name='tiles'; Fvm=6; IconSize=$null },
+            @{ Name='content'; Fvm=8; IconSize=$null }
+          )
+          foreach ($mode in $modes) {
+            $doc = $window.Document
+            try { $doc.CurrentViewMode = [int]$mode.Fvm } catch { Write-Warning "view mode $($mode.Name): $_" }
+            if ($null -ne $mode.IconSize) { try { $doc.IconSize = [int]$mode.IconSize } catch { Write-Warning "icon size $($mode.Name): $_" } }
+            Start-Sleep -Milliseconds 1500
+            Save-Screen (Join-Path $env:GITHUB_WORKSPACE ("explorer-" + $mode.Name + ".png"))
+          }
+          try { $window.Quit() } catch {}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: explorer-layouts
+          path: explorer-*.png
+          if-no-files-found: error
+
+  files:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release-x64
+          save-if: false
+      - name: Build current Files
+        run: cargo build --release --locked -p rf-app -p rf-dialog -p rf-elevate -p rf-launcher
+      - name: Capture Files eight layouts
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type -Name LNative -Namespace Win32 -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd); [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int W, int H, bool bRepaint); [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y); [DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, uint dx, uint dy, uint dwData, UIntPtr dwExtraInfo);'
+          [Win32.LNative]::SetProcessDPIAware() | Out-Null
+          New-Item -ItemType Directory C:\verify\files -Force | Out-Null
+          Copy-Item target\release\files.exe, target\release\files_dialog.dll, target\release\files-elevated.exe, target\release\files-launcher.exe C:\verify\files\ -Force
+          $sample = 'C:\probe\sound'
+          Remove-Item $sample -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Path $sample -Force | Out-Null
+          foreach ($d in @('Data','Driver','Factsoft','Fonts')) { New-Item -ItemType Directory -Path (Join-Path $sample $d) -Force | Out-Null }
+          $files = @(
+            @{ Name = 'DriverInstall.exe'; Bytes = 206848 },
+            @{ Name = 'FxSound.exe'; Bytes = 6291456 },
+            @{ Name = 'FxSound-portable-Sound.zip'; Bytes = 52743373 },
+            @{ Name = 'README.txt'; Bytes = 2744 },
+            @{ Name = '驱动安装卸载.bat'; Bytes = 3246 }
+          )
+          $when = [datetime]'2026-12-30T13:09:00'
+          foreach ($f in $files) {
+            $p = Join-Path $sample $f.Name
+            [IO.File]::WriteAllBytes($p, (New-Object byte[] $f.Bytes))
+            (Get-Item -LiteralPath $p).LastWriteTime = $when
+          }
+          function Save-Screen([string]$Path) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            try { $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $bmp.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png) }
+            finally { $g.Dispose(); $bmp.Dispose() }
+          }
+          Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          $configDir = "C:\verify\files\data-layout"
+          New-Item -ItemType Directory -Path $configDir -Force | Out-Null
+          @('square_corners = true','single_click = "never"','language = "zh-Hans"') | Set-Content -Path "$configDir\settings.toml" -Encoding UTF8
+          $env:RUSTYFILES_CONFIG_DIR = $configDir
+          Start-Process C:\verify\files\files.exe -ArgumentList $sample
+          Start-Sleep -Seconds 8
+          $window = Get-Process Files -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+          if (-not $window) { throw 'Files window not found' }
+          [Win32.LNative]::SetForegroundWindow($window.MainWindowHandle) | Out-Null
+          [Win32.LNative]::MoveWindow($window.MainWindowHandle, 0, 0, 1024, 740, $true) | Out-Null
+          Start-Sleep -Seconds 2
+          [Win32.LNative]::SetCursorPos(600, 400) | Out-Null
+          [Win32.LNative]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero); [Win32.LNative]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+          Start-Sleep -Milliseconds 500
+          $modes = @(
+            @{ Name='extra_large'; Keys='^+1' },
+            @{ Name='large'; Keys='^+2' },
+            @{ Name='medium'; Keys='^+3' },
+            @{ Name='small'; Keys='^+4' },
+            @{ Name='list'; Keys='^+5' },
+            @{ Name='details'; Keys='^+6' },
+            @{ Name='tiles'; Keys='^+7' },
+            @{ Name='content'; Keys='^+8' }
+          )
+          foreach ($mode in $modes) {
+            [System.Windows.Forms.SendKeys]::SendWait($mode.Keys)
+            Start-Sleep -Milliseconds 1500
+            Save-Screen (Join-Path $env:GITHUB_WORKSPACE ("files-" + $mode.Name + ".png"))
+          }
+          Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v4
+        with:
+          name: files-layouts
+          path: files-*.png
+          if-no-files-found: error
