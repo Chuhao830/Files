@@ -10,7 +10,7 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = 162
-        versionName = "1.2.62"
+        versionName = "1.2.63"
     }
     signingConfigs {
         create("files") {

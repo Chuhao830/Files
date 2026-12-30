@@ -3260,7 +3260,7 @@ pub const EN: &[(&str, &str)] = &[
     ("Görüntüle", "View"),
     ("Ağ konumu ekle", "Add a network location"),
     ("Geri Dönüşüm Kutusu yeni sekmede açılsın", "Open Recycle Bin in a new tab"),
-    ("Açık klasör yerinde kalır. Giriş sayfasından ya da bu sayfadan açılınca aynı sekmede açılır.", "The open folder stays where it is. From Home or from this page itself, it opens in the same tab."),
+    ("Açık klasör yerinde kalır. Giriş sayfasından ya da bu sayfadan açılınca aynı sekmede açılır.", "The open folder stays where it is. Opening the Recycle Bin from Home uses a new tab, or switches to an existing Recycle Bin tab."),
     ("找不到应用数据目录", "The app data folder could not be found"),
     ("请先连接 Wi‑Fi（或手机热点），再开启手机传输；数据线 USB 传输不受影响。", "Connect to Wi‑Fi (or a phone hotspot) before turning on phone transfer. USB cable transfer is not affected."),
     ("找不到本机的 Wi‑Fi 地址", "The PC's Wi‑Fi address could not be found"),
