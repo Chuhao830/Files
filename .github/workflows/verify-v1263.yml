@@ -159,6 +159,24 @@ jobs:
           Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'settings-bottom.png')
           Stop-Files
 
+          # Collapsed long sections and search highlight state on dedicated settings anchors.
+          $w = Start-Files $cfgSet '--settings=files/layout'
+          Start-Sleep -Milliseconds 800
+          Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'settings-layout.png')
+          Stop-Files
+          $w = Start-Files $cfgSet '--settings=files/tags'
+          Start-Sleep -Milliseconds 800
+          Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'settings-tags.png')
+          Stop-Files
+          $w = Start-Files $cfgSet '--settings=appearance'
+          Start-Sleep -Milliseconds 800
+          Click-Left 350 158
+          Start-Sleep -Milliseconds 250
+          [System.Windows.Forms.SendKeys]::SendWait('回收站')
+          Start-Sleep -Milliseconds 900
+          Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'settings-search.png')
+          Stop-Files
+
           # Disk-usage switches: Home drive cards with defaults (bar+size, no percent) and all three off.
           $cfgOn = 'C:\verify\files\data-du-on'
           Remove-Item $cfgOn -Recurse -Force -ErrorAction SilentlyContinue
