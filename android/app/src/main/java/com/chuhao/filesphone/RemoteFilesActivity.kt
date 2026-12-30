@@ -713,6 +713,11 @@ class RemoteFilesActivity : Activity() {
 
     /** Hands the selection to DownloadService so it keeps going after the user leaves this screen. */
     private fun downloadEntries(targets: List<Entry>) {
+        if (NetGuard.blocked(this)) {
+            Toast.makeText(this, NetGuard.MESSAGE, Toast.LENGTH_LONG).show()
+            setStatus(NetGuard.MESSAGE, true)
+            return
+        }
         if (DownloadService.running) {
             Toast.makeText(this, "已有下载任务在进行，可在通知栏取消后再试", Toast.LENGTH_LONG).show()
             return
@@ -732,6 +737,10 @@ class RemoteFilesActivity : Activity() {
     private fun pickUpload() {
         if (currentPath.isEmpty()) {
             Toast.makeText(this, "请先进入一个电脑文件夹再上传", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (NetGuard.blocked(this)) {
+            Toast.makeText(this, NetGuard.MESSAGE, Toast.LENGTH_LONG).show()
             return
         }
         try {

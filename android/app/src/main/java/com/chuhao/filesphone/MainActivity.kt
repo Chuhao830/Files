@@ -1615,6 +1615,10 @@ class MainActivity : Activity() {
         }
 
     private fun pair() {
+        if (NetGuard.blocked(this)) {
+            Toast.makeText(this, NetGuard.MESSAGE, Toast.LENGTH_LONG).show()
+            return
+        }
         val base = base(); val code = codeEdit.text.toString().trim()
         if (base.isEmpty() || code.isEmpty()) { status.text = "请填写地址和配对码"; return }
         setLinkState(STATE_CONNECTING)
