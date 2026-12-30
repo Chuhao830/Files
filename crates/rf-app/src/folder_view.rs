@@ -1776,7 +1776,7 @@ impl FolderView {
             part_tick: false,
             list_cols: Vec::new(),
             list_widths: None,
-            list_size: 1,
+            list_size: 6,
             list_tile_w: LIST_WIDTHS[1],
             list_fit: None,
             grid_size: DEFAULT_GRID_SIZE,
@@ -5630,9 +5630,9 @@ impl FolderView {
         let name_lines = crate::settings::tile_name_lines().clamp(1, 4) as f32;
         let facts = self.explorer_fact_lines() as f32;
         let gap = f32::from(self.spacing_step().line_gap);
-        let mut height = self.name_line_h * name_lines;
+        let mut height = EXPLORER_TILE_LINE * name_lines;
         if facts > 0. {
-            height += facts * CARD_FACT_LINE + facts * gap;
+            height += facts * EXPLORER_TILE_LINE + facts * gap;
         }
         height
     }
@@ -5687,7 +5687,7 @@ impl FolderView {
                 Some(
                     self.icon_size
                         + EXPLORER_ICON_LABEL_GAP
-                        + lines * self.name_line_h
+                        + lines * EXPLORER_TILE_LINE
                         + EXPLORER_ICON_ROW_GAP,
                 )
             }
@@ -7088,7 +7088,9 @@ impl FolderView {
                 }
             })
             .filter(|s| !s.is_empty());
-        let date_fact = (facts_on && st.card_fact_date)
+        // Explorer's Tiles item is name, type and size; a date line under them is Files' own idea and
+        // makes every row a third taller than Explorer's, so Tiles leaves it out.
+        let date_fact = (facts_on && st.card_fact_date && style != GridStyle::ExplorerTiles)
             .then(|| format::datetime(e.modified_ms));
         let content_left = [type_fact.clone(), size_fact.clone()]
             .into_iter()
@@ -7379,7 +7381,11 @@ impl FolderView {
                                     .text_size(list_text)
                                     .font_weight(name_weight)
                         .font_family(name_family.clone())
-                                    .line_height(px(self.name_line_h))
+                                    .line_height(px(if explorer_tiles {
+                                        EXPLORER_TILE_LINE
+                                    } else {
+                                        self.name_line_h
+                                    }))
                                     .line_clamp(usize::from(
                                         crate::settings::tile_name_lines().clamp(2, 4),
                                     ))
@@ -7401,7 +7407,11 @@ impl FolderView {
                             .children(facts.into_iter().map(|t| {
                                 div()
                                     .text_size(px(12.))
-                                    .line_height(px(CARD_FACT_LINE))
+                                    .line_height(px(if explorer_tiles {
+                                        EXPLORER_TILE_LINE
+                                    } else {
+                                        CARD_FACT_LINE
+                                    }))
                                     .text_color(p.text_secondary)
                                     .whitespace_nowrap()
                                     .overflow_hidden()
@@ -7507,12 +7517,38 @@ impl FolderView {
                             }),
                     )
                     .child({
+                        // Explorer's List item is two lines: the name, and under it the type and the size
+                        // ("XLSX 文件 · 319 KB"), which is what makes its rows 27 px and its columns narrow.
+                        let second_line = {
+                            let size = if e.is_dir() {
+                                card_dir_size.clone().unwrap_or_default()
+                            } else {
+                                format::size(e.size)
+                            };
+                            let mut line = icons::type_label(e).to_string();
+                            if !size.is_empty() {
+                                line.push_str(" · ");
+                                line.push_str(&size);
+                            }
+                            div()
+                                .text_size(px(11.))
+                                .line_height(px(13.))
+                                .text_color(p.text_secondary)
+                                .whitespace_nowrap()
+                                .overflow_hidden()
+                                .text_ellipsis()
+                                .child(line)
+                        };
                         // a name too long for the tile is cut before its extension, which stays in view (issue 170: "some names are cut
                         // off before I can see the .safetensors extension")
                         let shown = self.row_label(e, ext_display, renamed.as_ref());
                         let list_tip = shown.clone();
                         let (stem, ext) = split_for_ellipsis(&shown, e.is_dir());
-                        h_flex()
+                        v_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .items_start()
+                            .child(h_flex()
                             .id(("nm", vi))
                             .flex_1()
                             .min_w_0()
@@ -7539,6 +7575,8 @@ impl FolderView {
                             .when(!ext.is_empty(), |d| {
                                 d.child(div().flex_shrink_0().child(ext.to_string()))
                             })
+                            )
+                            .child(second_line)
                     })
                     .children(mark),
             }
@@ -13945,6 +13983,9 @@ fn explorer_name_metrics(kind: ViewKind) -> (f32, f32) {
 }
 
 const TILE_NAME_LINE: f32 = 16.;
+/// Explorer's Tiles and icon views write their name and metadata on 14 px lines (measured on the
+/// user's own Explorer: four lines of a Tiles item take 56 px), while the cards keep 16.
+const EXPLORER_TILE_LINE: f32 = 14.;
 
 /// The lines a tile's name has beyond its two, from Settings (issue 452).
 fn extra_name_lines() -> usize {
@@ -13983,9 +14024,9 @@ const EXPLORER_TILE_VERT_PAD: f32 = 2.;
 const EXPLORER_CONTENT_ROW_H: f32 = 49.;
 /// Explorer icon-grid cell sizes measured by UI Automation on Windows 11 at 96 DPI.
 /// Items: small 308x30, medium 74 px wide, large 105 px wide, extra-large 271x276.
-const EXPLORER_SMALL_ICON_ROW_H: f32 = 30.;
+const EXPLORER_SMALL_ICON_ROW_H: f32 = 19.;
 const EXPLORER_ICON_ROW_GAP: f32 = 1.;
-const EXPLORER_SMALL_ICON_CELL_W: f32 = 308.;
+const EXPLORER_SMALL_ICON_CELL_W: f32 = 100.;
 const EXPLORER_MEDIUM_ICON_CELL_W: f32 = 74.;
 const EXPLORER_LARGE_ICON_CELL_W: f32 = 105.;
 const EXPLORER_EXTRA_LARGE_ICON_CELL_W: f32 = 271.;
@@ -14048,8 +14089,8 @@ const EXPLORER_ROW_SIZES: [f32; 7] = [20., 24., 28., 34., 40., 46., 52.];
 /// What "Compact items" takes off a tile's height: the picture's 4 px frame, the 4 px gap under it and 4 of the cell's 8 px padding.
 const COMPACT_TILE_SAVE: f32 = 12.;
 /// A line of the List layout, and the same with compact spacing (8 px less, as a Details row of the middle size).
-const LIST_ROW: f32 = 28.;
-const LIST_ROW_COMPACT: f32 = 25.;
+const LIST_ROW: f32 = 27.;
+const LIST_ROW_COMPACT: f32 = 24.;
 const DEFAULT_ROW_SIZE: u8 = 1;
 
 const SLOW_LOAD: std::time::Duration = std::time::Duration::from_millis(400);
