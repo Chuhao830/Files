@@ -39,9 +39,6 @@ const MAP_CELLS: usize = 120;
 pub fn ember() -> Hsla {
     rgb(0xff6a1a).into()
 }
-fn ember_hot() -> Hsla {
-    rgb(0xffc59a).into()
-}
 
 /// A download the add-on is working on.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -124,7 +121,7 @@ pub fn live_of(v: &Value) -> Live {
 /// The bar of a magnet still looking for its peers: a stripe that goes along it (still, with animations off), in place of an empty
 /// "0 %" (the user, 2026-12-08: a magnet stood at "%0, 0 bayt" with no sign that anything was going on).
 pub fn searching_bar(id: impl Into<ElementId>, p: &Palette) -> AnyElement {
-    let stripe = div().absolute().top_0().h_full().w(relative(0.3)).rounded(crate::theme::radius_full()).bg(ember().opacity(0.7));
+    let stripe = div().absolute().top_0().h_full().w(relative(0.3)).rounded(crate::theme::radius_full()).bg(p.progress.opacity(0.7));
     let stripe = if crate::settings::animations() {
         stripe
             .with_animation(id, Animation::new(Duration::from_millis(1400)).repeat().with_easing(ease_in_out), |el, t| el.left(relative(t * 1.3 - 0.3)))
@@ -294,7 +291,7 @@ pub fn segment_bar(segs: &[(u64, u64, u64, bool)], total: u64, done: u64, p: &Pa
     if segs.is_empty() || total == 0 {
         // (no size known: one bar of what came, or nothing yet)
         let f = if total > 0 { done as f32 / total as f32 } else { 0.0 };
-        return div().h(px(6.)).w_full().rounded(crate::theme::radius_full()).bg(track).child(div().h_full().w(relative(f.clamp(0.0, 1.0))).rounded(crate::theme::radius_full()).bg(ember())).into_any_element();
+        return div().h(px(6.)).w_full().rounded(crate::theme::radius_full()).bg(track).child(div().h_full().w(relative(f.clamp(0.0, 1.0))).rounded(crate::theme::radius_full()).bg(p.progress)).into_any_element();
     }
     let span_all: u64 = segs.iter().map(|s| s.1.saturating_sub(s.0)).sum::<u64>().max(1);
     let mut row = h_flex().h(px(6.)).w_full();
@@ -308,8 +305,8 @@ pub fn segment_bar(segs: &[(u64, u64, u64, bool)], total: u64, done: u64, p: &Pa
             .w(relative(f))
             .justify_end()
             .rounded(crate::theme::radius_full())
-            .bg(ember())
-            .when(active && f < 1.0, |d| d.child(div().h_full().w(px(3.)).rounded(crate::theme::radius_full()).bg(ember_hot())));
+            .bg(p.progress)
+            .when(active && f < 1.0, |d| d.child(div().h_full().w(px(3.)).rounded(crate::theme::radius_full()).bg(p.progress.opacity(0.65))));
         row = row.child(div().h_full().w(relative(share)).when(i < last, |d| d.pr(px(2.))).child(div().size_full().rounded(crate::theme::radius_full()).bg(track).child(fill)));
     }
     row.into_any_element()
@@ -324,7 +321,7 @@ pub fn map_bar(map: &str, total: u64, done: u64, p: &Palette) -> AnyElement {
     let n = cells.len().min(MAP_CELLS).max(1);
     let mut row = h_flex().h(px(6.)).w_full().rounded(crate::theme::radius_full()).overflow_hidden().bg(p.divider);
     for f in cells.into_iter().take(n) {
-        row = row.child(div().h_full().w(relative(1.0 / n as f32)).when(f > 0.0, |d| d.bg(ember().opacity(0.2 + 0.8 * f))));
+        row = row.child(div().h_full().w(relative(1.0 / n as f32)).when(f > 0.0, |d| d.bg(p.progress.opacity(0.2 + 0.8 * f))));
     }
     row.into_any_element()
 }

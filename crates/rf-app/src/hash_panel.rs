@@ -255,7 +255,7 @@ impl Render for HashPanel {
                                 .rounded(crate::theme::radius_full())
                                 .bg(p.hover)
                                 .overflow_hidden()
-                                .child(div().h_full().w(relative(frac)).rounded(crate::theme::radius_full()).bg(p.accent)),
+                                .child(div().h_full().w(relative(frac)).rounded(crate::theme::radius_full()).bg(p.progress)),
                         )
                         .child(div().w(px(36.)).text_size(px(12.)).text_color(p.text_secondary).child(crate::i18n::pct(frac * 100.)))
                         .child(

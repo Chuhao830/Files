@@ -12185,7 +12185,7 @@ impl FolderView {
                 None
             };
             let frac = d.used_fraction();
-            let bar_color = if frac > 0.9 { p.danger } else { p.accent };
+            let bar_color = if frac > 0.9 { p.danger } else { p.progress };
             let menu_root = root.clone();
             drive_cards[slot].push(
                 card(("drive", i).into())

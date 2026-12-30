@@ -613,6 +613,50 @@ pub fn start_with(
     start_with_id(cx, title, work, on_done);
 }
 
+/// The main file window that should own an in-use question: the operation's origin when it is a live main window, otherwise the
+/// active or first main window, and only then any other window. Never a transient menu/dialog popup.
+fn in_use_owner(cx: &App, origin: Option<AnyWindowHandle>) -> Option<AnyWindowHandle> {
+    let mains = crate::workspace::main_windows(cx);
+    origin
+        .filter(|w| mains.contains(w))
+        .or_else(|| cx.active_window().filter(|w| mains.contains(w)))
+        .or_else(|| mains.first().copied())
+        .or(origin)
+        .or_else(|| cx.active_window())
+        .or_else(|| cx.windows().first().copied())
+}
+
+/// One in-use question waiting for its dialog. Only one such dialog is shown at a time; a second operation that hits a held file
+/// waits here instead of overwriting the first dialog (which used to resolve the first operation as cancelled without a prompt).
+struct InUseJob {
+    items: Vec<std::path::PathBuf>,
+    held: rf_win::fileops::Held,
+    reply: std::sync::mpsc::Sender<bool>,
+    w: AnyWindowHandle,
+    why: &'static str,
+}
+
+static IN_USE_PENDING: std::sync::Mutex<std::collections::VecDeque<InUseJob>> = std::sync::Mutex::new(std::collections::VecDeque::new());
+static IN_USE_BUSY: AtomicBool = AtomicBool::new(false);
+
+/// Shows the next queued in-use question, if any, and starts the operation's answer task.
+fn pump_in_use(cx: &mut AsyncApp) {
+    if IN_USE_BUSY.swap(true, Ordering::Relaxed) {
+        return;
+    }
+    let job = IN_USE_PENDING.lock().unwrap().pop_front();
+    let Some(job) = job else {
+        IN_USE_BUSY.store(false, Ordering::Relaxed);
+        return;
+    };
+    cx.spawn(async move |cx| {
+        let again = crate::ops::settle_in_use(job.items, job.why, Some(job.held), job.w, cx).await;
+        let _ = job.reply.send(again);
+        pump_in_use(cx);
+    })
+    .detach();
+}
+
 /// [`start_with`] giving the operation's id (0 when there is no Status Center), for
 /// [`set_result`].
 pub fn start_with_id(
@@ -625,8 +669,16 @@ pub fn start_with_id(
     let cancel = Arc::new(AtomicBool::new(false));
     let paused = Arc::new(AtomicBool::new(false));
     let bytes = Arc::new(ByteProgress::default());
-    // questions about the operation go to the window it was started from
-    let origin = cx.active_window();
+    // questions about the operation go to the main file window it was started from. A confirmation dialog or a menu may be the
+    // active window at this moment and close right after the command: using it as the owner left later questions (the in-use
+    // dialog) with a dead window handle, so they were dropped and the operation ended as cancelled without ever showing them.
+    let origin = {
+        let mains = crate::workspace::main_windows(cx);
+        cx.active_window()
+            .filter(|w| mains.contains(w))
+            .or_else(|| mains.first().copied())
+            .or_else(|| cx.active_window())
+    };
     let (tx, mut rx) = mpsc::unbounded::<Ev>();
     let (id, tick) = entity.update(cx, |ops, cx| {
         let id = ops.next;
@@ -778,27 +830,26 @@ pub fn start_with_id(
                 }
                 cx.notify();
             });
-            for (items, held, reply) in helds {
-                let Some(w) = cx.update(|cx| origin.or_else(|| cx.active_window()).or_else(|| cx.windows().first().copied())) else {
-                    let _ = reply.send(false);
-                    continue;
-                };
-                let why = match held {
-                    rf_win::fileops::Held::Delete => t!("Başka bir programda açık olduğu için silinemiyor."),
-                    rf_win::fileops::Held::Move => t!("Başka bir programda açık olduğu için taşınamıyor."),
-                };
-                cx.spawn(async move |cx| {
-                    let again = crate::ops::settle_in_use(items, why, Some(held), w, cx).await;
-                    let _ = reply.send(again);
-                })
-                .detach();
+            if !helds.is_empty() {
+                for (items, held, reply) in helds {
+                    let Some(w) = cx.update(|cx| in_use_owner(cx, origin)) else {
+                        let _ = reply.send(false);
+                        continue;
+                    };
+                    let why = match held {
+                        rf_win::fileops::Held::Delete => t!("Başka bir programda açık olduğu için silinemiyor."),
+                        rf_win::fileops::Held::Move => t!("Başka bir programda açık olduğu için taşınamıyor."),
+                    };
+                    IN_USE_PENDING.lock().unwrap().push_back(InUseJob { items, held, reply, w, why });
+                }
+                pump_in_use(cx);
             }
             for (list, reply) in asks {
                 cx.update(|cx| {
                     let mode = cx.global::<crate::settings::Settings>().transfer_progress;
                     if crate::transfer_view::question_in_dialog(mode, !cx.windows().is_empty()) {
                         crate::conflict_dialog::show_shared(list, reply, origin, cx);
-                    } else if let Some(w) = origin.or_else(|| cx.active_window()).or_else(|| cx.windows().first().copied()) {
+                    } else if let Some(w) = in_use_owner(cx, origin) {
                         // the question is on the strip or the card (every window's); the app comes forward as the dialog would have brought it
                         let _ = w.update(cx, |_, window, _| window.activate_window());
                     }
@@ -2197,7 +2248,7 @@ fn render_op(ops: &Entity<Ops>, op: &OpState, p: &Palette, cx: &App) -> AnyEleme
                             .rounded(crate::theme::radius_full())
                             .bg(p.pressed)
                             // unknown total (git, network): a short accent segment
-                            .child(div().h_full().rounded(crate::theme::radius_full()).bg(p.accent).w(relative(if op.total == 0 { 0.15 } else { frac.max(0.02) }))),
+                            .child(div().h_full().rounded(crate::theme::radius_full()).bg(p.progress).w(relative(if op.total == 0 { 0.15 } else { frac.max(0.02) }))),
                     )
                 })
                 .child(
@@ -2900,7 +2951,7 @@ fn update_row(p: &Palette) -> Option<AnyElement> {
                     }),
             )
             .children(pct.map(|pct| {
-                div().h(px(3.)).w_full().rounded(crate::theme::radius_full()).bg(p.pressed).child(div().h_full().rounded(crate::theme::radius_full()).bg(p.accent).w(relative((pct as f32 / 100.).clamp(0.02, 1.0))))
+                div().h(px(3.)).w_full().rounded(crate::theme::radius_full()).bg(p.pressed).child(div().h_full().rounded(crate::theme::radius_full()).bg(p.progress).w(relative((pct as f32 / 100.).clamp(0.02, 1.0))))
             }))
             .into_any_element(),
     )

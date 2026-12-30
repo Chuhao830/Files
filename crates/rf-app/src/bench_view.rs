@@ -873,7 +873,7 @@ pub fn page(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
         intro = intro.child(
             v_flex()
                 .gap_1p5()
-                .child(div().h(px(4.)).w_full().rounded(crate::theme::radius_full()).bg(p.divider).child(div().h_full().w(relative(frac.clamp(0.01, 1.0))).rounded(crate::theme::radius_full()).bg(p.accent)))
+                .child(div().h(px(4.)).w_full().rounded(crate::theme::radius_full()).bg(p.divider).child(div().h_full().w(relative(frac.clamp(0.01, 1.0))).rounded(crate::theme::radius_full()).bg(p.progress)))
                 .child(div().text_size(px(12.)).text_color(p.text_secondary).child(label)),
         );
     }

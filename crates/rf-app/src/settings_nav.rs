@@ -14,16 +14,15 @@ use crate::settings_view::Page;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Cat {
+    /// Language, startup, notifications and backup.
     General,
+    /// Theme and colors, window, bars, sidebar, home, tabs, twin pane and preview panel.
     Appearance,
+    /// Viewing, sorting, file operations, archives, disk usage, menus, shortcuts and search.
     Files,
-    Tabs,
-    /// Input devices and the right-click menu (shortcuts, scrolling, context menu).
-    InputMenu,
-    Search,
-    /// Phone <-> PC transfer, remote browsing, whiteboard and pairing.
+    /// Phone <-> PC transfer, nearby send, remote browsing, whiteboard and pairing.
     PhoneTransfer,
-    /// Shell integration, add-ons, performance, admin, developer, diagnostics, speed test and about.
+    /// Integration, add-ons, performance, admin, developer, diagnostics, speed test and about.
     ShellAdvanced,
 }
 
@@ -71,15 +70,12 @@ pub enum Sub {
 }
 
 /// The categories, in the order of the list: icon and name.
-pub const CATS: [(Cat, L, &str); 8] = [
-    (Cat::General, L::Settings, "Genel"),
-    (Cat::Appearance, L::Palette, "Görünüm"),
-    (Cat::Files, L::Folder, "Dosyalar"),
-    (Cat::Tabs, L::PanelTop, "Sekmeler"),
-    (Cat::InputMenu, L::Keyboard, "Girdi ve menü"),
-    (Cat::Search, L::Search, "Arama"),
-    (Cat::PhoneTransfer, L::Smartphone, "闪传"),
-    (Cat::ShellAdvanced, L::Wrench, "Bütünleşme ve gelişmiş"),
+pub const CATS: [(Cat, L, &str); 5] = [
+    (Cat::General, L::Settings, "通用"),
+    (Cat::Appearance, L::Palette, "外观与布局"),
+    (Cat::Files, L::Folder, "文件与操作"),
+    (Cat::PhoneTransfer, L::Smartphone, "传输与手机"),
+    (Cat::ShellAdvanced, L::Wrench, "系统与高级"),
 ];
 
 /// A sub-page: its card in the category (icon, name, one line on what is in it). `ready`: it has its settings already (the pages
@@ -107,38 +103,43 @@ const fn s(sub: Sub, cat: Cat, icon: L, name: &'static str, blurb: &'static str,
 
 /// Every sub-page, in the order of its category's cards.
 pub static SUBS: [SubInfo; 38] = [
+    // ---- 通用
     s(Sub::GeneralLanguage, Cat::General, L::Languages, "Dil ve bölge", "Arayüzün dili, tarih ve boyut biçimi", true),
     s(Sub::GeneralStartup, Cat::General, L::Power, "Başlangıç", "Açılışta ne açılır, Windows ile başlatma, arka planda çalışma", true),
     s(Sub::GeneralOps, Cat::General, L::ListChecks, "İşlemler ve bildirimler", "Kopyalama ilerlemesi, bitince bildirim ve ses", true),
     s(Sub::GeneralBackup, Cat::General, L::Archive, "Ayarları yedekle", "Ayarları dışa ve içe aktarma, ayar dosyası", true),
+    // ---- 外观与布局
     s(Sub::AppearanceTheme, Cat::Appearance, L::Palette, "Tema ve renkler", "Açık ve koyu tema, arka plan, simge teması, yazı tipi", true),
     s(Sub::AppearanceWindow, Cat::Appearance, L::AppWindow, "Pencere", "Animasyonlar, menüler, Dosya Gezgini görünümü, durum çubuğu", true),
     s(Sub::AppearanceBars, Cat::Appearance, L::PanelTop, "Araç ve adres çubuğu", "Araç çubuğunun düğmeleri ve sırası, adres çubuğu", true),
     s(Sub::AppearanceSidebar, Cat::Appearance, L::PanelLeft, "Kenar çubuğu", "Bölümler, sürücüler, klasör ağacı, satır yoğunluğu", true),
     s(Sub::AppearanceHome, Cat::Appearance, L::House, "Ana Sayfa", "Ana Sayfa'nın bölümleri", true),
-    s(Sub::Tabs, Cat::Tabs, L::PanelTop, "Sekmeler", "Yeni sekme, son sekme kapanınca, sekme görünümü", true),
-    s(Sub::TwinPane, Cat::Tabs, L::Columns2, "Çift bölme", "İki bölme, yönü ve kapanınca ne olacağı", true),
+    s(Sub::Tabs, Cat::Appearance, L::PanelTop, "Sekmeler", "Yeni sekme, son sekme kapanınca, sekme görünümü", true),
+    s(Sub::TwinPane, Cat::Appearance, L::Columns2, "Çift bölme", "İki bölme, yönü ve kapanınca ne olacağı", true),
+    s(Sub::FilesPreview, Cat::Appearance, L::PanelRight, "Önizleme paneli", "Yeri ve gösterdiği bilgiler", true),
+    // ---- 文件与操作
     s(Sub::FilesView, Cat::Files, L::Folder, "Görüntüleme", "Gizli öğeler, uzantılar, küçük resimler", true),
     s(Sub::FilesLayout, Cat::Files, L::LayoutGrid, "Düzen ve sıralama", "Varsayılan düzen, sıralama, gruplama, sütunlar", true),
     s(Sub::FilesBehaviour, Cat::Files, L::MousePointerClick, "Davranış", "Tek tıklama, klasörde yazmak, seçim", true),
     s(Sub::FilesDelete, Cat::Files, L::Trash, "Silme ve adlandırma", "Silme onayı, Geri Dönüşüm Kutusu, yeniden adlandırma", true),
     s(Sub::FilesCopy, Cat::Files, L::Copy, "Kopyalama ve taşıma", "Sürükle-bırak, kopyalama hızı ve doğrulama", true),
     s(Sub::FilesArchives, Cat::Files, L::FileArchive, "Arşivler", "Arşivleri açma, sıkıştırma ve çıkarma", true),
-    s(Sub::FilesSizes, Cat::Files, L::HardDrive, "Klasör boyutları", "Klasörlerin toplam boyutu, ağ sürücüleri, Everything", true),
-    s(Sub::FilesPreview, Cat::Files, L::PanelRight, "Önizleme paneli", "Yeri ve gösterdiği bilgiler", true),
+    s(Sub::FilesSizes, Cat::Files, L::HardDrive, "磁盘占用与大小", "磁盘占用列表的进度条、百分比、大小开关，以及文件夹大小计算", true),
     s(Sub::Tags, Cat::Files, L::Tag, "Etiketler", "Etiketlerin adları ve renkleri", true),
     s(Sub::Aliases, Cat::Files, L::Bookmark, "Takma adlar", "Klasörlere kısa adlar", true),
     s(Sub::FileTypes, Cat::Files, L::FileType, "Dosya türleri", "Hangi dosyanın hangi programla açılacağı", true),
-    s(Sub::ContextMenu, Cat::InputMenu, L::Menu, "Sağ tık menüsü", "Menüdeki komutlar ve menünün davranışı", true),
-    s(Sub::Shortcuts, Cat::InputMenu, L::Keyboard, "Kısayollar", "Klavye kısayolları, komut paleti", true),
-    s(Sub::Scrolling, Cat::InputMenu, L::Mouse, "Kaydırma ve fare", "Akıcı kaydırma", true),
-    s(Sub::HyperSearch, Cat::Search, L::Search, "HyperSearch", "Her yerden arama: kısayolu, web araması, yer imleri", true),
-    s(Sub::FileSearch, Cat::Search, L::FileSearch, "Dosya arama ve dizin", "Klasörlerde arama, hızlı arama dizini", true),
+    s(Sub::ContextMenu, Cat::Files, L::Menu, "Sağ tık menüsü", "Menüdeki komutlar ve menünün davranışı", true),
+    s(Sub::Shortcuts, Cat::Files, L::Keyboard, "Kısayollar", "Klavye kısayolları, komut paleti", true),
+    s(Sub::Scrolling, Cat::Files, L::Mouse, "Kaydırma ve fare", "Akıcı kaydırma", true),
+    s(Sub::HyperSearch, Cat::Files, L::Search, "HyperSearch", "Her yerden arama: kısayolu, web araması, yer imleri", true),
+    s(Sub::FileSearch, Cat::Files, L::FileSearch, "Dosya arama ve dizin", "Klasörlerde arama, hızlı arama dizini", true),
+    s(Sub::Organizer, Cat::Files, L::WandSparkles, "Dosya düzenleyici", "Klasörleri kurallarla düzenleme", true),
+    // ---- 传输与手机
+    s(Sub::Ferry, Cat::PhoneTransfer, L::Send, "Ferry", "Yakındaki cihazlara dosya gönderme", true),
+    s(Sub::PhoneTransfer, Cat::PhoneTransfer, L::Smartphone, "手机连接（Wi‑Fi）", "手机与电脑 Wi‑Fi 互传、浏览文件、内容白板与配对", true),
+    // ---- 系统与高级
     s(Sub::Integration, Cat::ShellAdvanced, L::AppWindow, "Windows ile bütünleşme", "Varsayılan dosya yöneticisi, Windows kabuğu, Aç / Kaydet", true),
     s(Sub::Addons, Cat::ShellAdvanced, L::Package, "Eklentiler", "Eklentileri kurma ve kaldırma", true),
-    s(Sub::Ferry, Cat::ShellAdvanced, L::Send, "Ferry", "Yakındaki cihazlara dosya gönderme", true),
-    s(Sub::PhoneTransfer, Cat::PhoneTransfer, L::Smartphone, "手机连接（Wi‑Fi）", "手机与电脑 Wi‑Fi 互传、浏览文件、内容白板与配对", true),
-    s(Sub::Organizer, Cat::ShellAdvanced, L::WandSparkles, "Dosya düzenleyici", "Klasörleri kurallarla düzenleme", true),
     s(Sub::Performance, Cat::ShellAdvanced, L::Gauge, "Performans", "Çizim yöntemi, performans bilgisi", true),
     s(Sub::Admin, Cat::ShellAdvanced, L::ShieldCheck, "Yönetici izinleri", "Yönetici izni gereken özellikler", true),
     s(Sub::Developer, Cat::ShellAdvanced, L::Code, "Geliştirici", "Düzenleyici, Git durumu", true),
@@ -219,7 +220,8 @@ pub fn place_from_arg(name: &str) -> Place {
         "filetypes" => Place::sub(Sub::FileTypes),
         "hypersearch" => Place::sub(Sub::HyperSearch),
         "advanced" | "shell" | "addons" | "about" => Place::cat(Cat::ShellAdvanced),
-        "contextmenu" | "input" => Place::cat(Cat::InputMenu),
+        "tabs" => Place::cat(Cat::Appearance),
+        "inputmenu" | "search" | "contextmenu" | "input" => Place::cat(Cat::Files),
         // a category's own name: its list of cards; anything else opens the General category
         other => CATS.iter().find(|c| arg_of_cat(c.0) == other).map_or(Place::cat(Cat::General), |c| Place::cat(c.0)),
     }
@@ -231,9 +233,6 @@ pub fn arg_of_cat(cat: Cat) -> &'static str {
         Cat::General => "general",
         Cat::Appearance => "appearance",
         Cat::Files => "files",
-        Cat::Tabs => "tabs",
-        Cat::InputMenu => "inputmenu",
-        Cat::Search => "search",
         Cat::PhoneTransfer => "phone",
         Cat::ShellAdvanced => "advanced",
     }

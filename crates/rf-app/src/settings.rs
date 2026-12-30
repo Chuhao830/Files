@@ -1009,6 +1009,14 @@ pub struct Settings {
     pub selection_color: String,
     /// Fill color for the active tab as "#RRGGBB" or "#RRGGBBAA"; empty uses the Explorer default.
     pub tab_active_color: String,
+    /// Normal progress-bar fill colour as "#RRGGBB" or "#RRGGBBAA"; empty follows the accent colour.
+    pub progress_color: String,
+    /// Disk usage list rows: show the small usage bar.
+    pub du_show_bar: bool,
+    /// Disk usage list rows: show the usage percentage (off by default).
+    pub du_show_percent: bool,
+    /// Disk usage list rows: show the size column.
+    pub du_show_size: bool,
     /// How the corners are chosen (Settings › Appearance › Theme): by the system, or square / round by hand. Written since this
     /// build; a file without it is an older file and `migrate` derives it from `square_corners`.
     #[serde(default = "missing_corners_pref", skip_serializing_if = "Option::is_none")]
@@ -1730,6 +1738,10 @@ impl Default for Settings {
             accent_color: String::new(),
             selection_color: String::new(),
             tab_active_color: String::new(),
+            progress_color: String::new(),
+            du_show_bar: true,
+            du_show_percent: false,
+            du_show_size: true,
             // the system's own look: square on Windows 10, rounded on Windows 11 (the menu picks either by hand)
             corners: Some(CornersPref::System),
             square_corners: CornersPref::System.square(),
@@ -2011,6 +2023,7 @@ static COMMAND_BAR_HEIGHT: std::sync::atomic::AtomicU8 = std::sync::atomic::Atom
 static MAIN_ONLY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static SELECTION_COLOR: RwLock<String> = RwLock::new(String::new());
 static TAB_ACTIVE_COLOR: RwLock<String> = RwLock::new(String::new());
+static PROGRESS_COLOR: RwLock<String> = RwLock::new(String::new());
 
 static ANIM: AtomicU8 = AtomicU8::new(0);
 
@@ -2142,6 +2155,11 @@ pub fn selection_color_override() -> Option<Hsla> {
 /// User override for active tab fills; `None` means the Explorer palette default.
 pub fn tab_active_color_override() -> Option<Hsla> {
     crate::themes::parse_hex(TAB_ACTIVE_COLOR.read().unwrap().trim())
+}
+
+/// User override for normal progress-bar fills; `None` follows the accent colour.
+pub fn progress_color_override() -> Option<Hsla> {
+    crate::themes::parse_hex(PROGRESS_COLOR.read().unwrap().trim())
 }
 
 /// Read by the window palette without needing an `App`.
@@ -2570,6 +2588,7 @@ impl Settings {
         rf_win::accent::set_override(rf_win::accent::parse_hex(&self.accent_color));
         *SELECTION_COLOR.write().unwrap() = self.selection_color.trim().to_owned();
         *TAB_ACTIVE_COLOR.write().unwrap() = self.tab_active_color.trim().to_owned();
+        *PROGRESS_COLOR.write().unwrap() = self.progress_color.trim().to_owned();
         crate::background::sync_tray(self.run_in_background);
         crate::background::sync_explorer_catch(self.catch_explorer_windows);
         crate::themes::set(&self.theme_folder);

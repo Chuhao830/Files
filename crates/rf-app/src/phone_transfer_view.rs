@@ -675,7 +675,7 @@ fn incoming(p: &Palette, snap: &PhoneSnapshot) -> Vec<AnyElement> {
             "failed" => (zh("失败").to_string(), p.danger),
             _ => (zfmt!("接收中 {}%", pct), p.text),
         };
-        let bar_color = if item.state == "failed" { p.danger } else { p.accent };
+        let bar_color = if item.state == "failed" { p.danger } else { p.progress };
         let mut row = v_flex().w_full().rounded(corner(px(8.))).border_1().border_color(p.divider).p_3().gap_2().child(
             h_flex().gap_2().items_center()
                 .child(Icon::new(L::File).size(px(15.)).text_color(p.text_secondary))
@@ -750,7 +750,7 @@ fn queue(p: &Palette, snap: &PhoneSnapshot) -> Vec<AnyElement> {
                 .child(div().text_size(px(11.)).text_color(p.text_tertiary).child(format!("→ {}", j.device_name)))
                 .child(div().text_size(px(11.)).text_color(status_color).child(format!("{} {}%", j.state.label(), pct))),
         );
-        row = row.child(div().h(px(5.)).w_full().rounded(corner(px(99.))).bg(p.divider).child(div().h_full().rounded(corner(px(99.))).bg(if j.state == SendState::Failed { p.danger } else { p.accent }).w(relative((pct as f32 / 100.).clamp(0.0, 1.0)))));
+        row = row.child(div().h(px(5.)).w_full().rounded(corner(px(99.))).bg(p.divider).child(div().h_full().rounded(corner(px(99.))).bg(if j.state == SendState::Failed { p.danger } else { p.progress }).w(relative((pct as f32 / 100.).clamp(0.0, 1.0)))));
         row = row.child(
             h_flex().gap_2().items_center().flex_wrap()
                 .child(div().text_size(px(11.)).text_color(p.text_tertiary).child(format!("{} / {}", format::size(j.sent), format::size(j.total))))

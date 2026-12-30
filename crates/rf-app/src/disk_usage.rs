@@ -543,6 +543,10 @@ impl Render for DiskUsageView {
         }
 
         // ---- list
+        let (show_bar, show_pct, show_size) = {
+            let st = cx.global::<crate::settings::Settings>();
+            (st.du_show_bar, st.du_show_percent, st.du_show_size)
+        };
         let mut list = v_flex().id("du-list").flex_1().min_h_0().overflow_y_scroll().p_1();
         for (i, &id) in self.kids.iter().take(LIST_MAX).enumerate() {
             let w = t.weight(id, metric);
@@ -577,17 +581,23 @@ impl Render for DiskUsageView {
                     .on_mouse_down(MouseButton::Middle, cx.listener(move |v, _, _, cx| v.open_in_new_tab(id, cx)))
                     .child(Icon::new(icons::icon_for(cat)).size(px(16.)).text_color(theme::kind_color(cat, p.dark)))
                     .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(t.name(id).to_string()))
-                    .child(div().w(px(76.)).flex_shrink_0().text_right().text_color(p.text_secondary).child(format::size(w)))
-                    .child(
-                        div()
-                            .w(px(64.))
-                            .flex_shrink_0()
-                            .flex()
-                            .items_center()
-                            .gap_1()
-                            .child(div().h(px(4.)).flex_1().rounded(crate::theme::radius_full()).bg(p.pressed).child(div().h_full().rounded(crate::theme::radius_full()).bg(p.accent).w(relative(frac.clamp(0.0, 1.0)))))
-                            .child(div().w(px(34.)).text_size(px(12.)).text_right().text_color(p.text_tertiary).child(crate::i18n::pct(frac * 100.))),
-                    )
+                    .when(show_size, |d| d.child(div().w(px(76.)).flex_shrink_0().text_right().text_color(p.text_secondary).child(format::size(w))))
+                    .when(show_bar || show_pct, |d| {
+                        d.child(
+                            div()
+                                .w(px(if show_bar && show_pct { 64. } else if show_bar { 56. } else { 38. }))
+                                .flex_shrink_0()
+                                .flex()
+                                .items_center()
+                                .gap_1()
+                                .when(show_bar, |d| {
+                                    d.child(div().h(px(4.)).flex_1().rounded(crate::theme::radius_full()).bg(p.pressed).child(div().h_full().rounded(crate::theme::radius_full()).bg(p.progress).w(relative(frac.clamp(0.0, 1.0)))))
+                                })
+                                .when(show_pct, |d| {
+                                    d.child(div().w(px(34.)).text_size(px(12.)).text_right().text_color(p.text_tertiary).child(crate::i18n::pct(frac * 100.)))
+                                }),
+                        )
+                    })
                     .child(div().w(px(54.)).flex_shrink_0().text_size(px(12.)).text_right().text_color(p.text_tertiary).when(is_dir, |d| d.child(count(t.files(id) as u64)))),
             );
         }

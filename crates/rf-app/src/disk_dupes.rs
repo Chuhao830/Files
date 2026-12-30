@@ -354,7 +354,7 @@ impl Render for DupesView {
                     .child(Icon::new(L::Copy).size(px(36.)).text_color(p.accent))
                     .child(div().text_color(p.text).child(what))
                     .child(div().text_size(px(12.)).text_color(p.text_tertiary).child(folder.to_string_lossy().into_owned()))
-                    .child(div().w(px(320.)).h(px(4.)).rounded(crate::theme::radius_full()).bg(p.pressed).child(div().h_full().rounded(crate::theme::radius_full()).bg(p.accent).w(px(320. * frac))))
+                    .child(div().w(px(320.)).h(px(4.)).rounded(crate::theme::radius_full()).bg(p.pressed).child(div().h_full().rounded(crate::theme::radius_full()).bg(p.progress).w(px(320. * frac))))
                     .child(div().text_size(px(12.)).text_color(p.text_secondary).child(detail))
                     .child(btn("dup-cancel", &p, t!("İptal"), false, true).on_click(cx.listener(|v, _, _, cx| v.cancel(cx))))
                     .into_any_element()

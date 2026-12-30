@@ -1282,6 +1282,16 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
             block.push(section(p, crate::i18n::t_or_zh(label)));
             for info in nav::subs(cat) {
                 if let Some(rows) = parts.remove(&info.sub) {
+                    block.push(
+                        div()
+                            .pt_4()
+                            .px_1()
+                            .text_size(px(12.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(p.text_secondary)
+                            .child(crate::i18n::t_or_zh(info.shown_name()))
+                            .into_any_element(),
+                    );
                     block.extend(rows);
                 }
             }
@@ -2788,6 +2798,24 @@ fn fill_colors_card(p: &Palette, s: &Settings) -> AnyElement {
     )
 }
 
+fn progress_color_card(p: &Palette, s: &Settings) -> AnyElement {
+    let row = fill_color_row(
+        p,
+        "fill-progress",
+        zh("进度条颜色"),
+        &s.progress_color,
+        p.progress,
+        |settings, color| settings.progress_color = color,
+    );
+    card(
+        p,
+        L::Paintbrush,
+        zh("进度条颜色"),
+        Some(zh("全软件普通进度条统一使用此颜色；留空跟随强调色。失败和危险状态仍为红色。支持系统取色器、#RRGGBB 和 #RRGGBBAA。")),
+        row,
+    )
+}
+
 fn backdrop_card(p: &Palette, s: &Settings) -> AnyElement {
     // On a Windows without materials (before Windows 11 22H2, issue 24) the windows are "Solid" whatever was chosen, and that is the
     // one choice shown: a list of four materials that all look the same would be a lie.
@@ -3304,6 +3332,7 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         )),
         (ag(AppearanceGroup::Theme), accent_card(p, s)),
         (ag(AppearanceGroup::Theme), fill_colors_card(p, s)),
+        (ag(AppearanceGroup::Theme), progress_color_card(p, s)),
         (ag(AppearanceGroup::Theme), card(
             p,
             L::ChartPie,
@@ -4869,6 +4898,27 @@ fn files(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
     ));
     let pp = *p;
     part_at(v.len(), Sub::FilesSizes);
+    v.push(card(
+        p,
+        L::ChartPie,
+        zh("磁盘占用列表：显示进度条"),
+        Some(zh("在磁盘占用列表每一行的右侧显示一条占用比例进度条，颜色跟随全软件进度条颜色。")),
+        sw("du-show-bar", p, s.du_show_bar, |s, v| s.du_show_bar = v),
+    ));
+    v.push(card(
+        p,
+        L::ChartPie,
+        zh("磁盘占用列表：显示百分比"),
+        Some(zh("在占用进度条旁显示百分比数值。默认关闭，可单独开启。")),
+        sw("du-show-percent", p, s.du_show_percent, |s, v| s.du_show_percent = v),
+    ));
+    v.push(card(
+        p,
+        L::ChartPie,
+        zh("磁盘占用列表：显示大小"),
+        Some(zh("在磁盘占用列表每一行显示占用大小，例如 1.2 GB。")),
+        sw("du-show-size", p, s.du_show_size, |s, v| s.du_show_size = v),
+    ));
     v.push(expander(
         "folder-sizes",
         p,

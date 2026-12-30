@@ -6840,7 +6840,7 @@ impl Workspace {
                     .w_full()
                     .rounded(crate::theme::radius_full())
                     .bg(p.pressed)
-                    .child(div().h_full().rounded(crate::theme::radius_full()).bg(if frac > 0.9 { p.danger } else { p.accent }).w(relative(frac)));
+                    .child(div().h_full().rounded(crate::theme::radius_full()).bg(if frac > 0.9 { p.danger } else { p.progress }).w(relative(frac)));
                 if !space_numbers {
                     return line.into_any_element();
                 }

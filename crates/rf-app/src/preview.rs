@@ -689,7 +689,7 @@ impl Preview {
                             .h(px(4.))
                             .rounded(crate::theme::radius_full())
                             .bg(p.pressed)
-                            .child(div().h_full().rounded(crate::theme::radius_full()).bg(p.accent).w(relative(frac))),
+                            .child(div().h_full().rounded(crate::theme::radius_full()).bg(p.progress).w(relative(frac))),
                     )
                     .child(
                         canvas(

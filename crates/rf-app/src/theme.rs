@@ -38,6 +38,8 @@ pub struct Palette {
     pub selection: Hsla,
     pub selection_border: Hsla,
     pub tab_active: Hsla,
+    /// Normal progress-bar fill (Settings > Appearance > progress colour); empty override follows the accent.
+    pub progress: Hsla,
     pub danger: Hsla,
     /// The controls of this window are drawn the liquid way (the window shows glass, or it is a popup opened from one): see `liquid`.
     /// Set by `for_window`; `light()` and `dark()` are the classic look.
@@ -135,6 +137,7 @@ impl Palette {
             selection: hexa(0xE8E8E8, 1.0),
             selection_border: hexa(accent, 0.55),
             tab_active: hexa(0xFFFFFF, 0.92),
+            progress: hex(0x0078D4),
             danger: hex(0xC42B1C),
             liquid: false,
         }
@@ -163,6 +166,7 @@ impl Palette {
             pressed: hexa(0xFFFFFF, 0.12),
             selection: hexa(0xFFFFFF, 0.11),
             tab_active: hexa(0xFFFFFF, 0.08),
+            progress: hex(0x60CDFF),
             ..Self::dark()
         }
     }
@@ -198,6 +202,7 @@ impl Palette {
             selection: hexa(0xFFFFFF, 0.085),
             selection_border: hexa(accent, 0.55),
             tab_active: hexa(0x2D2D2D, 1.0),
+            progress: hex(0x60CDFF),
             danger: hex(0xFF99A4),
             liquid: false,
         }
@@ -245,6 +250,7 @@ impl Palette {
         if let Some(color) = crate::settings::tab_active_color_override() {
             p.tab_active = color;
         }
+        p.progress = crate::settings::progress_color_override().unwrap_or(p.accent);
         if crate::settings::theme_override() == crate::settings::ThemePref::Black {
             // (opaque black whatever the material: no glass, no washes)
             return p;
