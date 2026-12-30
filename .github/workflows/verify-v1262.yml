@@ -90,32 +90,34 @@ jobs:
           [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
           Stop-Files
 
-          # /select fresh and in an already-running window.
+          # Open the long folder in a settled window, then ask the running window to show a file selected.
+          # (Resizing after /select shifts the grid columns; real opens happen in the window's current size.)
           $cfgSelect = 'C:\verify\files\data-select'
           Remove-Item $cfgSelect -Recurse -Force -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Path $cfgSelect -Force | Out-Null
           @('square_corners = true','language = "zh-Hans"','single_click = "never"') | Set-Content -Path "$cfgSelect\settings.toml" -Encoding UTF8
           $env:RUSTYFILES_CONFIG_DIR = $cfgSelect
-          Start-Process C:\verify\files\files.exe -ArgumentList "/select,`"$target`""
+          Start-Process C:\verify\files\files.exe -ArgumentList $deep
           Start-Sleep -Seconds 9
           $w = Get-Process Files -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
-          if ($w) {
-            [Win32.Native]::SetForegroundWindow($w.MainWindowHandle) | Out-Null
-            [Win32.Native]::MoveWindow($w.MainWindowHandle, 0, 0, 1024, 740, $true) | Out-Null
-            Start-Sleep -Seconds 2
-          }
-          Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'reveal-fresh.png')
-          # Same folder, second /select switches to the first file: must scroll back to the top.
+          if (-not $w) { throw 'Files window not found' }
+          [Win32.Native]::SetForegroundWindow($w.MainWindowHandle) | Out-Null
+          [Win32.Native]::MoveWindow($w.MainWindowHandle, 0, 0, 1024, 740, $true) | Out-Null
+          Start-Sleep -Seconds 2
+          Start-Process C:\verify\files\files.exe -ArgumentList "/select,`"$target`""
+          Start-Sleep -Seconds 4
+          Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'reveal-target.png')
+          # Second /select in the same folder switches to the first file: must scroll back to the top.
           $first = Join-Path $deep 'file_001.txt'
           Start-Process C:\verify\files\files.exe -ArgumentList "/select,`"$first`""
           Start-Sleep -Seconds 4
-          $w = Get-Process Files -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
-          if ($w) {
-            [Win32.Native]::SetForegroundWindow($w.MainWindowHandle) | Out-Null
-            [Win32.Native]::MoveWindow($w.MainWindowHandle, 0, 0, 1024, 740, $true) | Out-Null
-            Start-Sleep -Seconds 2
-          }
           Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'reveal-second.png')
+          # Details layout: switch layout, then reveal the last file from another program.
+          [System.Windows.Forms.SendKeys]::SendWait('^+6')
+          Start-Sleep -Seconds 1
+          Start-Process C:\verify\files\files.exe -ArgumentList "/select,`"$target`""
+          Start-Sleep -Seconds 4
+          Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'reveal-details.png')
           Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
       - uses: actions/upload-artifact@v4
         with:
@@ -123,6 +125,7 @@ jobs:
           path: |
             menu-off.png
             menu-on.png
-            reveal-fresh.png
+            reveal-target.png
             reveal-second.png
+            reveal-details.png
           if-no-files-found: error
