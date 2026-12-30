@@ -63,15 +63,15 @@ class UploadService : Service() {
     override fun onCreate() {
         super.onCreate()
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.s0156), NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, "闪传传输", NotificationManager.IMPORTANCE_LOW))
         val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
         wifiLock = wifi.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "files-phone-upload").also { it.acquire() }
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "files-phone:upload").also { it.acquire(6 * 60 * 60 * 1000L) }
         val n = Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_upload)
-            .setContentTitle(getString(R.string.s0014))
-            .setContentText(getString(R.string.s0157))
+            .setContentTitle("Files 闪传")
+            .setContentText("正在后台传输，锁屏不会中断")
             .setOngoing(true)
             .build()
         if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else startForeground(1, n)
@@ -101,7 +101,7 @@ class UploadService : Service() {
     private fun notifyText(text: String, share: Boolean = false) {
         val n = Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_upload)
-            .setContentTitle(getString(R.string.s0014))
+            .setContentTitle("Files 闪传")
             .setContentText(text)
             .setOngoing(true)
             .build()
@@ -116,7 +116,7 @@ class UploadService : Service() {
             val skipped = HashSet<String>()
             while (working) {
                 if (UploadQueue.isPaused(applicationContext)) {
-                    notifyText(getString(R.string.s0158), true)
+                    notifyText("发送队列已暂停", true)
                     break
                 }
                 val items = UploadQueue.load(applicationContext)
@@ -127,7 +127,7 @@ class UploadService : Service() {
                 val base = prefs.getString("server", "") ?: ""
                 val token = prefs.getString("token", "") ?: ""
                 if (base.isEmpty() || token.isEmpty()) {
-                    notifyText(getString(R.string.s0159), true)
+                    notifyText("尚未连接电脑，请先在 App 里输入地址并配对", true)
                     break
                 }
                 var done = false
@@ -146,13 +146,13 @@ class UploadService : Service() {
                         done = true
                     } catch (e: Unauthorized) {
                         unauthorized = true
-                        lastError = getString(R.string.s0116)
+                        lastError = "电脑已取消信任，请重新配对"
                     } catch (e: Cancelled) {
                         skipped.add(item.uri)
                         notifyText("已停止 ${item.name}，已传部分保留，可继续", true)
                         break
                     } catch (e: Exception) {
-                        lastError = e.message ?: getString(R.string.s0144)
+                        lastError = e.message ?: "网络错误"
                         if (attempt < 3) {
                             notifyText("${item.name} 传输中断，正在第 ${attempt + 1} 次尝试…", true)
                             try { Thread.sleep(2000L * attempt) } catch (_: InterruptedException) {}
@@ -163,7 +163,7 @@ class UploadService : Service() {
                 val avg = (item.size * 1000L / elapsed).coerceAtLeast(0)
                 if (done) {
                     removeItem(item)
-                    TransferHistory.record(applicationContext, HistoryItem("send", item.name, item.size, true, getString(R.string.s0160), item.uri, item.rel, System.currentTimeMillis(), elapsed, avg))
+                    TransferHistory.record(applicationContext, HistoryItem("send", item.name, item.size, true, "已保存到电脑", item.uri, item.rel, System.currentTimeMillis(), elapsed, avg))
                     notifyText("已保存：${item.name} · 还剩 ${UploadQueue.load(applicationContext).size} 个", true)
                 } else if (cancelUri == item.uri) {
                     // Stopped on purpose: keep the item and its offset for a later resume.
@@ -180,7 +180,7 @@ class UploadService : Service() {
         } finally {
             working = false
             val left = UploadQueue.load(applicationContext).size
-            notifyText(if (left == 0) getString(R.string.s0005) else "还有 $left 个文件等待传输", true)
+            notifyText(if (left == 0) "全部传输完成" else "还有 $left 个文件等待传输", true)
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
         }
@@ -205,7 +205,7 @@ class UploadService : Service() {
         val root = base.trimEnd('/')
         if (item.id.isEmpty()) {
             val body = JSONObject().put("name", item.name).put("size", item.size).put("mtime", item.mtime).put("rel", item.rel).toString().toByteArray(StandardCharsets.UTF_8)
-            val (code, text) = call(getString(R.string.s0161), "POST", "$root/api/upload/start", token, "application/json", body)
+            val (code, text) = call("开始上传", "POST", "$root/api/upload/start", token, "application/json", body)
             if (code == 401) throw Unauthorized()
             if (code != 200) throw RuntimeException("开始上传被电脑拒绝：HTTP $code ${detail(text)}")
             item.id = JSONObject(text).getString("id")
@@ -234,10 +234,10 @@ class UploadService : Service() {
                     if (n < 0) break
                     got += n
                 }
-            } ?: throw RuntimeException(getString(R.string.s0162))
+            } ?: throw RuntimeException("无法读取手机里的文件")
             if (got <= 0) {
                 stall++
-                if (stall > 2) throw RuntimeException(getString(R.string.s0163))
+                if (stall > 2) throw RuntimeException("读取手机文件中断")
                 Thread.sleep(1000)
                 continue
             }
@@ -276,7 +276,7 @@ class UploadService : Service() {
                 )
             }
         }
-        val (code, text) = call(getString(R.string.s0164), "POST", "$root/api/upload/${item.id}/finish", token, null, ByteArray(0))
+        val (code, text) = call("完成上传", "POST", "$root/api/upload/${item.id}/finish", token, null, ByteArray(0))
         if (code == 401) throw Unauthorized()
         if (code != 200) throw RuntimeException("完成上传被电脑拒绝：HTTP $code ${detail(text)}")
     }

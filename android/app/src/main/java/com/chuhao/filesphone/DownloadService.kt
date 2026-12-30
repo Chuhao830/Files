@@ -71,7 +71,7 @@ class DownloadService : Service() {
     override fun onCreate() {
         super.onCreate()
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.s0168), NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, "正在加入文件…", NotificationManager.IMPORTANCE_LOW))
         val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
         wifiLock = wifi.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "files-phone-download").also { it.acquire() }
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -80,8 +80,8 @@ class DownloadService : Service() {
         base = (prefs.getString("server", "") ?: "").trimEnd('/')
         token = prefs.getString("token", "") ?: ""
         try {
-            if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIF_ID, notification(getString(R.string.s0169), null), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-            else startForeground(NOTIF_ID, notification(getString(R.string.s0169), null))
+            if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIF_ID, notification("文件夹", null), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            else startForeground(NOTIF_ID, notification("文件夹", null))
         } catch (_: Exception) {
         }
     }
@@ -90,7 +90,7 @@ class DownloadService : Service() {
         when (intent?.action) {
             ACTION_CANCEL -> {
                 cancelRequested = true
-                broadcast(getString(R.string.s0170), running = true)
+                broadcast("正在读取相册…", running = true)
             }
             ACTION_START -> {
                 val items = intent.getStringExtra(EXTRA_ITEMS) ?: ""
@@ -125,13 +125,13 @@ class DownloadService : Service() {
         )
         val b = Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle(getString(R.string.s0171))
+            .setContentTitle("还没有配对的电脑。配对一次后会自动记录在这里。")
             .setContentText(text)
             .setContentIntent(open)
             .addAction(
                 Notification.Action.Builder(
                     android.graphics.drawable.Icon.createWithResource(this, android.R.drawable.ic_menu_close_clear_cancel),
-                    getString(R.string.s0041), cancel
+                    "取消", cancel
                 ).build()
             )
             .setOngoing(true)
@@ -175,7 +175,7 @@ class DownloadService : Service() {
         } catch (_: Exception) {
         }
         if (targets.isEmpty() || base.isEmpty() || token.isEmpty()) {
-            finish(getString(R.string.s0172))
+            finish("（当前）")
             return
         }
         val root = recvRoot()

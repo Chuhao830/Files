@@ -52,7 +52,7 @@ class QrScanActivity : Activity(), SurfaceHolder.Callback {
             root.addView(it, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         }
         val hint = TextView(this).apply {
-            text = getString(R.string.s0154)
+            text = "对准电脑「闪传」页上的二维码"
             setTextColor(Color.WHITE)
             textSize = 15f
             gravity = Gravity.CENTER
@@ -74,7 +74,7 @@ class QrScanActivity : Activity(), SurfaceHolder.Callback {
             if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 openCamera()
             } else {
-                Toast.makeText(this, getString(R.string.s0155), Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "没有相机权限，无法扫码；可以改用「自动查找电脑」或手填地址", Toast.LENGTH_LONG).show()
                 finish()
             }
         }

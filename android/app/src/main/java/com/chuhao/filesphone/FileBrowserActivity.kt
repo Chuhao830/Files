@@ -45,7 +45,7 @@ class FileBrowserActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Theme.apply(this)
-        target = intent?.getStringExtra(EXTRA_TARGET)?.takeIf { it.isNotBlank() } ?: getString(R.string.s0141)
+        target = intent?.getStringExtra(EXTRA_TARGET)?.takeIf { it.isNotBlank() } ?: "电脑"
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Theme.bg)
@@ -69,25 +69,25 @@ class FileBrowserActivity : Activity() {
         root.addView(pathLabel)
 
         val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val up = smallButton(getString(R.string.s0147))
+        val up = smallButton("上一级")
         up.setOnClickListener { val parent = current.parentFile; if (parent != null) open(parent) }
         bar.addView(up, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
-        sendFolderBtn = smallButton(getString(R.string.s0148))
+        sendFolderBtn = smallButton("上传当前文件夹")
         sendFolderBtn.setOnClickListener { sendFolder() }
         bar.addView(sendFolderBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.4f).apply { rightMargin = dp(6) })
-        sendSelectedBtn = smallButton(getString(R.string.s0149))
+        sendSelectedBtn = smallButton("上传选中 (0)")
         sendSelectedBtn.setOnClickListener { sendSelected() }
         bar.addView(sendSelectedBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.4f))
         root.addView(bar)
 
         val selectBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        selectAllBtn = smallButton(getString(R.string.s0150))
+        selectAllBtn = smallButton("全选 (0)")
         selectAllBtn.setOnClickListener { toggleSelectAll() }
         selectBar.addView(selectAllBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         root.addView(selectBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
 
         val hint = TextView(this).apply {
-            text = getString(R.string.s0151)
+            text = "点文件夹进入；点文件勾选，可一次勾多个。发送文件夹会连同子文件夹一起发送，并在电脑上保留原目录名。"
             textSize = 11f
             setTextColor(Theme.textSecondary)
             setPadding(0, dp(8), 0, dp(6))
@@ -113,7 +113,7 @@ class FileBrowserActivity : Activity() {
             checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED
         }
         if (!ok) {
-            pathLabel.text = getString(R.string.s0152)
+            pathLabel.text = "尚未授权「所有文件访问权限」，无法浏览共享存储。请回到 Files App 点「授权所有文件访问」。"
             return
         }
         current = start
@@ -152,7 +152,7 @@ class FileBrowserActivity : Activity() {
         visibleFiles = entries.filter { it.isFile && !it.name.startsWith(".") }
         if (entries.isEmpty()) {
             listBox.addView(TextView(this).apply {
-                text = getString(R.string.s0153)
+                text = "这个文件夹是空的，或者没有读取权限。"
                 textSize = 13f
                 setTextColor(Theme.textSecondary)
                 setPadding(dp(6), dp(12), dp(6), dp(12))
@@ -213,7 +213,7 @@ class FileBrowserActivity : Activity() {
     }
 
     private fun updateSelectedLabel() {
-        sendSelectedBtn.text = if (target == getString(R.string.s0141)) "发送选中 (${selected.size})" else "上传选中 (${selected.size})"
+        sendSelectedBtn.text = if (target == "电脑") "发送选中 (${selected.size})" else "上传选中 (${selected.size})"
         sendSelectedBtn.alpha = if (selected.isEmpty()) 0.5f else 1f
         sendFolderBtn.alpha = 1f
         val allSelected = visibleFiles.isNotEmpty() && visibleFiles.all { selected.containsKey(it.absolutePath) }

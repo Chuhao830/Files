@@ -64,7 +64,7 @@ class ReceiveService : Service() {
                 val canWrite = ctx.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED
                 if (canWrite) Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS) else (ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: ctx.filesDir)
             }
-            return File(base, getString(R.string.s0165))
+            return File(base, "Files闪传")
         }
     }
 
@@ -90,8 +90,8 @@ class ReceiveService : Service() {
     override fun onCreate() {
         super.onCreate()
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.s0166), NotificationManager.IMPORTANCE_LOW))
-        val n = buildNotification(getString(R.string.s0167))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Files 闪传接收入口", NotificationManager.IMPORTANCE_LOW))
+        val n = buildNotification("正在启动闪传接收…")
         if (Build.VERSION.SDK_INT >= 29) startForeground(2, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE) else startForeground(2, n)
         val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
         wifiLock = wifi.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "files-phone-receive").also {
@@ -127,7 +127,7 @@ class ReceiveService : Service() {
     private fun buildNotification(text: String): Notification =
         Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_upload)
-            .setContentTitle(getString(R.string.s0014))
+            .setContentTitle("Files 闪传")
             .setContentText(text)
             .setOngoing(true)
             .build()
