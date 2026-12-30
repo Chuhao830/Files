@@ -6482,7 +6482,7 @@ impl FolderView {
             return;
         }
         if let Some(name) = self.reveal_after_layout.clone()
-            && let Some(vi) = self.visible.iter().position(|&i| &*self.entries[i as usize].name == *name)
+            && let Some(vi) = self.visible.iter().position(|&i| &*self.entries[i as usize].name == name.as_str())
         {
             let line = self.scroll_line(vi);
             self.scroll.scroll_to_item(line, ScrollStrategy::Center);
