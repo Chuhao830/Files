@@ -644,17 +644,25 @@ fn pump_in_use(cx: &mut AsyncApp) {
     if IN_USE_BUSY.swap(true, Ordering::Relaxed) {
         return;
     }
-    let job = IN_USE_PENDING.lock().unwrap().pop_front();
-    let Some(job) = job else {
-        IN_USE_BUSY.store(false, Ordering::Relaxed);
+    loop {
+        let job = IN_USE_PENDING.lock().unwrap().pop_front();
+        let Some(job) = job else {
+            IN_USE_BUSY.store(false, Ordering::Relaxed);
+            return;
+        };
+        // A queued question for a file another operation already deleted is stale: do not show a second dialog for it.
+        if !job.items.iter().any(|p| std::fs::symlink_metadata(p).is_ok()) {
+            let _ = job.reply.send(false);
+            continue;
+        }
+        cx.spawn(async move |cx| {
+            let again = crate::ops::settle_in_use(job.items, job.why, Some(job.held), job.w, cx).await;
+            let _ = job.reply.send(again);
+            pump_in_use(cx);
+        })
+        .detach();
         return;
-    };
-    cx.spawn(async move |cx| {
-        let again = crate::ops::settle_in_use(job.items, job.why, Some(job.held), job.w, cx).await;
-        let _ = job.reply.send(again);
-        pump_in_use(cx);
-    })
-    .detach();
+    }
 }
 
 /// [`start_with`] giving the operation's id (0 when there is no Status Center), for
