@@ -25,9 +25,22 @@ class UploadService : Service() {
     companion object {
         const val ACTION_RUN = "com.chuhao.filesphone.RUN"
         const val ACTION_STATE = "com.chuhao.filesphone.STATE"
+        const val ACTION_PROGRESS = "com.chuhao.filesphone.PROGRESS"
         const val EXTRA_TEXT = "text"
+        const val EXTRA_NAME = "name"
+        const val EXTRA_OFFSET = "offset"
+        const val EXTRA_SIZE = "size"
+        const val EXTRA_SPEED = "speed"
         private const val CHANNEL = "files_phone_transfer"
         private const val CHUNK = 4 * 1024 * 1024
+
+        /** Set by the queue UI to stop one running file; the saved offset keeps it resumable. */
+        @Volatile
+        var cancelUri: String? = null
+
+        fun requestCancel(uri: String) {
+            cancelUri = uri
+        }
 
         fun start(ctx: Context) {
             val i = Intent(ctx, UploadService::class.java).setAction(ACTION_RUN)
@@ -100,10 +113,17 @@ class UploadService : Service() {
     private fun work() {
         val prefs = getSharedPreferences("files_phone", Context.MODE_PRIVATE)
         try {
+            val skipped = HashSet<String>()
             while (working) {
+                if (UploadQueue.isPaused(applicationContext)) {
+                    notifyText("发送队列已暂停", true)
+                    break
+                }
                 val items = UploadQueue.load(applicationContext)
                 if (items.isEmpty()) break
-                val item = items[0]
+                val item = items.firstOrNull { !it.paused && !skipped.contains(it.uri) }
+                if (item == null) break
+                cancelUri = null
                 val base = prefs.getString("server", "") ?: ""
                 val token = prefs.getString("token", "") ?: ""
                 if (base.isEmpty() || token.isEmpty()) {
@@ -127,6 +147,10 @@ class UploadService : Service() {
                     } catch (e: Unauthorized) {
                         unauthorized = true
                         lastError = "电脑已取消信任，请重新配对"
+                    } catch (e: Cancelled) {
+                        skipped.add(item.uri)
+                        notifyText("已停止 ${item.name}，已传部分保留，可继续", true)
+                        break
                     } catch (e: Exception) {
                         lastError = e.message ?: "网络错误"
                         if (attempt < 3) {
@@ -141,6 +165,8 @@ class UploadService : Service() {
                     removeItem(item)
                     TransferHistory.record(applicationContext, HistoryItem("send", item.name, item.size, true, "已保存到电脑", item.uri, item.rel, System.currentTimeMillis(), elapsed, avg))
                     notifyText("已保存：${item.name} · 还剩 ${UploadQueue.load(applicationContext).size} 个", true)
+                } else if (cancelUri == item.uri) {
+                    // Stopped on purpose: keep the item and its offset for a later resume.
                 } else if (unauthorized) {
                     notifyText("${item.name}：电脑已取消信任，请重新配对", true)
                     break
@@ -171,6 +197,8 @@ class UploadService : Service() {
 
     private class Unauthorized : Exception("unauthorized")
 
+    private class Cancelled : Exception("cancelled")
+
     private fun uploadOne(base: String, token: String, item: QueueItem) {
         val cr = contentResolver
         val uri = Uri.parse(item.uri)
@@ -187,6 +215,7 @@ class UploadService : Service() {
         var stall = 0
         val totalChunks = maxOf(1, ((item.size + CHUNK - 1) / CHUNK).toInt())
         while (item.offset < item.size) {
+            if (cancelUri == item.uri) throw Cancelled()
             val end = minOf(item.size, item.offset + CHUNK)
             val want = (end - item.offset).toInt()
             val buf = ByteArray(want)
@@ -238,6 +267,13 @@ class UploadService : Service() {
                 lastProgressNotify = now
                 val pct = item.offset * 100 / maxOf(1L, item.size)
                 notifyText("正在传 ${item.name}：${pct}% · ${speedText(speedBps)}/s", true)
+                sendBroadcast(
+                    Intent(ACTION_PROGRESS).setPackage(packageName)
+                        .putExtra(EXTRA_NAME, item.name)
+                        .putExtra(EXTRA_OFFSET, item.offset)
+                        .putExtra(EXTRA_SIZE, item.size)
+                        .putExtra(EXTRA_SPEED, speedBps)
+                )
             }
         }
         val (code, text) = call("完成上传", "POST", "$root/api/upload/${item.id}/finish", token, null, ByteArray(0))

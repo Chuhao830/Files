@@ -17,11 +17,50 @@ data class QueueItem(
     var id: String = "",
     var offset: Long = 0,
     var rel: String = "",
+    var paused: Boolean = false,
 )
 
 object UploadQueue {
     private const val PREFS = "files_phone"
     private const val KEY = "queue"
+    private const val PAUSED_KEY = "queue_paused"
+
+    /** Whole-queue pause, shared by the UI and the upload service through the same preferences file. */
+    fun isPaused(ctx: Context): Boolean = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(PAUSED_KEY, false)
+
+    fun setPaused(ctx: Context, value: Boolean) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(PAUSED_KEY, value).commit()
+    }
+
+    /** Files still waiting, in send order. */
+    fun pending(ctx: Context): List<QueueItem> = load(ctx).filter { !it.paused }
+
+    fun setItemPaused(ctx: Context, item: QueueItem, value: Boolean) {
+        val items = load(ctx)
+        val ix = items.indexOfFirst { it.uri == item.uri && it.name == item.name && it.rel == item.rel }
+        if (ix >= 0) {
+            items[ix].paused = value
+            save(ctx, items)
+        }
+    }
+
+    fun remove(ctx: Context, item: QueueItem) {
+        val items = load(ctx)
+        items.removeAll { it.uri == item.uri && it.name == item.name && it.rel == item.rel }
+        save(ctx, items)
+    }
+
+    /** Moves one file earlier (-1) or later (+1) in the queue; returns true when the order changed. */
+    fun move(ctx: Context, item: QueueItem, delta: Int): Boolean {
+        val items = load(ctx)
+        val ix = items.indexOfFirst { it.uri == item.uri && it.name == item.name && it.rel == item.rel }
+        val to = ix + delta
+        if (ix < 0 || to < 0 || to >= items.size) return false
+        val row = items.removeAt(ix)
+        items.add(to, row)
+        save(ctx, items)
+        return true
+    }
 
     fun load(ctx: Context): MutableList<QueueItem> {
         val raw = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, "[]") ?: "[]"
@@ -30,7 +69,7 @@ object UploadQueue {
             val arr = JSONArray(raw)
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
-                out.add(QueueItem(o.getString("uri"), o.getString("name"), o.getLong("size"), o.optLong("mtime", 0), o.optString("id", ""), o.optLong("offset", 0), o.optString("rel", "")))
+                out.add(QueueItem(o.getString("uri"), o.getString("name"), o.getLong("size"), o.optLong("mtime", 0), o.optString("id", ""), o.optLong("offset", 0), o.optString("rel", ""), o.optBoolean("paused", false)))
             }
         } catch (_: Exception) {
         }
@@ -43,7 +82,7 @@ object UploadQueue {
             arr.put(
                 JSONObject()
                     .put("uri", it.uri).put("name", it.name).put("size", it.size).put("mtime", it.mtime)
-                    .put("id", it.id).put("offset", it.offset).put("rel", it.rel)
+                    .put("id", it.id).put("offset", it.offset).put("rel", it.rel).put("paused", it.paused)
             )
         }
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, arr.toString()).commit()

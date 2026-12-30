@@ -54,6 +54,18 @@ class ReceiveService : Service() {
         fun stop(ctx: Context) {
             ctx.stopService(Intent(ctx, ReceiveService::class.java))
         }
+
+        /** Default receive folder: public 下载/Files闪传, or the app-specific folder without storage permission. */
+        fun defaultRecvDir(ctx: Context): File {
+            val base = if (Build.VERSION.SDK_INT >= 30) {
+                if (Environment.isExternalStorageManager()) Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                else ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: ctx.filesDir
+            } else {
+                val canWrite = ctx.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                if (canWrite) Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS) else (ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: ctx.filesDir)
+            }
+            return File(base, "Files闪传")
+        }
     }
 
     private data class Pending(val name: String, val rel: String, val size: Long, val mtime: Long, val temp: File, var received: Long, val dest: File? = null, val startedAt: Long = SystemClock.elapsedRealtime()) {
@@ -166,7 +178,7 @@ class ReceiveService : Service() {
                 }
                 if (port > 0) {
                     try {
-                        val body = JSONObject().put("recv_port", port).put("name", Build.MODEL ?: "Android 手机").toString().toByteArray(StandardCharsets.UTF_8)
+                        val body = JSONObject().put("recv_port", port).put("name", DeviceInfo.name(applicationContext)).toString().toByteArray(StandardCharsets.UTF_8)
                         val resp = LanHttp.request("$base/api/device", "POST", token, "application/json", body)
                         val code = resp.code
                         if (code == 200) {
@@ -595,14 +607,7 @@ class ReceiveService : Service() {
 
     private fun saveRoot(): File {
         customRecvDir()?.let { return it }
-        val base = if (Build.VERSION.SDK_INT >= 30) {
-            if (Environment.isExternalStorageManager()) Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-            else getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: filesDir
-        } else {
-            val canWrite = checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
-            if (canWrite) Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS) else (getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: filesDir)
-        }
-        val dir = File(base, "Files闪传")
+        val dir = defaultRecvDir(applicationContext)
         if (!dir.exists()) dir.mkdirs()
         return dir
     }

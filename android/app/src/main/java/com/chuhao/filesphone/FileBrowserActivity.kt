@@ -27,6 +27,7 @@ class FileBrowserActivity : Activity() {
     companion object {
         const val EXTRA_MODE = "mode"
         const val EXTRA_PATHS = "paths"
+        const val EXTRA_TARGET = "target"
         const val MODE_FILES = "files"
         const val MODE_FOLDER = "folder"
     }
@@ -38,26 +39,29 @@ class FileBrowserActivity : Activity() {
     private lateinit var selectAllBtn: Button
     private var visibleFiles: List<File> = emptyList()
     private var current: File = Environment.getExternalStorageDirectory()
+    private var target = "电脑"
     private val selected = linkedMapOf<String, File>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Theme.apply(this)
+        target = intent?.getStringExtra(EXTRA_TARGET)?.takeIf { it.isNotBlank() } ?: "电脑"
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(243, 245, 249))
+            setBackgroundColor(Theme.bg)
             setPadding(dp(12), dp(12), dp(12), dp(12))
             fitsSystemWindows = true
         }
         val title = TextView(this).apply {
-            text = "选择文件或文件夹"
+            text = "选择要上传到$target 的文件"
             textSize = 20f
-            setTextColor(Color.rgb(27, 31, 39))
+            setTextColor(Theme.textPrimary)
             setTypeface(Typeface.DEFAULT_BOLD)
         }
         root.addView(title)
         pathLabel = TextView(this).apply {
             textSize = 12f
-            setTextColor(Color.rgb(90, 100, 115))
+            setTextColor(Theme.textSecondary)
             setPadding(0, dp(4), 0, dp(8))
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.MIDDLE
@@ -68,10 +72,10 @@ class FileBrowserActivity : Activity() {
         val up = smallButton("上一级")
         up.setOnClickListener { val parent = current.parentFile; if (parent != null) open(parent) }
         bar.addView(up, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
-        sendFolderBtn = smallButton("发送当前文件夹")
+        sendFolderBtn = smallButton("上传当前文件夹")
         sendFolderBtn.setOnClickListener { sendFolder() }
         bar.addView(sendFolderBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.4f).apply { rightMargin = dp(6) })
-        sendSelectedBtn = smallButton("发送选中 (0)")
+        sendSelectedBtn = smallButton("上传选中 (0)")
         sendSelectedBtn.setOnClickListener { sendSelected() }
         bar.addView(sendSelectedBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.4f))
         root.addView(bar)
@@ -85,13 +89,13 @@ class FileBrowserActivity : Activity() {
         val hint = TextView(this).apply {
             text = "点文件夹进入；点文件勾选，可一次勾多个。发送文件夹会连同子文件夹一起发送，并在电脑上保留原目录名。"
             textSize = 11f
-            setTextColor(Color.rgb(100, 110, 126))
+            setTextColor(Theme.textSecondary)
             setPadding(0, dp(8), 0, dp(6))
         }
         root.addView(hint)
 
         val scroll = ScrollView(this).apply {
-            background = rounded(Color.WHITE, 12)
+            background = rounded(Theme.card, 12)
             isFillViewport = true
         }
         listBox = LinearLayout(this).apply {
@@ -129,8 +133,8 @@ class FileBrowserActivity : Activity() {
         isAllCaps = false
         textSize = 13f
         stateListAnimator = null
-        background = rounded(Color.rgb(37, 99, 235), 9)
-        setTextColor(Color.WHITE)
+        background = rounded(Theme.accent, 9)
+        setTextColor(Theme.onAccent)
         setPadding(dp(6), dp(9), dp(6), dp(9))
         minHeight = 0
         minimumHeight = 0
@@ -150,7 +154,7 @@ class FileBrowserActivity : Activity() {
             listBox.addView(TextView(this).apply {
                 text = "这个文件夹是空的，或者没有读取权限。"
                 textSize = 13f
-                setTextColor(Color.rgb(100, 110, 126))
+                setTextColor(Theme.textSecondary)
                 setPadding(dp(6), dp(12), dp(6), dp(12))
             })
         }
@@ -171,7 +175,7 @@ class FileBrowserActivity : Activity() {
                 row.addView(TextView(this).apply {
                     text = f.name
                     textSize = 15f
-                    setTextColor(Color.rgb(27, 31, 39))
+                    setTextColor(Theme.textPrimary)
                     setTypeface(Typeface.DEFAULT_BOLD)
                     maxLines = 1
                     ellipsize = TextUtils.TruncateAt.END
@@ -190,26 +194,26 @@ class FileBrowserActivity : Activity() {
                 col.addView(TextView(this).apply {
                     text = f.name
                     textSize = 14f
-                    setTextColor(Color.rgb(27, 31, 39))
+                    setTextColor(Theme.textPrimary)
                     maxLines = 2
                     ellipsize = TextUtils.TruncateAt.MIDDLE
                 })
                 col.addView(TextView(this).apply {
                     text = sizeText(f.length())
                     textSize = 11f
-                    setTextColor(Color.rgb(110, 120, 135))
+                    setTextColor(Theme.textMuted)
                 })
                 row.addView(col, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                 row.setOnClickListener { check.toggle() }
             }
             listBox.addView(row)
-            listBox.addView(View(this).apply { setBackgroundColor(Color.rgb(236, 240, 246)) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
+            listBox.addView(View(this).apply { setBackgroundColor(Theme.divider) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
         }
         updateSelectedLabel()
     }
 
     private fun updateSelectedLabel() {
-        sendSelectedBtn.text = "发送选中 (${selected.size})"
+        sendSelectedBtn.text = if (target == "电脑") "发送选中 (${selected.size})" else "上传选中 (${selected.size})"
         sendSelectedBtn.alpha = if (selected.isEmpty()) 0.5f else 1f
         sendFolderBtn.alpha = 1f
         val allSelected = visibleFiles.isNotEmpty() && visibleFiles.all { selected.containsKey(it.absolutePath) }

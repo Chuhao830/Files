@@ -106,9 +106,21 @@ object LanHttp {
         }
     }
 
-    /** Downloads a binary response straight to [dest] (used by "下载到手机"); returns the number of bytes written. */
+    /**
+     * Downloads a binary response straight to [dest] (used by "下载到手机"); returns the bytes written.
+     * With [from] > 0 it asks the PC for the rest of the file (`Range`); when the PC ignores it and sends the whole
+     * file, the target is rewritten from the start. [onProgress] receives (written, total) and [shouldStop] is
+     * polled between blocks so the UI can cancel.
+     */
     @Throws(IOException::class)
-    fun download(urlText: String, token: String?, dest: File): Long {
+    fun download(
+        urlText: String,
+        token: String?,
+        dest: File,
+        from: Long = 0L,
+        onProgress: ((Long, Long) -> Unit)? = null,
+        shouldStop: (() -> Boolean)? = null,
+    ): Long {
         val url = URL(urlText)
         if (!url.protocol.equals("http", ignoreCase = true)) throw IOException("只支持局域网 http 地址")
         val host = url.host
@@ -124,6 +136,7 @@ object LanHttp {
             head.append("Host: ").append(host).append(':').append(port).append("\r\n")
             head.append("Connection: close\r\n")
             if (!token.isNullOrEmpty()) head.append("Authorization: Bearer ").append(token).append("\r\n")
+            if (from > 0) head.append("Range: bytes=").append(from).append("-\r\n")
             head.append("\r\n")
             out.write(head.toString().toByteArray(StandardCharsets.US_ASCII))
             out.flush()
@@ -141,16 +154,19 @@ object LanHttp {
                 break
             }
             if (code == 401) throw IOException("电脑已取消信任，请重新配对")
-            if (code != 200) throw IOException("下载失败（HTTP $code）")
+            if (code != 200 && code != 206) throw IOException("下载失败（HTTP $code）")
             dest.parentFile?.mkdirs()
-            var total = 0L
-            FileOutputStream(dest).use { f ->
+            val resuming = code == 206 && from > 0
+            var total = if (resuming) from else 0L
+            FileOutputStream(dest, resuming).use { f ->
                 val buf = ByteArray(64 * 1024)
                 while (true) {
+                    if (shouldStop?.invoke() == true) throw IOException("已取消")
                     val n = input.read(buf)
                     if (n < 0) break
                     f.write(buf, 0, n)
                     total += n
+                    onProgress?.invoke(total, -1L)
                 }
             }
             return total

@@ -36,7 +36,7 @@ import java.util.zip.ZipInputStream
 /** Browses the PC's shared folders (home folder) like a file manager: open folders, multi-select files and folders,
  *  copy/cut/paste, download files and folders (zip), upload phone files, and delete. */
 class RemoteFilesActivity : Activity() {
-    private data class Entry(val name: String, val path: String, val isDir: Boolean, val size: Long)
+    private data class Entry(val name: String, val path: String, val isDir: Boolean, val size: Long, val mtime: Long = 0L)
 
     companion object {
         private const val REQ_UPLOAD = 301
@@ -52,44 +52,75 @@ class RemoteFilesActivity : Activity() {
     private lateinit var multiBtn: Button
     private lateinit var selectRow: LinearLayout
     private lateinit var hiddenCheck: CheckBox
+    private lateinit var breadcrumbBox: LinearLayout
+    private lateinit var retryBtn: Button
+    private lateinit var sortBtn: Button
+    private var sortMode = 0
     private var currentPath = ""
     private var lastQuery = ""
     private var showHidden = false
     private var multiSelect = false
     private var entries: List<Entry> = emptyList()
+    private val sortNames = listOf("名称 ↑", "名称 ↓", "大小 ↓", "修改时间 ↓")
+    private var lastError = ""
     private val selected = linkedSetOf<String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Theme.apply(this)
         val prefs = getSharedPreferences("files_phone", Context.MODE_PRIVATE)
         base = (prefs.getString("server", "") ?: "").trimEnd('/')
         token = prefs.getString("token", "") ?: ""
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(243, 245, 249))
+            setBackgroundColor(Theme.bg)
             setPadding(dp(14), dp(14), dp(14), dp(20))
         }
         titleView = TextView(this).apply {
             text = "浏览电脑文件"
             textSize = 19f
-            setTextColor(Color.rgb(27, 31, 39))
+            setTextColor(Theme.textPrimary)
             setTypeface(Typeface.DEFAULT_BOLD)
         }
         root.addView(titleView)
         statusView = TextView(this).apply {
             text = "正在读取电脑目录…"
             textSize = 12f
-            setTextColor(Color.rgb(90, 102, 120))
+            setTextColor(Theme.textSecondary)
             setPadding(0, dp(6), 0, dp(8))
         }
         root.addView(statusView)
 
+        // 面包屑：任何一层都能点回去
+        val crumbScroll = android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+        }
+        breadcrumbBox = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(2), 0, dp(6))
+        }
+        crumbScroll.addView(breadcrumbBox)
+        root.addView(crumbScroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+
         val nav = row()
         nav.addView(button("← 上一级", false) { goUp() })
         nav.addView(button("刷新", false) { reload() })
+        sortBtn = button("排序：名称 ↑", false) {
+            sortMode = (sortMode + 1) % sortNames.size
+            sortBtn.text = "排序：${sortNames[sortMode]}"
+            renderList()
+        }
+        nav.addView(sortBtn)
         multiBtn = button("多选", false) { toggleMulti() }
         nav.addView(multiBtn)
         root.addView(nav)
+
+        retryBtn = button("重试", true) { retryLast() }
+        retryBtn.visibility = View.GONE
+        val retryRow = row()
+        retryRow.addView(retryBtn)
+        root.addView(retryRow)
 
         selectRow = row().apply { visibility = View.GONE }
         selectRow.addView(button("全选", false) { selectAllVisible() })
@@ -103,7 +134,6 @@ class RemoteFilesActivity : Activity() {
         root.addView(ops)
         val ops2 = row()
         ops2.addView(button("下载到手机", false) { downloadSelection() })
-        ops2.addView(button("删除所选", false) { deleteSelection() })
         ops2.addView(button("上传手机文件", true) { pickUpload() })
         root.addView(ops2)
         val ops3 = row()
@@ -120,9 +150,9 @@ class RemoteFilesActivity : Activity() {
         hiddenCheck = CheckBox(this).apply {
             text = "显示隐藏文件"
             textSize = 13f
-            setTextColor(Color.rgb(36, 48, 68))
+            setTextColor(Theme.chipText)
             isChecked = false
-            buttonTintList = ColorStateList.valueOf(Color.rgb(37, 99, 235))
+            buttonTintList = ColorStateList.valueOf(Theme.accent)
             setOnCheckedChangeListener { _, checked ->
                 showHidden = checked
                 if (lastQuery.isNotEmpty()) runSearch(lastQuery) else load(currentPath)
@@ -132,15 +162,15 @@ class RemoteFilesActivity : Activity() {
         root.addView(hiddenRow)
 
         val hint = TextView(this).apply {
-            text = "点文件夹进入；左侧勾选框可直接选择文件或文件夹。点「多选」后，点任意一项都是勾选/取消，支持全选。下载文件夹会自动打包成 zip 并解压到手机。"
+            text = "点文件夹进入，点文件下载或勾选；长按任意一项可打开、下载、复制、剪切、重命名或粘贴到这里。手机上不会删除电脑文件。"
             textSize = 11f
-            setTextColor(Color.rgb(110, 120, 135))
+            setTextColor(Theme.textMuted)
             setPadding(0, dp(2), 0, dp(8))
             setLineSpacing(dp(2).toFloat(), 1f)
         }
         root.addView(hint)
         val scroll = ScrollView(this).apply {
-            setBackgroundColor(Color.rgb(243, 245, 249))
+            setBackgroundColor(Theme.bg)
         }
         listBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scroll.addView(listBox)
@@ -167,8 +197,8 @@ class RemoteFilesActivity : Activity() {
         isAllCaps = false
         textSize = 13f
         stateListAnimator = null
-        background = rounded(if (primary) Color.rgb(37, 99, 235) else Color.rgb(232, 237, 247), 8)
-        setTextColor(if (primary) Color.WHITE else Color.rgb(36, 48, 68))
+        background = rounded(if (primary) Theme.accent else Theme.chip, 8)
+        setTextColor(if (primary) Theme.onAccent else Theme.chipText)
         setPadding(dp(6), dp(9), dp(6), dp(9))
         minHeight = 0
         minimumHeight = 0
@@ -182,7 +212,66 @@ class RemoteFilesActivity : Activity() {
 
     private fun hiddenQuery(): String = if (showHidden) "&show_hidden=1" else "&show_hidden=0"
 
-    private fun visibleEntries(): List<Entry> = if (showHidden) entries else entries.filter { !it.name.startsWith(".") }
+    /** Folder contents as shown: hidden filter, folders first, then the chosen order. */
+    private fun visibleEntries(): List<Entry> {
+        val shown = if (showHidden) entries else entries.filter { !it.name.startsWith(".") }
+        val byName = compareBy(String.CASE_INSENSITIVE_ORDER) { e: Entry -> e.name }
+        val inner = when (sortMode) {
+            1 -> sortedWith(byName).reversed()
+            2 -> sortedWith(compareByDescending { it.size })
+            3 -> sortedWith(compareByDescending { it.mtime })
+            else -> sortedWith(byName)
+        }
+        return inner.sortedWith(compareByDescending { it.isDir })
+    }
+
+    private fun updateBreadcrumb() {
+        if (!::breadcrumbBox.isInitialized) return
+        breadcrumbBox.removeAllViews()
+        fun crumb(label: String, target: String, last: Boolean) {
+            val t = TextView(this).apply {
+                text = label
+                textSize = 12f
+                setTextColor(if (last) Theme.textPrimary else Theme.accent)
+                setTypeface(if (last) Typeface.DEFAULT_BOLD else Typeface.DEFAULT)
+                setPadding(dp(2), dp(4), dp(2), dp(4))
+            }
+            if (!last) t.setOnClickListener { load(target) }
+            breadcrumbBox.addView(t)
+            if (!last) breadcrumbBox.addView(TextView(this).apply {
+                text = "›"
+                textSize = 12f
+                setTextColor(Theme.textMuted)
+                setPadding(dp(3), dp(4), dp(3), dp(4))
+            })
+        }
+        when {
+            lastQuery.isNotEmpty() -> {
+                crumb("搜索结果", "", false)
+                crumb(lastQuery, "", true)
+            }
+            currentPath.isEmpty() -> crumb("电脑共享目录", "", true)
+            else -> {
+                crumb("电脑", "", false)
+                val parts = currentPath.split('/', '\\').filter { it.isNotEmpty() }
+                var acc = ""
+                for ((i, part) in parts.withIndex()) {
+                    acc = if (acc.isEmpty()) part else "$acc\\$part"
+                    crumb(part, acc, i == parts.size - 1)
+                }
+            }
+        }
+    }
+
+    private fun setStatus(text: String, error: Boolean = false) {
+        statusView.text = text
+        lastError = if (error) text else ""
+        if (::retryBtn.isInitialized) retryBtn.visibility = if (error) View.VISIBLE else View.GONE
+    }
+
+    private fun retryLast() {
+        if (lastQuery.isNotEmpty()) runSearch(lastQuery) else load(currentPath)
+    }
 
     private fun reload() {
         if (lastQuery.isNotEmpty()) runSearch(lastQuery) else load(currentPath)
@@ -197,11 +286,11 @@ class RemoteFilesActivity : Activity() {
             try {
                 val r = LanHttp.request(url, "GET", token, null, null)
                 if (r.code == 401) {
-                    runOnUiThread { statusView.text = "电脑已取消信任，请重新配对" }
+                    runOnUiThread { setStatus("电脑已取消信任，请重新配对", true) }
                     return@Thread
                 }
                 if (r.code != 200) {
-                    runOnUiThread { statusView.text = "无法打开该目录（HTTP ${r.code}）" }
+                    runOnUiThread { setStatus("无法打开该目录（HTTP ${r.code}），点「重试」再试一次", true) }
                     return@Thread
                 }
                 val j = JSONObject(r.body)
@@ -209,19 +298,19 @@ class RemoteFilesActivity : Activity() {
                 val out = ArrayList<Entry>()
                 for (i in 0 until arr.length()) {
                     val o = arr.optJSONObject(i) ?: continue
-                    out.add(Entry(o.optString("name", ""), o.optString("path", ""), o.optBoolean("is_dir", false), o.optLong("size", 0)))
+                    out.add(Entry(o.optString("name", ""), o.optString("path", ""), o.optBoolean("is_dir", false), o.optLong("size", 0), o.optLong("mtime", 0)))
                 }
                 val actual = j.optString("path", path)
                 runOnUiThread {
                     currentPath = actual
                     entries = out
                     selected.clear()
-                    titleView.text = if (actual.isEmpty()) "浏览电脑文件" else actual
-                    statusView.text = if (actual.isEmpty()) "电脑共享目录" else "共 ${visibleEntries().size} 项"
+                    updateBreadcrumb()
+                    setStatus(if (actual.isEmpty()) "电脑共享目录" else "共 ${visibleEntries().size} 项")
                     renderList()
                 }
             } catch (e: Exception) {
-                runOnUiThread { statusView.text = "连接不到电脑：${e.message ?: "网络错误"}" }
+                runOnUiThread { setStatus("连接不到电脑：${e.message ?: "网络错误"}，点「重试」再试一次", true) }
             }
         }.start()
     }
@@ -252,6 +341,40 @@ class RemoteFilesActivity : Activity() {
         updateSelectionStatus()
     }
 
+    /** Long-press actions for one row; there is deliberately no delete: the phone never removes PC files. */
+    private fun showItemMenu(e: Entry) {
+        val actions = mutableListOf<String>()
+        val run = mutableListOf<() -> Unit>()
+        if (e.isDir) {
+            actions.add("打开文件夹"); run.add { load(e.path) }
+        } else {
+            actions.add("下载到手机"); run.add { downloadEntries(listOf(e)) }
+            actions.add("复制"); run.add {
+                clipPaths = mutableListOf(e.path); clipCut = false
+                setStatus("已复制 1 项，进入目标文件夹点「粘贴到当前目录」")
+            }
+            actions.add("剪切"); run.add {
+                clipPaths = mutableListOf(e.path); clipCut = true
+                setStatus("已剪切 1 项，进入目标文件夹点「粘贴到当前目录」")
+            }
+        }
+        if (currentPath.isNotEmpty() && clipPaths.isNotEmpty()) {
+            actions.add("粘贴到当前文件夹"); run.add { pasteHere() }
+        }
+        actions.add("在电脑上重命名"); run.add {
+            selected.clear(); selected.add(e.path); renameSelected()
+        }
+        actions.add("查看完整路径"); run.add {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("电脑路径", e.path))
+            Toast.makeText(this, "已复制路径：${e.path}", Toast.LENGTH_LONG).show()
+        }
+        AlertDialog.Builder(this).setTitle(e.name)
+            .setItems(actions.toTypedArray()) { _, which -> run[which]() }
+            .setNegativeButton("关闭", null)
+            .show()
+    }
+
     private fun renderList() {
         listBox.removeAllViews()
         val visible = visibleEntries()
@@ -259,7 +382,7 @@ class RemoteFilesActivity : Activity() {
             listBox.addView(TextView(this).apply {
                 text = if (currentPath.isEmpty()) "电脑没有共享目录" else if (showHidden) "这个文件夹是空的" else "这个文件夹是空的（有隐藏文件时可勾选上方“显示隐藏文件”）"
                 textSize = 13f
-                setTextColor(Color.rgb(110, 120, 135))
+                setTextColor(Theme.textMuted)
                 setPadding(dp(4), dp(16), dp(4), dp(16))
             })
             return
@@ -269,7 +392,7 @@ class RemoteFilesActivity : Activity() {
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                background = rounded(if (checked) Color.rgb(219, 234, 254) else Color.WHITE, 4)
+                background = rounded(if (checked) Theme.selectedChip else Theme.card, 4)
                 setPadding(dp(4), dp(4), dp(10), dp(4))
             }
             val cb = CheckBox(this).apply {
@@ -278,22 +401,21 @@ class RemoteFilesActivity : Activity() {
                 minimumWidth = 0
                 minimumHeight = 0
                 setPadding(0, 0, 0, 0)
-                buttonTintList = ColorStateList.valueOf(Color.rgb(37, 99, 235))
+                buttonTintList = ColorStateList.valueOf(Theme.accent)
                 layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
             }
             cb.setOnClickListener { toggleSelection(e.path) }
             item.addView(cb)
-            val kind = TextView(this).apply {
-                text = if (e.isDir) "文件夹" else "文件"
-                textSize = 11f
-                setTextColor(if (e.isDir) Color.rgb(37, 99, 235) else Color.rgb(120, 130, 145))
-                layoutParams = LinearLayout.LayoutParams(dp(46), LinearLayout.LayoutParams.WRAP_CONTENT)
+            val icon = android.widget.ImageView(this).apply {
+                setImageResource(if (e.isDir) R.drawable.ic_folder else R.drawable.ic_file)
+                imageTintList = ColorStateList.valueOf(if (e.isDir) Theme.accent else Theme.textMuted)
+                layoutParams = LinearLayout.LayoutParams(dp(20), dp(20)).apply { rightMargin = dp(8) }
             }
-            item.addView(kind)
+            item.addView(icon)
             val name = TextView(this).apply {
                 text = if (e.isDir) e.name else "${e.name} · ${sizeText(e.size)}"
                 textSize = 14f
-                setTextColor(Color.rgb(27, 31, 39))
+                setTextColor(Theme.textPrimary)
                 setTypeface(if (e.isDir) Typeface.DEFAULT_BOLD else Typeface.DEFAULT)
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.MIDDLE
@@ -311,6 +433,10 @@ class RemoteFilesActivity : Activity() {
             }
             item.setOnClickListener(click)
             name.setOnClickListener(click)
+            // 长按：常用动作都放这里，不用先回顶部按钮区
+            val longPress = View.OnLongClickListener { showItemMenu(e); true }
+            item.setOnLongClickListener(longPress)
+            name.setOnLongClickListener(longPress)
             listBox.addView(item, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                 topMargin = dp(3); bottomMargin = dp(3)
             })
@@ -319,7 +445,7 @@ class RemoteFilesActivity : Activity() {
 
     private fun updateSelectionStatus() {
         val count = visibleEntries().size
-        statusView.text = if (selected.isEmpty()) "共 $count 项" else "已选 ${selected.size} 项（共 $count 项）"
+        setStatus(if (selected.isEmpty()) "共 $count 项" else "已选 ${selected.size} 项（共 $count 项）")
     }
 
     private fun prompt(title: String, initial: String, onOk: (String) -> Unit) {
@@ -327,7 +453,7 @@ class RemoteFilesActivity : Activity() {
             setSingleLine(true)
             inputType = InputType.TYPE_CLASS_TEXT
             if (initial.isNotEmpty()) setText(initial)
-            setTextColor(Color.rgb(27, 31, 39))
+            setTextColor(Theme.textPrimary)
             setPadding(dp(8), dp(8), dp(8), dp(8))
         }
         AlertDialog.Builder(this).setTitle(title).setView(input)
@@ -404,7 +530,7 @@ class RemoteFilesActivity : Activity() {
                 val url = "$base/api/fs/search?path=${enc(currentPath)}&q=${enc(q)}${hiddenQuery()}"
                 val r = LanHttp.request(url, "GET", token, null, null)
                 if (r.code != 200) {
-                    runOnUiThread { statusView.text = "搜索失败（HTTP ${r.code}）" }
+                    runOnUiThread { setStatus("搜索失败（HTTP ${r.code}），点「重试」再试一次", true) }
                     return@Thread
                 }
                 val j = JSONObject(r.body)
@@ -412,17 +538,17 @@ class RemoteFilesActivity : Activity() {
                 val out = ArrayList<Entry>()
                 for (i in 0 until arr.length()) {
                     val o = arr.optJSONObject(i) ?: continue
-                    out.add(Entry(o.optString("name", ""), o.optString("path", ""), o.optBoolean("is_dir", false), o.optLong("size", 0)))
+                    out.add(Entry(o.optString("name", ""), o.optString("path", ""), o.optBoolean("is_dir", false), o.optLong("size", 0), o.optLong("mtime", 0)))
                 }
                 runOnUiThread {
                     entries = out
                     selected.clear()
-                    titleView.text = "搜索：$q"
-                    statusView.text = if (out.isEmpty()) "没有找到匹配项" else "找到 ${visibleEntries().size} 项（点文件夹进入它所在位置，点左侧勾选框选择）"
+                    updateBreadcrumb()
+                    setStatus(if (out.isEmpty()) "没有找到匹配项" else "找到 ${visibleEntries().size} 项（点文件夹进入它所在位置，点左侧勾选框选择）")
                     renderList()
                 }
             } catch (e: Exception) {
-                runOnUiThread { statusView.text = "搜索失败：${e.message ?: "网络错误"}" }
+                runOnUiThread { setStatus("搜索失败：${e.message ?: "网络错误"}，点「重试」再试一次", true) }
             }
         }.start()
     }
@@ -474,9 +600,110 @@ class RemoteFilesActivity : Activity() {
         }.start()
     }
 
-    private fun saveDir(): File {
-        val baseDir = getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS) ?: filesDir
-        return File(baseDir, "Files闪传").apply { mkdirs() }
+    /** Receive folder used by both PC pushes and "下载到手机": custom folder first, else 下载/Files闪传. */
+    private fun recvRoot(): File {
+        val custom = (getSharedPreferences("files_phone", Context.MODE_PRIVATE).getString("recv_dir", "") ?: "").trim()
+        if (custom.isNotEmpty()) {
+            val f = File(custom)
+            if (f.isDirectory && f.canWrite()) return f
+        }
+        val dir = ReceiveService.defaultRecvDir(this)
+        if (!dir.exists()) dir.mkdirs()
+        return dir
+    }
+
+    /** Writes "已传/总量 · 速度" into the status line while a download runs. */
+    private fun downloadProgress(name: String, got: Long, total: Long, startedAt: Long, prefix: String = "正在下载") {
+        val now = System.currentTimeMillis()
+        val elapsed = ((now - startedAt).coerceAtLeast(1)) / 1000.0
+        val speed = (got / elapsed).toLong()
+        val pct = if (total > 0) "${got * 100 / total}% · " else ""
+        val head = "$prefix ${name}：$pct${sizeText(got)}" + (if (total > 0) " / ${sizeText(total)}" else "") + " · ${sizeText(speed)}/s"
+        runOnUiThread { statusView.text = head }
+    }
+
+    private fun downloadSelection() {
+        val targets = visibleEntries().filter { selected.contains(it.path) }
+        if (targets.isEmpty()) {
+            Toast.makeText(this, "请先勾选要下载的文件或文件夹", Toast.LENGTH_SHORT).show()
+            return
+        }
+        downloadEntries(targets)
+    }
+
+    private fun downloadEntries(targets: List<Entry>) {
+        val root = recvRoot()
+        setStatus("准备下载 ${targets.size} 项到 ${root.absolutePath}")
+        val useHidden = showHidden
+        Thread {
+            var ok = 0
+            var lastErr = ""
+            for (t in targets) {
+                val startedAt = System.currentTimeMillis()
+                try {
+                    if (t.isDir) {
+                        val dest = uniqueFile(root, t.name)
+                        val zip = File(cacheDir, "remote_${System.currentTimeMillis()}.zip")
+                        try {
+                            LanHttp.download(
+                                "$base/api/fs/download_zip?path=${enc(t.path)}&show_hidden=${if (useHidden) 1 else 0}",
+                                token, zip, 0L,
+                                onProgress = { got, total -> downloadProgress(t.name, got, total, startedAt, "正在打包下载") }
+                            )
+                            downloadProgress(t.name, zip.length(), zip.length(), startedAt, "正在解压")
+                            extractZip(zip, dest)
+                            ok++
+                            TransferHistory.record(
+                                this,
+                                HistoryItem("receive", t.name, zip.length(), true, "已解压到 ${dest.absolutePath}", "", t.name,
+                                    System.currentTimeMillis(), System.currentTimeMillis() - startedAt,
+                                    zip.length() * 1000L / (System.currentTimeMillis() - startedAt).coerceAtLeast(1))
+                            )
+                        } finally {
+                            zip.delete()
+                        }
+                    } else {
+                        val dest = uniqueFile(root, t.name)
+                        val part = File(dest.parentFile, dest.name + ".part")
+                        val already = if (part.isFile) part.length() else 0L
+                        val written = LanHttp.download(
+                            "$base/api/fs/download?path=${enc(t.path)}",
+                            token, part, already,
+                            onProgress = { got, total ->
+                                downloadProgress(t.name, got, if (total > 0) total else t.size, startedAt)
+                            }
+                        )
+                        if (dest.exists()) dest.delete()
+                        if (!part.renameTo(dest)) {
+                            part.copyTo(dest, overwrite = true)
+                            part.delete()
+                        }
+                        ok++
+                        val elapsed = (System.currentTimeMillis() - startedAt).coerceAtLeast(1)
+                        TransferHistory.record(
+                            this,
+                            HistoryItem("receive", t.name, written, true, "已下载到 ${dest.absolutePath}", "", t.name,
+                                System.currentTimeMillis(), elapsed, written * 1000L / elapsed)
+                        )
+                    }
+                } catch (e: Exception) {
+                    lastErr = e.message ?: "下载失败"
+                    TransferHistory.record(
+                        this,
+                        HistoryItem("receive", t.name, t.size, false, "下载失败：$lastErr", "", t.name, System.currentTimeMillis(), 0, 0)
+                    )
+                }
+                runOnUiThread { statusView.text = "正在下载 $ok/${targets.size} 项…" }
+            }
+            runOnUiThread {
+                if (ok == targets.size) {
+                    setStatus("已下载 $ok 项到 ${root.absolutePath}")
+                    Toast.makeText(this, "已保存到 ${root.absolutePath}", Toast.LENGTH_LONG).show()
+                } else {
+                    setStatus("已下载 $ok/${targets.size} 项" + (if (lastErr.isEmpty()) "" else "：$lastErr"), true)
+                }
+            }
+        }.start()
     }
 
     private fun uniqueFile(dir: File, name: String): File {
@@ -514,147 +741,104 @@ class RemoteFilesActivity : Activity() {
         }
     }
 
-    private fun downloadSelection() {
-        val targets = visibleEntries().filter { selected.contains(it.path) }
-        if (targets.isEmpty()) {
-            Toast.makeText(this, "请先勾选要下载的文件或文件夹", Toast.LENGTH_SHORT).show()
-            return
-        }
-        statusView.text = "正在下载 ${targets.size} 项到手机…"
-        val baseDir = saveDir()
-        val useHidden = showHidden
-        Thread {
-            var ok = 0
-            var lastErr = ""
-            for (t in targets) {
-                try {
-                    if (t.isDir) {
-                        val zip = File(cacheDir, "remote_${System.currentTimeMillis()}.zip")
-                        try {
-                            LanHttp.download("$base/api/fs/download_zip?path=${enc(t.path)}&show_hidden=${if (useHidden) 1 else 0}", token, zip)
-                            val dest = uniqueFile(baseDir, t.name)
-                            extractZip(zip, dest)
-                            ok++
-                        } finally {
-                            zip.delete()
-                        }
-                    } else {
-                        val dest = uniqueFile(baseDir, t.name)
-                        LanHttp.download("$base/api/fs/download?path=${enc(t.path)}", token, dest)
-                        ok++
-                    }
-                } catch (e: Exception) {
-                    lastErr = e.message ?: "下载失败"
-                }
-                runOnUiThread { statusView.text = "正在下载 $ok/${targets.size} 项…" }
-            }
-            runOnUiThread {
-                statusView.text = if (ok == targets.size) "已下载 $ok 项到 ${baseDir.absolutePath}" else "已下载 $ok/${targets.size} 项" + (if (lastErr.isEmpty()) "" else "：$lastErr")
-                Toast.makeText(this, "下载完成：$ok 项", Toast.LENGTH_SHORT).show()
-            }
-        }.start()
-    }
-
-    private fun deleteSelection() {
-        if (selected.isEmpty()) return
-        AlertDialog.Builder(this).setTitle("删除所选").setMessage("确定删除选中的 ${selected.size} 项吗？")
-            .setPositiveButton("删除") { _, _ -> doDelete() }
-            .setNegativeButton("取消", null)
-            .show()
-    }
-
-    private fun doDelete() {
-        val paths = JSONArray().apply { for (p in selected) put(p) }
-        val body = JSONObject().put("paths", paths).toString().toByteArray(StandardCharsets.UTF_8)
-        statusView.text = "正在删除…"
-        Thread {
-            try {
-                val r = LanHttp.request("$base/api/fs/delete", "POST", token, "application/json", body)
-                runOnUiThread {
-                    if (r.code == 200) {
-                        statusView.text = "已删除"
-                        reload()
-                    } else statusView.text = "删除失败（HTTP ${r.code}）"
-                }
-            } catch (e: Exception) {
-                runOnUiThread { statusView.text = "删除失败：${e.message ?: "网络错误"}" }
-            }
-        }.start()
-    }
-
+    /** Upload goes through the built-in browser: the system DocumentsUI crashes on some phones. */
     private fun pickUpload() {
         if (currentPath.isEmpty()) {
             Toast.makeText(this, "请先进入一个电脑文件夹再上传", Toast.LENGTH_SHORT).show()
             return
         }
-        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "*/*"
-            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        try {
+            startActivityForResult(Intent(this, FileBrowserActivity::class.java).putExtra(FileBrowserActivity.EXTRA_TARGET, "电脑"), REQ_UPLOAD)
+        } catch (e: Exception) {
+            Toast.makeText(this, "无法打开内置文件选择器：${e.message}", Toast.LENGTH_SHORT).show()
         }
-        try { startActivityForResult(i, REQ_UPLOAD) } catch (_: Exception) { Toast.makeText(this, "无法打开文件选择器", Toast.LENGTH_SHORT).show() }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != REQ_UPLOAD || resultCode != RESULT_OK || data == null) return
-        val uris = ArrayList<Uri>()
-        val clip = data.clipData
-        if (clip != null) for (i in 0 until clip.itemCount) clip.getItemAt(i).uri?.let { uris.add(it) }
-        else data.data?.let { uris.add(it) }
-        if (uris.isEmpty()) return
-        val dir = currentPath
-        statusView.text = "正在上传 ${uris.size} 个文件到电脑…"
+        val paths = data.getStringArrayListExtra(FileBrowserActivity.EXTRA_PATHS) ?: return
+        if (paths.isEmpty()) return
+        val jobs = ArrayList<Pair<File, String>>()
+        for (pa in paths) {
+            val f = File(pa)
+            if (f.isDirectory) {
+                f.walkTopDown().forEach { child -> if (child.isFile) jobs.add(child to f.name) }
+            } else if (f.isFile) {
+                jobs.add(f to "")
+            }
+        }
+        if (jobs.isEmpty()) {
+            Toast.makeText(this, "没有可上传的文件", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val destDir = currentPath
+        setStatus("正在上传 ${jobs.size} 个文件到电脑…")
         Thread {
             var ok = 0
             var lastErr = ""
-            for (u in uris) {
+            for ((file, topRel) in jobs) {
+                val startedAt = System.currentTimeMillis()
+                val rel = if (topRel.isEmpty()) "" else "$topRel/${file.name}"
                 try {
-                    val name = displayName(u)
-                    val bytes = contentResolver.openInputStream(u)?.use { inp ->
-                        val bo = ByteArrayOutputStream()
-                        val buf = ByteArray(64 * 1024)
-                        while (true) {
-                            val n = inp.read(buf)
-                            if (n < 0) break
-                            bo.write(buf, 0, n)
-                        }
-                        bo.toByteArray()
-                    } ?: continue
-                    val startBody = JSONObject().put("name", name).put("size", bytes.size.toLong()).put("dest_dir", dir).toString().toByteArray(StandardCharsets.UTF_8)
-                    val st = LanHttp.request("$base/api/upload/start", "POST", token, "application/json", startBody)
-                    if (st.code != 200) throw RuntimeException("开始上传失败（${st.code}）")
-                    val id = JSONObject(st.body).getString("id")
-                    var off = 0
-                    val chunk = 4 * 1024 * 1024
-                    while (off < bytes.size) {
-                        val n = minOf(chunk, bytes.size - off)
-                        val part = bytes.copyOfRange(off, off + n)
-                        val pr = LanHttp.request("$base/api/upload/$id?offset=$off", "PUT", token, "application/octet-stream", part)
-                        if (pr.code != 200) throw RuntimeException("上传分片失败（${pr.code}）")
-                        off += n
-                    }
-                    val fin = LanHttp.request("$base/api/upload/$id/finish", "POST", token, null, null)
-                    if (fin.code != 200) throw RuntimeException("完成上传失败（${fin.code}）")
+                    uploadOneFile(file, rel, destDir, startedAt)
                     ok++
+                    val elapsed = (System.currentTimeMillis() - startedAt).coerceAtLeast(1)
+                    TransferHistory.record(
+                        this,
+                        HistoryItem("send", file.name, file.length(), true, "已上传到电脑 ${destDir.ifEmpty { "共享目录" }}", "",
+                            rel, System.currentTimeMillis(), elapsed, file.length() * 1000L / elapsed)
+                    )
                 } catch (e: Exception) {
                     lastErr = e.message ?: "上传失败"
+                    TransferHistory.record(
+                        this,
+                        HistoryItem("send", file.name, file.length(), false, "上传失败：$lastErr", "", rel, System.currentTimeMillis(), 0, 0)
+                    )
                 }
+                runOnUiThread { statusView.text = "正在上传 $ok/${jobs.size} 个文件…" }
             }
             runOnUiThread {
-                statusView.text = if (ok == uris.size) "已上传 $ok 个文件到当前电脑文件夹" else "已上传 $ok/${uris.size} 个文件" + (if (lastErr.isEmpty()) "" else "：$lastErr")
-                reload()
+                setStatus(if (ok == jobs.size) "已上传 $ok 个文件到当前电脑文件夹" else "已上传 $ok/${jobs.size} 个文件：$lastErr", ok != jobs.size)
+                load(currentPath)
             }
         }.start()
     }
 
-    private fun displayName(u: Uri): String {
-        try {
-            contentResolver.query(u, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-                if (c.moveToFirst()) return c.getString(0)
+    /** Streams one file in 4 MiB chunks so big files never sit in memory, updating the status line as it goes. */
+    private fun uploadOneFile(file: File, rel: String, destDir: String, startedAt: Long) {
+        val total = file.length()
+        val startBody = JSONObject().put("name", file.name).put("size", total).put("dest_dir", destDir)
+            .put("rel", rel).put("mtime", file.lastModified()).toString().toByteArray(StandardCharsets.UTF_8)
+        val st = LanHttp.request("$base/api/upload/start", "POST", token, "application/json", startBody)
+        if (st.code == 401) throw RuntimeException("电脑已取消信任，请重新配对")
+        if (st.code != 200) throw RuntimeException("开始上传失败（HTTP ${st.code}）")
+        val id = JSONObject(st.body).getString("id")
+        val chunk = 4 * 1024 * 1024
+        var offset = 0L
+        FileInputStream(file).use { input ->
+            while (offset < total) {
+                val want = minOf(chunk.toLong(), total - offset).toInt()
+                val buf = ByteArray(want)
+                var got = 0
+                while (got < want) {
+                    val n = input.read(buf, got, want - got)
+                    if (n < 0) break
+                    got += n
+                }
+                if (got <= 0) break
+                val pr = LanHttp.request("$base/api/upload/$id?offset=$offset", "PUT", token, "application/octet-stream", if (got == want) buf else buf.copyOf(got))
+                if (pr.code == 401) throw RuntimeException("电脑已取消信任，请重新配对")
+                if (pr.code != 200) throw RuntimeException("上传分片失败（HTTP ${pr.code}）")
+                offset += got
+                val elapsed = ((System.currentTimeMillis() - startedAt).coerceAtLeast(1)) / 1000.0
+                val speed = (offset / elapsed).toLong()
+                val pct = if (total > 0) offset * 100 / total else 0
+                runOnUiThread { statusView.text = "正在上传 ${file.name}：$pct% · ${sizeText(offset)} / ${sizeText(total)} · ${sizeText(speed)}/s" }
             }
-        } catch (_: Exception) {}
-        return u.lastPathSegment ?: "upload.bin"
+        }
+        val fin = LanHttp.request("$base/api/upload/$id/finish", "POST", token, null, null)
+        if (fin.code != 200) throw RuntimeException("完成上传失败（HTTP ${fin.code}）")
     }
 
     private fun sizeText(n: Long): String {

@@ -61,9 +61,9 @@ class MainActivity : Activity() {
         private const val STATE_CONNECTED = 1
         private const val STATE_ACTIVE = 2
         private const val STATE_CONNECTING = 3
-        private val LINK_GREEN = Color.rgb(22, 163, 74)
-        private val LINK_ORANGE = Color.rgb(245, 158, 11)
-        private val LINK_RED = Color.rgb(220, 38, 38)
+        private val LINK_GREEN get() = Theme.green
+        private val LINK_ORANGE get() = Theme.warn
+        private val LINK_RED get() = Theme.red
     }
 
     private lateinit var status: TextView
@@ -86,6 +86,15 @@ class MainActivity : Activity() {
     private lateinit var logView: TextView
     private lateinit var queueLabel: TextView
     private lateinit var historyBox: LinearLayout
+    private lateinit var queueBox: LinearLayout
+    private lateinit var queueSummary: TextView
+    private lateinit var queueProgress: android.widget.ProgressBar
+    private lateinit var queueToggleBtn: Button
+    private var liveName = ""
+    private var liveOffset = 0L
+    private var liveSize = 0L
+    private var liveSpeed = 0L
+    private var queueBaseSummary = ""
     private lateinit var boardEdit: EditText
     private lateinit var boardStatus: TextView
     private lateinit var indicatorDot: View
@@ -143,12 +152,27 @@ class MainActivity : Activity() {
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == UploadService.ACTION_PROGRESS) {
+                liveName = intent.getStringExtra(UploadService.EXTRA_NAME) ?: ""
+                liveOffset = intent.getLongExtra(UploadService.EXTRA_OFFSET, 0)
+                liveSize = intent.getLongExtra(UploadService.EXTRA_SIZE, 0)
+                liveSpeed = intent.getLongExtra(UploadService.EXTRA_SPEED, 0)
+                updateQueueProgress()
+                return
+            }
             val text = intent?.getStringExtra(UploadService.EXTRA_TEXT) ?: intent?.getStringExtra(ReceiveService.EXTRA_TEXT) ?: return
             if (intent?.action == UploadService.ACTION_STATE) appendLog(text) else {
                 appendLog(text)
                 if (text.contains("已收到：")) renderHistory()
             }
             if (!text.contains("正在传") && !text.contains("正在")) status.text = text
+            if (text.startsWith("已保存：") || text.contains("全部传输完成") || text.contains("发送失败") || text.contains("已停止")) {
+                liveName = ""
+                liveOffset = 0
+                liveSize = 0
+                liveSpeed = 0
+                updateQueueProgress()
+            }
             val progress = text.contains("正在传 ") || text.contains("正在接收 ") || text.contains("正在同步")
             when {
                 progress && trusted -> setLinkState(STATE_ACTIVE)
@@ -160,11 +184,12 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Theme.apply(this)
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_PERMISSIONS)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(243, 245, 249))
+            setBackgroundColor(Theme.bg)
             fitsSystemWindows = true
         }
 
@@ -182,13 +207,13 @@ class MainActivity : Activity() {
         heading.addView(TextView(this).apply {
             text = "Files 闪传"
             textSize = 20f
-            setTextColor(Color.rgb(27, 31, 39))
+            setTextColor(Theme.textPrimary)
             setTypeface(Typeface.DEFAULT_BOLD)
         })
         heading.addView(TextView(this).apply {
             text = "仅 Wi‑Fi 局域网 · 锁屏不断传 · 信任设备免重复配对"
             textSize = 11f
-            setTextColor(Color.rgb(100, 110, 126))
+            setTextColor(Theme.textSecondary)
             setPadding(0, dp(2), 0, 0)
         })
         topBar.addView(heading, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
@@ -206,7 +231,7 @@ class MainActivity : Activity() {
         statusRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = rounded(Color.rgb(232, 240, 255), 8)
+            background = rounded(Theme.infoBg, 8)
             setPadding(dp(12), dp(10), dp(12), dp(10))
         }
         indicatorDot = View(this).apply {
@@ -217,7 +242,7 @@ class MainActivity : Activity() {
         status = TextView(this).apply {
             text = "尚未连接电脑"
             textSize = 13f
-            setTextColor(Color.rgb(30, 58, 138))
+            setTextColor(Theme.infoText)
         }
         statusRow.addView(status, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         root.addView(statusRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
@@ -241,7 +266,7 @@ class MainActivity : Activity() {
                 setPadding(0, dp(10), 0, dp(8))
             }
             val under = View(this).apply {
-                setBackgroundColor(Color.rgb(37, 99, 235))
+                setBackgroundColor(Theme.accent)
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(2))
             }
             cell.addView(label, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
@@ -259,7 +284,7 @@ class MainActivity : Activity() {
         // Scrollable page host.
         contentScroll = ScrollView(this).apply {
             isFillViewport = true
-            setBackgroundColor(Color.rgb(243, 245, 249))
+            setBackgroundColor(Theme.bg)
         }
         pageHost = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -284,7 +309,7 @@ class MainActivity : Activity() {
         actionsCard.addView(TextView(this).apply {
             text = "内置文件浏览器可一次勾选多个文件，也可发送整个文件夹并保留子目录结构；传输中锁屏或切到后台会继续，失败自动重试 3 次。"
             textSize = 11f
-            setTextColor(Color.rgb(110, 120, 135))
+            setTextColor(Theme.textMuted)
             setPadding(0, dp(9), 0, 0)
             setLineSpacing(dp(2).toFloat(), 1f)
         })
@@ -295,14 +320,14 @@ class MainActivity : Activity() {
         recvCard.addView(cardTitle("接收与保存"))
         recvDirLabel = TextView(this).apply {
             textSize = 12f
-            setTextColor(Color.rgb(60, 72, 90))
+            setTextColor(Theme.textBody)
             setPadding(0, dp(6), 0, dp(4))
             setLineSpacing(dp(2).toFloat(), 1f)
         }
         recvCard.addView(recvDirLabel)
         recvCountLabel = TextView(this).apply {
             textSize = 12f
-            setTextColor(Color.rgb(60, 72, 90))
+            setTextColor(Theme.textBody)
             setPadding(0, dp(2), 0, dp(8))
         }
         recvCard.addView(recvCountLabel)
@@ -320,8 +345,8 @@ class MainActivity : Activity() {
         val statsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(8), 0, dp(0)) }
         fun statColumn(title: String): Pair<LinearLayout, TextView> {
             val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            col.addView(TextView(this).apply { text = title; textSize = 11f; setTextColor(Color.rgb(100, 110, 126)) })
-            val value = TextView(this).apply { text = "—"; textSize = 16f; setTextColor(Color.rgb(27, 31, 39)); setTypeface(Typeface.DEFAULT_BOLD); setPadding(0, dp(3), 0, 0) }
+            col.addView(TextView(this).apply { text = title; textSize = 11f; setTextColor(Theme.textSecondary) })
+            val value = TextView(this).apply { text = "—"; textSize = 16f; setTextColor(Theme.textPrimary); setTypeface(Typeface.DEFAULT_BOLD); setPadding(0, dp(3), 0, 0) }
             col.addView(value)
             return Pair(col, value)
         }
@@ -335,19 +360,64 @@ class MainActivity : Activity() {
         statSent = v1; statSize = v2; statSpeed = v3
         transfer.addView(statsCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) })
 
+        // Send queue card: whole-queue pause, per-file pause/stop/remove, reorder.
+        val queueCard = card()
+        queueCard.addView(cardTitle("发送队列"))
+        queueSummary = TextView(this).apply {
+            textSize = 12f
+            setTextColor(Theme.textBody)
+            setPadding(0, dp(4), 0, dp(6))
+        }
+        queueCard.addView(queueSummary)
+        queueProgress = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progress = 0
+            visibility = View.GONE
+        }
+        queueCard.addView(queueProgress, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(6)).apply { bottomMargin = dp(6) })
+        val queueButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        queueToggleBtn = styledButton("暂停队列", false)
+        val queueClearBtn = styledButton("清空待传", false)
+        queueButtons.addView(queueToggleBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
+        queueButtons.addView(queueClearBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        queueCard.addView(queueButtons)
+        queueBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(6), 0, 0) }
+        queueCard.addView(queueBox)
+        transfer.addView(queueCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) })
+        queueToggleBtn.setOnClickListener {
+            val paused = UploadQueue.isPaused(this)
+            UploadQueue.setPaused(this, !paused)
+            if (paused) {
+                UploadService.start(applicationContext)
+                status.text = "继续发送队列"
+            } else {
+                UploadService.requestCancel("")
+                status.text = "队列已暂停，已在传的文件会在当前分片后停下"
+            }
+            renderHistory()
+        }
+        queueClearBtn.setOnClickListener {
+            AlertDialog.Builder(this).setTitle("清空待传队列").setMessage("只会移除还没开始传的文件，已完成的记录会保留。")
+                .setNegativeButton("取消", null).setPositiveButton("清空") { _, _ ->
+                    UploadService.requestCancel("")
+                    UploadQueue.save(applicationContext, emptyList())
+                    renderHistory()
+                }.show()
+        }
+
         // Recent transfers card.
         val historyCard = card()
         historyCard.addView(cardTitle("最近传输"))
         queueLabel = TextView(this).apply {
             textSize = 12f
-            setTextColor(Color.rgb(60, 72, 90))
+            setTextColor(Theme.textBody)
             setPadding(0, dp(4), 0, dp(4))
         }
         historyCard.addView(queueLabel)
         logView = TextView(this).apply {
             text = ""
             textSize = 12f
-            setTextColor(Color.rgb(70, 80, 95))
+            setTextColor(Theme.textBody)
             setPadding(0, dp(2), 0, dp(6))
             setLineSpacing(dp(2).toFloat(), 1f)
         }
@@ -370,12 +440,12 @@ class MainActivity : Activity() {
         boardEdit = EditText(this).apply {
             hint = "在这里输入或粘贴文字、网址，电脑和手机会自动同步"
             textSize = 14f
-            setTextColor(Color.rgb(27, 31, 39))
-            setHintTextColor(Color.rgb(130, 140, 155))
+            setTextColor(Theme.textPrimary)
+            setHintTextColor(Theme.textFieldHint)
             minLines = 4
             maxLines = 10
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-            background = rounded(Color.rgb(250, 251, 253), 5)
+            background = rounded(Theme.card, 5)
             setPadding(dp(10), dp(8), dp(10), dp(8))
         }
         boardEdit.addTextChangedListener(object : TextWatcher {
@@ -389,7 +459,7 @@ class MainActivity : Activity() {
         boardStatus = TextView(this).apply {
             text = "直接在这里修改，改完点「更新白板」，电脑端会自动刷新"
             textSize = 11f
-            setTextColor(Color.rgb(100, 110, 126))
+            setTextColor(Theme.textSecondary)
             setPadding(0, dp(6), 0, dp(8))
         }
         boardCard.addView(boardStatus)
@@ -419,7 +489,7 @@ class MainActivity : Activity() {
         connectCard.addView(TextView(this).apply {
             text = "同一 Wi‑Fi 下点「自动查找电脑」或「扫码连接」；配对一次后本机就是信任设备，电脑端口和配对码都会保留，不用每次重输。"
             textSize = 12f
-            setTextColor(Color.rgb(100, 110, 126))
+            setTextColor(Theme.textSecondary)
             setPadding(0, dp(4), 0, dp(8))
             setLineSpacing(dp(2).toFloat(), 1f)
         })
@@ -453,14 +523,14 @@ class MainActivity : Activity() {
         }
         trustedName = TextView(this).apply {
             textSize = 13f
-            setTextColor(Color.rgb(27, 31, 39))
+            setTextColor(Theme.textPrimary)
             setTypeface(Typeface.DEFAULT_BOLD)
         }
         trustedBox.addView(trustedName)
         trustedBox.addView(TextView(this).apply {
             text = "这台电脑已加入信任设备：以后直接选择文件发送，无需再扫码或输入验证码。"
             textSize = 12f
-            setTextColor(Color.rgb(100, 110, 126))
+            setTextColor(Theme.textSecondary)
             setPadding(0, dp(4), 0, dp(8))
         })
         val trustButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -478,7 +548,7 @@ class MainActivity : Activity() {
         settingsPage.addView(TextView(this).apply {
             text = "设置"
             textSize = 18f
-            setTextColor(Color.rgb(27, 31, 39))
+            setTextColor(Theme.textPrimary)
             setTypeface(Typeface.DEFAULT_BOLD)
             setPadding(dp(2), 0, 0, dp(8))
         })
@@ -486,7 +556,7 @@ class MainActivity : Activity() {
         permissionCard.addView(cardTitle("文件访问权限"))
         permissionStatus = TextView(this).apply {
             textSize = 12f
-            setTextColor(Color.rgb(100, 110, 126))
+            setTextColor(Theme.textSecondary)
             setPadding(0, dp(4), 0, dp(8))
             setLineSpacing(dp(2).toFloat(), 1f)
         }
@@ -500,7 +570,7 @@ class MainActivity : Activity() {
         recvSettingsCard.addView(cardTitle("接收文件夹"))
         recvDirSettingsLabel = TextView(this).apply {
             textSize = 12f
-            setTextColor(Color.rgb(60, 72, 90))
+            setTextColor(Theme.textBody)
             setPadding(0, dp(6), 0, dp(8))
             setLineSpacing(dp(2).toFloat(), 1f)
         }
@@ -511,6 +581,16 @@ class MainActivity : Activity() {
         recvSettingsButtons.addView(recvPickSettingsBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
         recvSettingsButtons.addView(recvResetSettingsBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         recvSettingsCard.addView(recvSettingsButtons)
+        val recvCopyBtn = styledButton("复制接收路径", false)
+        recvCopyBtn.setOnClickListener {
+            val custom = (prefs.getString("recv_dir", "") ?: "").trim()
+            val path = if (custom.isNotEmpty() && File(custom).isDirectory) custom
+            else ReceiveService.defaultRecvDir(applicationContext).absolutePath
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("Files 闪传接收路径", path))
+            Toast.makeText(this, "已复制：$path", Toast.LENGTH_SHORT).show()
+        }
+        recvSettingsCard.addView(recvCopyBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
         settingsPage.addView(recvSettingsCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) })
 
         val behaviorCard = card()
@@ -518,11 +598,116 @@ class MainActivity : Activity() {
         behaviorCard.addView(TextView(this).apply {
             text = "传输在系统前台服务中运行，锁屏或切到后台不会中断；失败自动重试 3 次。收到电脑文件时，若已设置默认接收文件夹，会直接保存到该文件夹，不再自动创建日期/发送方子文件夹。"
             textSize = 12f
-            setTextColor(Color.rgb(100, 110, 126))
+            setTextColor(Theme.textSecondary)
             setPadding(0, dp(6), 0, dp(0))
             setLineSpacing(dp(2).toFloat(), 1f)
         })
         settingsPage.addView(behaviorCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) })
+
+        // 外观：跟随系统 / 浅色 / 深色（整端同一套配色）
+        val themeCard = card()
+        themeCard.addView(cardTitle("外观"))
+        val themeHint = TextView(this).apply {
+            text = "整端配色随这里切换；「跟随系统」会跟着手机的深色模式自动变。"
+            textSize = 12f
+            setTextColor(Theme.textSecondary)
+            setPadding(0, dp(4), 0, dp(8))
+            setLineSpacing(dp(2).toFloat(), 1f)
+        }
+        themeCard.addView(themeHint)
+        val themeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val themeModes = listOf(Theme.MODE_SYSTEM to "跟随系统", Theme.MODE_LIGHT to "浅色", Theme.MODE_DARK to "深色")
+        val themeButtons = mutableListOf<Button>()
+        for ((mode, label) in themeModes) {
+            val b = styledButton(label, Theme.mode(this) == mode)
+            b.textSize = 12f
+            b.setOnClickListener {
+                if (Theme.mode(this) != mode) {
+                    Theme.setMode(this, mode)
+                    recreate()
+                }
+            }
+            themeButtons.add(b)
+            themeRow.addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(4) })
+        }
+        themeCard.addView(themeRow)
+        settingsPage.addView(themeCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) })
+
+        // 设备与网络：电脑上显示的名字、仅 Wi‑Fi 限制
+        val deviceCard = card()
+        deviceCard.addView(cardTitle("设备与网络"))
+        deviceCard.addView(TextView(this).apply {
+            text = "这台手机在电脑「信任设备」里显示的名字"
+            textSize = 12f
+            setTextColor(Theme.textSecondary)
+            setPadding(0, dp(4), 0, dp(4))
+        })
+        val deviceNameEdit = EditText(this).apply {
+            textSize = 14f
+            setSingleLine()
+            setText(DeviceInfo.name(this@MainActivity))
+            setTextColor(Theme.textPrimary)
+            setHintTextColor(Theme.textFieldHint)
+            hint = "设备名称"
+            background = rounded(Theme.cardAlt, 5)
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+        }
+        deviceCard.addView(deviceNameEdit, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        val nameSave = styledButton("保存名称", true)
+        nameSave.setOnClickListener {
+            val v = deviceNameEdit.text.toString().trim()
+            if (v.isEmpty()) {
+                Toast.makeText(this, "名称不能为空", Toast.LENGTH_SHORT).show()
+            } else {
+                DeviceInfo.set(this, v)
+                Toast.makeText(this, "已保存，电脑下次连接会显示新名称", Toast.LENGTH_SHORT).show()
+            }
+        }
+        deviceCard.addView(nameSave, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
+        val wifiSwitch = android.widget.Switch(this).apply {
+            text = "只在 Wi‑Fi 下传输"
+            textSize = 13f
+            setTextColor(Theme.textPrimary)
+            isChecked = prefs.getBoolean("wifi_only", false)
+            setPadding(0, dp(10), 0, 0)
+            setOnCheckedChangeListener { _, checked ->
+                prefs.edit().putBoolean("wifi_only", checked).apply()
+                status.text = if (checked) "已开启：非 Wi‑Fi 时不会发起传输" else "已关闭 Wi‑Fi 限制"
+            }
+        }
+        deviceCard.addView(wifiSwitch)
+        settingsPage.addView(deviceCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) })
+
+        // 清理：历史记录与缓存
+        val cleanCard = card()
+        cleanCard.addView(cardTitle("清理"))
+        cleanCard.addView(TextView(this).apply {
+            text = "历史记录最多保留 100 条；缓存是解码和缩略图留下的临时文件，可随时清掉。"
+            textSize = 12f
+            setTextColor(Theme.textSecondary)
+            setPadding(0, dp(4), 0, dp(8))
+            setLineSpacing(dp(2).toFloat(), 1f)
+        })
+        val cleanButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val clearHistoryBtn = styledButton("清空历史", false)
+        val clearCacheBtn = styledButton("清理缓存", false)
+        cleanButtons.addView(clearHistoryBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
+        cleanButtons.addView(clearCacheBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        cleanCard.addView(cleanButtons)
+        clearHistoryBtn.setOnClickListener {
+            TransferHistory.clear(applicationContext)
+            renderHistory()
+            Toast.makeText(this, "历史记录已清空", Toast.LENGTH_SHORT).show()
+        }
+        clearCacheBtn.setOnClickListener {
+            var freed = 0L
+            for (dir in listOf(cacheDir, externalCacheDir)) {
+                if (dir == null) continue
+                dir.listFiles()?.forEach { f -> freed += f.length(); f.deleteRecursively() }
+            }
+            Toast.makeText(this, "已清理缓存 ${sizeText(freed)}", Toast.LENGTH_SHORT).show()
+        }
+        settingsPage.addView(cleanCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) })
 
         val aboutCard = card()
         aboutCard.addView(cardTitle("关于"))
@@ -530,7 +715,7 @@ class MainActivity : Activity() {
         aboutCard.addView(TextView(this).apply {
             text = "Files 闪传 · Android 伴侣 App · 版本 $versionName\n仅局域网直连，不上传云端。"
             textSize = 12f
-            setTextColor(Color.rgb(100, 110, 126))
+            setTextColor(Theme.textSecondary)
             setPadding(0, dp(6), 0, dp(0))
             setLineSpacing(dp(2).toFloat(), 1f)
         })
@@ -605,7 +790,7 @@ class MainActivity : Activity() {
         settingsPage.visibility = View.GONE
         tabButtons.forEachIndexed { i, pair ->
             val on = i == index
-            pair.first.setTextColor(if (on) Color.rgb(37, 99, 235) else Color.rgb(100, 110, 126))
+            pair.first.setTextColor(if (on) Theme.accent else Theme.textSecondary)
             pair.first.setTypeface(if (on) Typeface.DEFAULT_BOLD else Typeface.DEFAULT)
             pair.second.visibility = if (on) View.VISIBLE else View.INVISIBLE
         }
@@ -774,7 +959,7 @@ class MainActivity : Activity() {
             val label = TextView(this).apply {
                 text = "v$v · " + t.replace("\n", " ").take(50)
                 textSize = 13f
-                setTextColor(Color.rgb(36, 48, 68))
+                setTextColor(Theme.chipText)
                 maxLines = 2
             }
             row.addView(label, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
@@ -913,7 +1098,7 @@ class MainActivity : Activity() {
 
     private fun card(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = rounded(Color.WHITE, 10)
+        background = rounded(Theme.card, 10)
         setPadding(dp(14), dp(14), dp(14), dp(14))
         elevation = dp(1).toFloat()
     }
@@ -921,7 +1106,7 @@ class MainActivity : Activity() {
     private fun cardTitle(text: String): TextView = TextView(this).apply {
         this.text = text
         textSize = 15f
-        setTextColor(Color.rgb(27, 31, 39))
+        setTextColor(Theme.textPrimary)
         setTypeface(Typeface.DEFAULT_BOLD)
     }
 
@@ -930,8 +1115,8 @@ class MainActivity : Activity() {
         isAllCaps = false
         textSize = 14f
         stateListAnimator = null
-        background = rounded(if (primary) Color.rgb(37, 99, 235) else Color.rgb(232, 237, 247), 6)
-        setTextColor(if (primary) Color.WHITE else Color.rgb(36, 48, 68))
+        background = rounded(if (primary) Theme.accent else Theme.chip, 6)
+        setTextColor(if (primary) Theme.onAccent else Theme.chipText)
         setPadding(dp(12), dp(10), dp(12), dp(10))
         minHeight = 0
         minimumHeight = 0
@@ -960,7 +1145,7 @@ class MainActivity : Activity() {
         }
         val pathView = TextView(this).apply {
             textSize = 12f
-            setTextColor(Color.rgb(36, 48, 68))
+            setTextColor(Theme.chipText)
             setPadding(0, dp(4), 0, dp(8))
         }
         val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -994,7 +1179,7 @@ class MainActivity : Activity() {
                 list.addView(TextView(this@MainActivity).apply {
                     text = "（没有子文件夹）"
                     textSize = 12f
-                    setTextColor(Color.rgb(120, 130, 145))
+                    setTextColor(Theme.textMuted)
                     setPadding(dp(4), dp(10), dp(4), dp(10))
                 })
             }
@@ -1002,7 +1187,7 @@ class MainActivity : Activity() {
                 list.addView(TextView(this@MainActivity).apply {
                     text = "📁  ${d.name}"
                     textSize = 14f
-                    setTextColor(Color.rgb(36, 48, 68))
+                    setTextColor(Theme.chipText)
                     setPadding(dp(4), dp(11), dp(4), dp(11))
                     setOnClickListener { current = d; render() }
                 })
@@ -1052,6 +1237,9 @@ class MainActivity : Activity() {
         val text = if (custom.isNotEmpty() && File(custom).isDirectory) {
             recvResetBtn.visibility = View.VISIBLE
             "保存到：$custom（自定义文件夹）"
+        } else if (custom.isNotEmpty()) {
+            recvResetBtn.visibility = View.VISIBLE
+            "原接收文件夹已不存在：$custom\n请点「更改文件夹」重新选择，或点「恢复默认」。"
         } else {
             recvResetBtn.visibility = View.GONE
             "保存到：下载/Files闪传（默认；未授权所有文件访问权限时使用应用专属目录）"
@@ -1143,6 +1331,7 @@ class MainActivity : Activity() {
         super.onStart()
         val f = IntentFilter().apply {
             addAction(UploadService.ACTION_STATE)
+            addAction(UploadService.ACTION_PROGRESS)
             addAction(ReceiveService.ACTION_STATE)
         }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, f, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(receiver, f)
@@ -1332,7 +1521,7 @@ class MainActivity : Activity() {
         status.text = "正在配对…"
         Thread {
             try {
-                val body = JSONObject().put("code", code).put("name", Build.MODEL ?: "Android 手机").put("device_id", deviceId).toString().toByteArray(StandardCharsets.UTF_8)
+                val body = JSONObject().put("code", code).put("name", DeviceInfo.name(applicationContext)).put("device_id", deviceId).toString().toByteArray(StandardCharsets.UTF_8)
                 val resp = LanHttp.request("$base/api/pair", "POST", null, "application/json", body)
                 val rc = resp.code
                 val text = resp.body
@@ -1592,6 +1781,117 @@ class MainActivity : Activity() {
         }.start()
     }
 
+    // ---------------------------------------------------------------- send queue UI
+
+    /** Queue card: overall pause, current file progress, and one row per waiting file. */
+    private fun renderQueue(queue: List<QueueItem>) {
+        if (!::queueBox.isInitialized) return
+        val paused = UploadQueue.isPaused(this)
+        val remaining = queue.sumOf { (it.size - it.offset).coerceAtLeast(0) }
+        queueBaseSummary = if (queue.isEmpty()) {
+            "队列是空的。选文件或文件夹发送后，会在这里显示每个文件的进度。"
+        } else {
+            val pausedCount = queue.count { it.paused }
+            "共 ${queue.size} 项 · 待传 ${sizeText(remaining)}" + (if (pausedCount > 0) " · ${pausedCount} 项已单独暂停" else "") + (if (paused) " · 队列已暂停" else "")
+        }
+        queueSummary.text = queueBaseSummary
+        queueToggleBtn.text = if (paused) "继续队列" else "暂停队列"
+        queueToggleBtn.isEnabled = queue.isNotEmpty()
+        queueToggleBtn.alpha = if (queue.isEmpty()) 0.5f else 1f
+        updateQueueProgress()
+        queueBox.removeAllViews()
+        for ((index, item) in queue.withIndex()) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = rounded(Theme.cardAlt, 6)
+                setPadding(dp(10), dp(8), dp(10), dp(8))
+            }
+            val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            top.addView(TextView(this).apply {
+                text = "${index + 1}. ${item.name}"
+                textSize = 13f
+                setTextColor(if (item.paused) Theme.textMuted else Theme.textPrimary)
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            val transfering = liveName == item.name && liveSize > 0 && !item.paused
+            val state = when {
+                item.paused -> "已暂停"
+                transfering -> "${liveOffset * 100 / maxOf(1L, liveSize)}%"
+                item.offset > 0 -> "已传 ${item.offset * 100 / maxOf(1L, item.size)}%"
+                else -> "等待"
+            }
+            top.addView(TextView(this).apply {
+                text = state
+                textSize = 11f
+                setTextColor(if (item.paused) Theme.warn else Theme.textSecondary)
+            })
+            row.addView(top)
+            row.addView(TextView(this).apply {
+                text = sizeText(item.size) + (if (item.rel.isNotEmpty()) " · 保存到 ${item.rel}" else "")
+                textSize = 11f
+                setTextColor(Theme.textSecondary)
+                setPadding(0, dp(2), 0, 0)
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
+            })
+            val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(6), 0, 0) }
+            fun action(label: String, enabled: Boolean = true, onClick: () -> Unit): Button {
+                val b = styledButton(label, false)
+                b.textSize = 11f
+                b.isAllCaps = false
+                b.setPadding(dp(6), dp(5), dp(6), dp(5))
+                b.minHeight = 0
+                b.minimumHeight = 0
+                b.isEnabled = enabled
+                b.alpha = if (enabled) 1f else 0.4f
+                b.setOnClickListener { onClick() }
+                return b
+            }
+            val weight = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            if (transfering) {
+                actions.addView(action("停止") {
+                    UploadService.requestCancel(item.uri)
+                    status.text = "已请求停止 ${item.name}，已传部分会保留"
+                    renderHistory()
+                }, LinearLayout.LayoutParams(weight).apply { rightMargin = dp(4) })
+            }
+            actions.addView(action(if (item.paused) "继续" else "暂停") {
+                UploadQueue.setItemPaused(applicationContext, item, !item.paused)
+                if (item.paused && !UploadQueue.isPaused(applicationContext)) UploadService.start(applicationContext)
+                renderHistory()
+            }, LinearLayout.LayoutParams(weight).apply { rightMargin = dp(4) })
+            actions.addView(action("上移", index > 0) {
+                UploadQueue.move(applicationContext, item, -1)
+                renderHistory()
+            }, LinearLayout.LayoutParams(weight).apply { rightMargin = dp(4) })
+            actions.addView(action("下移", index < queue.size - 1) {
+                UploadQueue.move(applicationContext, item, 1)
+                renderHistory()
+            }, LinearLayout.LayoutParams(weight).apply { rightMargin = dp(4) })
+            actions.addView(action("删除") {
+                UploadQueue.remove(applicationContext, item)
+                renderHistory()
+            }, weight)
+            row.addView(actions)
+            queueBox.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(3); bottomMargin = dp(3)
+            })
+        }
+    }
+
+    private fun updateQueueProgress() {
+        if (!::queueProgress.isInitialized) return
+        val active = liveName.isNotEmpty() && liveSize > 0 && liveOffset in 0..liveSize
+        queueProgress.visibility = if (active) View.VISIBLE else View.GONE
+        if (!active) return
+        queueProgress.progress = (liveOffset * 100 / maxOf(1L, liveSize)).toInt()
+        val speed = if (liveSpeed > 0) " · ${sizeText(liveSpeed)}/s" else ""
+        if (::queueSummary.isInitialized) {
+            queueSummary.text = "$queueBaseSummary\n正在传 ${liveName} · ${liveOffset * 100 / maxOf(1L, liveSize)}%$speed"
+        }
+    }
+
     // ---------------------------------------------------------------- history UI
 
     private fun renderHistory() {
@@ -1600,6 +1900,7 @@ class MainActivity : Activity() {
             val queue = UploadQueue.load(applicationContext)
             val history = TransferHistory.load(applicationContext)
             queueLabel.text = if (queue.isEmpty()) "待发送：0 项" else "待发送：${queue.size} 项（锁屏也会继续传）"
+            renderQueue(queue)
             val sent = history.filter { it.direction != "receive" && it.ok }
             val received = history.count { it.direction == "receive" && it.ok }
             if (::recvCountLabel.isInitialized) recvCountLabel.text = "本次已接收 $received 个文件"
@@ -1616,7 +1917,7 @@ class MainActivity : Activity() {
                 historyBox.addView(TextView(this).apply {
                     text = "暂无传输记录。发送到电脑或从电脑发到手机的文件会显示在这里；失败的发送可以点「重试」。"
                     textSize = 12f
-                    setTextColor(Color.rgb(110, 120, 135))
+                    setTextColor(Theme.textMuted)
                     setPadding(0, dp(6), 0, dp(6))
                 })
                 return@runOnUiThread
@@ -1625,7 +1926,7 @@ class MainActivity : Activity() {
             for (h in history.take(15)) {
                 val row = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
-                    background = rounded(Color.rgb(246, 248, 252), 6)
+                    background = rounded(Theme.cardAlt, 6)
                     setPadding(dp(10), dp(8), dp(10), dp(8))
                 }
                 val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -1634,27 +1935,27 @@ class MainActivity : Activity() {
                 top.addView(TextView(this).apply {
                     text = "$arrow $dir"
                     textSize = 11f
-                    setTextColor(if (h.ok) Color.rgb(21, 128, 61) else Color.rgb(185, 28, 28))
+                    setTextColor(if (h.ok) Theme.green else Theme.red)
                     setTypeface(Typeface.DEFAULT_BOLD)
                 })
                 top.addView(TextView(this).apply {
                     text = "  ${h.name}"
                     textSize = 13f
-                    setTextColor(Color.rgb(27, 31, 39))
+                    setTextColor(Theme.textPrimary)
                     maxLines = 1
                     ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
                 }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                 top.addView(TextView(this).apply {
                     text = if (h.ok) "完成" else "失败"
                     textSize = 11f
-                    setTextColor(if (h.ok) Color.rgb(21, 128, 61) else Color.rgb(185, 28, 28))
+                    setTextColor(if (h.ok) Theme.green else Theme.red)
                 })
                 row.addView(top)
                 val perf = if (h.elapsedMs > 0) " · 耗时 ${fmtDuration(h.elapsedMs)} · 平均 ${sizeText(h.avgBps)}/s" else ""
                 row.addView(TextView(this).apply {
                     text = "${fmt.format(Date(h.time))} · ${sizeText(h.size)} · ${h.detail}$perf"
                     textSize = 11f
-                    setTextColor(Color.rgb(95, 106, 122))
+                    setTextColor(Theme.textSecondary)
                     setPadding(0, dp(3), 0, 0)
                     setLineSpacing(dp(1).toFloat(), 1f)
                 })
