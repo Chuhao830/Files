@@ -64,7 +64,7 @@ class ReceiveService : Service() {
                 val canWrite = ctx.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED
                 if (canWrite) Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS) else (ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: ctx.filesDir)
             }
-            return File(base, getString(R.string.s0149))
+            return File(base, ctx.getString(R.string.s0149))
         }
     }
 

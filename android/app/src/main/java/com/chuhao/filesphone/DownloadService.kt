@@ -71,7 +71,7 @@ class DownloadService : Service() {
     override fun onCreate() {
         super.onCreate()
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.s0284), NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, "闪传下载", NotificationManager.IMPORTANCE_LOW))
         val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
         wifiLock = wifi.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "files-phone-download").also { it.acquire() }
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -80,8 +80,8 @@ class DownloadService : Service() {
         base = (prefs.getString("server", "") ?: "").trimEnd('/')
         token = prefs.getString("token", "") ?: ""
         try {
-            if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIF_ID, notification(getString(R.string.s0285), null), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-            else startForeground(NOTIF_ID, notification(getString(R.string.s0285), null))
+            if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIF_ID, notification("准备下载…", null), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            else startForeground(NOTIF_ID, notification("准备下载…", null))
         } catch (_: Exception) {
         }
     }
@@ -90,7 +90,7 @@ class DownloadService : Service() {
         when (intent?.action) {
             ACTION_CANCEL -> {
                 cancelRequested = true
-                broadcast(getString(R.string.s0286), running = true)
+                broadcast("已取消下载", running = true)
             }
             ACTION_START -> {
                 val items = intent.getStringExtra(EXTRA_ITEMS) ?: ""
@@ -125,7 +125,7 @@ class DownloadService : Service() {
         )
         val b = Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle(getString(R.string.s0287))
+            .setContentTitle("Files 闪传 · 下载")
             .setContentText(text)
             .setContentIntent(open)
             .addAction(
@@ -175,7 +175,7 @@ class DownloadService : Service() {
         } catch (_: Exception) {
         }
         if (targets.isEmpty() || base.isEmpty() || token.isEmpty()) {
-            finish(getString(R.string.s0288))
+            finish("没有可下载的项目")
             return
         }
         val root = recvRoot()
@@ -230,9 +230,9 @@ class DownloadService : Service() {
                     TransferHistory.record(this, HistoryItem("receive", t.name, written, true, "已下载到 ${dest.absolutePath}", "", t.name, System.currentTimeMillis(), elapsed, written * 1000L / elapsed))
                 }
             } catch (e: Exception) {
-                lastErr = e.message ?: getString(R.string.s0289)
+                lastErr = e.message ?: "下载失败"
                 TransferHistory.record(this, HistoryItem("receive", t.name, t.size, false, "下载失败：$lastErr", "", t.name, System.currentTimeMillis(), 0, 0))
-                if (lastErr.contains(getString(R.string.s0290))) break
+                if (lastErr.contains("已取消")) break
             }
         }
         val text = when {
@@ -250,7 +250,7 @@ class DownloadService : Service() {
                 NOTIF_ID,
                 Notification.Builder(this, CHANNEL)
                     .setSmallIcon(android.R.drawable.stat_sys_download_done)
-                    .setContentTitle(getString(R.string.s0287))
+                    .setContentTitle("Files 闪传 · 下载")
                     .setContentText(text)
                     .setAutoCancel(true)
                     .build()
