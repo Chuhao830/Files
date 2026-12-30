@@ -86,7 +86,8 @@ jobs:
             if (-not $top) { $top = $rootEl.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond) }
             Click-Element $top '^(闪传页|Ferry)$' 380 78
             Start-Sleep -Seconds 3
-            Click-Element $top '^(无线调试|Wireless debugging)$' 481 161
+            $debugX = if ($lang -eq 'en') { 590 } else { 481 }
+            Click-Element $top '^(无线调试|Wireless debugging)$' $debugX 161
             Start-Sleep -Seconds 12
             Save-Screen (Join-Path $env:GITHUB_WORKSPACE "verify-i18n-$lang.png")
             Stop-Process -Id $window.Id -Force -ErrorAction SilentlyContinue

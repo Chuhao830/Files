@@ -341,6 +341,11 @@ pub fn t(tr: &'static str) -> &'static str {
     if is_tr() {
         return tr;
     }
+    // Chinese source texts added for the phone-transfer pages keep their Chinese in Chinese locales even when an
+    // English entry exists for every other language (see `zh`).
+    if is_zh() && has_cjk(tr) {
+        return tr;
+    }
     match lookup(tr) {
         Some(s) => s,
         None => {
@@ -354,7 +359,7 @@ pub fn t(tr: &'static str) -> &'static str {
 /// words translated on their own and the key as it is, instead of the Turkish text (issue 415: Undo and Redo's buttons said
 /// "Geri al" in Polish).
 pub fn t_tip(tr: &'static str) -> String {
-    if is_tr() {
+    if is_tr() || (is_zh() && has_cjk(tr)) {
         return tr.to_string();
     }
     if let Some(s) = lookup(tr) {
@@ -386,7 +391,7 @@ fn coded(s: &str) -> Option<(&str, &str)> {
 }
 
 pub fn td(s: &str) -> String {
-    if is_tr() {
+    if is_tr() || (is_zh() && has_cjk(s)) {
         return s.to_string();
     }
     if let Some(t) = lookup(s) {
@@ -445,14 +450,21 @@ pub fn items_selected(n: usize) -> String {
     counted(n, "{n} öğe seçildi", "@selected_one", "@selected_other", "{n} item selected", "{n} items selected")
 }
 
+/// Whether the active language is a Chinese locale (zh-CN, zh-Hans, ...).
+fn is_zh() -> bool {
+    matches!(active(), Lang::Other(i) if LOCALES.get(i as usize).is_some_and(|l| l.0.starts_with("zh")))
+}
+
+/// Whether a text contains a CJK character (a Chinese source text, not a Turkish key).
+fn has_cjk(s: &str) -> bool {
+    s.chars().any(|c| ('\u{4e00}'..='\u{9fff}').contains(&c))
+}
+
 /// Translates a Chinese UI text added for phone transfer / wireless debugging.
 /// Chinese locales keep the source text; English, Turkish and other languages fall back to the
 /// English entry in `EN` (locale-specific translations can be added under the key's own id later).
 pub fn zh(s: &'static str) -> &'static str {
-    match active() {
-        Lang::Other(i) if LOCALES.get(i as usize).is_some_and(|l| l.0.starts_with("zh")) => s,
-        _ => EN.get(s).copied().unwrap_or(s),
-    }
+    if is_zh() { s } else { EN.get(s).copied().unwrap_or(s) }
 }
 
 /// Translate a UI source text that may be either a Turkish key (`t`) or a Chinese phone-transfer text (`zh`).
