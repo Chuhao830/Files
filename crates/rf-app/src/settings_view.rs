@@ -1435,7 +1435,8 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
                                     let tops = CAT_TOPS.with(|t| t.borrow().clone());
                                     if !tops.is_empty() {
                                         let offset = f32::from(scroll_events.offset().y);
-                                        let at_bottom = scroll_events.offset().y <= scroll_events.max_offset().y + px(2.);
+                                        // Scroll offsets are zero or negative; `max_offset` is the positive distance.
+                                        let at_bottom = -scroll_events.offset().y >= scroll_events.max_offset().y - px(2.);
                                         let mut cat = tops[0].0;
                                         if at_bottom {
                                             cat = tops[tops.len() - 1].0;

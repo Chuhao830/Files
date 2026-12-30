@@ -139,13 +139,21 @@ jobs:
           # Settings long page: top, mid and bottom, so the left rail highlight can be checked while scrolling.
           $cfgSet = 'C:\verify\files\data-settings'
           Remove-Item $cfgSet -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Path $cfgSet -Force | Out-Null
+          @('square_corners = true','language = "zh-Hans"') | Set-Content -Path "$cfgSet\settings.toml" -Encoding UTF8
           $w = Start-Files $cfgSet '--settings=general'
           Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'settings-top.png')
           Click-Left 650 420
           Start-Sleep -Milliseconds 300
-          Wheel -10
+          Wheel -6
           Start-Sleep -Milliseconds 600
-          Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'settings-mid.png')
+          Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'settings-mid1.png')
+          Wheel -14
+          Start-Sleep -Milliseconds 600
+          Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'settings-mid2.png')
+          Wheel -18
+          Start-Sleep -Milliseconds 600
+          Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'settings-mid3.png')
           Wheel -80
           Start-Sleep -Milliseconds 800
           Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'settings-bottom.png')

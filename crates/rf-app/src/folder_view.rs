@@ -6257,16 +6257,18 @@ impl FolderView {
 
     fn list_cell_chrome(&self) -> f32 {
         // Horizontal space the list row spends besides the name: both side paddings, the
-        // row's Explorer left inset, the icon and the 4 px icon-to-name gap. Keep this in
-        // sync with the GridStyle::List row below; leaving the v1.2.61 EXPLORER_ROW_LEFT_PAD
-        // out here made short names size their column to the extension only.
-        self.icon_size + EXPLORER_ROW_LEFT_PAD + f32::from(self.spacing_pad()) * 2. + 4.
+        // row's left inset, the icon and the 4 px icon-to-name gap. Keep this in sync with
+        // the GridStyle::List row below. v1.2.61 added a 28 px inset to the row without
+        // updating this formula; the same 28 px is now accounted for, and List uses the
+        // Explorer-measured 12 px inset (102 px cell for T001.xlsx, 112 px pitch).
+        self.icon_size + LIST_ROW_LEFT_PAD + f32::from(self.spacing_pad()) * 2. + 4.
     }
 
-    /// Explorer List leaves 10 px between its 80 px T001.xlsx columns at the tightest spacing
-    /// stop (pitch 90 px); looser stops add the spacing slider's increase on top of that.
+    /// Explorer List has a 102 px cell for T001.xlsx at 100 % and a 112 px column pitch
+    /// (10 px between cells) at the default spacing; looser stops add the spacing slider's
+    /// increase on top of that.
     fn list_column_gap(&self) -> Pixels {
-        self.spacing_gap() + px(9.)
+        self.spacing_gap() + px(6.)
     }
 
     /// The shell/thumbnail request in physical pixels for the current logical icon size.
@@ -6324,7 +6326,7 @@ impl FolderView {
                 .width;
             most = most.max(f32::from(w));
         }
-        let w = (most + self.list_cell_chrome()).clamp(LIST_COL_MIN, LIST_COL_MAX);
+        let w = (most + self.list_cell_chrome()).clamp(LIST_COL_FIT_MIN, LIST_COL_MAX);
         let widths = vec![w; cols];
         self.list_widths = Some((key, widths.clone()));
         widths
@@ -6378,7 +6380,7 @@ impl FolderView {
                 .width;
             most = most.max(f32::from(w));
         }
-        let w = (most + self.list_cell_chrome()).max(LIST_COL_MIN);
+        let w = (most + self.list_cell_chrome()).max(LIST_COL_FIT_MIN);
         self.list_fit = Some((key, w));
         w
     }
@@ -7488,7 +7490,7 @@ impl FolderView {
                 }
                 GridStyle::List => h_flex()
                     .px(self.spacing_pad())
-                    .pl(self.spacing_pad() + px(EXPLORER_ROW_LEFT_PAD))
+                    .pl(self.spacing_pad() + px(LIST_ROW_LEFT_PAD))
                     // Explorer's List icon sits 4 px from its name; the column-width probe
                     // (`list_cell_chrome`) accounts for this inset, icon and gap.
                     .when(show_file_icons, |d| d.gap_1())
@@ -13895,6 +13897,11 @@ const LIST_PAD_LEFT: f32 = 6.;
 /// The List filled column by column: a column's narrowest and widest, what a cell adds to its name (the icon, the gaps and the
 /// padding), and the most items whose names are measured for the columns' widths.
 const LIST_COL_MIN: f32 = 80.;
+/// Explorer List's measured minimum cell width for its shortest 12 px names (T001.xlsx at 100 %).
+const LIST_COL_FIT_MIN: f32 = 102.;
+/// Explorer List's icon inset inside a column cell (measured 47 px from the pane edge: 35 px of
+/// pane gutter and padding, then the row's own 12 px).
+const LIST_ROW_LEFT_PAD: f32 = 12.;
 const LIST_COL_MAX: f32 = 260.;
 /// The list's icon is drawn at 20 CSS px in its compact row metrics.
 const LIST_ICON_BASE: f32 = 20.;
