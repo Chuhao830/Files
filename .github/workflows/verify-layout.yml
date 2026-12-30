@@ -148,8 +148,35 @@ jobs:
             Save-Screen (Join-Path $env:GITHUB_WORKSPACE ("files-" + $mode.Name + ".png"))
           }
           Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+
+          # Reveal check: launch with Explorer's /select,<file> for a file near the bottom of a long folder.
+          $deep = 'C:\probe\deep'
+          Remove-Item $deep -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Path $deep -Force | Out-Null
+          1..120 | ForEach-Object { Set-Content -LiteralPath (Join-Path $deep ('file_{0:d3}.txt' -f $_)) -Value 'x' }
+          Set-Content -LiteralPath (Join-Path $deep 'target_last_file.txt') -Value 'target'
+          Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 1
+          $configDir2 = "C:\verify\files\data-reveal"
+          Remove-Item $configDir2 -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Path $configDir2 -Force | Out-Null
+          @('square_corners = true','language = "zh-Hans"') | Set-Content -Path "$configDir2\settings.toml" -Encoding UTF8
+          $env:RUSTYFILES_CONFIG_DIR = $configDir2
+          $target = Join-Path $deep 'target_last_file.txt'
+          Start-Process C:\verify\files\files.exe -ArgumentList "/select,`"$target`""
+          Start-Sleep -Seconds 9
+          $w2 = Get-Process Files -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+          if ($w2) {
+            [Win32.LNative]::SetForegroundWindow($w2.MainWindowHandle) | Out-Null
+            [Win32.LNative]::MoveWindow($w2.MainWindowHandle, 0, 0, 1024, 740, $true) | Out-Null
+            Start-Sleep -Seconds 2
+          }
+          Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'reveal-fresh.png')
+          Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
       - uses: actions/upload-artifact@v4
         with:
           name: files-layouts
-          path: files-*.png
+          path: |
+            files-*.png
+            reveal-*.png
           if-no-files-found: error

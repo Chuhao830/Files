@@ -8503,7 +8503,7 @@ impl FolderView {
                     }
                 }
                 ViewMode::Grid => {
-                    let (pt, pl) = (8.0, GRID_PAD_X);
+                    let (pt, pl) = (8.0, 6.0);
                     let cw = f32::from(self.grid_tile_w() + self.grid_gap());
                     let rh = f32::from(self.grid_row_h());
                     let cols = self.grid_cols.max(1);
@@ -11471,7 +11471,7 @@ impl FolderView {
             side_bar = true;
             self.render_column_list(list_rows_before, window, cx)
         } else if self.view_mode == ViewMode::Grid {
-            let avail = self.content_width - px(GRID_PAD_X * 2.);
+            let avail = self.content_width - px(12.);
             if self.grid_style == GridStyle::List {
                 let s = cx.global::<crate::settings::Settings>();
                 let (size, ext) = (
@@ -11504,7 +11504,7 @@ impl FolderView {
             .track_scroll(&self.scroll)
             .flex_1()
             .py_2()
-            .px(px(GRID_PAD_X))
+            .px(px(6.))
             .into_any_element()
         } else {
             let n_rows = if self.grouped() {
@@ -13900,8 +13900,6 @@ pub(crate) const EXPLORER_TILE_W: f32 = 250.;
 const EXPLORER_TILE_ICON_BASE: f32 = 48.;
 /// Horizontal space between Explorer's icon box and its text column (UIA text x minus icon right).
 const EXPLORER_ICON_TEXT_GAP: f32 = 3.;
-/// Explorer's grid pane keeps a 15 px left/right gutter before the first cell.
-const GRID_PAD_X: f32 = 15.;
 /// Extra inner left inset of List, Small icons and Content rows (Explorer: 47 px from the
 /// pane edge to the icon, 15 px gutter + 32 px inside the row).
 const EXPLORER_ROW_LEFT_PAD: f32 = 28.;
