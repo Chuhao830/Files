@@ -80,7 +80,7 @@ class RemoteFilesActivity : Activity() {
             val stillRunning = intent.getBooleanExtra(DownloadService.EXTRA_RUNNING, false)
             val index = intent.getIntExtra(DownloadService.EXTRA_INDEX, 0)
             val count = intent.getIntExtra(DownloadService.EXTRA_COUNT, 0)
-            setStatus(if (stillRunning && count > 0) "（$count 项中第 ${index + 1} 项）$text" else text)
+            setStatus(if (stillRunning && count > 0) getString(R.string.s0118, count, index + 1, text) else text)
             downloadRunning = stillRunning
             if (!stillRunning) {
                 Toast.makeText(this@RemoteFilesActivity, text, Toast.LENGTH_LONG).show()
@@ -263,7 +263,7 @@ class RemoteFilesActivity : Activity() {
         }
         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         cm.setPrimaryClip(android.content.ClipData.newPlainText(getString(R.string.s0026), selected.first()))
-        Toast.makeText(this, "已复制路径：${selected.first()}", Toast.LENGTH_LONG).show()
+        Toast.makeText(this, getString(R.string.s0102, selected.first()), Toast.LENGTH_LONG).show()
     }
 
 
@@ -333,7 +333,7 @@ class RemoteFilesActivity : Activity() {
             } catch (e: Exception) {
                 attempt++
                 if (attempt >= 3) throw e
-                runOnUiThread { setStatus("连接断开，正在第 $attempt 次重连…", true) }
+                runOnUiThread { setStatus(getString(R.string.s0119, attempt), true) }
                 try {
                     Thread.sleep(1200L * attempt)
                 } catch (_: InterruptedException) {
@@ -422,7 +422,7 @@ class RemoteFilesActivity : Activity() {
                     return@Thread
                 }
                 if (r.code != 200) {
-                    runOnUiThread { setStatus("无法打开该目录（HTTP ${r.code}），点「重试」再试一次", true) }
+                    runOnUiThread { setStatus(getString(R.string.s0103, r.code), true) }
                     return@Thread
                 }
                 val j = JSONObject(r.body)
@@ -438,11 +438,11 @@ class RemoteFilesActivity : Activity() {
                     entries = out
                     selected.clear()
                     updateBreadcrumb()
-                    setStatus(if (actual.isEmpty()) getString(R.string.s0030) else "共 ${visibleEntries().size} 项")
+                    setStatus(if (actual.isEmpty()) getString(R.string.s0030) else getString(R.string.s0101, visibleEntries().size))
                     renderList()
                 }
             } catch (e: Exception) {
-                runOnUiThread { setStatus("连接不到电脑：${e.message ?: getString(R.string.s0034)}，点「重试」再试一次", true) }
+                runOnUiThread { setStatus(getString(R.string.s0112, e.message ?: getString(R.string.s0034)), true) }
             }
         }.start()
     }
@@ -540,7 +540,7 @@ class RemoteFilesActivity : Activity() {
         actions.add(getString(R.string.s0042)); run.add {
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             cm.setPrimaryClip(android.content.ClipData.newPlainText(getString(R.string.s0026), e.path))
-            Toast.makeText(this, "已复制路径：${e.path}", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.s0102, e.path), Toast.LENGTH_LONG).show()
         }
         AlertDialog.Builder(this).setTitle(e.name)
             .setItems(actions.toTypedArray()) { _, which -> run[which]() }
@@ -644,7 +644,7 @@ class RemoteFilesActivity : Activity() {
 
     private fun updateSelectionStatus() {
         val count = visibleEntries().size
-        setStatus(if (selected.isEmpty()) "共 $count 项" else "已选 ${selected.size} 项（共 $count 项）")
+        setStatus(if (selected.isEmpty()) getString(R.string.s0101, count) else getString(R.string.s0109, selected.size, count))
         updateBottomBar()
     }
 
@@ -671,14 +671,14 @@ class RemoteFilesActivity : Activity() {
                     val r = LanHttp.request("$base/api/fs/mkdir", "POST", token, "application/json", body)
                     runOnUiThread {
                         if (r.code == 200) {
-                            Toast.makeText(this, "已新建：$name", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(this, getString(R.string.s0120, name), Toast.LENGTH_SHORT).show()
                             load(currentPath)
                         } else {
-                            Toast.makeText(this, if (r.code == 409) getString(R.string.s0048) else "新建失败（HTTP ${r.code}）", Toast.LENGTH_LONG).show()
+                            Toast.makeText(this, if (r.code == 409) getString(R.string.s0048) else getString(R.string.s0104, r.code), Toast.LENGTH_LONG).show()
                         }
                     }
                 } catch (e: Exception) {
-                    runOnUiThread { Toast.makeText(this, "新建失败：${e.message ?: getString(R.string.s0034)}", Toast.LENGTH_LONG).show() }
+                    runOnUiThread { Toast.makeText(this, getString(R.string.s0114, e.message ?: getString(R.string.s0034)), Toast.LENGTH_LONG).show() }
                 }
             }.start()
         }
@@ -702,11 +702,11 @@ class RemoteFilesActivity : Activity() {
                             Toast.makeText(this, getString(R.string.s0051), Toast.LENGTH_SHORT).show()
                             reload()
                         } else {
-                            Toast.makeText(this, if (r.code == 409) getString(R.string.s0052) else "重命名失败（HTTP ${r.code}）", Toast.LENGTH_LONG).show()
+                            Toast.makeText(this, if (r.code == 409) getString(R.string.s0052) else getString(R.string.s0105, r.code), Toast.LENGTH_LONG).show()
                         }
                     }
                 } catch (e: Exception) {
-                    runOnUiThread { Toast.makeText(this, "重命名失败：${e.message ?: getString(R.string.s0034)}", Toast.LENGTH_LONG).show() }
+                    runOnUiThread { Toast.makeText(this, getString(R.string.s0115, e.message ?: getString(R.string.s0034)), Toast.LENGTH_LONG).show() }
                 }
             }.start()
         }
@@ -730,7 +730,7 @@ class RemoteFilesActivity : Activity() {
                 val url = "$base/api/fs/search?path=${enc(currentPath)}&q=${enc(q)}${hiddenQuery()}"
                 val r = getWithRetry(url)
                 if (r.code != 200) {
-                    runOnUiThread { setStatus("搜索失败（HTTP ${r.code}），点「重试」再试一次", true) }
+                    runOnUiThread { setStatus(getString(R.string.s0106, r.code), true) }
                     return@Thread
                 }
                 val j = JSONObject(r.body)
@@ -744,11 +744,11 @@ class RemoteFilesActivity : Activity() {
                     entries = out
                     selected.clear()
                     updateBreadcrumb()
-                    setStatus(if (out.isEmpty()) getString(R.string.s0055) else "找到 ${visibleEntries().size} 项（点文件夹进入它所在位置，点左侧勾选框选择）")
+                    setStatus(if (out.isEmpty()) getString(R.string.s0055) else getString(R.string.s0110, visibleEntries().size))
                     renderList()
                 }
             } catch (e: Exception) {
-                runOnUiThread { setStatus("搜索失败：${e.message ?: getString(R.string.s0034)}，点「重试」再试一次", true) }
+                runOnUiThread { setStatus(getString(R.string.s0113, e.message ?: getString(R.string.s0034)), true) }
             }
         }.start()
     }
@@ -766,7 +766,7 @@ class RemoteFilesActivity : Activity() {
         }
         clipPaths = selected.toMutableList()
         clipCut = cut
-        statusView.text = "已${if (cut) getString(R.string.s0011) else getString(R.string.s0010)} ${clipPaths.size} 项，进入目标文件夹点「粘贴到当前目录」"
+        statusView.text = getString(R.string.s0111, if (cut) getString(R.string.s0011) else getString(R.string.s0010), clipPaths.size)
     }
 
     private fun pasteHere() {
@@ -786,16 +786,16 @@ class RemoteFilesActivity : Activity() {
                 val r = LanHttp.request("$base/api/fs/transfer", "POST", token, "application/json", body)
                 runOnUiThread {
                     if (r.code == 200 && JSONObject(r.body).optBoolean("ok", false)) {
-                        statusView.text = "已粘贴 ${clipPaths.size} 项"
+                        statusView.text = getString(R.string.s0108, clipPaths.size)
                         clipPaths.clear()
                         clipCut = false
                         load(currentPath)
                     } else {
-                        statusView.text = "粘贴失败（HTTP ${r.code}）"
+                        statusView.text = getString(R.string.s0107, r.code)
                     }
                 }
             } catch (e: Exception) {
-                runOnUiThread { statusView.text = "粘贴失败：${e.message ?: getString(R.string.s0034)}" }
+                runOnUiThread { statusView.text = getString(R.string.s0116, e.message ?: getString(R.string.s0034)) }
             }
         }.start()
     }
@@ -850,7 +850,7 @@ class RemoteFilesActivity : Activity() {
             arr.put(JSONObject().put("name", t.name).put("path", t.path).put("size", t.size).put("is_dir", t.isDir))
         }
         DownloadService.start(this, arr.toString())
-        setStatus("已开始后台下载 ${targets.size} 项，可以切走或锁屏，进度在通知栏和这里同步")
+        setStatus(getString(R.string.s0121, targets.size))
     }
 
     /** Upload goes through the built-in browser: the system DocumentsUI crashes on some phones. */
@@ -866,7 +866,7 @@ class RemoteFilesActivity : Activity() {
         try {
             startActivityForResult(Intent(this, FileBrowserActivity::class.java).putExtra(FileBrowserActivity.EXTRA_TARGET, getString(R.string.s0031)), REQ_UPLOAD)
         } catch (e: Exception) {
-            Toast.makeText(this, "无法打开内置文件选择器：${e.message}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.s0117, e.message), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -889,7 +889,7 @@ class RemoteFilesActivity : Activity() {
             return
         }
         val destDir = currentPath
-        setStatus("正在上传 ${jobs.size} 个文件到电脑…")
+        setStatus(getString(R.string.s0122, jobs.size))
         Thread {
             var ok = 0
             var lastErr = ""
@@ -902,20 +902,20 @@ class RemoteFilesActivity : Activity() {
                     val elapsed = (System.currentTimeMillis() - startedAt).coerceAtLeast(1)
                     TransferHistory.record(
                         this,
-                        HistoryItem("send", file.name, file.length(), true, "已上传到电脑 ${destDir.ifEmpty { getString(R.string.s0067) }}", "",
+                        HistoryItem("send", file.name, file.length(), true, getString(R.string.s0123, destDir.ifEmpty { getString(R.string.s0067) }), "",
                             rel, System.currentTimeMillis(), elapsed, file.length() * 1000L / elapsed)
                     )
                 } catch (e: Exception) {
                     lastErr = e.message ?: getString(R.string.s0068)
                     TransferHistory.record(
                         this,
-                        HistoryItem("send", file.name, file.length(), false, "上传失败：$lastErr", "", rel, System.currentTimeMillis(), 0, 0)
+                        HistoryItem("send", file.name, file.length(), false, getString(R.string.s0124, lastErr), "", rel, System.currentTimeMillis(), 0, 0)
                     )
                 }
-                runOnUiThread { statusView.text = "正在上传 $ok/${jobs.size} 个文件…" }
+                runOnUiThread { statusView.text = getString(R.string.s0125, ok, jobs.size) }
             }
             runOnUiThread {
-                setStatus(if (ok == jobs.size) "已上传 $ok 个文件到当前电脑文件夹" else "已上传 $ok/${jobs.size} 个文件：$lastErr", ok != jobs.size)
+                setStatus(if (ok == jobs.size) "已上传 $ok 个文件到当前电脑文件夹" else getString(R.string.s0126, ok, jobs.size, lastErr), ok != jobs.size)
                 load(currentPath)
             }
         }.start()
