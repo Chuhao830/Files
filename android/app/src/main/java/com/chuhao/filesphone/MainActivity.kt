@@ -66,6 +66,9 @@ class MainActivity : Activity() {
         private const val STATE_UI_SETTINGS = "ui_settings_open"
         private const val STATE_UI_TAB = "ui_tab"
         private const val STATE_UI_SCROLL = "ui_scroll"
+        private const val STATE_UI_SETTINGS = "ui_settings_open"
+        private const val STATE_UI_TAB = "ui_tab"
+        private const val STATE_UI_SCROLL = "ui_scroll"
         private val LINK_GREEN get() = Theme.green
         private val LINK_ORANGE get() = Theme.warn
         private val LINK_RED get() = Theme.red
@@ -876,6 +879,33 @@ class MainActivity : Activity() {
         if (::contentScroll.isInitialized) outState.putInt(STATE_UI_SCROLL, contentScroll.scrollY)
     }
 
+    private fun openSettings() {
+        settingsOpen = true
+        tabsRow.visibility = View.GONE
+        transferPage?.visibility = View.GONE
+        boardPage?.visibility = View.GONE
+        devicePage?.visibility = View.GONE
+        settingsPage.visibility = View.VISIBLE
+        gearBtn.text = "返回"
+        contentScroll.scrollTo(0, 0)
+    }
+
+    private fun closeSettings() {
+        settingsOpen = false
+        selectTab(currentTab)
+    }
+
+    /**
+     * 切换外观会 recreate() 重建界面：这里存下"是否在设置页/在哪个标签/滚到哪"，重建后读回，
+     * 否则重建后状态归零、默认回到第一个标签，看起来就是被弹回主界面。
+     */
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_UI_SETTINGS, settingsOpen)
+        outState.putInt(STATE_UI_TAB, currentTab)
+        if (::contentScroll.isInitialized) outState.putInt(STATE_UI_SCROLL, contentScroll.scrollY)
+    }
+
     /** Settings is a page inside this activity: back (button or system gesture) returns to the tab instead of exiting. */
     override fun onBackPressed() {
         if (settingsOpen) {
@@ -947,6 +977,13 @@ class MainActivity : Activity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleShareIntent(intent)
+
+        // 重建（切外观/深浅色）后回到原来的页面和位置，而不是默认第一个标签
+        val restoreSettings = savedInstanceState?.getBoolean(STATE_UI_SETTINGS, false) ?: false
+        val restoreTab = savedInstanceState?.getInt(STATE_UI_TAB, 0) ?: 0
+        if (restoreSettings) openSettings() else if (restoreTab != 0) selectTab(restoreTab)
+        val restoreScroll = savedInstanceState?.getInt(STATE_UI_SCROLL, 0) ?: 0
+        if (restoreScroll > 0) contentScroll.post { contentScroll.scrollTo(0, restoreScroll) }
     }
 
     /** Files shared from another app (gallery, Files, browser…) are queued for the paired PC. */
