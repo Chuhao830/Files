@@ -67,6 +67,9 @@ pub struct OpState {
     open_dest: Option<std::path::PathBuf>,
     /// What the undo stack's top must hold for this operation to be undone from its card: a path it made.
     undo_mark: Option<Arc<std::sync::Mutex<Option<std::path::PathBuf>>>>,
+    /// Why the operation ended cancelled, when Files knows: a file another program holds, so the
+    /// row can say so instead of a bare "cancelled" (issue: the rows just said "cancelled").
+    reason: Option<String>,
 }
 
 /// A question from the copy engine, kept here so every window's strip or card can ask it, not
@@ -110,6 +113,7 @@ impl OpState {
             question: None,
             open_dest: None,
             undo_mark: None,
+            reason: None,
         }
     }
 
@@ -842,6 +846,15 @@ pub fn start_with_id(
                 for (items, held, reply) in helds {
                     let Some(w) = cx.update(|cx| in_use_owner(cx, origin)) else {
                         let _ = reply.send(false);
+                        let _ = entity.update(cx, |ops, cx| {
+                            if let Some(op) = ops.ops.iter_mut().find(|o| o.id == id) {
+                                op.reason = Some(match held {
+                                    rf_win::fileops::Held::Delete => t!("Başka bir programda açık olduğu için silinemiyor.").to_string(),
+                                    rf_win::fileops::Held::Move => t!("Başka bir programda açık olduğu için taşınamıyor.").to_string(),
+                                });
+                            }
+                            cx.notify();
+                        });
                         continue;
                     };
                     let why = match held {
@@ -2199,7 +2212,14 @@ fn render_op(ops: &Entity<Ops>, op: &OpState, p: &Palette, cx: &App) -> AnyEleme
             (text, p.text_secondary, L::LoaderCircle)
         }
         OpPhase::Done => (t!("Tamamlandı").to_string(), p.accent, L::CircleCheck),
-        OpPhase::Cancelled => (t!("İptal edildi").to_string(), p.text_secondary, L::CircleSlash),
+        OpPhase::Cancelled => (
+            match op.reason.as_deref() {
+                Some(why) => format!("{} · {}", t!("İptal edildi"), why),
+                None => t!("İptal edildi").to_string(),
+            },
+            p.text_secondary,
+            L::CircleSlash,
+        ),
         OpPhase::Failed(e) => (format!("{} {}", t!("Hata:"), crate::i18n::td(e)), p.danger, L::CircleAlert),
     };
     let icon_color = match &op.phase {
