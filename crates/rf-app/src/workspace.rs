@@ -1870,7 +1870,10 @@ impl Workspace {
         self.open_tab(loc, window, cx);
         self.single_pane_once = false;
         if let Some(name) = select {
-            self.active_tab().update(cx, |v, _| v.set_reselect(name));
+            // select_now also applies the selection right away when the folder is already
+            // listed (cached/prefetched or a reused tab); set_reselect alone only marked it
+            // for the next listing and left the folder open without scrolling to the file.
+            self.active_tab().update(cx, |v, cx| v.select_now(name, cx));
         }
     }
 
@@ -1937,7 +1940,7 @@ impl Workspace {
         if do_reuse && let Some(ix) = self.tab_showing(&loc, cx) {
             self.activate(ix, window, cx);
             if let Some(name) = select {
-                self.active_tab().update(cx, |v, _| v.set_reselect(name));
+                self.active_tab().update(cx, |v, cx| v.select_now(name, cx));
             }
             return;
         }
