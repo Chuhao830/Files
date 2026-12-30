@@ -1501,6 +1501,9 @@ pub struct FolderView {
     /// render, once the current layout has computed its columns (a scroll request issued before that can use stale
     /// column counts after the view switched folders or panes).
     reveal_after_layout: Option<String>,
+    /// Frames left to repeat that reveal: the first render can still use the column count from before a scrollbar
+    /// appeared, and the next render has the final width; repeating for a few frames lands on the target in every layout.
+    reveal_frames: u8,
     /// A rename that is under way: the item's name on disk until now, and the name it is getting. Its row shows the NEW name from
     /// the moment the rename box closes. WHY (the old name flashed for a moment after the rename box closed): the rename itself is done off this thread and the list learns of it from the folder's watcher, so for a
     /// moment the row had nothing but the entry's old name to show. Taken away when the listing no longer holds the old name
@@ -1866,6 +1869,7 @@ impl FolderView {
             reselect_renamed: false,
             list_reveal: None,
             reveal_after_layout: None,
+            reveal_frames: 0,
             menu_after_load: None,
             bg_menu_after_load: None,
             renamed: None,
@@ -4090,6 +4094,7 @@ impl FolderView {
             {
                 self.select_only(vi);
                 self.reveal_after_layout = Some(name.clone());
+                self.reveal_frames = 3;
                 let place = self.place_row.take().filter(|(n, _)| {
                     *n == name && self.view_mode == ViewMode::Details && !self.grouped()
                 });
@@ -6467,6 +6472,26 @@ impl FolderView {
             .child(div().text_color(p.text_tertiary).child(format!("{n}")))
             .child(div().flex_1().mb(px(6.)).h(px(1.)).bg(p.divider))
             .into_any_element()
+    }
+
+    /// Brings the item selected by `/select` or "open file location" into view again after the layout has computed
+    /// its current column count; repeated for a few frames because the scrollbar that the long list then shows can
+    /// change that count once more.
+    fn reveal_after_layout_frame(&mut self, window: &mut Window) {
+        if self.reveal_frames == 0 {
+            return;
+        }
+        if let Some(name) = self.reveal_after_layout.clone()
+            && let Some(vi) = self.visible.iter().position(|&i| &*self.entries[i as usize].name == *name)
+        {
+            let line = self.scroll_line(vi);
+            self.scroll.scroll_to_item(line, ScrollStrategy::Center);
+        }
+        self.reveal_frames -= 1;
+        if self.reveal_frames == 0 {
+            self.reveal_after_layout = None;
+        }
+        window.request_animation_frame();
     }
 
     fn render_grid_rows(
@@ -11494,12 +11519,7 @@ impl FolderView {
                 as usize)
                 .max(1);
             self.grid_cols = cols;
-            if let Some(name) = self.reveal_after_layout.take()
-                && let Some(vi) = self.visible.iter().position(|&i| &*self.entries[i as usize].name == name)
-            {
-                let line = self.scroll_line(vi);
-                self.scroll.scroll_to_item(line, ScrollStrategy::Center);
-            }
+            self.reveal_after_layout_frame(window);
             list_body = true;
             let rows = if self.grid_grouped() {
                 self.grid_units_now().0.len()
@@ -11524,12 +11544,7 @@ impl FolderView {
             } else {
                 count
             };
-            if let Some(name) = self.reveal_after_layout.take()
-                && let Some(vi) = self.visible.iter().position(|&i| &*self.entries[i as usize].name == name)
-            {
-                let line = self.scroll_line(vi);
-                self.scroll.scroll_to_item(line, ScrollStrategy::Center);
-            }
+            self.reveal_after_layout_frame(window);
             list_body = true;
             uniform_list(
                 "rows",

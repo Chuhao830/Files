@@ -41,6 +41,11 @@ jobs:
           1..120 | ForEach-Object { Set-Content -LiteralPath (Join-Path $deep ('file_{0:d3}.txt' -f $_)) -Value 'x' }
           Set-Content -LiteralPath (Join-Path $deep 'target_last_file.txt') -Value 'target'
           $target = Join-Path $deep 'target_last_file.txt'
+          $menuDir = 'C:\probe\menu'
+          Remove-Item $menuDir -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Path $menuDir -Force | Out-Null
+          New-Item -ItemType Directory -Path (Join-Path $menuDir 'PinMe') -Force | Out-Null
+          Set-Content -LiteralPath (Join-Path $menuDir 'only.txt') -Value 'x'
           function Stop-Files {
             Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
             Start-Sleep -Milliseconds 800
@@ -63,8 +68,10 @@ jobs:
           Remove-Item $cfgOff -Recurse -Force -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Path $cfgOff -Force | Out-Null
           @('square_corners = true','language = "zh-Hans"','single_click = "never"','[menu]','pin = false','copy_path = false') | Set-Content -Path "$cfgOff\settings.toml" -Encoding UTF8
-          $null = Start-Files $cfgOff $deep
-          Click-Right 900 600
+          $null = Start-Files $cfgOff $menuDir
+          [System.Windows.Forms.SendKeys]::SendWait('^+6')
+          Start-Sleep -Seconds 1
+          Click-Right 850 640
           Start-Sleep -Milliseconds 800
           Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'menu-off.png')
           [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
@@ -74,8 +81,10 @@ jobs:
           Remove-Item $cfgOn -Recurse -Force -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Path $cfgOn -Force | Out-Null
           @('square_corners = true','language = "zh-Hans"','single_click = "never"','[menu]','pin = true','copy_path = true') | Set-Content -Path "$cfgOn\settings.toml" -Encoding UTF8
-          $null = Start-Files $cfgOn $deep
-          Click-Right 900 600
+          $null = Start-Files $cfgOn $menuDir
+          [System.Windows.Forms.SendKeys]::SendWait('^+6')
+          Start-Sleep -Seconds 1
+          Click-Right 850 640
           Start-Sleep -Milliseconds 800
           Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'menu-on.png')
           [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
