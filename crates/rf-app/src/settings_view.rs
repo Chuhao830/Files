@@ -1457,7 +1457,7 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
                                 .px_6()
                                 .pb_8()
                                 .gap_2()
-                                .children(body),
+                                .children(body)
                         }),
                 )
                 .child(
