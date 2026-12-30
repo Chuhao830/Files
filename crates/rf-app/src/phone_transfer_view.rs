@@ -113,7 +113,7 @@ impl PhoneTransferView {
             tab: DesktopTab::Transfer, blink_on: true,
             info_open: None, edit_open: false, host_input, port_input, board_input, board_synced: None, board_history_open: false, remote_name_input, remote_query_input,
             debug_open: false,
-            debug_fold_conn: true, debug_fold_apk: true, debug_fold_capture: false, debug_fold_apps: false, debug_fold_logs: false, debug_fold_commands: false,
+            debug_fold_conn: false, debug_fold_apk: false, debug_fold_capture: false, debug_fold_apps: false, debug_fold_logs: false, debug_fold_commands: false,
             debug_busy: false, debug_output: String::new(),
             adb_pair_code, adb_apk_path, adb_apk_pkg: String::new(), adb_command, adb_target, adb_app_pkg, adb_fav_name,
             adb_remote_path, adb_local_path, adb_remote_dest, adb_ports, adb_logcat_filter, adb_save_dir, pending_save_dir: None,
