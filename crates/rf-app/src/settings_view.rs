@@ -4922,7 +4922,7 @@ fn files(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         v.push(index_drives_card(p, s, cx));
         v.push(index_exclusions(p, s));
     }
-    part_at(v.len(), Sub::GeneralLanguage);
+    part_at(v.len(), Sub::FilesSizes);
     v.push(card(
         p,
         L::HardDrive,
@@ -4944,7 +4944,6 @@ fn files(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         ),
     ));
     let pp = *p;
-    part_at(v.len(), Sub::FilesSizes);
     v.push(card(
         p,
         L::ChartPie,
@@ -5030,7 +5029,7 @@ fn files(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
     ));
 
     // Files' folder aliases: "@name" in the address box
-    part_at(v.len(), Sub::AppearanceSidebar);
+    part_at(v.len(), Sub::FilesView);
     v.push(section(p, t!("Sürücüler")));
     v.push(hidden_drives_card(p, s));
     if !s.hidden_places.is_empty() {
