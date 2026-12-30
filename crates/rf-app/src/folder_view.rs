@@ -1497,6 +1497,10 @@ pub struct FolderView {
     /// The List filled column by column scrolls sideways to this item once its columns are laid out for the folder now shown: a
     /// Back put back only the up-and-down place, and in a folder wider than the window it landed at the first column (issue 1276).
     list_reveal: Option<String>,
+    /// Item selected by `/select`, search "open file location" or the picker: scrolled into view again on the next
+    /// render, once the current layout has computed its columns (a scroll request issued before that can use stale
+    /// column counts after the view switched folders or panes).
+    reveal_after_layout: Option<String>,
     /// A rename that is under way: the item's name on disk until now, and the name it is getting. Its row shows the NEW name from
     /// the moment the rename box closes. WHY (the old name flashed for a moment after the rename box closed): the rename itself is done off this thread and the list learns of it from the folder's watcher, so for a
     /// moment the row had nothing but the entry's old name to show. Taken away when the listing no longer holds the old name
@@ -1861,6 +1865,7 @@ impl FolderView {
             reselect: None,
             reselect_renamed: false,
             list_reveal: None,
+            reveal_after_layout: None,
             menu_after_load: None,
             bg_menu_after_load: None,
             renamed: None,
@@ -4084,6 +4089,7 @@ impl FolderView {
                 .position(|&i| &*self.entries[i as usize].name == name)
             {
                 self.select_only(vi);
+                self.reveal_after_layout = Some(name.clone());
                 let place = self.place_row.take().filter(|(n, _)| {
                     *n == name && self.view_mode == ViewMode::Details && !self.grouped()
                 });
@@ -9248,8 +9254,8 @@ impl FolderView {
         );
         match location_way(key_held(VK_CONTROL), key_held(VK_SHIFT)) {
             LocationWay::Here => {
-                self.set_reselect(name);
                 self.navigate(loc, cx);
+                self.select_now(name, cx);
             }
             LocationWay::NewTab => cx.emit(FolderEvent::OpenInNewTabSelecting(loc, name)),
             // (a window of its own with the file selected: a second launch takes `/select,<path>` over the single-instance pipe)
@@ -11488,6 +11494,12 @@ impl FolderView {
                 as usize)
                 .max(1);
             self.grid_cols = cols;
+            if let Some(name) = self.reveal_after_layout.take()
+                && let Some(vi) = self.visible.iter().position(|&i| &*self.entries[i as usize].name == name)
+            {
+                let line = self.scroll_line(vi);
+                self.scroll.scroll_to_item(line, ScrollStrategy::Center);
+            }
             list_body = true;
             let rows = if self.grid_grouped() {
                 self.grid_units_now().0.len()
@@ -11512,6 +11524,12 @@ impl FolderView {
             } else {
                 count
             };
+            if let Some(name) = self.reveal_after_layout.take()
+                && let Some(vi) = self.visible.iter().position(|&i| &*self.entries[i as usize].name == name)
+            {
+                let line = self.scroll_line(vi);
+                self.scroll.scroll_to_item(line, ScrollStrategy::Center);
+            }
             list_body = true;
             uniform_list(
                 "rows",

@@ -1648,7 +1648,11 @@ impl PropsView {
                         .child(link_button(p, "lnk-icon", L::Palette, t!("Simge değiştir…")).on_click(cx.listener(move |v, _, window, cx| v.pick_icon(icon_start.clone(), true, window, cx))))
                         .child(link_button(p, "lnk-open", L::FolderOpen, t!("Dosya konumunu aç")).on_click(move |_, _, cx| {
                             let dir = t2.parent().map(Path::to_path_buf).unwrap_or_else(|| t2.clone());
-                            crate::workspace::route_ipc(dir.to_string_lossy().into_owned(), cx);
+                            if dir.is_dir() && t2.file_name().is_some() {
+                                crate::workspace::route_ipc(format!("{}{}", crate::workspace::SELECT_PREFIX, t2.display()), cx);
+                            } else {
+                                crate::workspace::route_ipc(dir.to_string_lossy().into_owned(), cx);
+                            }
                         }))
                         .into_any_element(),
                 ],
