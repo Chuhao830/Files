@@ -6149,6 +6149,24 @@ impl FolderView {
         {
             self.reveal_list_column(vi);
         }
+        // `/select` and "open file location" also land in the column-filled List. Its
+        // columns can be re-measured for a frame or two after the first layout, so repeat
+        // the sideways reveal here instead of the vertical scroll used by the other views.
+        if self.reveal_frames > 0 {
+            if let Some(name) = self.reveal_after_layout.clone()
+                && let Some(vi) = self
+                    .visible
+                    .iter()
+                    .position(|&i| *self.entries[i as usize].name == name.as_str())
+            {
+                self.reveal_list_column(vi);
+            }
+            self.reveal_frames -= 1;
+            if self.reveal_frames == 0 {
+                self.reveal_after_layout = None;
+            }
+            window.request_animation_frame();
+        }
         let total = x + LIST_PAD_LEFT;
         let off = -f32::from(base.offset().x);
         let width = if view.size.width > px(1.) {
@@ -6238,9 +6256,11 @@ impl FolderView {
     }
 
     fn list_cell_chrome(&self) -> f32 {
-        // Explorer List at 100 %: an 80 px cell for T001.xlsx (51 px text), i.e. the 16 px icon
-        // plus 13 px of gaps/padding. A long probe name caps the cell at 260 px.
-        self.icon_size + 13.
+        // Horizontal space the list row spends besides the name: both side paddings, the
+        // row's Explorer left inset, the icon and the 4 px icon-to-name gap. Keep this in
+        // sync with the GridStyle::List row below; leaving the v1.2.61 EXPLORER_ROW_LEFT_PAD
+        // out here made short names size their column to the extension only.
+        self.icon_size + EXPLORER_ROW_LEFT_PAD + f32::from(self.spacing_pad()) * 2. + 4.
     }
 
     /// Explorer List leaves 10 px between its 80 px T001.xlsx columns at the tightest spacing
@@ -7469,8 +7489,8 @@ impl FolderView {
                 GridStyle::List => h_flex()
                     .px(self.spacing_pad())
                     .pl(self.spacing_pad() + px(EXPLORER_ROW_LEFT_PAD))
-                    // Explorer's List icon sits 4 px from its name (5 px in the 100 % screenshot),
-                    // leaving the full 51 px T001.xlsx readable in an 80 px cell.
+                    // Explorer's List icon sits 4 px from its name; the column-width probe
+                    // (`list_cell_chrome`) accounts for this inset, icon and gap.
                     .when(show_file_icons, |d| d.gap_1())
                     .items_center()
                     .children(list_check)
@@ -12205,7 +12225,10 @@ impl FolderView {
         }
 
         // (the cards of each group: with the groups off they are all in the first)
-        let split_drives = cx.global::<crate::settings::Settings>().home_split_drives;
+        let (split_drives, du_show_bar, du_show_percent, du_show_size) = {
+            let s = cx.global::<crate::settings::Settings>();
+            (s.home_split_drives, s.du_show_bar, s.du_show_percent, s.du_show_size)
+        };
         let mut drive_cards: [Vec<AnyElement>; 3] = Default::default();
         for (i, d) in drives.into_iter().enumerate() {
             let slot = if !split_drives {
@@ -12269,53 +12292,60 @@ impl FolderView {
                                             })
                                             .child(full)
                                     })
-                                    .child(
-                                        div()
-                                            .h(px(6.))
-                                            .w_full()
-                                            .rounded(crate::theme::radius_full())
-                                            .bg(p.pressed)
-                                            .child(
-                                                div()
-                                                    .h_full()
-                                                    .rounded(crate::theme::radius_full())
-                                                    .bg(bar_color)
-                                                    .w(relative(frac)),
-                                            ),
-                                    )
-                                    // free of total, and how full in per cent at the right (a Discord request: the card had room for it)
-                                    .child(
-                                        h_flex()
-                                            .justify_between()
-                                            .gap_2()
-                                            .min_w_0()
-                                            .overflow_hidden()
-                                            .whitespace_nowrap()
-                                            .text_size(px(12.))
-                                            .text_color(p.text_secondary)
-                                            .child(
-                                                div()
-                                                    .min_w_0()
-                                                    .overflow_hidden()
-                                                    .text_ellipsis()
-                                                    .child(if d.total > 0 {
-                                                        format!(
-                                                            "{} {} / {}",
-                                                            format::size(d.free),
-                                                            t!("boş"),
-                                                            format::size(d.total)
-                                                        )
-                                                    } else {
-                                                        String::new()
-                                                    }),
-                                            )
-                                            .when(d.total > 0, |r| {
-                                                r.child(div().flex_shrink_0().child(format!(
-                                                    "{}%",
-                                                    (frac * 100.).round() as u32
-                                                )))
-                                            }),
-                                    ),
+                                    .when(du_show_bar, |col| {
+                                        col.child(
+                                            div()
+                                                .h(px(6.))
+                                                .w_full()
+                                                .rounded(crate::theme::radius_full())
+                                                .bg(p.pressed)
+                                                .child(
+                                                    div()
+                                                        .h_full()
+                                                        .rounded(crate::theme::radius_full())
+                                                        .bg(bar_color)
+                                                        .w(relative(frac)),
+                                                ),
+                                        )
+                                    })
+                                    // free of total (Show size), and how full in per cent (Show percentage);
+                                    // both follow the same disk-usage switches as the Disk usage list.
+                                    .when(du_show_size || du_show_percent, |col| {
+                                        col.child(
+                                            h_flex()
+                                                .justify_between()
+                                                .gap_2()
+                                                .min_w_0()
+                                                .overflow_hidden()
+                                                .whitespace_nowrap()
+                                                .text_size(px(12.))
+                                                .text_color(p.text_secondary)
+                                                .when(du_show_size, |row| {
+                                                    row.child(
+                                                        div()
+                                                            .min_w_0()
+                                                            .overflow_hidden()
+                                                            .text_ellipsis()
+                                                            .child(if d.total > 0 {
+                                                                format!(
+                                                                    "{} {} / {}",
+                                                                    format::size(d.free),
+                                                                    t!("boş"),
+                                                                    format::size(d.total)
+                                                                )
+                                                            } else {
+                                                                String::new()
+                                                            }),
+                                                    )
+                                                })
+                                                .when(du_show_percent && d.total > 0, |row| {
+                                                    row.child(div().flex_shrink_0().child(format!(
+                                                        "{}%",
+                                                        (frac * 100.).round() as u32
+                                                    )))
+                                                }),
+                                        )
+                                    }),
                             )
                             // where the space goes, as its own tab (the card itself opens the drive)
                             .child(

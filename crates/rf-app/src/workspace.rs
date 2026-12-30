@@ -2854,13 +2854,18 @@ impl Workspace {
             self.open_tab(loc, window, cx);
             return;
         }
-        // The Recycle Bin in a tab of its own when the setting says so, unless the tab in front shows nothing to keep: Home, or the
-        // Recycle Bin itself (issue 386: "prevent the user from losing their current position")
+        // The Recycle Bin in a tab of its own when the setting says so. Home used to be excluded, which made the switch look
+        // dead whenever it was tried from there; only the Recycle Bin itself does not open another copy of itself. If another tab
+        // already shows the bin, bring that tab forward instead of piling up duplicates.
         if matches!(loc, Location::RecycleBin)
             && cx.global::<crate::settings::Settings>().pages_in_new_tab
-            && !matches!(self.active_tab().read(cx).location(), Location::Home | Location::RecycleBin)
+            && !matches!(self.active_tab().read(cx).location(), Location::RecycleBin)
         {
-            self.open_tab(loc, window, cx);
+            if let Some(ix) = self.tab_showing(&loc, cx) {
+                self.activate(ix, window, cx);
+            } else {
+                self.open_tab(loc, window, cx);
+            }
             return;
         }
         // Opening a favourite / pinned folder that is already shown in another tab switches to that tab

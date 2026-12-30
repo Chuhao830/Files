@@ -160,6 +160,9 @@ thread_local! {
     static FIND: std::cell::RefCell<Option<FindTarget>> = const { std::cell::RefCell::new(None) };
     /// The settings page's scroll, for that one scroll (set by every [`render`]).
     static PAGE_SCROLL: std::cell::RefCell<Option<ScrollHandle>> = const { std::cell::RefCell::new(None) };
+    /// Top (content coordinates) of each category block in the all-categories scrolling page,
+    /// filled by each block's canvas probe; the scroll spy uses it to keep the rail in sync.
+    static CAT_TOPS: std::cell::RefCell<Vec<(Cat, f32)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
 struct FindTarget {
@@ -1152,22 +1155,9 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
     let page = at.sub.and_then(old_page_of);
     PAGE_SCROLL.with(|h| *h.borrow_mut() = Some(scroll.clone()));
     let cats: Vec<(Cat, L, &str)> = nav::CATS.iter().copied().filter(|c| !nav::subs(c.0).is_empty()).collect();
-    // The category whose block is nearest the top of the view: the left rail highlights it as the page scrolls.
-    let current_cat = {
-        let mut best = at.cat;
-        if let Some(handle) = PAGE_SCROLL.with(|s| s.borrow().clone()) {
-            let view = handle.bounds();
-            let offset_y = handle.offset().y;
-            for ix in 0..cats.len() {
-                if let Some(b) = handle.bounds_for_item(ix) {
-                    if b.top() + offset_y - view.top() <= px(24.) {
-                        best = cats[ix].0;
-                    }
-                }
-            }
-        }
-        best
-    };
+    // The category under the top edge: kept in `ui(cx).at` by the page's on_scroll spy
+    // (and set directly when a rail item is clicked).
+    let current_cat = at.cat;
     let s = cx.global::<Settings>().clone();
     let search = match ui(cx).search.clone() {
         Some(e) => e,
@@ -1206,8 +1196,9 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
     // owns the lens and takes the lens out when no pane does.
     let lens = lens_owner && crate::glass::shown(crate::win_hwnd::hwnd_of(window));
     // (a category with no sub-page ready yet is not listed: the pages are moved into their places one by one)
+    let search_results_shown = !query.is_empty() && ui(cx).result_for.as_deref() != Some(query.as_str());
     for (i, (cat, icon, label)) in nav::CATS.iter().copied().filter(|c| !nav::subs(c.0).is_empty()).enumerate() {
-        let on = cat == current_cat;
+        let on = cat == current_cat && !search_results_shown;
         nav = nav.child(
             h_flex()
                 .id(("set-nav", i))
@@ -1242,14 +1233,12 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
                 .on_click({
                     let search = search.clone();
                     move |_, window, cx| {
-                        // Scroll to the category's block instead of switching pages; the rail highlights the in-view one.
+                        // Scroll to the category's block instead of switching pages; the rail highlights
+                        // the in-view one. `CAT_TOPS` holds each block's content-space top.
                         if let Some(handle) = PAGE_SCROLL.with(|s| s.borrow().clone()) {
-                            let view = handle.bounds();
-                            if let Some(child) = handle.bounds_for_item(i) {
-                                // Top alignment: the block's top meets the viewport top, clamped to the scroll range (engine's own formula).
-                                let y = (view.top() - child.top())
-                                    .max(-handle.max_offset().y)
-                                    .min(px(0.));
+                            let tops = CAT_TOPS.with(|t| t.borrow().clone());
+                            if let Some(&(_, top)) = tops.iter().find(|&&(c, _)| c == cat) {
+                                let y = px(-top).max(-handle.max_offset().y).min(px(0.));
                                 handle.set_offset(point(px(0.), y));
                             }
                         }
@@ -1277,6 +1266,7 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
         // one after another, so the mouse wheel browses through all of them without opening a sub-page.
         let mut parts = all_parts(p, &s, cx);
         let mut body: Vec<AnyElement> = Vec::new();
+        CAT_TOPS.with(|t| t.borrow_mut().clear());
         for &(cat, _, label) in cats.iter() {
             let mut block: Vec<AnyElement> = Vec::new();
             block.push(section(p, crate::i18n::t_or_zh(label)));
@@ -1295,13 +1285,41 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
                     block.extend(rows);
                 }
             }
+            let probe = scroll.clone();
             body.push(
                 div()
+                    .relative()
                     .w_full()
-                    .flex()
-                    .flex_col()
-                    .gap(px(8.))
-                    .children(block)
+                    .child(
+                        canvas(
+                            move |bounds, _, _| {
+                                let view = probe.bounds();
+                                let off = f32::from(probe.offset().y);
+                                let top = f32::from(bounds.top()) - f32::from(view.top()) - off;
+                                CAT_TOPS.with(|t| {
+                                    let mut t = t.borrow_mut();
+                                    if let Some(e) = t.iter_mut().find(|e| e.0 == cat) {
+                                        e.1 = top;
+                                    } else {
+                                        t.push((cat, top));
+                                    }
+                                });
+                            },
+                            |_, _, _, _| {},
+                        )
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .size_full(),
+                    )
+                    .child(
+                        div()
+                            .w_full()
+                            .flex()
+                            .flex_col()
+                            .gap(px(8.))
+                            .children(block),
+                    )
                     .into_any_element(),
             );
         }
@@ -1410,7 +1428,31 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
                                 .w_full()
                                 .max_w(px(980.))
                                 .overflow_y_scroll()
-                                .track_scroll(scroll)
+                                .track_scroll(scroll.clone())
+                                .on_scroll(move |_, window, cx| {
+                                    // Keep the left category rail in step with the all-categories long page.
+                                    let tops = CAT_TOPS.with(|t| t.borrow().clone());
+                                    if !tops.is_empty() {
+                                        let offset = f32::from(scroll.offset().y);
+                                        let at_bottom = scroll.offset().y <= scroll.max_offset().y + px(2.);
+                                        let mut cat = tops[0].0;
+                                        if at_bottom {
+                                            cat = tops[tops.len() - 1].0;
+                                        } else {
+                                            let edge = -offset + 20.;
+                                            for &(c, top) in &tops {
+                                                if top <= edge {
+                                                    cat = c;
+                                                }
+                                            }
+                                        }
+                                        let mut u = ui(cx);
+                                        if u.at.cat != cat {
+                                            u.at = Place::cat(cat);
+                                            window.refresh();
+                                        }
+                                    }
+                                })
                                 .px_6()
                                 .pb_8()
                                 .gap_2()
@@ -4447,15 +4489,7 @@ fn layout(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             ),
         ),
         // (Discussion 730: Downloads small in one pane, a new archive opened big in the other)
-        section(p, t!("Her görünüm için ad ve simge")),
-        div()
-            .w_full()
-            .text_size(px(12.))
-            .text_color(p.text_secondary)
-            .pb_2()
-            .child(t!("Dosya adı kalınlığı her görünüm için ayrı kaydedilir. Simge ve yazı boyutu seçili düzenden gelir; klasörün kendi ağırlığı sağ tıklama menüsündeki görünüm panelinden düzenlenir."))
-        .into_any_element(),
-        per_view_prefs_grid(p, s, cx),
+        // Collapsed by default: eight repeated weight rows made the layout page very long.
         section(p, t!("Sıralama ve gruplama")),
         card(
             p,
@@ -4504,6 +4538,17 @@ fn layout(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         ),
         section(p, t!("Ayrıntılar görünümü")),
     ];
+    let view_grid = per_view_prefs_grid(p, s, cx);
+    v.insert(4, expander(
+        "per-view-prefs",
+        p,
+        L::LayoutGrid,
+        t!("Her görünüm için ad ve simge"),
+        Some(t!("Dosya adı kalınlığı her görünüm için ayrı kaydedilir. Simge ve yazı boyutu seçili düzenden gelir; klasörün kendi ağırlığı sağ tıklama menüsündeki görünüm panelinden düzenlenir.")),
+        None,
+        move || vec![view_grid],
+        cx,
+    ));
     let c = s.columns.clone();
     let pp = *p;
     v.push(expander(
@@ -4543,7 +4588,7 @@ pub fn group_ix(g: &str) -> usize {
 }
 
 fn files(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
-    let mut v = vec![section(p, t!("Görünüm"))];
+    let mut v = vec![section(p, t!("Görüntüleme"))];
     let (h, sys, dot) = (s.show_hidden, s.show_system_files, s.show_dot_files);
     let pp = *p;
     v.push(expander(
@@ -5135,74 +5180,76 @@ fn actions(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
 }
 
 fn tags(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
-    let defs = cx.global::<crate::tags::Tags>().0.defs.clone();
-    let mut list = v_flex().py_1();
-    for d in defs {
-        let (id, name, color) = (d.id, d.name.clone(), d.color);
-        let rename_name = name.clone();
-        list = list.child(
-            h_flex()
-                .min_h(px(48.))
-                .pl(px(56.))
-                .pr_4()
-                .gap_3()
-                .items_center()
-                .child(
-                    div()
-                        .id(("tag-color", id as usize))
-                        .size(px(18.))
-                        .rounded(crate::theme::radius_full())
-                        .bg(rgb(color))
-                        .cursor_pointer()
-                        .on_click(move |ev: &ClickEvent, window, cx| {
-                            let items = TAG_COLORS
-                                .iter()
-                                .map(|(n, c)| {
-                                    let c = *c;
-                                    Item::action(crate::i18n::t(n), MenuIcon::Dot(rgb(c).into()), move |_, cx| crate::tags::update(cx, |t| t.recolor(id, c)))
-                                        .checked(c == color)
-                                })
-                                .collect();
-                            fluent_menu::show(Menu { quick: Vec::new(), items }, ev.position(), window, cx);
-                        }),
-                )
-                .child(div().flex_1().text_size(px(12.)).child(crate::i18n::td(&name)))
-                .child(button(("tag-edit", id as usize), p, t!("Yeniden adlandır"), move |window, cx| {
-                    // the box starts from the name the list shows: a tag the app came with is kept under its Turkish name and shown
-                    // in the interface's language, and the box began with the Turkish one (issue 320)
-                    tag_name_dialog(Some((id, crate::i18n::td(&rename_name))), window, cx)
-                }))
-                .child(button(("tag-del", id as usize), p, t!("Sil"), move |window, cx| {
-                    crate::prompt::show(
-                        t!("Etiket silinsin mi?"),
-                        Some(t!("Etiket tüm öğelerden kaldırılır. Dosyalar silinmez.").to_string()),
-                        None,
-                        vec![
-                            crate::prompt::Button::new(t!("Sil"), crate::prompt::Kind::Danger, move |_, _, cx| {
-                                crate::tags::update(cx, |t| t.remove(id));
-                                Ok(())
-                            }),
-                            crate::prompt::Button::cancel(),
-                        ],
-                        window,
-                        cx,
-                    )
-                })),
-        );
-    }
-    vec![
-        shell(p)
-            .child(card_body(
-                p,
-                L::Tag,
-                t!("Etiketler").into(),
-                Some(t!("Renkli etiketlerle dosyaları klasörlerden bağımsız gruplayın. Renge tıklayarak değiştirin.").into()),
-                Some(button("tag-new", p, t!("Yeni etiket"), |window, cx| tag_name_dialog(None, window, cx))),
-            ))
-            .child(div().h(px(1.)).bg(p.divider))
-            .child(list)
-            .into_any_element(),
-    ]
+    let defs: Vec<(u32, String, u32)> = cx
+        .global::<crate::tags::Tags>()
+        .0
+        .defs
+        .iter()
+        .map(|d| (d.id, d.name.clone(), d.color))
+        .collect();
+    vec![expander(
+        "tags-list",
+        p,
+        L::Tag,
+        t!("Etiketler"),
+        Some(t!("Renkli etiketlerle dosyaları klasörlerden bağımsız gruplayın. Renge tıklayarak değiştirin.")),
+        Some(button("tag-new", p, t!("Yeni etiket"), |window, cx| tag_name_dialog(None, window, cx))),
+        move || {
+            let mut list = v_flex().py_1();
+            for (id, name, color) in defs {
+                let rename_name = name.clone();
+                list = list.child(
+                    h_flex()
+                        .min_h(px(48.))
+                        .pl(px(56.))
+                        .pr_4()
+                        .gap_3()
+                        .items_center()
+                        .child(
+                            div()
+                                .id(("tag-color", id as usize))
+                                .size(px(18.))
+                                .rounded(crate::theme::radius_full())
+                                .bg(rgb(color))
+                                .cursor_pointer()
+                                .on_click(move |ev: &ClickEvent, window, cx| {
+                                    let items = TAG_COLORS
+                                        .iter()
+                                        .map(|(n, c)| {
+                                            let c = *c;
+                                            Item::action(crate::i18n::t(n), MenuIcon::Dot(rgb(c).into()), move |_, cx| crate::tags::update(cx, |t| t.recolor(id, c)))
+                                                .checked(c == color)
+                                        })
+                                        .collect();
+                                    fluent_menu::show(Menu { quick: Vec::new(), items }, ev.position(), window, cx);
+                                }),
+                        )
+                        .child(div().flex_1().text_size(px(12.)).child(crate::i18n::td(&name)))
+                        .child(button(("tag-edit", id as usize), p, t!("Yeniden adlandır"), move |window, cx| {
+                            tag_name_dialog(Some((id, crate::i18n::td(&rename_name))), window, cx)
+                        }))
+                        .child(button(("tag-del", id as usize), p, t!("Sil"), move |window, cx| {
+                            crate::prompt::show(
+                                t!("Etiket silinsin mi?"),
+                                Some(t!("Etiket tüm öğelerden kaldırılır. Dosyalar silinmez.").to_string()),
+                                None,
+                                vec![
+                                    crate::prompt::Button::new(t!("Sil"), crate::prompt::Kind::Danger, move |_, _, cx| {
+                                        crate::tags::update(cx, |t| t.remove(id));
+                                        Ok(())
+                                    }),
+                                    crate::prompt::Button::cancel(),
+                                ],
+                                window,
+                                cx,
+                            )
+                        })),
+                );
+            }
+            vec![list.into_any_element()]
+        },
+        cx,
+    )]
 }
 
 const TAG_COLORS: [(&str, u32); 8] = [

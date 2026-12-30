@@ -1,0 +1,197 @@
+name: Verify v1.2.63 layouts settings and switches
+
+on:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release-x64
+          save-if: false
+      - name: Build Files
+        run: cargo build --release --locked -p rf-app -p rf-dialog -p rf-elevate -p rf-launcher
+      - name: Verify short list, eight layouts, reveal, settings scroll, disk switches and recycle tab
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type -Name Native -Namespace Win32 -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd); [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int W, int H, bool bRepaint); [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y); [DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, uint dx, uint dy, int dwData, UIntPtr dwExtraInfo);'
+          [Win32.Native]::SetProcessDPIAware() | Out-Null
+          function Save-Screen([string]$Path) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            try { $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $bmp.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png) }
+            finally { $g.Dispose(); $bmp.Dispose() }
+          }
+          function Stop-Files {
+            Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Milliseconds 900
+          }
+          function Start-Files([string]$cfg, [string]$arg) {
+            Stop-Files
+            New-Item -ItemType Directory -Path $cfg -Force | Out-Null
+            $env:RUSTYFILES_CONFIG_DIR = $cfg
+            if ($arg) { Start-Process C:\verify\files\files.exe -ArgumentList $arg }
+            else { Start-Process C:\verify\files\files.exe }
+            Start-Sleep -Seconds 9
+            $w = Get-Process Files -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+            if (-not $w) { throw 'Files window not found' }
+            [Win32.Native]::SetForegroundWindow($w.MainWindowHandle) | Out-Null
+            [Win32.Native]::MoveWindow($w.MainWindowHandle, 0, 0, 1024, 740, $true) | Out-Null
+            Start-Sleep -Seconds 2
+            return $w
+          }
+          function Click-Left([int]$x, [int]$y) {
+            [Win32.Native]::SetCursorPos($x, $y) | Out-Null
+            Start-Sleep -Milliseconds 120
+            [Win32.Native]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+            Start-Sleep -Milliseconds 100
+            [Win32.Native]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+          }
+          function Wheel([int]$notches) {
+            for ($i = 0; $i -lt [Math]::Abs($notches); $i++) {
+              [Win32.Native]::mouse_event(0x0800, 0, 0, (120 * [Math]::Sign($notches)), [UIntPtr]::Zero)
+              Start-Sleep -Milliseconds 40
+            }
+          }
+          New-Item -ItemType Directory C:\verify\files -Force | Out-Null
+          Copy-Item target\release\files.exe, target\release\files_dialog.dll, target\release\files-elevated.exe, target\release\files-launcher.exe C:\verify\files\ -Force
+
+          # Same short-name sample for Explorer and Files: 160 files like the user's folder.
+          $short = 'C:\probe\short'
+          Remove-Item $short -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Path $short -Force | Out-Null
+          1..160 | ForEach-Object { Set-Content -LiteralPath (Join-Path $short ('T{0:d3}.xlsx' -f $_)) -Value 'x' }
+          $when = [datetime]'2026-12-30T13:09:00'
+          Get-ChildItem $short | ForEach-Object { $_.LastWriteTime = $when }
+          Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name HideFileExt -Value 0 -Type DWord
+
+          # Explorer eight layouts on the short sample.
+          $shell = New-Object -ComObject Shell.Application
+          $shell.Open($short)
+          $ew = $null
+          for ($i=0; $i -lt 20 -and -not $ew; $i++) {
+            $ew = $shell.Windows() | Where-Object { $_.LocationURL -like '*probe/short*' } | Select-Object -First 1
+            if (-not $ew) { Start-Sleep -Milliseconds 500 }
+          }
+          if (-not $ew) { throw 'Explorer window not found' }
+          $eh = [IntPtr]$ew.HWND
+          [Win32.Native]::SetForegroundWindow($eh) | Out-Null
+          [Win32.Native]::MoveWindow($eh, 0, 0, 1024, 740, $true) | Out-Null
+          Start-Sleep -Seconds 1
+          $emodes = @(
+            @{ Name='extra_large'; Fvm=1; IconSize=256 },
+            @{ Name='large'; Fvm=1; IconSize=96 },
+            @{ Name='medium'; Fvm=1; IconSize=48 },
+            @{ Name='small'; Fvm=1; IconSize=16; ReportFvm=2 },
+            @{ Name='list'; Fvm=3; IconSize=$null },
+            @{ Name='details'; Fvm=4; IconSize=$null },
+            @{ Name='tiles'; Fvm=6; IconSize=$null },
+            @{ Name='content'; Fvm=8; IconSize=$null }
+          )
+          foreach ($mode in $emodes) {
+            $doc = $ew.Document
+            try { $doc.CurrentViewMode = [int]$mode.Fvm } catch { Write-Warning "explorer view $($mode.Name): $_" }
+            if ($null -ne $mode.IconSize) { try { $doc.IconSize = [int]$mode.IconSize } catch { Write-Warning "explorer icon $($mode.Name): $_" } }
+            Start-Sleep -Milliseconds 1200
+            Save-Screen (Join-Path $env:GITHUB_WORKSPACE ("exp-short-" + $mode.Name + ".png"))
+          }
+          try { $ew.Quit() } catch {}
+
+          # Files eight layouts on the same short sample.
+          $cfg = 'C:\verify\files\data-short'
+          Remove-Item $cfg -Recurse -Force -ErrorAction SilentlyContinue
+          $w = Start-Files $cfg $short
+          $modes = @(
+            @{ Name='extra_large'; Keys='^+1' },
+            @{ Name='large'; Keys='^+2' },
+            @{ Name='medium'; Keys='^+3' },
+            @{ Name='small'; Keys='^+4' },
+            @{ Name='list'; Keys='^+5' },
+            @{ Name='details'; Keys='^+6' },
+            @{ Name='tiles'; Keys='^+7' },
+            @{ Name='content'; Keys='^+8' }
+          )
+          foreach ($mode in $modes) {
+            [System.Windows.Forms.SendKeys]::SendWait($mode.Keys)
+            Start-Sleep -Milliseconds 1300
+            Save-Screen (Join-Path $env:GITHUB_WORKSPACE ("files-short-" + $mode.Name + ".png"))
+          }
+
+          # `/select` reveal in every layout on the same long folder, always returning to the target after switching layout.
+          $target = Join-Path $short 'T160.xlsx'
+          [System.Windows.Forms.SendKeys]::SendWait('^+5')
+          Start-Sleep -Milliseconds 700
+          foreach ($mode in $modes) {
+            [System.Windows.Forms.SendKeys]::SendWait($mode.Keys)
+            Start-Sleep -Milliseconds 600
+            Start-Process C:\verify\files\files.exe -ArgumentList "/select,`"$target`""
+            Start-Sleep -Seconds 3
+            Save-Screen (Join-Path $env:GITHUB_WORKSPACE ("reveal-short-" + $mode.Name + ".png"))
+          }
+          Stop-Files
+
+          # Settings long page: top, mid and bottom, so the left rail highlight can be checked while scrolling.
+          $cfgSet = 'C:\verify\files\data-settings'
+          Remove-Item $cfgSet -Recurse -Force -ErrorAction SilentlyContinue
+          $w = Start-Files $cfgSet '--settings=general'
+          Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'settings-top.png')
+          Click-Left 650 420
+          Start-Sleep -Milliseconds 300
+          Wheel -10
+          Start-Sleep -Milliseconds 600
+          Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'settings-mid.png')
+          Wheel -80
+          Start-Sleep -Milliseconds 800
+          Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'settings-bottom.png')
+          Stop-Files
+
+          # Disk-usage switches: Home drive cards with defaults (bar+size, no percent) and all three off.
+          $cfgOn = 'C:\verify\files\data-du-on'
+          Remove-Item $cfgOn -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Path $cfgOn -Force | Out-Null
+          @('square_corners = true','language = "zh-Hans"','du_show_bar = true','du_show_percent = true','du_show_size = true') | Set-Content -Path "$cfgOn\settings.toml" -Encoding UTF8
+          $null = Start-Files $cfgOn ''
+          Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'home-du-on.png')
+          Stop-Files
+          $cfgOff = 'C:\verify\files\data-du-off'
+          Remove-Item $cfgOff -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Path $cfgOff -Force | Out-Null
+          @('square_corners = true','language = "zh-Hans"','du_show_bar = false','du_show_percent = false','du_show_size = false') | Set-Content -Path "$cfgOff\settings.toml" -Encoding UTF8
+          $null = Start-Files $cfgOff ''
+          Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'home-du-off.png')
+          Stop-Files
+
+          # Recycle-bin new-tab switch from Home, using the command palette (Ctrl+Shift+P -> recycle -> Enter).
+          $cfgTab = 'C:\verify\files\data-tab-on'
+          Remove-Item $cfgTab -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Path $cfgTab -Force | Out-Null
+          @('square_corners = true','language = "en"','pages_in_new_tab = true') | Set-Content -Path "$cfgTab\settings.toml" -Encoding UTF8
+          $null = Start-Files $cfgTab ''
+          Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'recycle-before.png')
+          [System.Windows.Forms.SendKeys]::SendWait('^+p')
+          Start-Sleep -Milliseconds 700
+          [System.Windows.Forms.SendKeys]::SendWait('recycle')
+          Start-Sleep -Milliseconds 700
+          Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'recycle-palette.png')
+          [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+          Start-Sleep -Seconds 2
+          Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'recycle-after.png')
+          Stop-Files
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verify-v1263
+          path: |
+            exp-short-*.png
+            files-short-*.png
+            reveal-short-*.png
+            settings-*.png
+            home-du-*.png
+            recycle-*.png
+          if-no-files-found: warn
