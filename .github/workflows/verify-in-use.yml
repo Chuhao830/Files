@@ -86,7 +86,14 @@ jobs:
           $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $window.Id)
           $top = $rootEl.FindFirst([System.Windows.Automation.TreeScope]::Children, $cond)
           if (-not $top) { $top = $rootEl.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond) }
-          if (-not (Click-Element $top '^强制删除$')) { throw 'Force delete button not found in the dialog' }
+          if (-not (Click-Element $top '^强制删除$')) {
+            # GPUI dialog buttons expose no UIA name; fixed window 1024x740 puts the Danger button here.
+            [Win32.NativeWindow]::SetCursorPos(593, 496) | Out-Null
+            Start-Sleep -Milliseconds 120
+            [Win32.NativeWindow]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+            Start-Sleep -Milliseconds 100
+            [Win32.NativeWindow]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+          }
           Start-Sleep -Seconds 4
           Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'verify-in-use-after.png')
           if (Test-Path C:\verify\locktest\locked.txt) { throw 'locked.txt was not deleted after Force delete' }
