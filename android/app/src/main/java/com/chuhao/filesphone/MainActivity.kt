@@ -948,13 +948,6 @@ class MainActivity : Activity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleShareIntent(intent)
-
-        // 重建（切外观/深浅色）后回到原来的页面和位置，而不是默认第一个标签
-        val restoreSettings = savedInstanceState?.getBoolean(STATE_UI_SETTINGS, false) ?: false
-        val restoreTab = savedInstanceState?.getInt(STATE_UI_TAB, 0) ?: 0
-        if (restoreSettings) openSettings() else if (restoreTab != 0) selectTab(restoreTab)
-        val restoreScroll = savedInstanceState?.getInt(STATE_UI_SCROLL, 0) ?: 0
-        if (restoreScroll > 0) contentScroll.post { contentScroll.scrollTo(0, restoreScroll) }
     }
 
     /** Files shared from another app (gallery, Files, browser…) are queued for the paired PC. */
