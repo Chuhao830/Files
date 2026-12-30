@@ -215,14 +215,14 @@ class RemoteFilesActivity : Activity() {
     /** Folder contents as shown: hidden filter, folders first, then the chosen order. */
     private fun visibleEntries(): List<Entry> {
         val shown = if (showHidden) entries else entries.filter { !it.name.startsWith(".") }
-        val byName = compareBy(String.CASE_INSENSITIVE_ORDER) { e: Entry -> e.name }
-        val inner = when (sortMode) {
-            1 -> sortedWith(byName).reversed()
-            2 -> sortedWith(compareByDescending { it.size })
-            3 -> sortedWith(compareByDescending { it.mtime })
-            else -> sortedWith(byName)
+        val byName: Comparator<Entry> = Comparator { a, b -> a.name.compareTo(b.name, ignoreCase = true) }
+        val inner: List<Entry> = when (sortMode) {
+            1 -> shown.sortedWith(byName.reversed())
+            2 -> shown.sortedByDescending { it.size }
+            3 -> shown.sortedByDescending { it.mtime }
+            else -> shown.sortedWith(byName)
         }
-        return inner.sortedWith(compareByDescending { it.isDir })
+        return inner.sortedByDescending { it.isDir }
     }
 
     private fun updateBreadcrumb() {
