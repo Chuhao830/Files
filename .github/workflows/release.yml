@@ -211,13 +211,22 @@ jobs:
         #  already in Releases/, so the packages downloaded for deltas are dropped when they are this one)
         shell: pwsh
         run: |
-          if (-not (Test-Path Releases)) { exit 0 }
           $v = '${{ steps.v.outputs.version }}'
-          $same = @(Get-ChildItem Releases -Recurse -File | Where-Object { $_.Name -like "*$v*" })
-          if ($same.Count -gt 0) {
-            Remove-Item Releases -Recurse -Force
-            Write-Host "Refreshing $v: dropped $($same.Count) package(s) of the same version so it can be packed again"
+          if (Test-Path Releases) {
+            $same = @(Get-ChildItem Releases -Recurse -File -ErrorAction SilentlyContinue |
+              Where-Object { $_.Name -like "*$v*" })
+            if ($same.Count -gt 0) {
+              Get-ChildItem Releases -Recurse -File -ErrorAction SilentlyContinue |
+                ForEach-Object { try { $_.Attributes = 'Normal' } catch {} }
+              Remove-Item Releases -Recurse -Force -ErrorAction SilentlyContinue
+              Write-Host "Refreshing $v: dropped $($same.Count) package(s) of the same version so it can be packed again"
+            } else {
+              Write-Host "No package of $v in Releases: the deltas stay"
+            }
+          } else {
+            Write-Host "No previous release downloaded"
           }
+          exit 0
       - name: Pack
         # (--signTemplate: Velopack hands every file it would sign to scripts/vpk-sign.ps1, which puts our launcher in place of its
         # stub, the file antivirus engines flag; issues 1200 and 1507)
