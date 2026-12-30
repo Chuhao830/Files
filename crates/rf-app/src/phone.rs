@@ -1635,6 +1635,7 @@ mod address_tests {
 
     #[test]
     fn bind_errors_are_classified_and_explained() {
+        crate::i18n::set(crate::i18n::Lang::from_code("zh-Hans"));
         let unavailable = std::io::Error::from_raw_os_error(10049);
         assert!(bind_unavailable(&unavailable));
         assert!(!bind_in_use(&unavailable));
