@@ -73,6 +73,8 @@ pub struct DiskUsageView {
     tab: Tab,
     dupes: Option<Entity<crate::disk_dupes::DupesView>>,
     _dupes_sub: Option<Subscription>,
+    /// Settings changes (the row's bar / percentage / size switches) redraw the list at once.
+    _settings_sub: Option<Subscription>,
     cur: u32,
     metric: Metric,
     /// Children of `cur`, biggest first.
@@ -101,6 +103,7 @@ impl DiskUsageView {
             tab: Tab::Usage,
             dupes: None,
             _dupes_sub: None,
+            _settings_sub: Some(cx.observe_global::<crate::settings::Settings>(|_, cx| cx.notify())),
             cur: 0,
             metric: Metric::Logical,
             kids: Vec::new(),

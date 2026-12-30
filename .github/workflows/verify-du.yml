@@ -104,20 +104,16 @@ jobs:
           }
           "--- settings after opening sub ---"
           Get-Content "$configDir\settings.toml" -ErrorAction SilentlyContinue
-          # click the switch of each row by its title's vertical center
-          foreach ($title in @('磁盘占用列表：显示进度条','磁盘占用列表：显示百分比','磁盘占用列表：显示大小')) {
-            $el = $null
-            $all = $top.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
-            foreach ($x in $all) { if ($x.Current.Name -and $x.Current.Name -match [regex]::Escape($title)) { $el = $x; break } }
-            if ($el) {
-              $r = $el.Current.BoundingRectangle
-              $cy = [int]($r.Top + $r.Height / 2)
-              "[click] $title at 950,$cy"
-              Click-At 950 $cy
-              Start-Sleep -Seconds 1
-              Save-Screen (Join-Path $env:GITHUB_WORKSPACE ("verify-du-4-" + ($title -replace '磁盘占用列表：','') + ".png"))
-            } else { "[click] title not found: $title" }
-          }
+          # click the three switches on the sub-page (positions from verify-du-3-sub.png)
+          Click-At 946 203
+          Start-Sleep -Seconds 1
+          Save-Screen (Join-Path $env:GITHUB_WORKSPACE "verify-du-4-click-bar.png")
+          Click-At 946 285
+          Start-Sleep -Seconds 1
+          Save-Screen (Join-Path $env:GITHUB_WORKSPACE "verify-du-5-click-pct.png")
+          Click-At 946 368
+          Start-Sleep -Seconds 1
+          Save-Screen (Join-Path $env:GITHUB_WORKSPACE "verify-du-6-click-size.png")
           "--- settings after clicks ---"
           Get-Content "$configDir\settings.toml" -ErrorAction SilentlyContinue
           Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
