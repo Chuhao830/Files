@@ -63,6 +63,9 @@ class MainActivity : Activity() {
         private const val STATE_CONNECTED = 1
         private const val STATE_ACTIVE = 2
         private const val STATE_CONNECTING = 3
+        private const val STATE_UI_SETTINGS = "ui_settings_open"
+        private const val STATE_UI_TAB = "ui_tab"
+        private const val STATE_UI_SCROLL = "ui_scroll"
         private val LINK_GREEN get() = Theme.green
         private val LINK_ORANGE get() = Theme.warn
         private val LINK_RED get() = Theme.red
@@ -802,19 +805,7 @@ class MainActivity : Activity() {
         setContentView(root)
 
         gearBtn.setOnClickListener {
-            if (settingsOpen) {
-                settingsOpen = false
-                selectTab(currentTab)
-            } else {
-                settingsOpen = true
-                tabsRow.visibility = View.GONE
-                transfer?.visibility = View.GONE
-                boardPage?.visibility = View.GONE
-                devicePage?.visibility = View.GONE
-                settingsPage.visibility = View.VISIBLE
-                gearBtn.text = "返回"
-                contentScroll.scrollTo(0, 0)
-            }
+            if (settingsOpen) closeSettings() else openSettings()
         }
 
         pairBtn.setOnClickListener { pair() }
@@ -846,6 +837,43 @@ class MainActivity : Activity() {
             autoFind()
         }
         handleShareIntent(intent)
+
+        // 重建（切外观/深浅色）后回到原来的页面，而不是默认第一个标签
+        val restoreSettings = savedInstanceState?.getBoolean(STATE_UI_SETTINGS, false) ?: false
+        val restoreTab = savedInstanceState?.getInt(STATE_UI_TAB, 0) ?: 0
+        if (restoreSettings) {
+            selectTab(restoreTab)
+            openSettings()
+        } else if (restoreTab != 0) selectTab(restoreTab)
+        val restoreScroll = savedInstanceState?.getInt(STATE_UI_SCROLL, 0) ?: 0
+        if (restoreScroll > 0) contentScroll.post { contentScroll.scrollTo(0, restoreScroll) }
+    }
+
+    private fun openSettings() {
+        settingsOpen = true
+        tabsRow.visibility = View.GONE
+        transferPage?.visibility = View.GONE
+        boardPage?.visibility = View.GONE
+        devicePage?.visibility = View.GONE
+        settingsPage.visibility = View.VISIBLE
+        gearBtn.text = "返回"
+        contentScroll.scrollTo(0, 0)
+    }
+
+    private fun closeSettings() {
+        settingsOpen = false
+        selectTab(currentTab)
+    }
+
+    /**
+     * Theme changes rebuild the activity (`recreate()`); without this the rebuilt screen would fall back to the first
+     * tab, which looked like "改外观就把我弹回主界面". Save which page and how far it was scrolled.
+     */
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_UI_SETTINGS, settingsOpen)
+        outState.putInt(STATE_UI_TAB, currentTab)
+        if (::contentScroll.isInitialized) outState.putInt(STATE_UI_SCROLL, contentScroll.scrollY)
     }
 
     /** Settings is a page inside this activity: back (button or system gesture) returns to the tab instead of exiting. */
