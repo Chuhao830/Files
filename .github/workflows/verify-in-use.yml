@@ -19,7 +19,7 @@ jobs:
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
-          Add-Type -Name NativeWindow -Namespace Win32 -MemberDefinition '[DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int nWidth, int nHeight, bool bRepaint); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd); [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y); [DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, uint dx, uint dy, uint dwData, UIntPtr dwExtraInfo);'
+          Add-Type -Name NativeWindow -Namespace Win32 -MemberDefinition '[DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int nWidth, int nHeight, bool bRepaint); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd); [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y); [DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, uint dx, uint dy, uint dwData, UIntPtr dwExtraInfo); [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);'
 
           New-Item -ItemType Directory C:\verify\files -Force | Out-Null
           Copy-Item target\release\files.exe, target\release\files_dialog.dll, target\release\files-elevated.exe, target\release\files-launcher.exe C:\verify\files\ -Force
@@ -125,6 +125,9 @@ jobs:
           $window2 = Get-Process Files -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
           if (-not $window2) { throw 'Files main window (scenario B) not found' }
           [Win32.NativeWindow]::MoveWindow($window2.MainWindowHandle, 0, 0, 1024, 740, $true) | Out-Null
+          # Make the main window topmost: Files then shows prompts as their own owned popup windows (the path that used to take the
+          # transient confirmation popup as the operation owner and lose the in-use prompt once it closed).
+          [Win32.NativeWindow]::SetWindowPos($window2.MainWindowHandle, [IntPtr](-1), 0, 0, 0, 0, 0x0013) | Out-Null
           [Win32.NativeWindow]::SetForegroundWindow($window2.MainWindowHandle) | Out-Null
           Start-Sleep -Seconds 3
           [System.Windows.Forms.SendKeys]::SendWait('{DELETE}')
