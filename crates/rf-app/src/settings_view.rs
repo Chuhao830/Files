@@ -1428,7 +1428,7 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
                                 .w_full()
                                 .max_w(px(980.))
                                 .overflow_y_scroll()
-                                .track_scroll(scroll.clone())
+                                .track_scroll(scroll)
                                 .on_scroll(move |_, window, cx| {
                                     // Keep the left category rail in step with the all-categories long page.
                                     let tops = CAT_TOPS.with(|t| t.borrow().clone());

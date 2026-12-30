@@ -6157,7 +6157,7 @@ impl FolderView {
                 && let Some(vi) = self
                     .visible
                     .iter()
-                    .position(|&i| *self.entries[i as usize].name == name.as_str())
+                    .position(|&i| *self.entries[i as usize].name == *name)
             {
                 self.reveal_list_column(vi);
             }
