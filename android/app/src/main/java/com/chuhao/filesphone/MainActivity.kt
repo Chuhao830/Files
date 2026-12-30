@@ -860,8 +860,8 @@ class MainActivity : Activity() {
 
     private val swipeBack by lazy {
         GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
-            override fun onFling(e1: MotionEvent?, e2: MotionEvent?, velocityX: Float, velocityY: Float): Boolean {
-                if (e1 == null || e2 == null) return false
+            override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
+                if (e1 == null) return false
                 val dx = e2.x - e1.x
                 val dy = e2.y - e1.y
                 if (settingsOpen && dx > dp(72) && kotlin.math.abs(dy) < kotlin.math.abs(dx) / 2) {
