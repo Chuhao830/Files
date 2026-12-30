@@ -13902,7 +13902,10 @@ const LIST_FIT_MARGIN: f32 = 6.;
 /// Explorer List's icon inset inside a column cell (measured 47 px from the pane edge: 35 px of
 /// pane gutter and padding, then the row's own 12 px).
 const LIST_ROW_LEFT_PAD: f32 = 12.;
-const LIST_COL_MAX: f32 = 260.;
+/// The widest a List column grows to fit its longest name. Explorer sizes the column to the longest
+/// name even past a quarter of the window; 260 cut "CNC金属-21141-2TB1080 Slider Leg.x_t" down to
+/// "…Slider…x_t", so the ceiling now leaves room for a long engineering name.
+const LIST_COL_MAX: f32 = 460.;
 /// The list's icon is drawn at 20 CSS px in its compact row metrics.
 const LIST_ICON_BASE: f32 = 20.;
 /// Details rows are measured around a 16 px icon.
