@@ -455,6 +455,11 @@ pub fn zh(s: &'static str) -> &'static str {
     }
 }
 
+/// Translate a UI source text that may be either a Turkish key (`t`) or a Chinese phone-transfer text (`zh`).
+pub fn t_or_zh(s: &'static str) -> &'static str {
+    if s.chars().next().is_some_and(|c| ('\u{4e00}'..='\u{9fff}').contains(&c)) { zh(s) } else { t(s) }
+}
+
 /// Runtime replacement of `{name}` / `{}` placeholders for templates translated by [`zh`].
 pub fn zfmt(tpl: &str, args: &[(&str, String)]) -> String {
     let mut out = String::with_capacity(tpl.len() + 32);

@@ -13,7 +13,9 @@ use std::time::Duration;
 use crate::i18n::zh;
 use crate::zfmt;
 
-const RULE_NAME: &str = zh("Files 闪传");
+fn rule_name() -> &'static str {
+    zh("Files 闪传")
+}
 
 fn hidden(cmd: &mut Command) -> &mut Command {
     #[cfg(windows)]
@@ -901,7 +903,7 @@ fn local_ipv4() -> Option<String> {
 
 fn firewall_rule_present() -> bool {
     let mut cmd = Command::new("netsh");
-    cmd.args(["advfirewall", "firewall", "show", "rule", &format!("name={RULE_NAME}")]);
+    cmd.args(["advfirewall", "firewall", "show", "rule", &format!("name={}", rule_name())]);
     hidden(&mut cmd);
     let out = run(cmd, None);
     !out.contains("没有与指定标准相匹配的规则") && !out.to_ascii_lowercase().contains("no rules match") && !out.starts_with(zh("无法启动命令")) && !out.contains(zh("退出码 1"))
@@ -923,7 +925,8 @@ pub(crate) fn diagnose(url: &str, port: u16, running: bool) -> String {
         }
     }
     let fw = firewall_rule_present();
-    lines.push(zfmt!("④ Windows 防火墙：{}", if fw { zfmt!("已存在放行规则「{RULE_NAME}」", RULE_NAME) } else { zfmt!("未检测到「{RULE_NAME}」放行规则；如果手机打不开地址，点右侧「放行防火墙端口」", RULE_NAME) }));
+    let rule = rule_name();
+    lines.push(zfmt!("④ Windows 防火墙：{}", if fw { zfmt!("已存在放行规则「{rule}」", rule) } else { zfmt!("未检测到「{rule}」放行规则；如果手机打不开地址，点右侧「放行防火墙端口」", rule) }));
     let ver = adb_version();
     if ver.starts_with(zh("无法启动命令")) || ver.contains(zh("无法启动命令")) || ver.starts_with(zh("未找到 adb")) || ver.contains(zh("无法运行 adb")) {
         lines.push(zh("⑤ ADB 无线调试：未找到 adb（不影响闪传；点「配对」时会自动下载官方 Platform Tools，失败时检查网络或手动设置 ADB_PATH）").to_string());
@@ -939,8 +942,9 @@ pub(crate) fn allow_firewall(port: u16) -> String {
     if port == 0 {
         return zh("闪传服务尚未启动，无法确定端口").to_string();
     }
+    let rule = rule_name();
     let inner = format!(
-        "New-NetFirewallRule -DisplayName '{RULE_NAME}' -Direction Inbound -Protocol TCP -LocalPort {port} -Action Allow -Profile Any -Force | Out-Null"
+        "New-NetFirewallRule -DisplayName '{rule}' -Direction Inbound -Protocol TCP -LocalPort {port} -Action Allow -Profile Any -Force | Out-Null"
     );
     let script = format!(
         "$p = Start-Process powershell -Verb RunAs -Wait -PassThru -ArgumentList '-NoProfile','-Command',\"{inner}\"; if ($null -eq $p) {{ exit 1 }}; exit $p.ExitCode"
@@ -949,7 +953,7 @@ pub(crate) fn allow_firewall(port: u16) -> String {
     cmd.args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", &script]);
     let out = run(cmd, None);
     if out.contains("退出码 0") || out.contains(zh("退出码 0")) || out.trim().is_empty() {
-        zfmt!("已添加入站放行规则「{RULE_NAME}」TCP {port}（若已存在会覆盖更新）。如手机仍打不开，请确认路由器没有开启 AP 隔离。", RULE_NAME, port)
+        zfmt!("已添加入站放行规则「{rule}」TCP {port}（若已存在会覆盖更新）。如手机仍打不开，请确认路由器没有开启 AP 隔离。", rule, port)
     } else if out.contains("退出码 1") || out.contains(zh("退出码 1")) || out.contains("canceled") || out.contains("取消") {
         zfmt!("未获得管理员授权，未修改防火墙。可右键以管理员身份运行 Files 后重试。\n{out}", out)
     } else {

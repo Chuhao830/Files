@@ -1122,7 +1122,7 @@ fn toolbar_icon_of(key: &str) -> L {
 
 pub(crate) fn section(p: &Palette, title: &str) -> AnyElement {
     // (the sub-page's own title says it already)
-    if CURRENT_PART.with(|c| c.get()).is_some_and(|sub| heading_repeats(title, crate::i18n::t(nav::info(sub).shown_name()))) {
+    if CURRENT_PART.with(|c| c.get()).is_some_and(|sub| heading_repeats(title, crate::i18n::t_or_zh(nav::info(sub).shown_name()))) {
         return div().into_any_element();
     }
     div().pt_5().pb_1().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).text_color(p.text).child(title.to_string()).into_any_element()
@@ -1214,7 +1214,7 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
                 .h(px(36.))
                 .when(!strip, |d| d.px_3())
                 .when(strip, |d| {
-                    let tip: SharedString = crate::i18n::t(label).into();
+                    let tip: SharedString = crate::i18n::t_or_zh(label).into();
                     d.justify_center().tooltip(move |w, cx| gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(w, cx))
                 })
                 .gap_3()
@@ -1236,7 +1236,7 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
                             .min_w_0()
                             .gap_2()
                             .items_center()
-                            .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().child(crate::i18n::t(label))),
+                            .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().child(crate::i18n::t_or_zh(label))),
                     )
                 })
                 .on_click({
@@ -1279,7 +1279,7 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
         let mut body: Vec<AnyElement> = Vec::new();
         for &(cat, _, label) in cats.iter() {
             let mut block: Vec<AnyElement> = Vec::new();
-            block.push(section(p, crate::i18n::t(label)));
+            block.push(section(p, crate::i18n::t_or_zh(label)));
             for info in nav::subs(cat) {
                 if let Some(rows) = parts.remove(&info.sub) {
                     block.extend(rows);
@@ -1472,8 +1472,8 @@ fn related_rows(p: &Palette, sub: Sub) -> Vec<AnyElement> {
 /// "Dosyalar › Arşivler": where a sub-page is, for a search result.
 fn path_text(sub: Sub) -> String {
     let info = nav::info(sub);
-    let cat = nav::CATS.iter().find(|c| c.0 == info.cat).map(|c| crate::i18n::t(c.2)).unwrap_or_default();
-    if nav::subs(info.cat).len() > 1 { format!("{cat} › {}", crate::i18n::t(info.shown_name())) } else { cat.to_string() }
+    let cat = nav::CATS.iter().find(|c| c.0 == info.cat).map(|c| crate::i18n::t_or_zh(c.2)).unwrap_or_default();
+    if nav::subs(info.cat).len() > 1 { format!("{cat} › {}", crate::i18n::t_or_zh(info.shown_name())) } else { cat.to_string() }
 }
 
 /// The path above a sub-page's title: its category's name, a click away from the category's cards.
@@ -1498,7 +1498,7 @@ fn path_row(p: &Palette, cat: Cat, cat_name: &str) -> AnyElement {
 /// A sub-page's card in its category: icon, name, one line on what is in it; a click opens it.
 fn sub_card(p: &Palette, i: usize, info: &'static nav::SubInfo) -> AnyElement {
     let sub = info.sub;
-    let name = crate::i18n::t(info.shown_name());
+    let name = crate::i18n::t_or_zh(info.shown_name());
     let title = if experimental_sub(sub) { format!("{name} ({})", t!("deneysel")) } else { name.to_string() };
     shell(p)
         .id(("settings-sub", i))
@@ -1512,7 +1512,7 @@ fn sub_card(p: &Palette, i: usize, info: &'static nav::SubInfo) -> AnyElement {
             p,
             info.icon,
             title.into(),
-            Some(crate::i18n::t(info.blurb).into()),
+            Some(crate::i18n::t_or_zh(info.blurb).into()),
             Some(Icon::new(L::ChevronRight).size(px(14.)).text_color(p.text_secondary).into_any_element()),
         ))
         .into_any_element()
@@ -2075,7 +2075,7 @@ fn general(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                     .child(icon_button(("bo-up", i), &pp, L::ChevronUp, t!("Yukarı taşı"), move |_, cx| settings::update(cx, |s| s.menu.context_order = crate::toolbar_layout::moved(&up, i, true))))
                     .child(icon_button(("bo-down", i), &pp, L::ChevronDown, t!("Aşağı taşı"), move |_, cx| settings::update(cx, |s| s.menu.context_order = crate::toolbar_layout::moved(&down, i, false))))
                     .child(switch(("bo-on", i), &pp, on, move |_, cx| settings::update(cx, |s| set(s, !on))));
-                out.push(sub(&pp, crate::i18n::t(label), None, controls.into_any_element()));
+                out.push(sub(&pp, crate::i18n::t_or_zh(label), None, controls.into_any_element()));
             }
             // Quick action strip: pin the common operations and reorder them (the same strip above the menu items).
             let default_quick = ["cut", "copy", "paste", "rename", "share", "delete", "properties", "copy_path", "batch_rename", "folder_size", "terminal", "compress", "compare"];
@@ -2112,7 +2112,7 @@ fn general(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                 let q = if up.is_empty() { default_quick.iter().map(|s| s.to_string()).collect::<Vec<_>>() } else { up.clone() };
                 let q2 = q.clone();
                 let q3 = q.clone();
-                let title_text = crate::i18n::t(label).to_string();
+                let title_text = crate::i18n::t_or_zh(label).to_string();
                 let mut controls = h_flex().gap_2().items_center()
                     .child(icon_button(("qo-up", i), &pp, L::ChevronUp, t!("Yukarı taşı"), move |_, cx| {
                         let next = crate::toolbar_layout::moved(&q, i, true);
@@ -2375,7 +2375,7 @@ fn more_hidden_row(p: &Palette, bar_hidden: &[String]) -> AnyElement {
                 .cursor_pointer()
                 .hover(|d| d.bg(p.pressed))
                 .child(Icon::new(if off { L::EyeOff } else { L::Eye }).size(px(14.)))
-                .child(crate::i18n::t(label).to_string())
+                .child(crate::i18n::t_or_zh(label).to_string())
                 .on_click(move |_, _, cx| {
                     let name = name.clone();
                     settings::update(cx, move |s| {
@@ -3998,7 +3998,7 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                 }
                 let Some((key, id, label, optional)) = button_of(name) else { continue };
                 let controls = h_flex().gap_2().items_center().child(look_box(key)).child(arrows(i)).child(shown_switch(key, id, optional));
-                rows.push(sub_icon(&pp, toolbar_icon_of(key), crate::i18n::t(label), None, controls.into_any_element()));
+                rows.push(sub_icon(&pp, toolbar_icon_of(key), crate::i18n::t_or_zh(label), None, controls.into_any_element()));
             }
             // the right group: shown or not, the look of Sort and View, and its order (issue 405)
             let right = crate::toolbar_layout::right_order(&s.toolbar_right_order, explorer);
@@ -4011,7 +4011,7 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                     .child(icon_button(("tb-r-up", i), &pp, L::ChevronUp, t!("Yukarı taşı"), move |_, cx| set_right(crate::toolbar_layout::moved(&up, i, true), cx)))
                     .child(icon_button(("tb-r-down", i), &pp, L::ChevronDown, t!("Aşağı taşı"), move |_, cx| set_right(crate::toolbar_layout::moved(&down, i, false), cx)));
                 let controls = h_flex().gap_2().items_center().when(matches!(key, "sort" | "view"), |d| d.child(look_box(key))).child(arrows).child(shown_switch(key, id, optional));
-                rows.push(sub_icon(&pp, toolbar_icon_of(key), crate::i18n::t(label), None, controls.into_any_element()));
+                rows.push(sub_icon(&pp, toolbar_icon_of(key), crate::i18n::t_or_zh(label), None, controls.into_any_element()));
             }
             // (Settings, when it is not in either group, stands in the address row: its switch is under "Address bar buttons")
             // the More menu's Exit (issue 443)
@@ -4122,7 +4122,7 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                         .child(switch(("ab-on", i), &pp, true, move |_, cx| {
                             settings::update(cx, |s| s.address_buttons.retain(|k| k != owned_key.as_str()));
                         }));
-                    rows.push(sub_icon(&pp, toolbar_icon_of(key), crate::i18n::t(label), None, controls.into_any_element()));
+                    rows.push(sub_icon(&pp, toolbar_icon_of(key), crate::i18n::t_or_zh(label), None, controls.into_any_element()));
                 }
                 // not yet added: a switch that appends it to the end of the address bar row
                 for (j, (key, label)) in ABUTTONS.iter().enumerate() {
@@ -4133,7 +4133,7 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                             s.address_buttons.push((*key).to_string());
                         });
                     });
-                    rows.push(sub_icon(&pp, toolbar_icon_of(key), crate::i18n::t(label), None, controls.into_any_element()));
+                    rows.push(sub_icon(&pp, toolbar_icon_of(key), crate::i18n::t_or_zh(label), None, controls.into_any_element()));
                 }
                 // the Settings button keeps its own switch here: beside the address bar, opening Settings
                 rows.push(sub(
@@ -4177,7 +4177,7 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                 .iter()
                 .map(|&(key, id, label)| {
                     let on = !home_hidden.iter().any(|h| h == key);
-                    sub(&pp, crate::i18n::t(label), None, switch(id, &pp, on, move |_, cx| settings::update(cx, |s| show_home_section(s, key, !on))))
+                    sub(&pp, crate::i18n::t_or_zh(label), None, switch(id, &pp, on, move |_, cx| settings::update(cx, |s| show_home_section(s, key, !on))))
                 })
                 .collect();
             // (issue 563)
@@ -4192,7 +4192,7 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             if split_drives {
                 for (key, id, label) in [("drives_local", "hm-drives-local", "Yerel diskler"), ("drives_removable", "hm-drives-removable", "Çıkarılabilir sürücüler"), ("drives_network", "hm-drives-network", "Ağ sürücüleri")] {
                     let on = !home_hidden.iter().any(|h| h == key);
-                    rows.push(sub(&pp, crate::i18n::t(label), None, switch(id, &pp, on, move |_, cx| settings::update(cx, |s| show_home_section(s, key, !on)))));
+                    rows.push(sub(&pp, crate::i18n::t_or_zh(label), None, switch(id, &pp, on, move |_, cx| settings::update(cx, |s| show_home_section(s, key, !on)))));
                 }
             }
             rows
@@ -5016,7 +5016,7 @@ fn actions(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                     crate::keymap_editor::start(act.clone(), cx);
                     window.refresh();
                 })
-                .child(crate::i18n::t(label))
+                .child(crate::i18n::t_or_zh(label))
                 .child(
                     h_flex()
                         .id(("kb-keys", i))
