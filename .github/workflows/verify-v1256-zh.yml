@@ -1,0 +1,80 @@
+name: Verify v1.2.56 Chinese UI
+
+on:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - name: Download release portable and capture Chinese UI
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
+          Add-Type -Name NativeWindow -Namespace Win32 -MemberDefinition '[DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int nWidth, int nHeight, bool bRepaint); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd); [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y); [DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, uint dx, uint dy, uint dwData, UIntPtr dwExtraInfo);'
+
+          New-Item -ItemType Directory C:\verify -Force | Out-Null
+          Invoke-WebRequest -Uri 'https://github.com/Chuhao830/Files/releases/download/v1.2.56/files-win-Portable.zip' -OutFile C:\verify\portable.zip
+          Expand-Archive -Path C:\verify\portable.zip -DestinationPath C:\verify\files -Force
+          $exe = Get-ChildItem C:\verify\files -Recurse -Filter Files.exe | Select-Object -First 1
+          if (-not $exe) { throw 'Files.exe not found in portable zip' }
+          $root = $exe.DirectoryName
+          $configDir = Join-Path $root 'data'
+          New-Item -ItemType Directory -Path $configDir -Force | Out-Null
+          @(
+            'square_corners = true',
+            'single_click = "never"',
+            'phone_enabled = true',
+            'language = "zh-Hans"'
+          ) | Set-Content -Path "$configDir\settings.toml" -Encoding UTF8
+
+          function Save-Screen([string]$Path) {
+            $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bitmap = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+            $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+            try {
+              $graphics.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+              $bitmap.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
+            } finally {
+              $graphics.Dispose(); $bitmap.Dispose()
+            }
+          }
+
+          Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 1
+          $env:RUSTYFILES_CONFIG_DIR = $configDir
+          $proc = Start-Process $exe.FullName -PassThru
+          Start-Sleep -Seconds 8
+          $window = Get-Process Files -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+          if (-not $window) { throw 'Files main window not found' }
+          [Win32.NativeWindow]::MoveWindow($window.MainWindowHandle, 0, 0, 1024, 740, $true) | Out-Null
+          [Win32.NativeWindow]::SetForegroundWindow($window.MainWindowHandle) | Out-Null
+          Start-Sleep -Seconds 2
+
+          $rootEl = [System.Windows.Automation.AutomationElement]::RootElement
+          $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $window.Id)
+          $top = $rootEl.FindFirst([System.Windows.Automation.TreeScope]::Children, $cond)
+          if (-not $top) { $top = $rootEl.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond) }
+          $all = $top.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+          foreach ($el in $all) {
+            $n = $el.Current.Name
+            if ($n -and $n -match '闪传') {
+              try {
+                $pat = $el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+                $pat.Invoke(); break
+              } catch {}
+            }
+          }
+          Start-Sleep -Seconds 4
+          [Win32.NativeWindow]::SetCursorPos(481, 161) | Out-Null
+          [Win32.NativeWindow]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+          Start-Sleep -Milliseconds 120
+          [Win32.NativeWindow]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+          Start-Sleep -Seconds 12
+          Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'verify-wireless-debug-zh.png')
+          Stop-Process -Id $window.Id -Force -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verify-v1256-zh
+          path: verify-wireless-debug-zh.png
+          if-no-files-found: error
