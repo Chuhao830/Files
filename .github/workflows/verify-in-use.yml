@@ -1,0 +1,101 @@
+name: Verify in-use dialog
+
+on:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release-x64
+          save-if: false
+      - name: Build current Files
+        run: cargo build --release --locked -p rf-app -p rf-dialog -p rf-elevate -p rf-launcher
+      - name: Locked file delete shows process dialog and force delete succeeds
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
+          Add-Type -Name NativeWindow -Namespace Win32 -MemberDefinition '[DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int nWidth, int nHeight, bool bRepaint); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd); [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y); [DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, uint dx, uint dy, uint dwData, UIntPtr dwExtraInfo);'
+
+          New-Item -ItemType Directory C:\verify\files -Force | Out-Null
+          Copy-Item target\release\files.exe, target\release\files_dialog.dll, target\release\files-elevated.exe, target\release\files-launcher.exe C:\verify\files\ -Force
+          New-Item -ItemType Directory C:\verify\locktest -Force | Out-Null
+          Copy-Item C:\Windows\System32\notepad.exe C:\verify\locktest\locked.exe -Force
+
+          function Save-Screen([string]$Path) {
+            $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bitmap = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+            $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+            try {
+              $graphics.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+              $bitmap.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
+            } finally {
+              $graphics.Dispose(); $bitmap.Dispose()
+            }
+          }
+
+          function Click-Element($top, [string]$pattern) {
+            $all = $top.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+            foreach ($el in $all) {
+              $n = $el.Current.Name
+              if ($n -and $n -match $pattern) {
+                $r = $el.Current.BoundingRectangle
+                if ($r.Width -gt 0 -and $r.Height -gt 0) {
+                  $x = [int]($r.Left + $r.Width / 2)
+                  $y = [int]($r.Top + $r.Height / 2)
+                  [Win32.NativeWindow]::SetCursorPos($x, $y) | Out-Null
+                  Start-Sleep -Milliseconds 120
+                  [Win32.NativeWindow]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+                  Start-Sleep -Milliseconds 100
+                  [Win32.NativeWindow]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+                  return $true
+                }
+              }
+            }
+            return $false
+          }
+
+          $holder = Start-Process C:\verify\locktest\locked.exe -PassThru
+          Start-Sleep -Seconds 2
+          $configDir = 'C:\verify\files\data-inuse'
+          New-Item -ItemType Directory -Path $configDir -Force | Out-Null
+          @(
+            'square_corners = true',
+            'single_click = "never"',
+            'phone_enabled = true',
+            'language = "zh-Hans"'
+          ) | Set-Content -Path "$configDir\settings.toml" -Encoding UTF8
+          $env:RUSTYFILES_CONFIG_DIR = $configDir
+          $proc = Start-Process C:\verify\files\files.exe -ArgumentList 'C:\verify\locktest\locked.exe' -PassThru
+          Start-Sleep -Seconds 8
+          $window = Get-Process Files -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+          if (-not $window) { throw 'Files main window not found' }
+          [Win32.NativeWindow]::MoveWindow($window.MainWindowHandle, 0, 0, 1024, 740, $true) | Out-Null
+          [Win32.NativeWindow]::SetForegroundWindow($window.MainWindowHandle) | Out-Null
+          Start-Sleep -Seconds 3
+          [System.Windows.Forms.SendKeys]::SendWait('{DELETE}')
+          Start-Sleep -Seconds 4
+          Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'verify-in-use-dialog.png')
+
+          $rootEl = [System.Windows.Automation.AutomationElement]::RootElement
+          $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $window.Id)
+          $top = $rootEl.FindFirst([System.Windows.Automation.TreeScope]::Children, $cond)
+          if (-not $top) { $top = $rootEl.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond) }
+          if (-not (Click-Element $top '^强制删除$')) { throw 'Force delete button not found in the dialog' }
+          Start-Sleep -Seconds 4
+          Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'verify-in-use-after.png')
+          if (Test-Path C:\verify\locktest\locked.exe) { throw 'locked.exe was not deleted after Force delete' }
+          if (-not $holder.HasExited) { throw 'The process holding locked.exe is still running after Force delete' }
+          Stop-Process -Id $window.Id -Force -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verify-in-use
+          path: |
+            verify-in-use-dialog.png
+            verify-in-use-after.png
+          if-no-files-found: warn
