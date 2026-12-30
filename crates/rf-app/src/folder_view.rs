@@ -5687,8 +5687,7 @@ impl FolderView {
                 Some(
                     self.icon_size
                         + EXPLORER_ICON_LABEL_GAP
-                        + self.name_line_h
-                        + (lines - 1.).max(0.) * (self.name_line_h - 1.)
+                        + lines * self.name_line_h
                         + EXPLORER_ICON_ROW_GAP,
                 )
             }
@@ -6326,7 +6325,7 @@ impl FolderView {
                 .width;
             most = most.max(f32::from(w));
         }
-        let w = (most + self.list_cell_chrome()).clamp(LIST_COL_FIT_MIN, LIST_COL_MAX);
+        let w = (most + self.list_cell_chrome() + LIST_FIT_MARGIN).clamp(LIST_COL_FIT_MIN, LIST_COL_MAX);
         let widths = vec![w; cols];
         self.list_widths = Some((key, widths.clone()));
         widths
@@ -6380,7 +6379,7 @@ impl FolderView {
                 .width;
             most = most.max(f32::from(w));
         }
-        let w = (most + self.list_cell_chrome()).max(LIST_COL_FIT_MIN);
+        let w = (most + self.list_cell_chrome() + LIST_FIT_MARGIN).max(LIST_COL_FIT_MIN);
         self.list_fit = Some((key, w));
         w
     }
@@ -6930,7 +6929,7 @@ impl FolderView {
             .as_ref()
             .map(|inp| inp.read(cx).value().to_string());
         let label_text = self.row_label(e, ext_display, renamed.as_ref());
-        let label_line_h = if icon_grid_kind.is_some() { 15. } else { self.name_line_h };
+        let label_line_h = self.name_line_h;
         let label: AnyElement = match rename_input {
             // the text stays where the label was: centered, the label's size
             Some(inp) => div()
@@ -7095,6 +7094,8 @@ impl FolderView {
             .into_iter()
             .flatten()
             .collect::<Vec<_>>();
+        let content_size = size_fact.clone();
+        let content_date = date_fact.clone();
         let facts = [type_fact, size_fact, date_fact.clone()]
             .into_iter()
             .flatten()
@@ -7410,32 +7411,12 @@ impl FolderView {
                     )
                     .children(mark)
                 }
+                // Explorer's Content view is one line per item: the name owns the free width, and the size
+                // and date sit in right-aligned columns at the pane's edge (it used to stack two lines inside
+                // a narrow column and leave the right half empty).
                 GridStyle::Content => {
                     let content_name = name_text.clone();
                     let content_tip = name_tip.clone();
-                    let metadata = (!content_left.is_empty() || date_fact.is_some()).then(|| {
-                        h_flex()
-                            .w_full()
-                            .items_center()
-                            .gap_3()
-                            .text_size(px(12.))
-                            .line_height(px(CARD_FACT_LINE))
-                            .text_color(p.text_secondary)
-                            .whitespace_nowrap()
-                            .when(!content_left.is_empty(), |d| {
-                                d.child(
-                                    div()
-                                        .min_w_0()
-                                        .flex_1()
-                                        .overflow_hidden()
-                                        .text_ellipsis()
-                                        .child(content_left.join("  ·  ")),
-                                )
-                            })
-                            .when_some(date_fact, |d, date| {
-                                d.child(div().flex_shrink_0().child(date))
-                            })
-                    });
                     h_flex()
                         .px(self.spacing_pad())
                         .pl(self.spacing_pad() + px(EXPLORER_ROW_LEFT_PAD))
@@ -7454,38 +7435,54 @@ impl FolderView {
                                     d.child(crate::tags::corner_dot(c, p.card_bg))
                                 }),
                         )
-                        .child(
-                            v_flex()
+                        .child({
+                            div()
+                                .id(("nm", vi))
                                 .flex_1()
                                 .min_w_0()
-                                .gap(self.spacing_step().line_gap)
-                                .child({
-                                    div()
-                                        .id(("nm", vi))
-                                        .text_size(list_text)
-                                        .font_weight(name_weight)
-                        .font_family(name_family.clone())
-                                        .line_height(px(self.name_line_h))
-                                        .line_clamp(1)
-                                        .overflow_hidden()
-                                        .text_ellipsis()
-                                        .when(dim, |d| d.opacity(0.6))
-                                        .on_mouse_down(
-                                            MouseButton::Left,
-                                            cx.listener(|this, _: &MouseDownEvent, _, _| {
-                                                this.name_hit = true
-                                            }),
-                                        )
-                                        .tooltip(move |w, cx| {
-                                            gpui_kit::component::tooltip::Tooltip::new(
-                                                content_tip.clone(),
-                                            )
-                                            .build(w, cx)
-                                        })
-                                        .child(content_name)
+                                .text_size(list_text)
+                                .font_weight(name_weight)
+                                .font_family(name_family.clone())
+                                .line_height(px(self.name_line_h))
+                                .line_clamp(1)
+                                .whitespace_nowrap()
+                                .overflow_hidden()
+                                .text_ellipsis()
+                                .when(dim, |d| d.opacity(0.6))
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(|this, _: &MouseDownEvent, _, _| this.name_hit = true),
+                                )
+                                .tooltip(move |w, cx| {
+                                    gpui_kit::component::tooltip::Tooltip::new(content_tip.clone())
+                                        .build(w, cx)
                                 })
-                                .when_some(metadata, |d, metadata| d.child(metadata)),
-                        )
+                                .child(content_name)
+                        })
+                        .when_some(content_size, |d, size| {
+                            d.child(
+                                div()
+                                    .w(px(88.))
+                                    .flex_shrink_0()
+                                    .text_size(px(12.))
+                                    .text_right()
+                                    .whitespace_nowrap()
+                                    .text_color(p.text_secondary)
+                                    .child(size),
+                            )
+                        })
+                        .when_some(content_date, |d, date| {
+                            d.child(
+                                div()
+                                    .w(px(132.))
+                                    .flex_shrink_0()
+                                    .text_size(px(12.))
+                                    .text_right()
+                                    .whitespace_nowrap()
+                                    .text_color(p.text_secondary)
+                                    .child(date),
+                            )
+                        })
                         .children(mark)
                 }
                 GridStyle::List => h_flex()
@@ -13899,6 +13896,9 @@ const LIST_PAD_LEFT: f32 = 6.;
 const LIST_COL_MIN: f32 = 80.;
 /// Explorer List's measured minimum cell width for its shortest 12 px names (T001.xlsx at 100 %).
 const LIST_COL_FIT_MIN: f32 = 102.;
+/// Slack between the measured ink of the longest name and the column it sits in: a name that measures
+/// exactly the column's width came out as "T0…xlsx" (the truncation kicked in at the rounding).
+const LIST_FIT_MARGIN: f32 = 6.;
 /// Explorer List's icon inset inside a column cell (measured 47 px from the pane edge: 35 px of
 /// pane gutter and padding, then the row's own 12 px).
 const LIST_ROW_LEFT_PAD: f32 = 12.;
