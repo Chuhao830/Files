@@ -1,0 +1,107 @@
+name: Verify disk usage switches end to end
+
+on:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release-x64
+          save-if: false
+      - name: Build current Files
+        run: cargo build --release --locked -p rf-app -p rf-dialog -p rf-elevate -p rf-launcher
+      - name: Open disk usage, toggle switches in Settings, return to list
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
+          Add-Type -Name NativeWindow -Namespace Win32 -MemberDefinition '[DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int nWidth, int nHeight, bool bRepaint); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd); [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y); [DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, uint dx, uint dy, uint dwData, UIntPtr dwExtraInfo);'
+          New-Item -ItemType Directory C:\verify\files -Force | Out-Null
+          Copy-Item target\release\files.exe, target\release\files_dialog.dll, target\release\files-elevated.exe, target\release\files-launcher.exe C:\verify\files\ -Force
+          New-Item -ItemType Directory C:\verify\du\data -Force | Out-Null
+          $fs = [System.IO.File]::Create("C:\verify\du\data\a.bin"); $fs.SetLength(20MB); $fs.Close()
+          $fs = [System.IO.File]::Create("C:\verify\du\data\b.bin"); $fs.SetLength(10MB); $fs.Close()
+          $fs = [System.IO.File]::Create("C:\verify\du\data\c.bin"); $fs.SetLength(5MB); $fs.Close()
+          function Save-Screen([string]$Path) {
+            $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bitmap = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+            $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+            try { $graphics.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size); $bitmap.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png) }
+            finally { $graphics.Dispose(); $bitmap.Dispose() }
+          }
+          function Click-At([int]$x, [int]$y, [int]$btn = 0x0002, [int]$up = 0x0004) {
+            [Win32.NativeWindow]::SetCursorPos($x, $y) | Out-Null
+            Start-Sleep -Milliseconds 150
+            [Win32.NativeWindow]::mouse_event($btn, 0, 0, 0, [UIntPtr]::Zero)
+            Start-Sleep -Milliseconds 90
+            [Win32.NativeWindow]::mouse_event($up, 0, 0, 0, [UIntPtr]::Zero)
+          }
+          function Click-Element($top, [string]$pattern, [int]$fallbackX, [int]$fallbackY) {
+            $all = $top.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+            foreach ($el in $all) {
+              $n = $el.Current.Name
+              if ($n -and $n -match $pattern) {
+                $r = $el.Current.BoundingRectangle
+                if ($r.Width -gt 0 -and $r.Height -gt 0) { Click-At ([int]($r.Left + $r.Width / 2)) ([int]($r.Top + $r.Height / 2)); "[uia click] $n"; return }
+              }
+            }
+            "[fallback click] $fallbackX,$fallbackY"
+            Click-At $fallbackX $fallbackY
+          }
+          Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          $configDir = "C:\verify\files\data-du3"
+          New-Item -ItemType Directory -Path $configDir -Force | Out-Null
+          @('square_corners = true','single_click = "never"','language = "zh-Hans"') | Set-Content -Path "$configDir\settings.toml" -Encoding UTF8
+          $env:RUSTYFILES_CONFIG_DIR = $configDir
+          Start-Process C:\verify\files\files.exe -ArgumentList 'C:\verify\du'
+          Start-Sleep -Seconds 8
+          $window = Get-Process Files -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+          if (-not $window) { throw "Files main window not found" }
+          [Win32.NativeWindow]::MoveWindow($window.MainWindowHandle, 0, 0, 1024, 740, $true) | Out-Null
+          [Win32.NativeWindow]::SetForegroundWindow($window.MainWindowHandle) | Out-Null
+          Start-Sleep -Seconds 2
+          # right click the background, choose 显示磁盘使用情况 (menu coordinates from verify-du2-2-menu.png)
+          Click-At 700 520 0x0008 0x0010
+          Start-Sleep -Milliseconds 800
+          Click-At 762 315
+          Start-Sleep -Seconds 4
+          Save-Screen (Join-Path $env:GITHUB_WORKSPACE "verify-du-e2e-1-usage.png")
+          # open Settings, filter to the disk usage rows, open the sub-page
+          Click-At 45 704
+          Start-Sleep -Seconds 2
+          Click-At 355 157
+          Start-Sleep -Milliseconds 400
+          Set-Clipboard -Value '磁盘占用列表'
+          [System.Windows.Forms.SendKeys]::SendWait('^v')
+          Start-Sleep -Seconds 2
+          Click-At 700 170
+          Start-Sleep -Seconds 2
+          Save-Screen (Join-Path $env:GITHUB_WORKSPACE "verify-du-e2e-2-settings.png")
+          # bar OFF, percent ON, size OFF
+          Click-At 946 203
+          Start-Sleep -Milliseconds 500
+          Click-At 946 285
+          Start-Sleep -Milliseconds 500
+          Click-At 946 368
+          Start-Sleep -Seconds 1
+          Save-Screen (Join-Path $env:GITHUB_WORKSPACE "verify-du-e2e-3-toggled.png")
+          "--- settings after toggles ---"
+          Get-Content "$configDir\settings.toml" -ErrorAction SilentlyContinue
+          # back to the disk usage tab (second tab)
+          $rootEl = [System.Windows.Automation.AutomationElement]::RootElement
+          $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $window.Id)
+          $top = $rootEl.FindFirst([System.Windows.Automation.TreeScope]::Children, $cond)
+          if (-not $top) { $top = $rootEl.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond) }
+          Click-Element $top '磁盘使用情况|磁盘占用|Disk kullanımı' 350 24
+          Start-Sleep -Seconds 2
+          Save-Screen (Join-Path $env:GITHUB_WORKSPACE "verify-du-e2e-4-usage-after.png")
+          Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verify-du3
+          path: verify-du-e2e-*.png
+          if-no-files-found: error
