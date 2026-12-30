@@ -175,13 +175,9 @@ fn quietly(
                     items = left;
                     continue;
                 }
-                // Skipped: the rest is done already (the engine did everything it could before the question), so this is no
-                // cancel. Said as it is (a Discord report: the card said "Cancelled" although the rest had been deleted). The card's own
-                // Stop meanwhile is a cancel still.
-                if tracker.cancel.load(Ordering::Relaxed) {
-                    return Ok(false);
-                }
-                return Err(HeldSkipped { held, left }.into());
+                // Cancelled in our "in use" window: the rest is done already, and this stays a plain cancellation
+                // (no red failed entry in the Status Center; a modal dialog has already asked the user).
+                return Ok(false);
             }
         }
         return run(&left, retry_extra, tracker);

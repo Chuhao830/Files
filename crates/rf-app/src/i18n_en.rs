@@ -3848,4 +3848,13 @@ pub const EN: &[(&str, &str)] = &[
     ("手机端「浏览电脑文件」只能看到这个文件夹：{}", "The phone's Browse PC files can only see this folder: {}"),
     ("秒", "s"),
     ("分", "min"),
+    ("强制删除", "Force delete"),
+    ("强制移动", "Force move"),
+    ("强制关闭并重试", "Force close and retry"),
+    ("文件正在使用", "File in use"),
+    ("未检测到具体占用进程；请关闭可能使用该文件的程序后重试。", "No specific process was found holding it. Close the program that may be using this file, then retry."),
+    ("占用它的进程无法由本程序结束，请手动关闭后再重试。", "The program holding it cannot be ended by Files. Close it manually, then retry."),
+    ("点击「强制删除」将结束占用进程并自动重新删除。", "Force delete ends the holding process and deletes the file automatically."),
+    ("点击「强制移动」将结束占用进程并自动重新移动。", "Force move ends the holding process and moves the item automatically."),
+    ("点击「强制关闭并重试」将结束占用进程并重试。", "Force close ends the holding process and retries."),
 ];

@@ -788,7 +788,7 @@ pub fn start_with_id(
                     rf_win::fileops::Held::Move => t!("Başka bir programda açık olduğu için taşınamıyor."),
                 };
                 cx.spawn(async move |cx| {
-                    let again = crate::ops::settle_in_use(items, why, true, w, cx).await;
+                    let again = crate::ops::settle_in_use(items, why, Some(held), w, cx).await;
                     let _ = reply.send(again);
                 })
                 .detach();

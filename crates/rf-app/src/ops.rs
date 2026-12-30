@@ -2,6 +2,7 @@
 //! Everything that can block runs on worker threads or the shell STA thread.
 
 use crate::t;
+use crate::i18n::zh;
 use std::path::PathBuf;
 
 use futures::channel::oneshot;
@@ -65,119 +66,87 @@ pub(crate) fn classic_extra_shown(
 }
 
 /// Our "in use" window, for `path` that another program holds (the shell showed its own "File In Use" / "Folder In Use"): it names
-/// the programs that hold it (`rf_win::lockers`: open files, and programs working in a folder), and offers Retry, Close the programs
-/// (as their own close buttons would: they may ask to save) and Cancel. A program that is still there after that (it has no window of
-/// its own, or did not close) is offered for Force close the next time round; Windows' own shell, this program and the system's are
-/// never offered (`lockers::can_close`). Returns whether to try the operation again.
+/// the programs that hold it (`rf_win::lockers`: open files, and programs working in a folder), and offers Retry, Force
+/// delete/move (ends the programs at once and tries again) and Cancel. Windows' own shell, this program and the system's processes
+/// are never ended (`lockers::can_close`); Explorer is restarted instead. Returns whether to try the operation again.
 pub(crate) async fn settle_in_use(
     paths: Vec<PathBuf>,
     why: &'static str,
-    skip: bool,
+    held: Option<rf_win::fileops::Held>,
     handle: AnyWindowHandle,
     cx: &mut AsyncApp,
 ) -> bool {
     use crate::prompt::Kind;
+    use rf_win::fileops::Held;
     use rf_win::lockers;
-    // the programs were asked to close and some are still there: the button forces them
-    let mut force = false;
-    loop {
-        let held = paths.clone();
-        let holders = cx
-            .background_spawn(async move { lockers::who_holds(&held) })
-            .await
-            .unwrap_or_default();
-        let closable: Vec<u32> = holders
-            .iter()
-            .filter(|l| lockers::can_close(l))
-            .map(|l| l.pid)
-            .collect();
-        let rich = in_use_rich(&paths, &holders);
-        let msg = if holders.is_empty() {
-            format!(
-                "{why}\n\n{}",
-                t!("Onu kullanan programı ya da pencereyi kapatıp yeniden deneyin.")
-            )
-        } else {
-            why.to_string()
+    let held_paths = paths.clone();
+    let holders = cx
+        .background_spawn(async move { lockers::who_holds(&held_paths) })
+        .await
+        .unwrap_or_default();
+    let closable: Vec<u32> = holders
+        .iter()
+        .filter(|l| lockers::can_close(l))
+        .map(|l| l.pid)
+        .collect();
+    let explorer = holders.iter().any(|l| lockers::is_explorer(l.pid));
+    let rich = in_use_rich(&paths, &holders);
+    let msg = if holders.is_empty() {
+        format!("{why}\n\n{}", zh("未检测到具体占用进程；请关闭可能使用该文件的程序后重试。"))
+    } else if closable.is_empty() && !explorer {
+        format!("{why}\n\n{}", zh("占用它的进程无法由本程序结束，请手动关闭后再重试。"))
+    } else {
+        let action = match held {
+            Some(Held::Delete) => zh("点击「强制删除」将结束占用进程并自动重新删除。"),
+            Some(Held::Move) => zh("点击「强制移动」将结束占用进程并自动重新移动。"),
+            None => zh("点击「强制关闭并重试」将结束占用进程并重试。"),
         };
-        let mut labels: Vec<(SharedString, Kind)> =
-            vec![(t!("Yeniden dene").into(), Kind::Primary)];
-        let close_ix = (!closable.is_empty()).then(|| {
-            labels.push(if force {
-                (t!("Zorla kapat").into(), Kind::Danger)
-            } else {
-                (t!("Programları kapat").into(), Kind::Normal)
-            });
-            labels.len() - 1
-        });
-        let explorer_ix = holders.iter().any(|l| lockers::is_explorer(l.pid)).then(|| {
-            labels.push((t!("资源管理器重新启动").into(), Kind::Normal));
-            labels.len() - 1
-        });
-        // A delete or a move has done everything else before it asks: leaving these is a skip, not a cancel (a Discord report). A
-        // rename has done nothing yet: there it is a cancel.
-        labels.push((
-            if skip { t!("Atla") } else { t!("İptal") }.into(),
-            Kind::Normal,
-        ));
-        let Ok(rx) = handle.update(cx, |_, window, cx| {
-            crate::prompt::pick_rich(t!("Kullanımda"), msg, Some(rich), labels, window, cx)
-        }) else {
-            return false;
-        };
-        let Ok(ix) = rx.await else { return false };
-        if ix == 0 {
-            return true;
-        }
-        if explorer_ix == Some(ix) {
-            log::info!("in use: restarting Explorer for {paths:?}");
-            cx.background_spawn(async move {
-                if let Err(e) = lockers::restart_explorer() {
-                    log::warn!("in use: could not restart Explorer: {e:#}");
-                }
-                std::thread::sleep(std::time::Duration::from_millis(900));
-            })
-            .await;
-            return true;
-        }
-        if Some(ix) != close_ix {
-            return false;
-        }
-        if force {
-            log::info!("in use: force closing {closable:?} for {paths:?}");
-            cx.background_spawn(async move {
-                for pid in closable {
-                    if let Err(e) = lockers::end(pid) {
-                        log::warn!("in use: could not end {pid}: {e:#}");
-                    }
-                }
-                // (the system lets go of the program's handles a moment after it ends)
-                std::thread::sleep(std::time::Duration::from_millis(400));
-            })
-            .await;
-            return true;
-        }
-        log::info!("in use: asking {closable:?} to close for {paths:?}");
-        let left = cx
-            .background_spawn(async move {
-                for &pid in &closable {
-                    lockers::ask_to_close(pid);
-                }
-                // up to 5 s for them to go (one may ask to save first: then the user answers it and presses Retry)
-                for _ in 0..50 {
-                    if !closable.iter().any(|&p| lockers::running(p)) {
-                        break;
-                    }
-                    std::thread::sleep(std::time::Duration::from_millis(100));
-                }
-                closable.iter().any(|&p| lockers::running(p))
-            })
-            .await;
-        if !left {
-            return true;
-        }
-        force = true;
+        format!("{why}\n\n{action}")
+    };
+    let mut labels: Vec<(SharedString, Kind)> = Vec::new();
+    let retry_ix = labels.len();
+    labels.push((t!("Yeniden dene").into(), Kind::Primary));
+    let force_label = match held {
+        Some(Held::Delete) => zh("强制删除"),
+        Some(Held::Move) => zh("强制移动"),
+        None => zh("强制关闭并重试"),
+    };
+    let force_ix = (!closable.is_empty() || explorer).then(|| {
+        labels.push((force_label.into(), Kind::Danger));
+        labels.len() - 1
+    });
+    labels.push((t!("İptal").into(), Kind::Normal));
+    let Ok(rx) = handle.update(cx, |_, window, cx| {
+        crate::prompt::pick_rich(zh("文件正在使用"), msg, Some(rich), labels, window, cx)
+    }) else {
+        return false;
+    };
+    let Ok(ix) = rx.await else { return false };
+    if ix == retry_ix {
+        return true;
     }
+    if Some(ix) != force_ix {
+        return false;
+    }
+    log::info!("in use: force closing {closable:?} (explorer={explorer}) for {paths:?}");
+    cx.background_spawn(async move {
+        for pid in closable {
+            if let Err(e) = lockers::end(pid) {
+                log::warn!("in use: could not end {pid}: {e:#}");
+            }
+        }
+        if explorer {
+            if let Err(e) = lockers::restart_explorer() {
+                log::warn!("in use: could not restart Explorer: {e:#}");
+            }
+            std::thread::sleep(std::time::Duration::from_millis(900));
+        } else {
+            // (the system lets go of the program's handles a moment after it ends)
+            std::thread::sleep(std::time::Duration::from_millis(400));
+        }
+    })
+    .await;
+    true
 }
 
 /// The "in use" window's layout: a big lock, the item with its icon, name and folder, and the programs that hold it.
@@ -1620,7 +1589,7 @@ impl FolderView {
                                 crate::t!(
                                     "Başka bir programda açık olduğu için yeniden adlandırılamıyor."
                                 ),
-                                false,
+                                None,
                                 handle,
                                 cx,
                             )
