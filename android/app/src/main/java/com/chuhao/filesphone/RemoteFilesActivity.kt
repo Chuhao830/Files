@@ -61,7 +61,7 @@ class RemoteFilesActivity : Activity() {
     private var showHidden = false
     private var multiSelect = false
     private var entries: List<Entry> = emptyList()
-    private val sortNames = listOf("名称 ↑", "名称 ↓", "大小 ↓", "修改时间 ↓")
+    private val sortNames = listOf(getString(R.string.s0104), getString(R.string.s0105), getString(R.string.s0106), getString(R.string.s0107))
     private var lastError = ""
     private val selected = linkedSetOf<String>()
 
@@ -77,14 +77,14 @@ class RemoteFilesActivity : Activity() {
             setPadding(dp(14), dp(14), dp(14), dp(20))
         }
         titleView = TextView(this).apply {
-            text = "浏览电脑文件"
+            text = getString(R.string.s0108)
             textSize = 19f
             setTextColor(Theme.textPrimary)
             setTypeface(Typeface.DEFAULT_BOLD)
         }
         root.addView(titleView)
         statusView = TextView(this).apply {
-            text = "正在读取电脑目录…"
+            text = getString(R.string.s0109)
             textSize = 12f
             setTextColor(Theme.textSecondary)
             setPadding(0, dp(6), 0, dp(8))
@@ -104,42 +104,42 @@ class RemoteFilesActivity : Activity() {
         root.addView(crumbScroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
         val nav = row()
-        nav.addView(button("← 上一级", false) { goUp() })
-        nav.addView(button("刷新", false) { reload() })
-        sortBtn = button("排序：名称 ↑", false) {
+        nav.addView(button(getString(R.string.s0110), false) { goUp() })
+        nav.addView(button(getString(R.string.s0111), false) { reload() })
+        sortBtn = button(getString(R.string.s0112), false) {
             sortMode = (sortMode + 1) % sortNames.size
             sortBtn.text = "排序：${sortNames[sortMode]}"
             renderList()
         }
         nav.addView(sortBtn)
-        multiBtn = button("多选", false) { toggleMulti() }
+        multiBtn = button(getString(R.string.s0113), false) { toggleMulti() }
         nav.addView(multiBtn)
         root.addView(nav)
 
-        retryBtn = button("重试", true) { retryLast() }
+        retryBtn = button(getString(R.string.s0114), true) { retryLast() }
         retryBtn.visibility = View.GONE
         val retryRow = row()
         retryRow.addView(retryBtn)
         root.addView(retryRow)
 
         selectRow = row().apply { visibility = View.GONE }
-        selectRow.addView(button("全选", false) { selectAllVisible() })
-        selectRow.addView(button("取消全选", false) { clearSelection() })
+        selectRow.addView(button(getString(R.string.s0115), false) { selectAllVisible() })
+        selectRow.addView(button(getString(R.string.s0116), false) { clearSelection() })
         root.addView(selectRow)
 
         val ops = row()
-        ops.addView(button("复制", false) { copySelection(false) })
-        ops.addView(button("剪切", false) { copySelection(true) })
-        ops.addView(button("粘贴到当前目录", true) { pasteHere() })
+        ops.addView(button(getString(R.string.s0096), false) { copySelection(false) })
+        ops.addView(button(getString(R.string.s0117), false) { copySelection(true) })
+        ops.addView(button(getString(R.string.s0118), true) { pasteHere() })
         root.addView(ops)
         val ops2 = row()
-        ops2.addView(button("下载到手机", false) { downloadSelection() })
-        ops2.addView(button("上传手机文件", true) { pickUpload() })
+        ops2.addView(button(getString(R.string.s0119), false) { downloadSelection() })
+        ops2.addView(button(getString(R.string.s0120), true) { pickUpload() })
         root.addView(ops2)
         val ops3 = row()
-        ops3.addView(button("新建文件夹", false) { newFolder() })
-        ops3.addView(button("重命名所选", false) { renameSelected() })
-        ops3.addView(button("搜索", false) { searchHere() })
+        ops3.addView(button(getString(R.string.s0121), false) { newFolder() })
+        ops3.addView(button(getString(R.string.s0122), false) { renameSelected() })
+        ops3.addView(button(getString(R.string.s0123), false) { searchHere() })
         root.addView(ops3)
 
         val hiddenRow = LinearLayout(this).apply {
@@ -148,7 +148,7 @@ class RemoteFilesActivity : Activity() {
             setPadding(0, dp(6), 0, 0)
         }
         hiddenCheck = CheckBox(this).apply {
-            text = "显示隐藏文件"
+            text = getString(R.string.s0124)
             textSize = 13f
             setTextColor(Theme.chipText)
             isChecked = false
@@ -162,7 +162,7 @@ class RemoteFilesActivity : Activity() {
         root.addView(hiddenRow)
 
         val hint = TextView(this).apply {
-            text = "点文件夹进入，点文件下载或勾选；长按任意一项可打开、下载、复制、剪切、重命名或粘贴到这里。手机上不会删除电脑文件。"
+            text = getString(R.string.s0125)
             textSize = 11f
             setTextColor(Theme.textMuted)
             setPadding(0, dp(2), 0, dp(8))
@@ -247,12 +247,12 @@ class RemoteFilesActivity : Activity() {
         }
         when {
             lastQuery.isNotEmpty() -> {
-                crumb("搜索结果", "", false)
+                crumb(getString(R.string.s0126), "", false)
                 crumb(lastQuery, "", true)
             }
-            currentPath.isEmpty() -> crumb("电脑共享目录", "", true)
+            currentPath.isEmpty() -> crumb(getString(R.string.s0127), "", true)
             else -> {
-                crumb("电脑", "", false)
+                crumb(getString(R.string.s0128), "", false)
                 val parts = currentPath.split('/', '\\').filter { it.isNotEmpty() }
                 var acc = ""
                 for ((i, part) in parts.withIndex()) {
@@ -281,12 +281,12 @@ class RemoteFilesActivity : Activity() {
         lastQuery = ""
         val url = if (path.isEmpty()) "$base/api/fs/list?show_hidden=${if (showHidden) 1 else 0}"
         else "$base/api/fs/list?path=${enc(path)}${hiddenQuery()}"
-        statusView.text = "正在读取…"
+        statusView.text = getString(R.string.s0129)
         Thread {
             try {
                 val r = LanHttp.request(url, "GET", token, null, null)
                 if (r.code == 401) {
-                    runOnUiThread { setStatus("电脑已取消信任，请重新配对", true) }
+                    runOnUiThread { setStatus(getString(R.string.s0103), true) }
                     return@Thread
                 }
                 if (r.code != 200) {
@@ -306,7 +306,7 @@ class RemoteFilesActivity : Activity() {
                     entries = out
                     selected.clear()
                     updateBreadcrumb()
-                    setStatus(if (actual.isEmpty()) "电脑共享目录" else "共 ${visibleEntries().size} 项")
+                    setStatus(if (actual.isEmpty()) getString(R.string.s0127) else "共 ${visibleEntries().size} 项")
                     renderList()
                 }
             } catch (e: Exception) {

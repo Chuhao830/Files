@@ -163,20 +163,20 @@ class MainActivity : Activity() {
             val text = intent?.getStringExtra(UploadService.EXTRA_TEXT) ?: intent?.getStringExtra(ReceiveService.EXTRA_TEXT) ?: return
             if (intent?.action == UploadService.ACTION_STATE) appendLog(text) else {
                 appendLog(text)
-                if (text.contains("已收到：")) renderHistory()
+                if (text.contains(getString(R.string.s0001))) renderHistory()
             }
-            if (!text.contains("正在传") && !text.contains("正在")) status.text = text
-            if (text.startsWith("已保存：") || text.contains("全部传输完成") || text.contains("发送失败") || text.contains("已停止")) {
+            if (!text.contains(getString(R.string.s0002)) && !text.contains(getString(R.string.s0003))) status.text = text
+            if (text.startsWith(getString(R.string.s0004)) || text.contains(getString(R.string.s0005)) || text.contains(getString(R.string.s0006)) || text.contains(getString(R.string.s0007))) {
                 liveName = ""
                 liveOffset = 0
                 liveSize = 0
                 liveSpeed = 0
                 updateQueueProgress()
             }
-            val progress = text.contains("正在传 ") || text.contains("正在接收 ") || text.contains("正在同步")
+            val progress = text.contains(getString(R.string.s0008)) || text.contains(getString(R.string.s0009)) || text.contains(getString(R.string.s0010))
             when {
                 progress && trusted -> setLinkState(STATE_ACTIVE)
-                text.contains("失败") || text.contains("取消信任") || text.contains("断开") -> setLinkState(STATE_DISCONNECTED)
+                text.contains(getString(R.string.s0011)) || text.contains(getString(R.string.s0012)) || text.contains(getString(R.string.s0013)) -> setLinkState(STATE_DISCONNECTED)
                 trusted && !progress -> setLinkState(STATE_CONNECTED)
             }
         }
@@ -205,19 +205,19 @@ class MainActivity : Activity() {
         })
         val heading = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         heading.addView(TextView(this).apply {
-            text = "Files 闪传"
+            text = getString(R.string.s0014)
             textSize = 20f
             setTextColor(Theme.textPrimary)
             setTypeface(Typeface.DEFAULT_BOLD)
         })
         heading.addView(TextView(this).apply {
-            text = "仅 Wi‑Fi 局域网 · 锁屏不断传 · 信任设备免重复配对"
+            text = getString(R.string.s0015)
             textSize = 11f
             setTextColor(Theme.textSecondary)
             setPadding(0, dp(2), 0, 0)
         })
         topBar.addView(heading, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        gearBtn = styledButton("设置", false).apply {
+        gearBtn = styledButton(getString(R.string.s0016), false).apply {
             textSize = 12f
             setPadding(dp(12), dp(7), dp(12), dp(7))
             minWidth = 0
@@ -240,7 +240,7 @@ class MainActivity : Activity() {
         }
         statusRow.addView(indicatorDot)
         status = TextView(this).apply {
-            text = "尚未连接电脑"
+            text = getString(R.string.s0017)
             textSize = 13f
             setTextColor(Theme.infoText)
         }
@@ -255,7 +255,7 @@ class MainActivity : Activity() {
             setPadding(dp(8), 0, dp(8), 0)
             setBackgroundColor(Color.TRANSPARENT)
         }
-        val labels = listOf("传输", "白板", "设备")
+        val labels = listOf(getString(R.string.s0018), getString(R.string.s0019), getString(R.string.s0020))
         val tabs = ArrayList<Pair<TextView, View>>()
         for (i in labels.indices) {
             val cell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
@@ -297,17 +297,17 @@ class MainActivity : Activity() {
         val transfer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
         val actionsCard = card()
-        actionsCard.addView(cardTitle("发送到电脑"))
-        filesBtn = styledButton("选择文件 / 文件夹发送", true)
-        folderBtn = styledButton("发送整个文件夹", false)
-        albumBtn = styledButton("导入相册照片和视频", false)
-        val remoteBtn = styledButton("浏览电脑文件 …", false)
+        actionsCard.addView(cardTitle(getString(R.string.s0021)))
+        filesBtn = styledButton(getString(R.string.s0022), true)
+        folderBtn = styledButton(getString(R.string.s0023), false)
+        albumBtn = styledButton(getString(R.string.s0024), false)
+        val remoteBtn = styledButton(getString(R.string.s0025), false)
         actionsCard.addView(filesBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
         actionsCard.addView(folderBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(7) })
         actionsCard.addView(albumBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(7) })
         actionsCard.addView(remoteBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(7) })
         actionsCard.addView(TextView(this).apply {
-            text = "内置文件浏览器可一次勾选多个文件，也可发送整个文件夹并保留子目录结构；传输中锁屏或切到后台会继续，失败自动重试 3 次。"
+            text = getString(R.string.s0026)
             textSize = 11f
             setTextColor(Theme.textMuted)
             setPadding(0, dp(9), 0, 0)
@@ -317,7 +317,7 @@ class MainActivity : Activity() {
 
         // Receive & save card (quick folder entry; full management lives in Settings).
         val recvCard = card()
-        recvCard.addView(cardTitle("接收与保存"))
+        recvCard.addView(cardTitle(getString(R.string.s0027)))
         recvDirLabel = TextView(this).apply {
             textSize = 12f
             setTextColor(Theme.textBody)
@@ -332,8 +332,8 @@ class MainActivity : Activity() {
         }
         recvCard.addView(recvCountLabel)
         val recvButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val recvPickBtn = styledButton("更改文件夹", false)
-        recvResetBtn = styledButton("恢复默认", false)
+        val recvPickBtn = styledButton(getString(R.string.s0028), false)
+        recvResetBtn = styledButton(getString(R.string.s0029), false)
         recvButtons.addView(recvPickBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
         recvButtons.addView(recvResetBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         recvCard.addView(recvButtons)
@@ -341,7 +341,7 @@ class MainActivity : Activity() {
 
         // Session statistics card.
         val statsCard = card()
-        statsCard.addView(cardTitle("本次传输"))
+        statsCard.addView(cardTitle(getString(R.string.s0030)))
         val statsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(8), 0, dp(0)) }
         fun statColumn(title: String): Pair<LinearLayout, TextView> {
             val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -350,9 +350,9 @@ class MainActivity : Activity() {
             col.addView(value)
             return Pair(col, value)
         }
-        val (c1, v1) = statColumn("已发送")
-        val (c2, v2) = statColumn("容量")
-        val (c3, v3) = statColumn("平均速度")
+        val (c1, v1) = statColumn(getString(R.string.s0031))
+        val (c2, v2) = statColumn(getString(R.string.s0032))
+        val (c3, v3) = statColumn(getString(R.string.s0033))
         statsRow.addView(c1, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         statsRow.addView(c2, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         statsRow.addView(c3, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
@@ -362,7 +362,7 @@ class MainActivity : Activity() {
 
         // Send queue card: whole-queue pause, per-file pause/stop/remove, reorder.
         val queueCard = card()
-        queueCard.addView(cardTitle("发送队列"))
+        queueCard.addView(cardTitle(getString(R.string.s0034)))
         queueSummary = TextView(this).apply {
             textSize = 12f
             setTextColor(Theme.textBody)
@@ -376,8 +376,8 @@ class MainActivity : Activity() {
         }
         queueCard.addView(queueProgress, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(6)).apply { bottomMargin = dp(6) })
         val queueButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        queueToggleBtn = styledButton("暂停队列", false)
-        val queueClearBtn = styledButton("清空待传", false)
+        queueToggleBtn = styledButton(getString(R.string.s0035), false)
+        val queueClearBtn = styledButton(getString(R.string.s0036), false)
         queueButtons.addView(queueToggleBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
         queueButtons.addView(queueClearBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         queueCard.addView(queueButtons)
@@ -389,16 +389,16 @@ class MainActivity : Activity() {
             UploadQueue.setPaused(this, !paused)
             if (paused) {
                 UploadService.start(applicationContext)
-                status.text = "继续发送队列"
+                status.text = getString(R.string.s0037)
             } else {
                 UploadService.requestCancel("")
-                status.text = "队列已暂停，已在传的文件会在当前分片后停下"
+                status.text = getString(R.string.s0038)
             }
             renderHistory()
         }
         queueClearBtn.setOnClickListener {
-            AlertDialog.Builder(this).setTitle("清空待传队列").setMessage("只会移除还没开始传的文件，已完成的记录会保留。")
-                .setNegativeButton("取消", null).setPositiveButton("清空") { _, _ ->
+            AlertDialog.Builder(this).setTitle(getString(R.string.s0039)).setMessage(getString(R.string.s0040))
+                .setNegativeButton(getString(R.string.s0041), null).setPositiveButton(getString(R.string.s0042)) { _, _ ->
                     UploadService.requestCancel("")
                     UploadQueue.save(applicationContext, emptyList())
                     renderHistory()
@@ -407,7 +407,7 @@ class MainActivity : Activity() {
 
         // Recent transfers card.
         val historyCard = card()
-        historyCard.addView(cardTitle("最近传输"))
+        historyCard.addView(cardTitle(getString(R.string.s0043)))
         queueLabel = TextView(this).apply {
             textSize = 12f
             setTextColor(Theme.textBody)
@@ -424,7 +424,7 @@ class MainActivity : Activity() {
         historyCard.addView(logView)
         historyBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         historyCard.addView(historyBox)
-        val clearBtn = styledButton("清空历史记录", false)
+        val clearBtn = styledButton(getString(R.string.s0044), false)
         clearBtn.setOnClickListener {
             TransferHistory.clear(applicationContext)
             renderHistory()
@@ -436,9 +436,9 @@ class MainActivity : Activity() {
         // ------------------------------- 白板页 -------------------------------
         val board = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val boardCard = card()
-        boardCard.addView(cardTitle("内容白板"))
+        boardCard.addView(cardTitle(getString(R.string.s0045)))
         boardEdit = EditText(this).apply {
-            hint = "在这里输入或粘贴文字、网址，电脑和手机会自动同步"
+            hint = getString(R.string.s0046)
             textSize = 14f
             setTextColor(Theme.textPrimary)
             setHintTextColor(Theme.textFieldHint)
@@ -457,16 +457,16 @@ class MainActivity : Activity() {
         })
         boardCard.addView(boardEdit, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
         boardStatus = TextView(this).apply {
-            text = "直接在这里修改，改完点「更新白板」，电脑端会自动刷新"
+            text = getString(R.string.s0047)
             textSize = 11f
             setTextColor(Theme.textSecondary)
             setPadding(0, dp(6), 0, dp(8))
         }
         boardCard.addView(boardStatus)
         val boardButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val updateBoardBtn = styledButton("更新白板", true)
-        val copyBoardBtn = styledButton("复制内容", true)
-        val historyBoardBtn = styledButton("历史版本", false)
+        val updateBoardBtn = styledButton(getString(R.string.s0048), true)
+        val copyBoardBtn = styledButton(getString(R.string.s0049), true)
+        val historyBoardBtn = styledButton(getString(R.string.s0050), false)
         boardButtons.addView(updateBoardBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
         boardButtons.addView(copyBoardBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
         boardButtons.addView(historyBoardBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
@@ -476,31 +476,31 @@ class MainActivity : Activity() {
         updateBoardBtn.setOnClickListener { sendBoardEdit() }
         copyBoardBtn.setOnClickListener {
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            cm.setPrimaryClip(ClipData.newPlainText("Files 白板", boardEdit.text.toString()))
-            boardStatus.text = "已复制白板内容到剪贴板"
-            Toast.makeText(this, "已复制白板内容", Toast.LENGTH_SHORT).show()
+            cm.setPrimaryClip(ClipData.newPlainText(getString(R.string.s0051), boardEdit.text.toString()))
+            boardStatus.text = getString(R.string.s0052)
+            Toast.makeText(this, getString(R.string.s0053), Toast.LENGTH_SHORT).show()
         }
         historyBoardBtn.setOnClickListener { showBoardHistoryDialog() }
 
         // ------------------------------- 设备页 -------------------------------
         val device = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val connectCard = card()
-        connectCard.addView(cardTitle("连接电脑"))
+        connectCard.addView(cardTitle(getString(R.string.s0054)))
         connectCard.addView(TextView(this).apply {
-            text = "同一 Wi‑Fi 下点「自动查找电脑」或「扫码连接」；配对一次后本机就是信任设备，电脑端口和配对码都会保留，不用每次重输。"
+            text = getString(R.string.s0055)
             textSize = 12f
             setTextColor(Theme.textSecondary)
             setPadding(0, dp(4), 0, dp(8))
             setLineSpacing(dp(2).toFloat(), 1f)
         })
         val findRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        discoverBtn = styledButton("自动查找电脑", false)
-        scanBtn = styledButton("扫码连接", false)
+        discoverBtn = styledButton(getString(R.string.s0056), false)
+        scanBtn = styledButton(getString(R.string.s0057), false)
         findRow.addView(discoverBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
         findRow.addView(scanBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         connectCard.addView(findRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) })
         serverEdit = EditText(this).apply {
-            hint = "电脑地址（自动查找或扫码后自动填写）"
+            hint = getString(R.string.s0058)
             textSize = 14f
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             setText(prefs.getString("server", "") ?: "")
@@ -508,13 +508,13 @@ class MainActivity : Activity() {
         }
         connectCard.addView(serverEdit)
         codeEdit = EditText(this).apply {
-            hint = "首次配对码（6 位数字）"
+            hint = getString(R.string.s0059)
             textSize = 14f
             inputType = InputType.TYPE_CLASS_NUMBER
             setSingleLine()
         }
         connectCard.addView(codeEdit)
-        pairBtn = styledButton("配对并信任这台手机", true)
+        pairBtn = styledButton(getString(R.string.s0060), true)
         connectCard.addView(pairBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
         trustedBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -528,14 +528,14 @@ class MainActivity : Activity() {
         }
         trustedBox.addView(trustedName)
         trustedBox.addView(TextView(this).apply {
-            text = "这台电脑已加入信任设备：以后直接选择文件发送，无需再扫码或输入验证码。"
+            text = getString(R.string.s0061)
             textSize = 12f
             setTextColor(Theme.textSecondary)
             setPadding(0, dp(4), 0, dp(8))
         })
         val trustButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        removeTrustBtn = styledButton("移除这台电脑的信任", false)
-        rePairBtn = styledButton("重新配对", false)
+        removeTrustBtn = styledButton(getString(R.string.s0062), false)
+        rePairBtn = styledButton(getString(R.string.s0063), false)
         trustButtons.addView(removeTrustBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
         trustButtons.addView(rePairBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         trustedBox.addView(trustButtons)
@@ -546,14 +546,14 @@ class MainActivity : Activity() {
         // ------------------------------- 设置页 -------------------------------
         settingsPage = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
         settingsPage.addView(TextView(this).apply {
-            text = "设置"
+            text = getString(R.string.s0016)
             textSize = 18f
             setTextColor(Theme.textPrimary)
             setTypeface(Typeface.DEFAULT_BOLD)
             setPadding(dp(2), 0, 0, dp(8))
         })
         val permissionCard = card()
-        permissionCard.addView(cardTitle("文件访问权限"))
+        permissionCard.addView(cardTitle(getString(R.string.s0064)))
         permissionStatus = TextView(this).apply {
             textSize = 12f
             setTextColor(Theme.textSecondary)
@@ -561,13 +561,13 @@ class MainActivity : Activity() {
             setLineSpacing(dp(2).toFloat(), 1f)
         }
         permissionCard.addView(permissionStatus)
-        permissionBtn = styledButton("授权所有文件访问", true)
+        permissionBtn = styledButton(getString(R.string.s0065), true)
         permissionBtn.setOnClickListener { openAllFilesSettings() }
         permissionCard.addView(permissionBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         settingsPage.addView(permissionCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) })
 
         val recvSettingsCard = card()
-        recvSettingsCard.addView(cardTitle("接收文件夹"))
+        recvSettingsCard.addView(cardTitle(getString(R.string.s0066)))
         recvDirSettingsLabel = TextView(this).apply {
             textSize = 12f
             setTextColor(Theme.textBody)
@@ -576,27 +576,27 @@ class MainActivity : Activity() {
         }
         recvSettingsCard.addView(recvDirSettingsLabel)
         val recvSettingsButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val recvPickSettingsBtn = styledButton("更改文件夹", true)
-        val recvResetSettingsBtn = styledButton("恢复默认", false)
+        val recvPickSettingsBtn = styledButton(getString(R.string.s0028), true)
+        val recvResetSettingsBtn = styledButton(getString(R.string.s0029), false)
         recvSettingsButtons.addView(recvPickSettingsBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
         recvSettingsButtons.addView(recvResetSettingsBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         recvSettingsCard.addView(recvSettingsButtons)
-        val recvCopyBtn = styledButton("复制接收路径", false)
+        val recvCopyBtn = styledButton(getString(R.string.s0067), false)
         recvCopyBtn.setOnClickListener {
             val custom = (prefs.getString("recv_dir", "") ?: "").trim()
             val path = if (custom.isNotEmpty() && File(custom).isDirectory) custom
             else ReceiveService.defaultRecvDir(applicationContext).absolutePath
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            cm.setPrimaryClip(ClipData.newPlainText("Files 闪传接收路径", path))
+            cm.setPrimaryClip(ClipData.newPlainText(getString(R.string.s0068), path))
             Toast.makeText(this, "已复制：$path", Toast.LENGTH_SHORT).show()
         }
         recvSettingsCard.addView(recvCopyBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
         settingsPage.addView(recvSettingsCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) })
 
         val behaviorCard = card()
-        behaviorCard.addView(cardTitle("锁屏与后台传输"))
+        behaviorCard.addView(cardTitle(getString(R.string.s0069)))
         behaviorCard.addView(TextView(this).apply {
-            text = "传输在系统前台服务中运行，锁屏或切到后台不会中断；失败自动重试 3 次。收到电脑文件时，若已设置默认接收文件夹，会直接保存到该文件夹，不再自动创建日期/发送方子文件夹。"
+            text = getString(R.string.s0070)
             textSize = 12f
             setTextColor(Theme.textSecondary)
             setPadding(0, dp(6), 0, dp(0))
@@ -606,9 +606,9 @@ class MainActivity : Activity() {
 
         // 外观：跟随系统 / 浅色 / 深色（整端同一套配色）
         val themeCard = card()
-        themeCard.addView(cardTitle("外观"))
+        themeCard.addView(cardTitle(getString(R.string.s0071)))
         val themeHint = TextView(this).apply {
-            text = "整端配色随这里切换；「跟随系统」会跟着手机的深色模式自动变。"
+            text = getString(R.string.s0072)
             textSize = 12f
             setTextColor(Theme.textSecondary)
             setPadding(0, dp(4), 0, dp(8))
@@ -616,7 +616,7 @@ class MainActivity : Activity() {
         }
         themeCard.addView(themeHint)
         val themeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val themeModes = listOf(Theme.MODE_SYSTEM to "跟随系统", Theme.MODE_LIGHT to "浅色", Theme.MODE_DARK to "深色")
+        val themeModes = listOf(Theme.MODE_SYSTEM to getString(R.string.s0073), Theme.MODE_LIGHT to getString(R.string.s0074), Theme.MODE_DARK to getString(R.string.s0075))
         val themeButtons = mutableListOf<Button>()
         for ((mode, label) in themeModes) {
             val b = styledButton(label, Theme.mode(this) == mode)
@@ -635,9 +635,9 @@ class MainActivity : Activity() {
 
         // 设备与网络：电脑上显示的名字、仅 Wi‑Fi 限制
         val deviceCard = card()
-        deviceCard.addView(cardTitle("设备与网络"))
+        deviceCard.addView(cardTitle(getString(R.string.s0076)))
         deviceCard.addView(TextView(this).apply {
-            text = "这台手机在电脑「信任设备」里显示的名字"
+            text = getString(R.string.s0077)
             textSize = 12f
             setTextColor(Theme.textSecondary)
             setPadding(0, dp(4), 0, dp(4))
@@ -648,31 +648,31 @@ class MainActivity : Activity() {
             setText(DeviceInfo.name(this@MainActivity))
             setTextColor(Theme.textPrimary)
             setHintTextColor(Theme.textFieldHint)
-            hint = "设备名称"
+            hint = getString(R.string.s0078)
             background = rounded(Theme.cardAlt, 5)
             setPadding(dp(10), dp(8), dp(10), dp(8))
         }
         deviceCard.addView(deviceNameEdit, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        val nameSave = styledButton("保存名称", true)
+        val nameSave = styledButton(getString(R.string.s0079), true)
         nameSave.setOnClickListener {
             val v = deviceNameEdit.text.toString().trim()
             if (v.isEmpty()) {
-                Toast.makeText(this, "名称不能为空", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.s0080), Toast.LENGTH_SHORT).show()
             } else {
                 DeviceInfo.set(this, v)
-                Toast.makeText(this, "已保存，电脑下次连接会显示新名称", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.s0081), Toast.LENGTH_SHORT).show()
             }
         }
         deviceCard.addView(nameSave, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
         val wifiSwitch = android.widget.Switch(this).apply {
-            text = "只在 Wi‑Fi 下传输"
+            text = getString(R.string.s0082)
             textSize = 13f
             setTextColor(Theme.textPrimary)
             isChecked = prefs.getBoolean("wifi_only", false)
             setPadding(0, dp(10), 0, 0)
             setOnCheckedChangeListener { _, checked ->
                 prefs.edit().putBoolean("wifi_only", checked).apply()
-                status.text = if (checked) "已开启：非 Wi‑Fi 时不会发起传输" else "已关闭 Wi‑Fi 限制"
+                status.text = if (checked) getString(R.string.s0083) else getString(R.string.s0084)
             }
         }
         deviceCard.addView(wifiSwitch)
@@ -680,24 +680,24 @@ class MainActivity : Activity() {
 
         // 清理：历史记录与缓存
         val cleanCard = card()
-        cleanCard.addView(cardTitle("清理"))
+        cleanCard.addView(cardTitle(getString(R.string.s0085)))
         cleanCard.addView(TextView(this).apply {
-            text = "历史记录最多保留 100 条；缓存是解码和缩略图留下的临时文件，可随时清掉。"
+            text = getString(R.string.s0086)
             textSize = 12f
             setTextColor(Theme.textSecondary)
             setPadding(0, dp(4), 0, dp(8))
             setLineSpacing(dp(2).toFloat(), 1f)
         })
         val cleanButtons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val clearHistoryBtn = styledButton("清空历史", false)
-        val clearCacheBtn = styledButton("清理缓存", false)
+        val clearHistoryBtn = styledButton(getString(R.string.s0087), false)
+        val clearCacheBtn = styledButton(getString(R.string.s0088), false)
         cleanButtons.addView(clearHistoryBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
         cleanButtons.addView(clearCacheBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         cleanCard.addView(cleanButtons)
         clearHistoryBtn.setOnClickListener {
             TransferHistory.clear(applicationContext)
             renderHistory()
-            Toast.makeText(this, "历史记录已清空", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.s0089), Toast.LENGTH_SHORT).show()
         }
         clearCacheBtn.setOnClickListener {
             var freed = 0L
@@ -710,7 +710,7 @@ class MainActivity : Activity() {
         settingsPage.addView(cleanCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) })
 
         val aboutCard = card()
-        aboutCard.addView(cardTitle("关于"))
+        aboutCard.addView(cardTitle(getString(R.string.s0090)))
         val versionName = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { "1.2.63" }
         aboutCard.addView(TextView(this).apply {
             text = "Files 闪传 · Android 伴侣 App · 版本 $versionName\n仅局域网直连，不上传云端。"
@@ -744,7 +744,7 @@ class MainActivity : Activity() {
                 boardPage?.visibility = View.GONE
                 devicePage?.visibility = View.GONE
                 settingsPage.visibility = View.VISIBLE
-                gearBtn.text = "返回"
+                gearBtn.text = getString(R.string.s0091)
                 contentScroll.scrollTo(0, 0)
             }
         }
@@ -782,7 +782,7 @@ class MainActivity : Activity() {
     private fun selectTab(index: Int) {
         currentTab = index
         settingsOpen = false
-        gearBtn.text = "设置"
+        gearBtn.text = getString(R.string.s0016)
         tabsRow.visibility = View.VISIBLE
         transferPage?.visibility = if (index == 0) View.VISIBLE else View.GONE
         boardPage?.visibility = if (index == 1) View.VISIBLE else View.GONE
@@ -850,7 +850,7 @@ class MainActivity : Activity() {
                 appendLog("从其他 App 分享：已加入 $added 个文件到传输队列")
                 val hasToken = (prefs.getString("token", "") ?: "").isNotEmpty()
                 status.text = when {
-                    added == 0 && totalQueued > 0 -> "这些文件早就在传输队列里了"
+                    added == 0 && totalQueued > 0 -> getString(R.string.s0092)
                     !hasToken -> "已加入 $added 个文件；请先完成和电脑的配对，配对后会自动开始发送"
                     else -> "已加入 $added 个文件，正在发送到电脑…"
                 }
@@ -921,7 +921,7 @@ class MainActivity : Activity() {
                                 boardEdit.setSelection(boardEdit.text.length)
                                 boardApplyingRemote = false
                             }
-                            val who = if (by.isEmpty()) "已同步" else "${by}刚刚更新"
+                            val who = if (by.isEmpty()) getString(R.string.s0093) else "${by}刚刚更新"
                             boardStatus.text = "$who · 版本 $version"
                         }
                     }
@@ -933,7 +933,7 @@ class MainActivity : Activity() {
 
     private fun showBoardHistoryDialog() {
         if (boardHistory.isEmpty()) {
-            Toast.makeText(this, "还没有历史版本：每次更新白板都会自动保留上一版内容", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.s0094), Toast.LENGTH_SHORT).show()
             return
         }
         val entries = ArrayList(boardHistory)
@@ -949,7 +949,7 @@ class MainActivity : Activity() {
                 minimumWidth = 0
             }
         }
-        val dialog = AlertDialog.Builder(this).setTitle("历史版本").setView(ScrollView(this).apply { addView(box) }).setNegativeButton("关闭", null).create()
+        val dialog = AlertDialog.Builder(this).setTitle(getString(R.string.s0050)).setView(ScrollView(this).apply { addView(box) }).setNegativeButton(getString(R.string.s0095), null).create()
         for ((v, t) in entries) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -963,31 +963,31 @@ class MainActivity : Activity() {
                 maxLines = 2
             }
             row.addView(label, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
-            val copyBtn = smallButton("复制", false)
+            val copyBtn = smallButton(getString(R.string.s0096), false)
             copyBtn.setOnClickListener {
                 val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("Files 白板历史", t))
+                cm.setPrimaryClip(ClipData.newPlainText(getString(R.string.s0097), t))
                 Toast.makeText(this, "已复制历史版本 v$v 的内容", Toast.LENGTH_SHORT).show()
             }
             row.addView(copyBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(4) })
-            val delBtn = smallButton("删除", false)
+            val delBtn = smallButton(getString(R.string.s0098), false)
             delBtn.setOnClickListener { deleteBoardHistory(v, dialog) }
             row.addView(delBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(4) })
-            val restoreBtn = smallButton("恢复", true)
+            val restoreBtn = smallButton(getString(R.string.s0099), true)
             restoreBtn.setOnClickListener {
                 boardApplyingRemote = true
                 boardEdit.setText(t)
                 boardEdit.setSelection(boardEdit.text.length)
                 boardApplyingRemote = false
                 boardDirty = true
-                boardStatus.text = "正在恢复历史版本…"
+                boardStatus.text = getString(R.string.s0100)
                 sendBoardEdit()
                 dialog.dismiss()
             }
             row.addView(restoreBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             box.addView(row)
         }
-        val clearAllBtn = styledButton("清空全部历史", false)
+        val clearAllBtn = styledButton(getString(R.string.s0101), false)
         clearAllBtn.setOnClickListener { clearBoardHistory(dialog) }
         box.addView(clearAllBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
         dialog.show()
@@ -1004,11 +1004,11 @@ class MainActivity : Activity() {
                         val parsed = parseBoardHistory(JSONObject(r.body))
                         boardHistory = parsed
                         boardHistoryKey = historyKey(parsed)
-                        boardStatus.text = "已清空全部历史版本"
-                        Toast.makeText(this, "已清空全部历史版本", Toast.LENGTH_SHORT).show()
+                        boardStatus.text = getString(R.string.s0102)
+                        Toast.makeText(this, getString(R.string.s0102), Toast.LENGTH_SHORT).show()
                         dialog.dismiss()
                     } else if (r.code == 401) {
-                        boardStatus.text = "电脑已取消信任，请重新配对"
+                        boardStatus.text = getString(R.string.s0103)
                     } else {
                         Toast.makeText(this, "清空失败（HTTP ${r.code}）", Toast.LENGTH_SHORT).show()
                     }
