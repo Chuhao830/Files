@@ -1420,7 +1420,8 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .child(title),
                         )
-                        .child(
+                        .child({
+                            let scroll_events = scroll.clone();
                             v_flex()
                                 .id("settings-page")
                                 .flex_1()
@@ -1433,8 +1434,8 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
                                     // Keep the left category rail in step with the all-categories long page.
                                     let tops = CAT_TOPS.with(|t| t.borrow().clone());
                                     if !tops.is_empty() {
-                                        let offset = f32::from(scroll.offset().y);
-                                        let at_bottom = scroll.offset().y <= scroll.max_offset().y + px(2.);
+                                        let offset = f32::from(scroll_events.offset().y);
+                                        let at_bottom = scroll_events.offset().y <= scroll_events.max_offset().y + px(2.);
                                         let mut cat = tops[0].0;
                                         if at_bottom {
                                             cat = tops[tops.len() - 1].0;
@@ -1457,7 +1458,7 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
                                 .pb_8()
                                 .gap_2()
                                 .children(body),
-                        ),
+                        }),
                 )
                 .child(
                     gpui_kit::component::scroll::Scrollbar::vertical(scroll)
