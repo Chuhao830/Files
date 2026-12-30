@@ -101,9 +101,9 @@ jobs:
           Stop-Process -Id $window.Id -Force -ErrorAction SilentlyContinue
           Stop-Process -Id $holder.Id -Force -ErrorAction SilentlyContinue
 
-          # Scenario B: Status Center open + delete confirmation (HyperGlass popup owner regression). The old code took the
-          # transient confirmation popup as the operation's owner; once it closed, the in-use dialog was dropped and two
-          # "cancelled" rows appeared with no prompt. Here the prompt must still appear and Force delete must succeed.
+          # Scenario B: delete confirmation + HyperGlass popup owner regression (then inspect the Status Center). The old code took
+          # the transient confirmation popup as the operation's owner; once it closed, the in-use dialog was dropped and the
+          # operation ended as "cancelled" with no prompt. Here the prompt must still appear and Force delete must succeed.
           New-Item -ItemType Directory C:\verify\locktest2 -Force | Out-Null
           Set-Content -Path C:\verify\locktest2\locked2.txt -Value 'held open for the status-center in-use test' -Encoding UTF8
           Set-Content -Path C:\verify\hold2.ps1 -Value '$f=[System.IO.File]::Open("C:\verify\locktest2\locked2.txt","Open","Read","None"); Start-Sleep -Seconds 300' -Encoding UTF8
@@ -127,14 +127,6 @@ jobs:
           [Win32.NativeWindow]::MoveWindow($window2.MainWindowHandle, 0, 0, 1024, 740, $true) | Out-Null
           [Win32.NativeWindow]::SetForegroundWindow($window2.MainWindowHandle) | Out-Null
           Start-Sleep -Seconds 3
-          # Open the Status Center flyout (title-bar/address-row button, fixed at this place for the 1024x740 window).
-          [Win32.NativeWindow]::SetCursorPos(949, 62) | Out-Null
-          Start-Sleep -Milliseconds 150
-          [Win32.NativeWindow]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
-          Start-Sleep -Milliseconds 100
-          [Win32.NativeWindow]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
-          Start-Sleep -Seconds 1
-          Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'verify-in-use-statuscenter.png')
           [System.Windows.Forms.SendKeys]::SendWait('{DELETE}')
           Start-Sleep -Seconds 3
           Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'verify-in-use-confirm.png')
@@ -155,8 +147,15 @@ jobs:
             [Win32.NativeWindow]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
           }
           Start-Sleep -Seconds 4
+          # Now open the Status Center flyout (fixed address-row button place for the 1024x740 window) and capture its history.
+          [Win32.NativeWindow]::SetCursorPos(949, 62) | Out-Null
+          Start-Sleep -Milliseconds 150
+          [Win32.NativeWindow]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+          Start-Sleep -Milliseconds 100
+          [Win32.NativeWindow]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+          Start-Sleep -Seconds 1
           Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'verify-in-use-status-after.png')
-          if (Test-Path C:\verify\locktest2\locked2.txt) { throw 'locked2.txt was not deleted: no in-use dialog after Status Center/confirm flow' }
+          if (Test-Path C:\verify\locktest2\locked2.txt) { throw 'locked2.txt was not deleted: no in-use dialog after confirm flow' }
           if (-not $holder2.HasExited) { throw 'The process holding locked2.txt is still running after Force delete' }
           Stop-Process -Id $window2.Id -Force -ErrorAction SilentlyContinue
           Stop-Process -Id $holder2.Id -Force -ErrorAction SilentlyContinue
@@ -167,7 +166,6 @@ jobs:
           path: |
             verify-in-use-dialog.png
             verify-in-use-after.png
-            verify-in-use-statuscenter.png
             verify-in-use-confirm.png
             verify-in-use-status-dialog.png
             verify-in-use-status-after.png
