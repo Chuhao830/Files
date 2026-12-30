@@ -5621,7 +5621,7 @@ impl FolderView {
         let gap = f32::from(self.spacing_step().line_gap);
         let mut height = self.name_line_h * name_lines;
         if facts > 0. {
-            height += facts * 12. + facts * gap;
+            height += facts * CARD_FACT_LINE + facts * gap;
         }
         height
     }
@@ -7203,6 +7203,7 @@ impl FolderView {
                     .w_full()
                     .h_full()
                     .px(px(4.))
+                    .pl(px(4. + EXPLORER_ROW_LEFT_PAD))
                     .gap(px(6.))
                     .items_center()
                     .child(
@@ -7346,7 +7347,7 @@ impl FolderView {
                             .children(facts.into_iter().map(|t| {
                                 div()
                                     .text_size(px(12.))
-                                    .line_height(px(if explorer_tiles { 12. } else { CARD_FACT_LINE }))
+                                    .line_height(px(CARD_FACT_LINE))
                                     .text_color(p.text_secondary)
                                     .whitespace_nowrap()
                                     .overflow_hidden()
@@ -7384,6 +7385,7 @@ impl FolderView {
                     });
                     h_flex()
                         .px(self.spacing_pad())
+                        .pl(self.spacing_pad() + px(EXPLORER_ROW_LEFT_PAD))
                         .gap_3()
                         .items_center()
                         .child(
@@ -7435,6 +7437,7 @@ impl FolderView {
                 }
                 GridStyle::List => h_flex()
                     .px(self.spacing_pad())
+                    .pl(self.spacing_pad() + px(EXPLORER_ROW_LEFT_PAD))
                     // Explorer's List icon sits 4 px from its name (5 px in the 100 % screenshot),
                     // leaving the full 51 px T001.xlsx readable in an 80 px cell.
                     .when(show_file_icons, |d| d.gap_1())
@@ -7565,7 +7568,13 @@ impl FolderView {
             .group("cellgrp")
             .relative()
             .w(tile_w)
-            .h(if icon_grid { row_h } else { row_h - px(4.) })
+            .h(if icon_grid {
+                row_h
+            } else if style == GridStyle::List {
+                row_h - px(1.)
+            } else {
+                row_h - px(4.)
+            })
             .when_some(corner_check, |d, c| {
                 d.relative()
                     .child(div().absolute().top(px(5.)).left(px(5.)).child(c))
@@ -8494,7 +8503,7 @@ impl FolderView {
                     }
                 }
                 ViewMode::Grid => {
-                    let (pt, pl) = (8.0, 6.0);
+                    let (pt, pl) = (8.0, GRID_PAD_X);
                     let cw = f32::from(self.grid_tile_w() + self.grid_gap());
                     let rh = f32::from(self.grid_row_h());
                     let cols = self.grid_cols.max(1);
@@ -11462,7 +11471,7 @@ impl FolderView {
             side_bar = true;
             self.render_column_list(list_rows_before, window, cx)
         } else if self.view_mode == ViewMode::Grid {
-            let avail = self.content_width - px(12.);
+            let avail = self.content_width - px(GRID_PAD_X * 2.);
             if self.grid_style == GridStyle::List {
                 let s = cx.global::<crate::settings::Settings>();
                 let (size, ext) = (
@@ -11495,7 +11504,7 @@ impl FolderView {
             .track_scroll(&self.scroll)
             .flex_1()
             .py_2()
-            .px(px(6.))
+            .px(px(GRID_PAD_X))
             .into_any_element()
         } else {
             let n_rows = if self.grouped() {
@@ -13891,6 +13900,11 @@ pub(crate) const EXPLORER_TILE_W: f32 = 250.;
 const EXPLORER_TILE_ICON_BASE: f32 = 48.;
 /// Horizontal space between Explorer's icon box and its text column (UIA text x minus icon right).
 const EXPLORER_ICON_TEXT_GAP: f32 = 3.;
+/// Explorer's grid pane keeps a 15 px left/right gutter before the first cell.
+const GRID_PAD_X: f32 = 15.;
+/// Extra inner left inset of List, Small icons and Content rows (Explorer: 47 px from the
+/// pane edge to the icon, 15 px gutter + 32 px inside the row).
+const EXPLORER_ROW_LEFT_PAD: f32 = 28.;
 const EXPLORER_ICON_LABEL_GAP: f32 = 4.;
 /// Vertical padding around Explorer's centered 48 px icon/text block.
 const EXPLORER_TILE_VERT_PAD: f32 = 2.;
@@ -13963,8 +13977,8 @@ const EXPLORER_ROW_SIZES: [f32; 7] = [20., 24., 28., 34., 40., 46., 52.];
 /// What "Compact items" takes off a tile's height: the picture's 4 px frame, the 4 px gap under it and 4 of the cell's 8 px padding.
 const COMPACT_TILE_SAVE: f32 = 12.;
 /// A line of the List layout, and the same with compact spacing (8 px less, as a Details row of the middle size).
-const LIST_ROW: f32 = 20.;
-const LIST_ROW_COMPACT: f32 = 17.;
+const LIST_ROW: f32 = 28.;
+const LIST_ROW_COMPACT: f32 = 25.;
 const DEFAULT_ROW_SIZE: u8 = 1;
 
 const SLOW_LOAD: std::time::Duration = std::time::Duration::from_millis(400);
