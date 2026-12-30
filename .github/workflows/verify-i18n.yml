@@ -90,6 +90,10 @@ jobs:
             Click-Element $top '^(无线调试|Wireless debugging)$' $debugX 161
             Start-Sleep -Seconds 12
             Save-Screen (Join-Path $env:GITHUB_WORKSPACE "verify-i18n-$lang.png")
+            # Also capture the regrouped Settings page (five top categories and sub-section headings).
+            Click-Element $top '^(设置|Settings)$' 45 704
+            Start-Sleep -Seconds 3
+            Save-Screen (Join-Path $env:GITHUB_WORKSPACE "verify-settings-$lang.png")
             Stop-Process -Id $window.Id -Force -ErrorAction SilentlyContinue
           }
       - uses: actions/upload-artifact@v4
@@ -98,4 +102,6 @@ jobs:
           path: |
             verify-i18n-zh-Hans.png
             verify-i18n-en.png
+            verify-settings-zh-Hans.png
+            verify-settings-en.png
           if-no-files-found: error

@@ -100,6 +100,66 @@ jobs:
           if (-not $holder.HasExited) { throw 'The process holding locked.txt is still running after Force delete' }
           Stop-Process -Id $window.Id -Force -ErrorAction SilentlyContinue
           Stop-Process -Id $holder.Id -Force -ErrorAction SilentlyContinue
+
+          # Scenario B: Status Center open + delete confirmation (HyperGlass popup owner regression). The old code took the
+          # transient confirmation popup as the operation's owner; once it closed, the in-use dialog was dropped and two
+          # "cancelled" rows appeared with no prompt. Here the prompt must still appear and Force delete must succeed.
+          New-Item -ItemType Directory C:\verify\locktest2 -Force | Out-Null
+          Set-Content -Path C:\verify\locktest2\locked2.txt -Value 'held open for the status-center in-use test' -Encoding UTF8
+          Set-Content -Path C:\verify\hold2.ps1 -Value '$f=[System.IO.File]::Open("C:\verify\locktest2\locked2.txt","Open","Read","None"); Start-Sleep -Seconds 300' -Encoding UTF8
+          $holder2 = Start-Process pwsh -ArgumentList '-NoProfile','-File','C:\verify\hold2.ps1' -PassThru
+          Start-Sleep -Seconds 2
+          $configDir2 = 'C:\verify\files\data-inuse2'
+          New-Item -ItemType Directory -Path $configDir2 -Force | Out-Null
+          @(
+            'square_corners = true',
+            'single_click = "never"',
+            'phone_enabled = true',
+            'language = "zh-Hans"',
+            'confirm_delete = "always"',
+            'backdrop = "glass"'
+          ) | Set-Content -Path "$configDir2\settings.toml" -Encoding UTF8
+          $env:RUSTYFILES_CONFIG_DIR = $configDir2
+          $proc2 = Start-Process C:\verify\files\files.exe -ArgumentList '--select','C:\verify\locktest2\locked2.txt' -PassThru
+          Start-Sleep -Seconds 8
+          $window2 = Get-Process Files -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+          if (-not $window2) { throw 'Files main window (scenario B) not found' }
+          [Win32.NativeWindow]::MoveWindow($window2.MainWindowHandle, 0, 0, 1024, 740, $true) | Out-Null
+          [Win32.NativeWindow]::SetForegroundWindow($window2.MainWindowHandle) | Out-Null
+          Start-Sleep -Seconds 3
+          # Open the Status Center flyout (title-bar/address-row button, fixed at this place for the 1024x740 window).
+          [Win32.NativeWindow]::SetCursorPos(949, 62) | Out-Null
+          Start-Sleep -Milliseconds 150
+          [Win32.NativeWindow]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+          Start-Sleep -Milliseconds 100
+          [Win32.NativeWindow]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+          Start-Sleep -Seconds 1
+          Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'verify-in-use-statuscenter.png')
+          [System.Windows.Forms.SendKeys]::SendWait('{DELETE}')
+          Start-Sleep -Seconds 3
+          Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'verify-in-use-confirm.png')
+          # The delete confirmation's default button is "Sil" (Enter). It may be a windowed dialog over HyperGlass.
+          [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+          Start-Sleep -Seconds 4
+          Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'verify-in-use-status-dialog.png')
+          $rootEl2 = [System.Windows.Automation.AutomationElement]::RootElement
+          $cond2 = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $window2.Id)
+          $tops2 = $rootEl2.FindAll([System.Windows.Automation.TreeScope]::Children, $cond2)
+          $clicked2 = $false
+          foreach ($t in $tops2) { if (Click-Element $t '^强制删除$') { $clicked2 = $true; break } }
+          if (-not $clicked2) {
+            [Win32.NativeWindow]::SetCursorPos(593, 496) | Out-Null
+            Start-Sleep -Milliseconds 120
+            [Win32.NativeWindow]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+            Start-Sleep -Milliseconds 100
+            [Win32.NativeWindow]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+          }
+          Start-Sleep -Seconds 4
+          Save-Screen (Join-Path $env:GITHUB_WORKSPACE 'verify-in-use-status-after.png')
+          if (Test-Path C:\verify\locktest2\locked2.txt) { throw 'locked2.txt was not deleted: no in-use dialog after Status Center/confirm flow' }
+          if (-not $holder2.HasExited) { throw 'The process holding locked2.txt is still running after Force delete' }
+          Stop-Process -Id $window2.Id -Force -ErrorAction SilentlyContinue
+          Stop-Process -Id $holder2.Id -Force -ErrorAction SilentlyContinue
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -107,4 +167,8 @@ jobs:
           path: |
             verify-in-use-dialog.png
             verify-in-use-after.png
+            verify-in-use-statuscenter.png
+            verify-in-use-confirm.png
+            verify-in-use-status-dialog.png
+            verify-in-use-status-after.png
           if-no-files-found: warn
