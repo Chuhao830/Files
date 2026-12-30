@@ -526,7 +526,7 @@ class MainActivity : Activity() {
 
         val aboutCard = card()
         aboutCard.addView(cardTitle("关于"))
-        val versionName = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { "1.2.56" }
+        val versionName = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { "1.2.57" }
         aboutCard.addView(TextView(this).apply {
             text = "Files 闪传 · Android 伴侣 App · 版本 $versionName\n仅局域网直连，不上传云端。"
             textSize = 12f

@@ -84,7 +84,7 @@ jobs:
             $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $window.Id)
             $top = $rootEl.FindFirst([System.Windows.Automation.TreeScope]::Children, $cond)
             if (-not $top) { $top = $rootEl.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond) }
-            Click-Element $top '^(闪传|Ferry)$' 380 78
+            Click-Element $top '^(闪传页|Ferry)$' 380 78
             Start-Sleep -Seconds 3
             Click-Element $top '^(无线调试|Wireless debugging)$' 481 161
             Start-Sleep -Seconds 12

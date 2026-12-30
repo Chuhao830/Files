@@ -1020,6 +1020,12 @@ fn new_tab_start(current_folder: bool, front: Option<Location>) -> Location {
     front.filter(|loc| current_folder && !one_tab_per_window(loc)).unwrap_or(Location::Home)
 }
 
+/// Whether a new tab that would start at Home should instead bring the existing Home tab forward: the user's
+/// "reuse the Home tab" setting applies to every new-tab action ("+", Ctrl+T, the tab menu) as its description says.
+fn new_tab_reuses_home(start: &Location, reuse_home: bool) -> bool {
+    reuse_home && matches!(start, Location::Home)
+}
+
 /// The tabs (their places in `keys`, ascending) that show what an earlier one shows: the same place in each pane. Of each such group
 /// the tab in front (`active`) stays, else the first.
 fn duplicate_tabs<K: PartialEq>(keys: &[K], active: usize) -> Vec<usize> {
@@ -1049,7 +1055,7 @@ mod duplicate_tab_tests {
 
 #[cfg(test)]
 mod new_tab_tests {
-    use super::new_tab_start;
+    use super::{new_tab_reuses_home, new_tab_start};
     use rf_core::Location;
     use std::path::PathBuf;
 
@@ -1059,6 +1065,15 @@ mod new_tab_tests {
         assert_eq!(new_tab_start(false, Some(folder.clone())), Location::Home);
         assert_eq!(new_tab_start(true, Some(folder.clone())), folder);
         assert_eq!(new_tab_start(true, None), Location::Home);
+    }
+
+    #[test]
+    fn a_new_tab_at_home_reuses_the_home_tab_when_the_setting_is_on() {
+        let folder = Location::Path(PathBuf::from(r"C:\Work"));
+        assert!(new_tab_reuses_home(&Location::Home, true));
+        assert!(!new_tab_reuses_home(&Location::Home, false));
+        assert!(!new_tab_reuses_home(&folder, true));
+        assert!(!new_tab_reuses_home(&Location::Settings, true));
     }
 
     #[test]
@@ -2234,6 +2249,12 @@ impl Workspace {
             .filter(|p| p.is_dir());
         let front = self.tabs.get(self.active).map(|t| t.view().read(cx).location().clone());
         let start = own.map(Location::Path).unwrap_or_else(|| new_tab_start(current, front));
+        if new_tab_reuses_home(&start, s.reuse_home_tab)
+            && let Some(ix) = self.tab_showing(&Location::Home, cx)
+        {
+            self.activate(ix, window, cx);
+            return;
+        }
         self.open_tab(start, window, cx);
         if cx.global::<crate::settings::Settings>().new_tab_address {
             // (on the next frame: the new tab's address bar is not drawn yet, and a focus target outside the frame is dropped)
