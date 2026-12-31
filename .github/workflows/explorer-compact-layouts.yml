@@ -58,7 +58,7 @@ jobs:
             @{ Name='extra_large'; Fvm=1; IconSize=256 },
             @{ Name='large'; Fvm=1; IconSize=96 },
             @{ Name='medium'; Fvm=1; IconSize=48 },
-            @{ Name='small'; Fvm=2; IconSize=$null },
+            @{ Name='small'; Fvm=2; IconSize=16 },
             @{ Name='list'; Fvm=3; IconSize=$null },
             @{ Name='details'; Fvm=4; IconSize=$null },
             @{ Name='tiles'; Fvm=6; IconSize=$null },
