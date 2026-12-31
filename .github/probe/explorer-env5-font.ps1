@@ -23,7 +23,9 @@ try {
   Switch-View $w $script:Modes[5] | Out-Null
 } catch { Log ("ERR font-base :: " + $_.Exception.Message) }
 
-foreach ($h in @(-16, -20, -24)) {
+$hList = if ($env:PROBE_FONT_HEIGHT) { @([int]$env:PROBE_FONT_HEIGHT) } else { @(-16, -20, -24) }
+Log ("font heights for this process: " + ($hList -join ','))
+foreach ($h in $hList) {
   try {
     $ok = [FP5.Native]::SetIconFont($h)
     [FP5.Native]::Broadcast('WindowMetrics') | Out-Null

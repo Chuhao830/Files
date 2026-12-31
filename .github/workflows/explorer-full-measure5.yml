@@ -57,9 +57,23 @@ jobs:
       - uses: actions/checkout@v4
       # Each phase runs in its own process so a native-layer crash cannot cancel
       # the remaining phases.
-      - name: Font scaling phase
+      - name: Font scaling height -16
         continue-on-error: true
         shell: pwsh
+        env:
+          PROBE_FONT_HEIGHT: "-16"
+        run: pwsh -NoProfile -File .github/probe/explorer-env5-font.ps1
+      - name: Font scaling height -20
+        continue-on-error: true
+        shell: pwsh
+        env:
+          PROBE_FONT_HEIGHT: "-20"
+        run: pwsh -NoProfile -File .github/probe/explorer-env5-font.ps1
+      - name: Font scaling height -24
+        continue-on-error: true
+        shell: pwsh
+        env:
+          PROBE_FONT_HEIGHT: "-24"
         run: pwsh -NoProfile -File .github/probe/explorer-env5-font.ps1
       - name: Icon spacing phase
         continue-on-error: true

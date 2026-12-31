@@ -23,6 +23,7 @@ Size4 $w 1024 740
 Focus-List $w
 Switch-View $w $script:Modes[5] | Out-Null   # details
 $iv = Get-IV4 $w
+Ensure-CleanForeground5 | Out-Null
 Log 'nav init done'
 
 function Reacquire5([string]$tag) {
@@ -42,24 +43,17 @@ function IV-X5 {
 }
 
 function Dismiss-SystemDialogs5 {
-  # runner sometimes shows a "System Properties / temporary paging file" #32770 dialog
-  # that covers the file list and blocks hover/tooltip behaviour.
-  $n = 0
-  foreach ($p in @(Get-TopWindows5)) {
-    if ($p.cls -ne '#32770' -or -not $p.visible -or $p.w -le 0) { continue }
-    try {
-      $el = $AE::FromHandle([IntPtr]$p.hwnd)
-      $btn = $el.FindFirst($TS::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, 'OK')))
-      if ($btn) {
-        $ip = $btn.GetCurrentPattern($IP::Pattern); $ip.Invoke(); $n++
-      } else {
-        Mouse-Click ([int]($p.x + $p.w / 2)) ([int]($p.y + $p.h - 20)); $n++
-      }
-      Start-Sleep -Milliseconds 300
-    } catch {}
-  }
-  if ($n -gt 0) { Log "dismissed $n system dialog(s)" }
-  return $n
+  # WM_CLOSE only - never click at coordinates, that can activate the wrong window.
+  return (Dismiss-Dialogs5NoClick)
+}
+function Ensure-CleanForeground5 {
+  $eh = [long]$w.HWND
+  $n1 = Dismiss-Dialogs5NoClick
+  $n2 = Close-OtherExplorers5 $eh
+  Raise5 $eh
+  $f = [long][FP5.Native]::GetForegroundWindow().ToInt64()
+  Log "clean foreground: dialogs=$n1 closed_explorers=$n2 target=$eh actual=$f"
+  return $f
 }
 
 # ================================================================ 1. splitter coordinate scan
@@ -99,10 +93,11 @@ try {
 # ================================================================ 2. tooltip
 try {
   Close-Menus
-  Dismiss-SystemDialogs5 | Out-Null
+  Ensure-CleanForeground5 | Out-Null
   Mouse-Move 512 10
   Start-Sleep -Milliseconds 700
   Shot4 $shots 'tip-baseline'
+  Save-Json ([ordered]@{ tag = 'tip-foreground'; target = [long]$w.HWND; foreground = [long][FP5.Native]::GetForegroundWindow().ToInt64(); windows = @(Get-TopWindows5) }) (Join-Path $shots 'tip-foreground.json')
   $baseWins = @(Get-TopWindows5)
   Save-Json ([ordered]@{ tag = 'tip-baseline-windows'; windows = $baseWins }) (Join-Path $shots 'tip-baseline-windows.json')
   $longName = 'This_Is_A_Very_Long_File_Name_That_Will_Be_Truncated_In_Most_Views_0123456789_ABCDEFGHIJKLMNOP.txt'
@@ -135,7 +130,8 @@ try {
       try { $trees += [ordered]@{ hwnd = $p.hwnd; cls = $p.cls; title = $p.title; rect = [ordered]@{ x = $p.x; y = $p.y; w = $p.w; h = $p.h }; nodes = @(Get-RawTree5 ($AE::FromHandle([IntPtr]$p.hwnd)) 6 250) } } catch {}
     }
     $tips = @(Find-All5 $AE::RootElement 1600 | Where-Object { $_.type -eq 'ControlType.ToolTip' -or $_.cls -match 'tooltips_class32|Tooltip|ToolTip' })
-    Save-Json ([ordered]@{ tag = $tag; wait_ms = $ms; cursor = [ordered]@{ x = $cx; y = $cy }; windows = $wins; popup_trees = $trees; near_nodes = $near; tooltip_nodes = $tips; diff = $d }) (Join-Path $shots ($tag + '.json'))
+    $fg = [long][FP5.Native]::GetForegroundWindow().ToInt64()
+    Save-Json ([ordered]@{ tag = $tag; wait_ms = $ms; cursor = [ordered]@{ x = $cx; y = $cy }; foreground = $fg; target_hwnd = [long]$w.HWND; windows = $wins; popup_trees = $trees; near_nodes = $near; tooltip_nodes = $tips; diff = $d }) (Join-Path $shots ($tag + '.json'))
     $rows += [ordered]@{ ms = $ms; diff = $d; windows = @($wins | Where-Object { $_.cls -match 'tooltip|CoreWindow|Xaml|Popup' } | ForEach-Object { [ordered]@{ cls = $_.cls; title = $_.title; x = $_.x; y = $_.y; w = $_.w; h = $_.h } }) }
     Log "tooltip $ms ms diff=$($d.changed) bbox=$($d.bbox | ConvertTo-Json -Compress -Depth 4)"
   }

@@ -14,8 +14,8 @@ if (-not ('FP5.Native' -as [type])) {
 [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)] public struct ICONMETRICSW {
   public uint cbSize; public int iHorzSpacing, iVertSpacing, iTitleWrap; public LOGFONTW lfFont;
 }
-[StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)] public struct HIGHCONTRASTW {
-  public uint cbSize, dwFlags; [MarshalAs(UnmanagedType.LPWStr)] public string lpszDefaultScheme;
+[StructLayout(LayoutKind.Sequential)] public struct HIGHCONTRASTW {
+  public uint cbSize, dwFlags; public IntPtr lpszDefaultScheme;
 }
 public delegate bool EnumProc(IntPtr h, IntPtr l);
 [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc p, IntPtr l);
@@ -37,6 +37,8 @@ public static extern bool SPI_IconMetrics(uint a, uint b, ref ICONMETRICSW c, ui
 public static extern bool SPI_HighContrast(uint a, uint b, ref HIGHCONTRASTW c, uint d);
 [DllImport("user32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
 public static extern IntPtr SendMessageTimeout(IntPtr h, uint msg, UIntPtr wp, string lp, uint flags, uint timeout, out UIntPtr res);
+[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr wp, IntPtr lp);
+[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
 
 public static string WinLine(IntPtr h) {
   System.Text.StringBuilder c = new System.Text.StringBuilder(256), t = new System.Text.StringBuilder(512);
@@ -85,13 +87,16 @@ public static string SetIconMetrics(int horz, int vert, int wrap, int height) {
 public static string GetHighContrast() {
   HIGHCONTRASTW h = new HIGHCONTRASTW(); h.cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf(typeof(HIGHCONTRASTW));
   SPI_HighContrast(0x0042, h.cbSize, ref h, 0);
-  return h.dwFlags + "|" + h.lpszDefaultScheme;
+  string scheme = "";
+  if (h.lpszDefaultScheme != IntPtr.Zero) { try { scheme = System.Runtime.InteropServices.Marshal.PtrToStringUni(h.lpszDefaultScheme); } catch { scheme = "?"; } }
+  return h.dwFlags + "|" + scheme;
 }
 public static string SetHighContrast(bool on) {
   HIGHCONTRASTW h = new HIGHCONTRASTW(); h.cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf(typeof(HIGHCONTRASTW));
   SPI_HighContrast(0x0042, h.cbSize, ref h, 0);
   string before = "" + h.dwFlags;
   h.dwFlags = on ? 1u : 0u;
+  h.lpszDefaultScheme = IntPtr.Zero;
   bool ok = SPI_HighContrast(0x0043, h.cbSize, ref h, 3);
   return ok + "|" + before + "|" + GetHighContrast();
 }
@@ -245,16 +250,38 @@ function Top-Colors5([string]$path, [int]$x, [int]$y, [int]$w, [int]$h, [int]$to
 
 # ---------------------------------------------------------------- environment
 function Get-Env5($w) {
-  $eh = [IntPtr]$w.HWND
-  return [ordered]@{
-    dpi_window = [FPU.Native]::GetDpiForWindow($eh)
-    dpi_caps = @([FP5.Native]::DpiCaps())
-    screen = [ordered]@{ w = [FPU.Native]::GetSystemMetrics(0); h = [FPU.Native]::GetSystemMetrics(1) }
-    icon_font = [FP5.Native]::GetIconFont()
-    icon_metrics = [FP5.Native]::GetIconMetrics()
-    high_contrast = [FP5.Native]::GetHighContrast()
-    foreground = [long][FP5.Native]::GetForegroundWindow().ToInt64()
+  $o = [ordered]@{}
+  try { $eh = [IntPtr]$w.HWND; $o.dpi_window = [FPU.Native]::GetDpiForWindow($eh) } catch { $o.dpi_window = 'ERR' }
+  try { $o.dpi_caps = @([FP5.Native]::DpiCaps()) } catch { $o.dpi_caps = 'ERR' }
+  try { $o.screen = [ordered]@{ w = [FPU.Native]::GetSystemMetrics(0); h = [FPU.Native]::GetSystemMetrics(1) } } catch { $o.screen = 'ERR' }
+  try { $o.icon_font = [FP5.Native]::GetIconFont() } catch { $o.icon_font = 'ERR' }
+  try { $o.icon_metrics = [FP5.Native]::GetIconMetrics() } catch { $o.icon_metrics = 'ERR' }
+  try { $o.high_contrast = [FP5.Native]::GetHighContrast() } catch { $o.high_contrast = 'ERR' }
+  try { $o.foreground = [long][FP5.Native]::GetForegroundWindow().ToInt64() } catch { $o.foreground = 'ERR' }
+  return $o
+}
+function Close-OtherExplorers5([long]$keepHwnd) {
+  $n = 0
+  foreach ($p in @(Get-TopWindows5)) {
+    if ($p.cls -ne 'CabinetWClass' -or $p.hwnd -eq $keepHwnd) { continue }
+    try { [FP5.Native]::PostMessage([IntPtr]$p.hwnd, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null; $n++ } catch {}
   }
+  Start-Sleep -Milliseconds 400
+  return $n
+}
+function Dismiss-Dialogs5NoClick {
+  $n = 0
+  foreach ($p in @(Get-TopWindows5)) {
+    if ($p.cls -ne '#32770' -or -not $p.visible -or $p.w -le 0) { continue }
+    try { [FP5.Native]::PostMessage([IntPtr]$p.hwnd, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null; $n++ } catch {}
+  }
+  if ($n -gt 0) { Start-Sleep -Milliseconds 400 }
+  return $n
+}
+function Raise5([long]$hwnd) {
+  [FP5.Native]::ShowWindow([IntPtr]$hwnd, 9) | Out-Null
+  [FPU.Native]::SetForegroundWindow([IntPtr]$hwnd) | Out-Null
+  Start-Sleep -Milliseconds 350
 }
 function Broadcast5([string]$topic = 'ImmersiveColorSet') { return [FP5.Native]::Broadcast($topic) }
 
