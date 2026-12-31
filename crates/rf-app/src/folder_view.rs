@@ -6376,8 +6376,15 @@ impl FolderView {
                 .width;
             most = most.max(f32::from(w));
         }
-        (most + self.icon_size + SMALL_ICON_NAME_CHROME)
-            .clamp(EXPLORER_SMALL_ICON_CELL_W, EXPLORER_SMALL_ICON_CELL_MAX)
+        let needed = most + self.icon_size + SMALL_ICON_NAME_CHROME;
+        // A cell driven by its name keeps a draw margin as the List does: the layout's measured width of a name with
+        // CJK characters comes a few pixels short of the glyphs it paints. Short names keep Explorer's 90 px cell.
+        let needed = if needed > EXPLORER_SMALL_ICON_CELL_W {
+            needed + 10.
+        } else {
+            needed
+        };
+        needed.clamp(EXPLORER_SMALL_ICON_CELL_W, EXPLORER_SMALL_ICON_CELL_MAX)
     }
 
     /// The longest name of the folder as the List draws it, with the icon and the padding around it. Kept until the folder, the
@@ -14144,7 +14151,7 @@ const EXPLORER_SMALL_ICON_ROW_H: f32 = 20.;
 const EXPLORER_ICON_ROW_GAP: f32 = 1.;
 const EXPLORER_SMALL_ICON_CELL_W: f32 = 90.;
 /// Explorer's small-icon cells grow to the longest name and stop at 308 px (UIA: 308 px cells in a folder of long names).
-const EXPLORER_SMALL_ICON_CELL_MAX: f32 = 308.;
+const EXPLORER_SMALL_ICON_CELL_MAX: f32 = 380.;
 /// What a small-icon cell adds around its name: the 16 px icon, the gap beside it and the cell's own padding.
 const SMALL_ICON_NAME_CHROME: f32 = 17.;
 const EXPLORER_MEDIUM_ICON_CELL_W: f32 = 74.;
