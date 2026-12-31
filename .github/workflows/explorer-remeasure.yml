@@ -1,0 +1,228 @@
+name: Explorer layout remeasure
+
+# Measures Explorer's eight views on Windows 11 (Windows Server 2025, 96 DPI) with UseCompactMode=1
+# and UseCompactMode=0 in one run. Each view is switched with the keyboard shortcut Ctrl+Shift+1..8
+# (the same order as Explorer's View menu), verified against FolderView.CurrentViewMode/IconSize,
+# and falls back to COM (CurrentViewMode 7 = Tiles, not 6) when the shortcut did not take.
+# Item rectangles come from UI Automation (64-bit physical pixels) and a screenshot of the same
+# window is saved beside each record so the numbers can be checked against the picture.
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Measure eight views with compact on and off
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
+          Add-Type -Namespace W -Name U -MemberDefinition @'
+          [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+          [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
+          [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+          [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+          [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int W, int H, bool bRepaint);
+          [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT r);
+          [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr hWnd, out RECT r);
+          [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr hWnd, ref POINT p);
+          [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr hWnd);
+          [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y);
+          [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, UIntPtr e);
+          [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+          '@
+          [W.U]::SetProcessDPIAware() | Out-Null
+
+          $root = 'C:\probe\remeasure'
+          Remove-Item $root -Recurse -Force -ErrorAction SilentlyContinue
+          $shots = Join-Path $root 'shots'
+          New-Item -ItemType Directory -Path $shots -Force | Out-Null
+          $sample = Join-Path $root 'mix'
+          New-Item -ItemType Directory -Path $sample -Force | Out-Null
+          $when = [datetime]'2026-12-30T13:09:00'
+          $names = @(
+            'A_This_is_a_long_file_name_that_wraps_over_two_lines_in_tiles_and_icon_views_0123456789.xlsx',
+            'B_Second_long_file_name_that_wraps_over_two_lines_in_tiles_view_abcdefghijklmnop.xlsx',
+            'C_short.xlsx',
+            'D_short.xlsx',
+            'E_Medium_length_name_for_testing.xlsx'
+          )
+          foreach ($n in $names) { Set-Content -LiteralPath (Join-Path $sample $n) -Value 'x' }
+          1..30 | ForEach-Object { Set-Content -LiteralPath (Join-Path $sample ('S{0:d3}.xlsx' -f $_)) -Value 'x' }
+          New-Item -ItemType Directory -Path (Join-Path $sample 'Folder_Long_Name_that_wraps_over_two_lines_in_tiles_view_0123456789') -Force | Out-Null
+          New-Item -ItemType Directory -Path (Join-Path $sample 'Folder_Short') -Force | Out-Null
+          Get-ChildItem $sample | ForEach-Object { try { $_.LastWriteTime = $when } catch {} }
+
+          $advanced = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+          Set-ItemProperty -Path $advanced -Name HideFileExt -Value 0 -Type DWord
+
+          function Save-Screen([string]$Path) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            try { $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $bmp.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png) }
+            finally { $g.Dispose(); $bmp.Dispose() }
+          }
+
+          function Send-ViewKey([int]$n) {
+            $vk = [byte](0x30 + $n)
+            [W.U]::keybd_event(0x11, 0, 0, [UIntPtr]::Zero)
+            [W.U]::keybd_event(0x10, 0, 0, [UIntPtr]::Zero)
+            [W.U]::keybd_event($vk, 0, 0, [UIntPtr]::Zero)
+            [W.U]::keybd_event($vk, 0, 2, [UIntPtr]::Zero)
+            [W.U]::keybd_event(0x10, 0, 2, [UIntPtr]::Zero)
+            [W.U]::keybd_event(0x11, 0, 2, [UIntPtr]::Zero)
+            Start-Sleep -Milliseconds 200
+          }
+
+          function Get-Items([IntPtr]$eh) {
+            $AE = [System.Windows.Automation.AutomationElement]
+            $CT = [System.Windows.Automation.ControlType]
+            $rootEl = $AE::FromHandle($eh)
+            $itemCond = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, $CT::ListItem)
+            $found = $rootEl.FindAll([System.Windows.Automation.TreeScope]::Descendants, $itemCond)
+            $rows = @()
+            foreach ($it in $found) {
+              $r = $it.Current.BoundingRectangle
+              if ($r.Width -le 0 -or $r.Height -le 0) { continue }
+              $texts = @()
+              $textCond = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, $CT::Text)
+              foreach ($tn in $it.FindAll([System.Windows.Automation.TreeScope]::Descendants, $textCond)) {
+                $tr = $tn.Current.BoundingRectangle
+                if ($tr.Width -le 0 -or $tr.Height -le 0) { continue }
+                $texts += [ordered]@{ name = $tn.Current.Name; x = [math]::Round($tr.X,1); y = [math]::Round($tr.Y,1); w = [math]::Round($tr.Width,1); h = [math]::Round($tr.Height,1) }
+              }
+              $rows += [ordered]@{ name = $it.Current.Name; x = [math]::Round($r.X,1); y = [math]::Round($r.Y,1); w = [math]::Round($r.Width,1); h = [math]::Round($r.Height,1); texts = $texts }
+            }
+            return $rows
+          }
+
+          function Get-Headers([IntPtr]$eh) {
+            $AE = [System.Windows.Automation.AutomationElement]
+            $CT = [System.Windows.Automation.ControlType]
+            $rootEl = $AE::FromHandle($eh)
+            $hdrCond = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, $CT::HeaderItem)
+            $rows = @()
+            foreach ($h in $rootEl.FindAll([System.Windows.Automation.TreeScope]::Descendants, $hdrCond)) {
+              $hr = $h.Current.BoundingRectangle
+              if ($hr.Width -le 0 -or $hr.Height -le 0) { continue }
+              $rows += [ordered]@{ name = $h.Current.Name; x = [math]::Round($hr.X,1); y = [math]::Round($hr.Y,1); w = [math]::Round($hr.Width,1); h = [math]::Round($hr.Height,1) }
+            }
+            return $rows
+          }
+
+          $modes = @(
+            [ordered]@{ Name='extra_large'; Key=1; Fvm=1; IconSize=256 },
+            [ordered]@{ Name='large'; Key=2; Fvm=1; IconSize=96 },
+            [ordered]@{ Name='medium'; Key=3; Fvm=1; IconSize=48 },
+            [ordered]@{ Name='small'; Key=4; Fvm=2; IconSize=16 },
+            [ordered]@{ Name='list'; Key=5; Fvm=3; IconSize=$null },
+            [ordered]@{ Name='details'; Key=6; Fvm=4; IconSize=$null },
+            [ordered]@{ Name='tiles'; Key=7; Fvm=7; IconSize=$null },
+            [ordered]@{ Name='content'; Key=8; Fvm=8; IconSize=$null }
+          )
+
+          foreach ($compact in @(1, 0)) {
+            Set-ItemProperty -Path $advanced -Name UseCompactMode -Value $compact -Type DWord
+            Get-Process explorer -ErrorAction SilentlyContinue | Stop-Process -Force
+            Start-Sleep -Seconds 2
+            Start-Process explorer.exe
+            Start-Sleep -Seconds 5
+            $shellApp = New-Object -ComObject Shell.Application
+            $shellApp.Open($sample)
+            $w = $null
+            for ($i = 0; $i -lt 40 -and -not $w; $i++) {
+              $w = $shellApp.Windows() | Where-Object { $_.LocationURL -like '*probe/remeasure/mix*' } | Select-Object -First 1
+              if (-not $w) { Start-Sleep -Milliseconds 500 }
+            }
+            if (-not $w) {
+              Start-Process explorer.exe -ArgumentList "`"$sample`""
+              Start-Sleep -Seconds 3
+              for ($i = 0; $i -lt 20 -and -not $w; $i++) {
+                $shellApp = New-Object -ComObject Shell.Application
+                $w = $shellApp.Windows() | Where-Object { $_.LocationURL -like '*probe/remeasure/mix*' } | Select-Object -First 1
+                if (-not $w) { Start-Sleep -Milliseconds 500 }
+              }
+            }
+            if (-not $w) { throw "Explorer window not found (compact=$compact)" }
+            $eh = [IntPtr]$w.HWND
+            [W.U]::SetForegroundWindow($eh) | Out-Null
+            [W.U]::MoveWindow($eh, 0, 0, 1024, 740, $true) | Out-Null
+            Start-Sleep -Seconds 2
+            $wr0 = New-Object W.U+RECT
+            [W.U]::GetWindowRect($eh, [ref]$wr0) | Out-Null
+            $clickX = [int]($wr0.Left + ($wr0.Right - $wr0.Left) * 0.68)
+            $clickY = [int]($wr0.Top + ($wr0.Bottom - $wr0.Top) * 0.82)
+            [W.U]::SetCursorPos($clickX, $clickY) | Out-Null
+            [W.U]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
+            [W.U]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+            Start-Sleep -Milliseconds 800
+
+            foreach ($m in $modes) {
+              $eh = [IntPtr]$w.HWND
+              [W.U]::SetForegroundWindow($eh) | Out-Null
+              Start-Sleep -Milliseconds 250
+              Send-ViewKey $m.Key
+              Start-Sleep -Milliseconds 1500
+              $doc = $w.Document
+              $vm = -99; $isz = -1
+              try { $vm = [int]$doc.CurrentViewMode } catch {}
+              try { $isz = [int]$doc.IconSize } catch {}
+              $via = 'key'
+              $okVm = $vm -eq $m.Fvm
+              $okIsz = ($null -eq $m.IconSize) -or ($isz -eq $m.IconSize)
+              if (-not ($okVm -and $okIsz)) {
+                try { $doc.CurrentViewMode = [int]$m.Fvm } catch {}
+                if ($null -ne $m.IconSize) { try { $doc.IconSize = [int]$m.IconSize } catch {} }
+                Start-Sleep -Milliseconds 1500
+                try { $vm = [int]$doc.CurrentViewMode } catch {}
+                try { $isz = [int]$doc.IconSize } catch {}
+                $via = 'key+com'
+              }
+              Start-Sleep -Milliseconds 500
+              $wr = New-Object W.U+RECT
+              [W.U]::GetWindowRect($eh, [ref]$wr) | Out-Null
+              $cr = New-Object W.U+RECT
+              [W.U]::GetClientRect($eh, [ref]$cr) | Out-Null
+              $pt = New-Object W.U+POINT
+              $pt.X = 0; $pt.Y = 0
+              [W.U]::ClientToScreen($eh, [ref]$pt) | Out-Null
+              $dpi = [W.U]::GetDpiForWindow($eh)
+              $sb = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+              $items = @(Get-Items $eh)
+              $headers = @(Get-Headers $eh)
+              $shot = Join-Path $shots ("c{0}-{1}.png" -f $compact, $m.Name)
+              Save-Screen $shot
+              $rec = [ordered]@{
+                use_compact = $compact
+                mode = $m.Name
+                key = "ctrl+shift+$($m.Key)"
+                via = $via
+                view_mode = $vm
+                icon_size = $isz
+                window = [ordered]@{ left=$wr.Left; top=$wr.Top; right=$wr.Right; bottom=$wr.Bottom; client_x=$pt.X; client_y=$pt.Y; client_w=$cr.Right; client_h=$cr.Bottom; dpi=$dpi }
+                screen = [ordered]@{ w=$sb.Width; h=$sb.Height }
+                items = $items
+                headers = $headers
+                screenshot = $shot
+              }
+              $out = Join-Path $root ("c{0}-{1}.json" -f $compact, $m.Name)
+              $rec | ConvertTo-Json -Depth 8 | Set-Content $out -Encoding UTF8
+              Write-Host "compact=$compact mode=$($m.Name) via=$via vm=$vm icon=$isz items=$($items.Count) headers=$($headers.Count)"
+            }
+            try { $w.Quit() } catch {}
+            Start-Sleep -Seconds 1
+          }
+          Write-Host 'DONE'
+      - name: Upload measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: explorer-remeasure
+          path: |
+            C:\probe\remeasure\*.json
+            C:\probe\remeasure\shots\*.png
+          retention-days: 14
+          if-no-files-found: warn
