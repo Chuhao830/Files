@@ -2367,9 +2367,8 @@ impl FolderView {
                             .text_size(name_text_px)
                             .line_height(px(self.name_line_h))
                             .font_weight(name_weight)
-                        .font_family(name_family.clone())
-                            .px_0()
-                            .mt(px(-RENAME_TEXT_LIFT)),
+                            .font_family(name_family.clone())
+                            .px_0(),
                     ))
                     .into_any_element(),
                 None => {
@@ -5536,44 +5535,69 @@ impl FolderView {
             GridStyle::List => px(self.list_tile_w),
         }
     }
+    /// Whether Explorer's rename box in this layout wraps (the icon grids and Tiles) or stays one line that grows with
+    /// the text (Details, List, small icons, Content) — measured on Windows 11, 96 DPI.
+    pub(crate) fn rename_wraps(&self) -> bool {
+        matches!(
+            self.view_kind(),
+            ViewKind::MediumIcons
+                | ViewKind::LargeIcons
+                | ViewKind::ExtraLargeIcons
+                | ViewKind::Tiles
+        )
+    }
+
+    /// The width the rename box measures the edited text at: the list's own font (12 px Segoe UI, Content 15 px).
+    fn rename_text_px(&self, text: &str, window: &Window, cx: &App) -> f32 {
+        if text.is_empty() {
+            return 0.;
+        }
+        let (font_px, weight, family) = self.name_text_style(window, cx, false);
+        let mut style = window.text_style();
+        style.font_family = family;
+        style.font_weight = weight;
+        let run = style.to_run(text.len());
+        f32::from(
+            window
+                .text_system()
+                .layout_line(text, font_px, &[run], None)
+                .width,
+        )
+    }
+
+    /// Explorer's rename box width for `text`: the measured text plus [`RENAME_BOX_CHROME`]. In the icon grids and Tiles
+    /// the box never grows wider than its cell (cell width − 2: 72 / 103 / 269 / 248) — a longer name wraps there instead.
+    fn rename_box_px(&self, text: &str, window: &Window, cx: &App) -> f32 {
+        let text_w = self.rename_text_px(text, window, cx);
+        let wanted = (text_w + RENAME_BOX_CHROME).max(24.);
+        if self.rename_wraps() {
+            let tile = f32::from(self.grid_tile_w());
+            wanted.min((tile - 2.).max(24.))
+        } else {
+            wanted
+        }
+    }
+
     /// Total height of the multiline editor. The row already reserves its ordinary name, metadata,
     /// icon and spacing height, so callers take the larger of that baseline and this value. This
     /// avoids adding a full extra name line for metadata that is replaced while renaming.
     fn rename_editor_height(&self) -> f32 {
-        if self.renaming.is_none() {
+        if self.renaming.is_none() || !self.rename_wraps() {
             return 0.;
         }
         let actual_lines = self.rename_lines.clamp(1, RENAME_MAX_LINES) as f32;
-        // The border contributes 2px; the negative top margin only compensates text positioning.
-        actual_lines * self.name_line_h + 2.
+        // Explorer's wrapped boxes: 15 px lines and the 2 px border (17 / 32 / 47 … 362 px measured).
+        actual_lines * RENAME_WRAP_LINE + 2.
     }
 
-    /// Text width available inside the active rename box. The chrome is deliberately overestimated:
-    /// a slightly narrower wrap width only adds one safe line of height, while an underestimated
-    /// width clips the editor or lets it cover the next row.
-    fn rename_text_width(&self, cx: &App) -> f32 {
-        let (available, chrome) = match self.view_mode {
-            ViewMode::Details => (
-                self.col_widths(cx)
-                    .first()
-                    .copied()
-                    .unwrap_or_else(|| f32::from(self.content_width)),
-                self.icon_size + 52.,
-            ),
-            ViewMode::Grid => {
-                let tile = f32::from(self.grid_tile_w());
-                let chrome = match self.grid_style {
-                    GridStyle::Content | GridStyle::Cards | GridStyle::ExplorerTiles => {
-                        self.icon_size + 40.
-                    }
-                    GridStyle::List => self.icon_size + 32.,
-                    GridStyle::Tiles => 38.,
-                };
-                (tile, chrome)
-            }
-            ViewMode::Columns => (f32::from(self.content_width), 58.),
-        };
-        (available - chrome).max(48.)
+    /// Text width available inside the active wrapping rename box: the cell less 2 px and the box's own padding and border.
+    /// The single-line layouts never wrap here, so they get an unbounded width.
+    fn rename_text_width(&self, _cx: &App) -> f32 {
+        if !self.rename_wraps() {
+            return 100_000.;
+        }
+        let tile = f32::from(self.grid_tile_w());
+        (tile - 2. - 8.).max(24.)
     }
 
     pub(crate) fn update_rename_metrics(&mut self, window: &Window, cx: &App) {
@@ -5581,7 +5605,7 @@ impl FolderView {
             return;
         };
         let text = input.read(cx).value();
-        if text.is_empty() {
+        if text.is_empty() || !self.rename_wraps() {
             self.rename_lines = 1;
             return;
         }
@@ -5621,13 +5645,14 @@ impl FolderView {
         height
     }
 
-    /// Horizontal gap between icon-grid cells, measured from Explorer's UIA item rectangles:
-    /// small 1, medium 3, large 1, extra-large 13 px at the default spacing stop.
+    /// Horizontal gap between icon-grid cells, measured from Explorer's UIA item rectangles at the default spacing
+    /// stop (re-measured on Windows 11): small 1, medium 1, large 14, extra-large 1 px
+    /// (column pitches 309 / 75 / 119 / 272 for 308 / 74 / 105 / 271 px cells).
     fn grid_gap(&self) -> Pixels {
         let base = match self.view_kind() {
             ViewKind::SmallIcons if self.grid_style == GridStyle::Tiles => 1.,
             ViewKind::MediumIcons if self.grid_style == GridStyle::Tiles => 1.,
-            ViewKind::LargeIcons if self.grid_style == GridStyle::Tiles => 11.,
+            ViewKind::LargeIcons if self.grid_style == GridStyle::Tiles => 14.,
             ViewKind::ExtraLargeIcons if self.grid_style == GridStyle::Tiles => 1.,
             _ => return self.spacing_gap(),
         };
@@ -5652,13 +5677,19 @@ impl FolderView {
     fn explorer_icon_grid_height(&self) -> Option<f32> {
         let kind = self.view_kind();
         match kind {
-            ViewKind::SmallIcons => Some(EXPLORER_SMALL_ICON_ROW_H + EXPLORER_ICON_ROW_GAP),
-            // Explorer's List is the same compact line as its small icons: a 16 px icon and one name
-            // line in a 20 px row, rows 21 px apart (measured on the user's own Explorer at 100 %).
-            ViewKind::List => Some(if crate::settings::compact_items() {
-                LIST_ROW_TIGHT
+            // Explorer's small-icon rows: 20 px items in 21 px rows with its compact view on, 30 px items in 31 px rows
+            // with it off (measured with UseCompactMode=1 and 0).
+            ViewKind::SmallIcons => Some(if crate::settings::compact_items() {
+                EXPLORER_SMALL_ICON_ROW_H + EXPLORER_ICON_ROW_GAP
             } else {
+                EXPLORER_SMALL_ICON_ROW_H_COMFORT + EXPLORER_ICON_ROW_GAP
+            }),
+            // Explorer's List is the same compact line as its small icons: 20 px rows 21 px apart with compact view on,
+            // 32 px rows 33 px apart with it off.
+            ViewKind::List => Some(if crate::settings::compact_items() {
                 LIST_ROW
+            } else {
+                LIST_ROW_COMFORT
             }),
             ViewKind::MediumIcons | ViewKind::LargeIcons | ViewKind::ExtraLargeIcons => {
                 // UIA item rectangles: medium 68 (1 line), 83 (2), 98 (3), 113 (4); large 116/131/146/161; extra-large
@@ -5713,9 +5744,15 @@ impl FolderView {
                 // date modified above size), whatever the switches enable.
                 EXPLORER_CONTENT_ROW_H - 1.
             }
-            // (List is measured above by `explorer_icon_grid_height`, the same 20 + 1 px compact line
-            // as Explorer's small icons; the arm stays so the match covers every GridStyle.)
-            GridStyle::List => LIST_ROW,
+            // (List is measured above by `explorer_icon_grid_height`, the same line as Explorer's small icons;
+            // the arm stays so the match covers every GridStyle.)
+            GridStyle::List => {
+                if crate::settings::compact_items() {
+                    LIST_ROW
+                } else {
+                    LIST_ROW_COMFORT
+                }
+            }
             }
         };
         if self.renaming.is_some() {
@@ -5746,7 +5783,12 @@ impl FolderView {
 
     /// The pitch of a row whose longest name wraps onto `lines` lines, including the row spacing step.
     fn grid_row_h_for_lines(&self, lines: usize) -> f32 {
-        explorer_icon_grid_pitch(self.icon_size, lines) + self.spacing_row_extra().max(0.)
+        let mut h = explorer_icon_grid_pitch(self.icon_size, lines) + self.spacing_row_extra().max(0.);
+        if self.renaming.is_some() {
+            // the open rename box (15 px wrapped lines) takes the 2 px gap under the picture and the 2 px under the box
+            h = h.max(self.icon_size + 4. + self.rename_editor_height());
+        }
+        h
     }
 
     /// The icon grid's wrapped name lines and row heights for this frame, measured again when the listing, the
@@ -5790,6 +5832,7 @@ impl FolderView {
                 .as_ref()
                 .map(|(a, b)| (a.to_string(), b.to_string())),
             max_lines,
+            rename_lines: if self.renaming.is_some() { self.rename_lines } else { 0 },
             family: name_family.clone(),
             weight: name_weight,
         };
@@ -5990,9 +6033,9 @@ impl FolderView {
         // The Explorer metric table is the product default. The older classic row table remains
         // available only as a named legacy scale for old geometry tests/settings compatibility.
         let sizes = if crate::settings::compact_items() {
-            &COMPACT_ROW_SIZES
-        } else {
             &EXPLORER_ROW_SIZES
+        } else {
+            &EXPLORER_COMFORT_ROW_SIZES
         };
         let mut height = sizes[(self.row_size as usize).min(sizes.len() - 1)]
             + (self.icon_size - DETAILS_ICON_BASE).max(0.)
@@ -7182,60 +7225,70 @@ impl FolderView {
             self.name_line_h
         };
         let label: AnyElement = match rename_input {
-            // the text stays where the label was: centered, the label's size
-            Some(inp) => div()
-                .capture_key_down({
-                    let input = inp.clone();
-                    cx.listener(move |_, ev: &KeyDownEvent, _, cx| {
-                        crate::rtl::handle_textarea_key_down(&input, ev, cx)
+            // Explorer's rename box in the icon grids and the small icons: the text's measured width + 36 px, never wider
+            // than the cell in the icon grids (72 / 103 / 269 px there, where a longer name wraps on 15 px lines); one
+            // line in the small-icon rows. UIA on Windows 11: 66 px for "A.xlsx", 72x32 / 103x32 for 30 characters,
+            // 269x362 for 95, small icons 596x17 unwrapped.
+            Some(inp) => {
+                let wraps = self.rename_wraps();
+                let box_w = rename_text
+                    .as_deref()
+                    .map(|t| self.rename_box_px(t, window, cx))
+                    .unwrap_or(24.);
+                let box_h = if wraps {
+                    self.rename_lines.clamp(1, RENAME_MAX_LINES) as f32 * RENAME_WRAP_LINE + 2.
+                } else {
+                    RENAME_SINGLE_H
+                };
+                let centered = icon_grid_kind.is_some() && icon_grid_kind != Some(ViewKind::SmallIcons);
+                div()
+                    .capture_key_down({
+                        let input = inp.clone();
+                        cx.listener(move |_, ev: &KeyDownEvent, _, cx| {
+                            crate::rtl::handle_textarea_key_down(&input, ev, cx)
+                        })
                     })
-                })
-                .w_full()
-                .min_w(Self::rename_box_width(
-                    rename_text.as_deref().unwrap_or(""),
-                    rems(0.75).to_pixels(window.rem_size()),
-                    4.,
-                    window,
-                ))
-                .min_h(px(24.))
-                // the label's line is shorter than the box: center the first line on it
-                .mt(px(-4.))
-                .rounded(crate::theme::corner(px(4.)))
-                .bg(p.card_bg)
-                .border_1()
-                .border_color(p.accent)
-                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                // several items renamed at once: the right button inserts a number or a date (issue 435)
-                // (in the capture phase: the text box takes the right button itself; opened on the release, as the list's own menu is)
-                .capture_any_mouse_down(cx.listener(|this, ev: &MouseDownEvent, _, cx| {
-                    if this.multi.is_some() && ev.button == MouseButton::Right {
-                        cx.stop_propagation();
-                    }
-                }))
-                .capture_any_mouse_up(cx.listener(|this, ev: &MouseUpEvent, window, cx| {
-                    if this.multi.is_some() && ev.button == MouseButton::Right {
-                        cx.stop_propagation();
-                        this.multi_rename_menu(window, cx);
-                    }
-                }))
-                // a press anywhere else applies the new name, as in Explorer (issue 180)
-                .on_mouse_down_out(cx.listener(|this, _: &MouseDownEvent, window, cx| {
-                    this.commit_rename_if_open(window, cx)
-                }))
-                .child(crate::rtl::selection(
-                    &inp,
-                    rems(0.75),
-                    crate::text_menu::textarea(&inp)
-                        .appearance(false)
-                        .small()
-                        .px_1()
-                        .text_size(list_text)
-                        .font_weight(name_weight)
-                        .font_family(name_family.clone())
-                        .text_center()
-                        .mt(px(-GRID_RENAME_LIFT)),
-                ))
-                .into_any_element(),
+                    .w(px(box_w))
+                    .flex_shrink_0()
+                    .h(px(box_h))
+                    .px(px(3.))
+                    .rounded(crate::theme::corner(px(4.)))
+                    .bg(p.card_bg)
+                    .border_1()
+                    .border_color(p.accent)
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    // several items renamed at once: the right button inserts a number or a date (issue 435)
+                    // (in the capture phase: the text box takes the right button itself; opened on the release, as the list's own menu is)
+                    .capture_any_mouse_down(cx.listener(|this, ev: &MouseDownEvent, _, cx| {
+                        if this.multi.is_some() && ev.button == MouseButton::Right {
+                            cx.stop_propagation();
+                        }
+                    }))
+                    .capture_any_mouse_up(cx.listener(|this, ev: &MouseUpEvent, window, cx| {
+                        if this.multi.is_some() && ev.button == MouseButton::Right {
+                            cx.stop_propagation();
+                            this.multi_rename_menu(window, cx);
+                        }
+                    }))
+                    // a press anywhere else applies the new name, as in Explorer (issue 180)
+                    .on_mouse_down_out(cx.listener(|this, _: &MouseDownEvent, window, cx| {
+                        this.commit_rename_if_open(window, cx)
+                    }))
+                    .child(crate::rtl::selection(
+                        &inp,
+                        list_text,
+                        crate::text_menu::textarea(&inp)
+                            .appearance(false)
+                            .small()
+                            .px_0()
+                            .text_size(list_text)
+                            .font_weight(name_weight)
+                            .font_family(name_family.clone())
+                            .line_height(px(if wraps { RENAME_WRAP_LINE } else { self.name_line_h }))
+                            .when(centered, |d| d.text_center()),
+                    ))
+                    .into_any_element()
+            }
             // Explorer's small-icon view is one horizontal row: 16 px icon, gap, single-line name.
             None if icon_grid_kind == Some(ViewKind::SmallIcons) => {
                 let full = label_text.clone();
@@ -7448,36 +7501,47 @@ impl FolderView {
             .then(|| self.selection_check(vi, selected, "cellgrp", &p, cx));
         // (the rename box replaces the name line; the picture stays where it was: it was an empty box, discussion 610)
         let base = if style != GridStyle::Tiles && renaming_here {
-            // the rename box replaces the name line
+            // Explorer's rename box replaces the name line where the name stands; the picture stays where it was
+            // (discussion 610). Measured (Windows 11, 96 DPI): Details/List/Small keep one line as wide as the edited text
+            // (text + 36 px); Content's 15 px box is 22 px high; Tiles wraps at the cell's width − 2 on 15 px lines.
             let inp = self.renaming.as_ref().map(|(_, i)| i.clone()).unwrap();
             let rename_text = inp.read(cx).value().to_string();
-            let icon_box = if matches!(
-                style,
-                GridStyle::Cards | GridStyle::ExplorerTiles | GridStyle::Content
-            ) {
-                visual_px + px(4.)
+            let box_w = self.rename_box_px(&rename_text, window, cx);
+            let wraps = self.rename_wraps();
+            let box_h = if wraps {
+                self.rename_lines.clamp(1, RENAME_MAX_LINES) as f32 * RENAME_WRAP_LINE + 2.
+            } else if style == GridStyle::Content {
+                22.
             } else {
-                visual_px
+                RENAME_SINGLE_H
             };
+            let list_like = style == GridStyle::List;
+            let content_like = style == GridStyle::Content;
+            let tiles_like = style == GridStyle::ExplorerTiles;
+            let icon_box = if content_like { px(32.) } else { visual_px };
             h_flex()
-                .px_2()
-                .map(|d| {
-                    if style == GridStyle::Cards
-                        || style == GridStyle::ExplorerTiles
-                        || style == GridStyle::Content
-                    {
-                        d.gap_3()
-                    } else {
-                        d.gap_2()
-                    }
+                .when(list_like, |d| {
+                    d.pl(px(f32::from(self.spacing_pad()) + LIST_ROW_LEFT_PAD))
+                        .pr(self.spacing_pad())
                 })
+                .when(content_like, |d| d.pl(px(34.)).pr(px(8.)))
+                .when(tiles_like, |d| d.w_full().h_full().pl(px(4.)))
+                .when(!list_like && !content_like && !tiles_like, |d| d.px_2())
+                .gap(px(match style {
+                    GridStyle::List => LIST_ICON_TEXT_GAP,
+                    GridStyle::Content => 0.,
+                    GridStyle::ExplorerTiles => EXPLORER_ICON_TEXT_GAP,
+                    _ => 8.,
+                }))
                 .items_center()
-                .when(style == GridStyle::Content, |d| d.items_start())
+                .when(content_like || tiles_like, |d| d.items_start())
                 .children(list_check)
                 .child(
                     div()
                         .size(icon_box)
                         .flex_shrink_0()
+                        .when(content_like, |d| d.mt(px(8.)))
+                        .when(tiles_like, |d| d.mt(px(EXPLORER_TILE_VERT_PAD)))
                         .relative()
                         .flex()
                         .items_center()
@@ -7488,23 +7552,23 @@ impl FolderView {
                         }),
                 )
                 .child(
-                    // the box grows both ways, by its border and padding, so the text keeps the name's place and the name's width
-                    // (grown only to the left, it was 5 px too narrow and the box scrolled a name that still fitted: issue 1778)
+                    // Explorer's box: 1 px left of the name (Details, List, small icons), 3 px right for Content's name,
+                    // 3 px inner padding and a 1 px border around the text.
                     div()
-                        .flex_1()
-                        .min_w(Self::rename_box_width(
-                            &rename_text,
-                            list_text,
-                            RENAME_INSET - 1.,
-                            window,
-                        ))
-                        .min_h(px(24.))
-                        .ml(px(-RENAME_INSET))
-                        .mr(px(-(RENAME_INSET + 2.)))
-                        .when(style == GridStyle::Content, |d| {
-                            d.ml(px(-(RENAME_INSET - 1.))).mr(px(0.))
+                        .w(px(box_w))
+                        .flex_shrink_0()
+                        .h(px(box_h))
+                        .when(list_like, |d| d.ml(px(-1.)))
+                        .when(content_like, |d| d.ml(px(3.)).mt(px(3.)))
+                        .when(tiles_like, |d| {
+                            d.mt(px(if e.is_dir() {
+                                if explorer_tile_lines >= 2 { 10. } else { 9. }
+                            } else {
+                                2.
+                            }))
                         })
-                        .px(px(RENAME_INSET - 1.))
+                        .when(!list_like && !content_like && !tiles_like, |d| d.ml(px(-RENAME_INSET)))
+                        .px(px(3.))
                         .rounded(crate::theme::corner(px(4.)))
                         .bg(p.card_bg)
                         .border_1()
@@ -7536,11 +7600,10 @@ impl FolderView {
                                 .appearance(false)
                                 .small()
                                 .text_size(list_text)
-                                .line_height(px(self.name_line_h))
+                                .line_height(px(if wraps { RENAME_WRAP_LINE } else { self.name_line_h }))
                                 .font_weight(name_weight)
-                        .font_family(name_family.clone())
-                                .px_0()
-                                .mt(px(-RENAME_TEXT_LIFT)),
+                                .font_family(name_family.clone())
+                                .px_0(),
                         )),
                 )
         } else {
@@ -7767,7 +7830,9 @@ impl FolderView {
                         .child(
                             div()
                                 .id(("nm", vi))
-                                .w(px(449.))
+                                // Explorer's Content name box: 66 px in, 17 px of air before the metadata block at the
+                                // right — 464 px wide in an 834 px row, 449 px in a 817 px one (with the scrollbar).
+                                .w(px((f32::from(tile_w) - 368.).max(120.)))
                                 .flex_shrink_0()
                                 .min_w_0()
                                 // Explorer's name edit box starts 66 px in and its text 8 px inside it (UIA box 66,
@@ -11533,8 +11598,14 @@ impl FolderView {
                 .filter(|(i, _)| *i == ei)
                 .map(|(_, inp)| inp.clone());
             let renaming_row = rename_input.is_some();
+            // Explorer's Details rename box: one line, as wide as the edited text (its measured width + 36 px), 19 px
+            // high, its left edge 1 px before the name and its text 3 px inside the border (UIA on Windows 11: name box
+            // at the item's 22 px, edit box 1 px left of it, 83 px wide for "T001.xlsx", 596 px for 95 characters).
+            let rename_w = rename_input.as_ref().map(|inp| {
+                let text = inp.read(cx).value().to_string();
+                self.rename_box_px(&text, window, cx)
+            });
             let name_el: AnyElement = match rename_input {
-                // the box grows to the left (border + padding) so the text keeps its place
                 Some(inp) => div()
                     .capture_key_down({
                         let input = inp.clone();
@@ -11542,12 +11613,11 @@ impl FolderView {
                             crate::rtl::handle_textarea_key_down(&input, ev, cx)
                         })
                     })
-                    .flex_1()
-                    // (as tall as the row at the tightest size)
-                    .min_h(row_h.min(px(24.)))
-                    .ml(px(-RENAME_INSET))
-                    .mr(px(-(RENAME_INSET + 2.)))
-                    .px(px(RENAME_INSET - 1.))
+                    .w(px(rename_w.unwrap_or(24.)))
+                    .flex_shrink_0()
+                    .h(px(RENAME_SINGLE_H))
+                    .ml(px(-1.))
+                    .px(px(3.))
                     .rounded(crate::theme::corner(px(4.)))
                     .bg(p.card_bg)
                     .border_1()
@@ -11581,9 +11651,8 @@ impl FolderView {
                             .text_size(name_text_px)
                             .line_height(px(self.name_line_h))
                             .font_weight(name_weight)
-                        .font_family(name_family.clone())
-                            .px_0()
-                            .mt(px(-RENAME_TEXT_LIFT)),
+                            .font_family(name_family.clone())
+                            .px_0(),
                     ))
                     .into_any_element(),
                 None => {
@@ -11690,7 +11759,8 @@ impl FolderView {
                         // into the item, 236 wide in a 272 px Name column).
                         .gap(px(2.))
                         .items_center()
-                        .overflow_hidden()
+                        // (the rename box grows past the column, as Explorer's does: the row lets it through)
+                        .when(!renaming_row, |d| d.overflow_hidden())
                         // Settings → "Show checkboxes when selecting items"
                         .when(checkboxes, |d| d.child(self.selection_check(vi, selected, "rowgrp", &p, cx)))
                         .child(
@@ -14368,7 +14438,11 @@ impl ViewKind {
             ViewKind::SmallIcons => (
                 EXPLORER_SMALL_ICON_CELL_W,
                 EXPLORER_SMALL_ICON_CELL_W + (1. + gap - 4.).max(1.),
-                EXPLORER_SMALL_ICON_ROW_H + EXPLORER_ICON_ROW_GAP + row_extra.max(0.),
+                if crate::settings::compact_items() {
+                    EXPLORER_SMALL_ICON_ROW_H + EXPLORER_ICON_ROW_GAP
+                } else {
+                    EXPLORER_SMALL_ICON_ROW_H_COMFORT + EXPLORER_ICON_ROW_GAP
+                } + row_extra.max(0.),
             ),
             ViewKind::MediumIcons => (
                 EXPLORER_MEDIUM_ICON_CELL_W,
@@ -14377,7 +14451,7 @@ impl ViewKind {
             ),
             ViewKind::LargeIcons => (
                 EXPLORER_LARGE_ICON_CELL_W,
-                EXPLORER_LARGE_ICON_CELL_W + (11. + gap - 4.).max(1.),
+                EXPLORER_LARGE_ICON_CELL_W + (14. + gap - 4.).max(1.),
                 explorer_icon_grid_pitch(icon, 1) + row_extra.max(0.),
             ),
             ViewKind::ExtraLargeIcons => (
@@ -14392,17 +14466,33 @@ impl ViewKind {
             ),
             // (the List's and Content's cell widths follow the names and the pane, so only their row pitch is a number
             // that can be compared; 0 means "not a fixed width")
-            ViewKind::List => (0., 0., LIST_ROW + row_extra.max(0.)),
+            ViewKind::List => (
+                0.,
+                0.,
+                if crate::settings::compact_items() {
+                    LIST_ROW
+                } else {
+                    LIST_ROW_COMFORT
+                } + row_extra.max(0.),
+            ),
             ViewKind::Content => (0., 0., EXPLORER_CONTENT_ROW_H - 1. + row_extra),
-            ViewKind::Details => (0., 0., EXPLORER_ROW_SIZES[2] + row_extra),
+            ViewKind::Details => (
+                0.,
+                0.,
+                if crate::settings::compact_items() {
+                    EXPLORER_ROW_SIZES[2]
+                } else {
+                    EXPLORER_COMFORT_ROW_SIZES[2]
+                } + row_extra,
+            ),
         };
         ExplorerMetrics { icon, cell_w, col_pitch, row_pitch }
     }
 }
 
-/// The row pitch of Explorer's three icon grids for a name of `lines` wrapped lines: a 48/96/256 px picture, 2 px under it,
-/// a 16 px first name line, 15 px for every further one, 2 px below it and the 1 px between rows. UIA on Windows 11:
-/// medium 69/84/99/114 (1-4 lines), large 117/132/147/162, extra-large 277/292.
+/// The row pitch of Explorer's three icon grids for a name of `lines` wrapped lines: a 48/96/256 px picture, 4 px under it
+/// (`EXPLORER_ICON_LABEL_GAP`), a 16 px first name line, 15 px for every further one and the 1 px between rows. UIA on
+/// Windows 11: medium 69/84/99/114 (1-4 lines), large 117/132/147/162, extra-large 277/292.
 fn explorer_icon_grid_pitch(icon: f32, lines: usize) -> f32 {
     let lines = lines.max(1) as f32;
     icon + EXPLORER_ICON_LABEL_GAP
@@ -14520,6 +14610,8 @@ struct GridVarKey {
     ext: u8,
     renamed: Option<(String, String)>,
     max_lines: usize,
+    /// Lines of the open rename box (0 when none): a wrapped rename makes its row taller.
+    rename_lines: usize,
     family: SharedString,
     weight: FontWeight,
 }
@@ -14584,19 +14676,23 @@ fn tile_name_room(size: usize, compact: bool) -> f32 {
 const DEFAULT_GRID_SIZE: u8 = 2;
 /// Details row heights for the "Size" slider (30 = the classic one; 22 = as tight as File Explorer's compact rows, asked for on Threads).
 pub(crate) const ROW_SIZES: [f32; 7] = [20., 25., 30., 36., 42., 48., 54.];
-/// The same with "Compact items" on (Explorer's compact view: its rows are 22 px at the default size).
-const COMPACT_ROW_SIZES: [f32; 7] = [14., 17., 21., 24., 28., 33., 38.];
-/// File Explorer's compact Details rows: 21 px apart at 100 % (the same rhythm as its List and small icons).
+/// File Explorer's compact Details rows (UseCompactMode=1): 22 px items in rows 21 px apart at 100 % (the same rhythm
+/// as its List and small icons). Measured, remeasured Explorer round (Windows 11, 96 DPI).
 const EXPLORER_ROW_SIZES: [f32; 7] = [15., 18., 21., 25., 29., 34., 39.];
+/// File Explorer's standard Details rows (UseCompactMode=0): 24 px items in rows 28 px apart at the default size.
+const EXPLORER_COMFORT_ROW_SIZES: [f32; 7] = [20., 24., 28., 32., 36., 41., 46.];
 /// Explorer's compact Tiles row pitch: a 48 px picture and two name + type + size lines on 14 px lines.
 const EXPLORER_TILE_ROW_H: f32 = 56.;
 /// What "Compact items" takes off a tile's height: the picture's 4 px frame, the 4 px gap under it and 4 of the cell's 8 px padding.
 const COMPACT_TILE_SAVE: f32 = 12.;
-/// A line of the List layout: Explorer's compact 20 px row plus its 1 px gap (rows 21 px apart,
+/// A line of the List layout with Explorer's compact view on: a 20 px row plus its 1 px gap (rows 21 px apart,
 /// the same pitch as its small icons).
 const LIST_ROW: f32 = EXPLORER_SMALL_ICON_ROW_H + EXPLORER_ICON_ROW_GAP;
-/// The List row with "Compact items" on (4 px less than the 21 px baseline).
-const LIST_ROW_TIGHT: f32 = 17.;
+/// The List row with "Compact items" off: Explorer's standard 32 px row plus its 1 px gap (rows 33 px apart,
+/// like its 30 px small icons in rows 31 px apart).
+const LIST_ROW_COMFORT: f32 = 33.;
+/// Explorer's standard small-icon row height with "Compact items" off (30 px items in rows 31 px apart).
+const EXPLORER_SMALL_ICON_ROW_H_COMFORT: f32 = 30.;
 const DEFAULT_ROW_SIZE: u8 = 1;
 
 const SLOW_LOAD: std::time::Duration = std::time::Duration::from_millis(400);
@@ -14631,13 +14727,16 @@ fn empty_state(p: &Palette, icon: L, title: String, sub: &'static str) -> impl I
 /// be read in. The two pixels beyond it on the right are the caret's: a box exactly as wide as the
 /// name still scrolled it, to keep the caret in view (issue 1778).
 const RENAME_INSET: f32 = 5.;
-/// The rename editor's maximum wrapped height; beyond this it scrolls internally.
-const RENAME_MAX_LINES: usize = 8;
-/// How far the rename field is lifted: the kit's text field draws its line 2 px lower than the row draws the same name, so the
-/// name jumped down when F2 opened the box (issue 1146). Measured in Details (rows of 22 to 52 px), List and Columns.
-const RENAME_TEXT_LIFT: f32 = 2.;
-/// The same for the Grid's name box (smaller text, centred): measured 1 px (issue 1146, 1.1.4 still moved it down there).
-const GRID_RENAME_LIFT: f32 = 1.;
+/// Explorer's rename box: the text plus 36 px (the 3 px inner padding and 1 px border on both sides, the caret's room and
+/// Windows' own text measure). Measured on Windows 11: "T001.xlsx" 83 px, "badname.xlsx" 106, 95 characters 596.
+const RENAME_BOX_CHROME: f32 = 36.;
+/// The height of the single-line rename box (Details, List, small icons); Content's 15 px name uses 22 px.
+const RENAME_SINGLE_H: f32 = 19.;
+/// Explorer's rename box in the icon grids and Tiles wraps on 15 px lines: one line 17 px high, two 32, three 47, 24 lines 362.
+const RENAME_WRAP_LINE: f32 = 15.;
+/// The rename editor's maximum wrapped height; beyond this it scrolls internally. Explorer wraps as far as the name needs
+/// (33 lines measured for a 95-character CJK name in Medium), so the cap only guards the row's own arithmetic.
+const RENAME_MAX_LINES: usize = 40;
 
 /// The empty strip between the rows of the details list and the list's right edge (the preview pane, the other pane, the window).
 ///
@@ -16847,9 +16946,10 @@ mod explorer_geometry_tests {
     /// default spacing stop (`verify/layout_v1261/explorer-layout-probe.json`): icon, cell width, column pitch, row pitch.
     const UIA: [(ViewKind, f32, f32, f32, f32); 8] = [
         // UI Automation on Windows 11 (96 DPI), one-line names: extra-large 271 px cell + 1 = 272 px column pitch, 277 px
-        // rows; large 105 + 11 = 116, 117 px rows; medium 74 + 1 = 75, 69 px rows; small 308 + 1 = 309, 21 px rows.
+        // rows; large 105 + 14 = 119 (re-measured: columns at 182 and 301), 117 px rows; medium 74 + 1 = 75, 69 px rows;
+        // small 308 + 1 = 309, 21 px rows.
         (ViewKind::ExtraLargeIcons, 256., 271., 272., 277.),
-        (ViewKind::LargeIcons, 96., 105., 116., 117.),
+        (ViewKind::LargeIcons, 96., 105., 119., 117.),
         (ViewKind::MediumIcons, 48., 74., 75., 69.),
         (ViewKind::SmallIcons, 16., 308., 309., 21.),
         // Tiles: 250 px cell + 4 px, 56 px rows (48 px picture, two 16 px name lines, 16 px type and size lines).

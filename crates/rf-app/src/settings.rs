@@ -1239,9 +1239,10 @@ pub struct Settings {
     /// The command bar's height in pixels: 0 the look's own (58 with the Windows look, 44 without, 38 in a compact window), or 48,
     /// 44 or 36 (its buttons 28 high then) (issue 693).
     pub command_bar_height: u8,
-    /// "Compact items", Explorer's "Compact view": every folder's Details rows are thinner (30 → 22 at the default size) and the grid's
-    /// tiles closer, the name nearer its picture (a Discord request, 2026-11-23).
-    #[serde(default)]
+    /// "Compact items", Explorer's "Compact view" (which Windows 11 turns on by default): every folder's Details rows are
+    /// thinner (28 → 21 px apart at the default size), List rows 33 → 21 and small icons 31 → 21, while the icon grids, Tiles
+    /// and Content keep their measured heights (UseCompactMode=1 and 0 remeasured on Windows 11, 96 DPI).
+    #[serde(default = "compact_items_default")]
     pub compact_items: bool,
     /// "Alternating row colors": every other row of Details and Columns, and every other line of the grid's List, is lightly shaded so that
     /// rows next to each other are told apart.
@@ -1675,6 +1676,11 @@ impl SidebarRecyclePlace {
     }
 }
 
+/// Explorer's Compact view is on by default on Windows 11, and the eight layouts here are its measured rectangles.
+fn compact_items_default() -> bool {
+    true
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Self {
@@ -1833,7 +1839,7 @@ impl Default for Settings {
             commandbar_on_home_explorer_look: true,
             picker_search_everywhere: false,
             command_bar_height: 0,
-            compact_items: false,
+            compact_items: true,
             alternating_rows: false,
             heatmap: false,
             tile_name_lines: 2,
@@ -2005,7 +2011,7 @@ pub const HG_DEFAULT: [u8; 5] = [52, 50, 67, 62, 50];
 static THEME: AtomicU8 = AtomicU8::new(0);
 static WINDOWS_FILE_EXPLORER_THEME: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static COMPACT_WINDOW: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-static COMPACT_ITEMS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static COMPACT_ITEMS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 static ICON_THEME: AtomicU8 = AtomicU8::new(0);
 /// The selected freedesktop pack's folder name, read by the icon cache without a `Settings` global.
 static ICON_PACK: std::sync::OnceLock<parking_lot::RwLock<String>> = std::sync::OnceLock::new();

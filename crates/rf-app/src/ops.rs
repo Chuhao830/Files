@@ -1358,9 +1358,12 @@ impl FolderView {
         } else {
             e.stem_len().min(name.len())
         };
+        // Explorer's box stays one line in Details, List, small icons and Content; the icon grids and Tiles wrap it
+        // (measured on Windows 11, 96 DPI).
+        let max_lines = if self.rename_wraps() { 40 } else { 1 };
         let input = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .auto_grow(1, 8)
+                .auto_grow(1, max_lines)
                 .submit_on_enter(true)
                 .default_value(name)
         });
