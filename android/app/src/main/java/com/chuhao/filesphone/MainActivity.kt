@@ -871,10 +871,17 @@ class MainActivity : SwipeBackActivity() {
      * Repaints the whole screen in the new palette without recreating the activity: the old views go, `buildUi`
      * builds them again, and the page and scroll position come back. One frame instead of a full activity restart.
      */
+    /**
+     * Switches the light/dark palette without rebuilding the window: the screen in place is rebuilt, but it is covered
+     * by a picture of itself until the new one has laid out and scrolled back, so nothing empty or jumping is ever on
+     * screen. (Before, `recreate()` and then an in-place rebuild both showed a blank frame and a jump from the top
+     * back to the scrolled position, which is the flicker reported for the theme switch.)
+     */
     private fun rebuildForTheme() {
         val wasSettings = settingsOpen
         val tab = currentTab
         val scroll = if (::contentScroll.isInitialized) contentScroll.scrollY else 0
+        val cover = themeCover()
         buildUi(null)
         if (wasSettings) {
             selectTab(tab)
@@ -882,7 +889,42 @@ class MainActivity : SwipeBackActivity() {
         } else {
             selectTab(tab)
         }
-        if (scroll > 0) contentScroll.post { contentScroll.scrollTo(0, scroll) }
+        // in the same pass as the layout, so the list never draws itself back at the top
+        contentScroll.scrollTo(0, scroll)
+        contentScroll.post {
+            contentScroll.scrollTo(0, scroll)
+            cover.post { dropThemeCover(cover) }
+        }
+    }
+
+    /** A still of the screen as it is, laid over everything while the palette changes. */
+    private fun themeCover(): ImageView? {
+        val root = window.decorView as? android.view.ViewGroup ?: return null
+        if (root.width <= 0 || root.height <= 0) return null
+        val still = try {
+            android.graphics.Bitmap.createBitmap(root.width, root.height, android.graphics.Bitmap.Config.ARGB_8888).also {
+                root.draw(android.graphics.Canvas(it))
+            }
+        } catch (_: Throwable) {
+            return null
+        }
+        return ImageView(this).apply {
+            setImageBitmap(still)
+            scaleType = ImageView.ScaleType.FIT_XY
+            isClickable = false
+            isFocusable = false
+            layoutParams = android.view.ViewGroup.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+            tag = "theme-cover"
+            root.addView(this)
+        }
+    }
+
+    private fun dropThemeCover(cover: ImageView?) {
+        val parent = cover?.parent as? android.view.ViewGroup ?: return
+        parent.removeView(cover)
     }
 
     private fun openSettings() {
