@@ -98,8 +98,8 @@ Try4 'tabs' {
   Mouse-Click 230 22
   Start-Sleep -Milliseconds 400
   Snap4 $w $shots 'tab-back'
-  Send-Combo 0x11 0x57 400   # Ctrl+W close tab
-  Snap4 $w $shots 'tab-closed'
+  # NOTE: do not send Ctrl+W here - it closes the only Explorer window and
+  # invalidates $w.HWND for every following block.
 }
 
 # ---------------------------------------------------------------- 5. legacy "Show more options" menu

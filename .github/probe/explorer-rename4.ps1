@@ -50,7 +50,7 @@ function Snap-Rename4($w, [string]$tag) {
   } catch {}
   Save-Json ([ordered]@{ tag = $tag; rename = $f; items = @(Cur-Items4 $w) }) (Join-Path $shots ($tag + '.json'))
   Shot4 $shots $tag
-  return $f
+  return ,$f
 }
 # Scan the blue text-selection highlight inside the rename box (pixel evidence of preselection)
 function Scan-Preselect4([string]$png, [int]$x, [int]$y, [int]$w, [int]$h) {
@@ -95,11 +95,12 @@ foreach ($nm in $preselect) {
     Open-Rename4 $w $nm | Out-Null
     $tag = 'preselect-' + ($nm -replace '[^\w]', '_')
     $r = Snap-Rename4 $w $tag
-    if ($r -and $r.w -gt 0) {
+    if ($r -and $r['w'] -gt 0) {
+      $rx = [int]$r['x']; $ry = [int]$r['y']; $rw = [int]$r['w']; $rh = [int]$r['h']
       $png = Join-Path $shots ($tag + '.png')
-      $scan = Scan-Preselect4 $png ([int]$r.x) ([int]$r.y) ([int]$r.w) ([int]$r.h)
+      $scan = Scan-Preselect4 $png $rx $ry $rw $rh
       Save-Json ([ordered]@{ tag = $tag; rename = $r; scan = $scan }) (Join-Path $shots ($tag + '-scan.json'))
-      Crop4 $png (Join-Path $shots ($tag + '-crop.png')) ([int]($r.x - 4)) ([int]($r.y - 4)) ([int]($r.w + 8)) ([int]($r.h + 8))
+      Crop4 $png (Join-Path $shots ($tag + '-crop.png')) ($rx - 4) ($ry - 4) ($rw + 8) ($rh + 8)
     }
     Tap-Key 0x1B
     Start-Sleep -Milliseconds 250

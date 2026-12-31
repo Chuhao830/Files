@@ -104,7 +104,7 @@ Try4 'focus-tab' {
 }
 
 # ---------------------------------------------------------------- 3. dark theme clean selection + hover
-Try4 'dark-clean' {
+try {
   Set-Light4 0
   Restart-Explorer
   $w = Open-Explorer $sample 'visual'
@@ -129,7 +129,8 @@ Try4 'dark-clean' {
   Focus-List $w
   Switch-View $w $script:Modes[5] | Out-Null
   $iv = Get-IV4 $w
-}
+} catch { Log "ERR dark-clean :: $($_.Exception.Message)" }
+Log 'dark-clean done (top-level scope, w refreshed)'
 
 # ---------------------------------------------------------------- 4. scrollbar auto-hide timing (pixel scan)
 Try4 'scrollbar-timing' {
