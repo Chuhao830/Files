@@ -5659,7 +5659,7 @@ impl FolderView {
             ViewKind::SmallIcons if self.grid_style == GridStyle::Tiles => 1.,
             ViewKind::MediumIcons if self.grid_style == GridStyle::Tiles => 7.,
             ViewKind::LargeIcons if self.grid_style == GridStyle::Tiles => 10.,
-            ViewKind::ExtraLargeIcons if self.grid_style == GridStyle::Tiles => 125.,
+            ViewKind::ExtraLargeIcons if self.grid_style == GridStyle::Tiles => 13.,
             _ => return self.spacing_gap(),
         };
         px((base + f32::from(self.spacing_gap()) - 4.).max(1.))
