@@ -4365,23 +4365,28 @@ fn sort_font_names(names: Vec<String>) -> Vec<String> {
 }
 
 fn per_view_prefs_grid(p: &Palette, s: &Settings, cx: &mut App) -> AnyElement {
-    div()
+    // (eight rows, each folded to its name: Explorer keeps its own view names out of the way too)
+    const KEYS: [&'static str; 8] = [
+        "pv-tiles", "pv-details", "pv-list", "pv-small", "pv-medium", "pv-large", "pv-xlarge",
+        "pv-content",
+    ];
+    v_flex()
         .w_full()
-        .flex_wrap()
-        .gap_3()
+        .gap_2()
         .children(
             ViewKind::ALL
                 .iter()
-                .map(|&kind| per_view_prefs_card(p, s, kind, cx))
+                .map(|&kind| per_view_prefs_row(p, s, kind, KEYS[(kind as usize).min(KEYS.len() - 1)], cx))
                 .collect::<Vec<_>>(),
         )
         .into_any_element()
 }
 
-fn per_view_prefs_card(p: &Palette, s: &Settings, kind: ViewKind, _cx: &mut App) -> AnyElement {
+fn per_view_prefs_row(p: &Palette, s: &Settings, kind: ViewKind, key: &'static str, cx: &mut App) -> AnyElement {
     let index = kind as u8;
     let prefs = s.view_prefs.get(index);
     let weight_value = prefs.weight.unwrap_or(0);
+    let has_override = prefs.weight.is_some();
 
     let change_weight = move |value: u8, _window: &mut Window, app: &mut App| {
         settings::update(app, |settings| {
@@ -4397,57 +4402,43 @@ fn per_view_prefs_card(p: &Palette, s: &Settings, kind: ViewKind, _cx: &mut App)
             settings.view_prefs.set(index, current);
         });
     };
-
-    v_flex()
-        .w(px(356.))
-        .p_3()
-        .gap_2()
-        .rounded(crate::theme::radius())
-        .bg(p.card_bg)
-        .border_1()
-        .border_color(p.border)
-        .child(
-            h_flex()
-                .items_center()
-                .gap_2()
-                .child(Icon::new(kind.icon()).size(px(16.)))
-                .child(
-                    div()
-                        .flex_1()
-                        .text_size(px(12.))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(p.text)
-                        .child(crate::i18n::td(kind.label_key())),
-                ),
-        )
-        .child(
-            v_flex()
-                .gap_1()
-                .child(
-                    h_flex()
-                        .items_center()
-                        .child(
-                            div()
-                                .flex_1()
-                                .text_size(px(12.))
-                                .text_color(p.text_secondary)
-                                .child(t!("Dosya adı kalınlığı")),
-                        )
-                        .child(crate::layout_panel::reset_button(
-                            p,
-                            ("settings-reset-weight", index as usize),
-                            prefs.weight.is_some(),
-                            reset_weight,
-                        )),
-                )
-                .child(crate::layout_panel::weight_segment(
+    let pp = *p;
+    expander(
+        key,
+        p,
+        kind.icon(),
+        crate::i18n::td(kind.label_key()),
+        Some(t!("Dosya adı kalınlığı")),
+        None,
+        move || {
+            vec![
+                h_flex()
+                    .items_center()
+                    .child(
+                        div()
+                            .flex_1()
+                            .text_size(px(12.))
+                            .text_color(pp.text_secondary)
+                            .child(t!("Dosya adı kalınlığı")),
+                    )
+                    .child(crate::layout_panel::reset_button(
+                        &pp,
+                        ("settings-reset-weight", index as usize),
+                        has_override,
+                        reset_weight,
+                    ))
+                    .into_any_element(),
+                crate::layout_panel::weight_segment(
                     &format!("settings-weight-{index}"),
-                    p,
+                    &pp,
                     weight_value,
                     change_weight,
-                )),
-        )
-        .into_any_element()
+                )
+                .into_any_element(),
+            ]
+        },
+        cx,
+    )
 }
 
 fn layout(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
