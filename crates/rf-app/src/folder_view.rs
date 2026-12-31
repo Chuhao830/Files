@@ -6105,7 +6105,9 @@ impl FolderView {
     /// Explorer-style List view that fills each column from top to bottom before starting the next column to the right").
     fn column_list(&self, _cx: &App) -> bool {
         self.view_mode == ViewMode::Grid
-            && self.grid_style == GridStyle::List
+            // Explorer's small icons are the same column-filled view as its List, only wider cells: the items run down a
+            // column and then start the next one to the right, not left to right along a row.
+            && (self.grid_style == GridStyle::List || self.view_kind() == ViewKind::SmallIcons)
             && !self.grid_grouped()
     }
 
@@ -6134,13 +6136,25 @@ impl FolderView {
             window.request_animation_frame();
         }
         let ext = ExtDisplay::from_settings(cx.global::<crate::settings::Settings>());
-        let widths = self.list_column_widths(rows, ext, window);
+        let small_icons = self.view_kind() == ViewKind::SmallIcons;
+        let widths = if small_icons {
+            // every small-icon cell as wide as the folder's longest name (measured above), 10 px apart
+            let cells = count.div_ceil(rows).max(1);
+            vec![self.small_tile_w; cells]
+        } else {
+            self.list_column_widths(rows, ext, window)
+        };
+        let column_gap = if small_icons {
+            self.grid_gap()
+        } else {
+            self.list_column_gap()
+        };
         let mut x = LIST_PAD_LEFT;
         self.list_cols = widths
             .iter()
             .map(|&w| {
                 let c = (x, w);
-                x += w + f32::from(self.list_column_gap());
+                x += w + f32::from(column_gap);
                 c
             })
             .collect();
@@ -11571,13 +11585,13 @@ impl FolderView {
             self.render_columns(p, cx)
         } else if self.column_list(cx) {
             side_bar = true;
-            self.render_column_list(list_rows_before, window, cx)
-        } else if self.view_mode == ViewMode::Grid {
-            let avail = self.content_width - px(12.);
             if self.view_kind() == ViewKind::SmallIcons {
                 let ext = ExtDisplay::from_settings(cx.global::<crate::settings::Settings>());
                 self.small_tile_w = self.small_icon_cell_width(ext, window);
             }
+            self.render_column_list(list_rows_before, window, cx)
+        } else if self.view_mode == ViewMode::Grid {
+            let avail = self.content_width - px(12.);
             if self.grid_style == GridStyle::List {
                 let s = cx.global::<crate::settings::Settings>();
                 let (size, ext) = (
