@@ -6338,7 +6338,7 @@ impl FolderView {
             window.request_animation_frame();
         }
         let ext = ExtDisplay::from_settings(cx.global::<crate::settings::Settings>());
-        let widths = self.list_column_widths(rows, ext, window);
+        let widths = self.list_column_widths(rows, ext, window, cx);
         let column_gap = self.list_column_gap();
         let mut x = LIST_PAD_LEFT;
         self.list_cols = widths
@@ -6492,13 +6492,14 @@ impl FolderView {
         rows: usize,
         ext: ExtDisplay,
         window: &mut Window,
+        cx: &Context<Self>,
     ) -> Vec<f32> {
         let count = self.visible.len();
         let cols = count.div_ceil(rows.max(1));
         if count > LIST_MEASURE_MOST {
             return vec![f32::from(self.grid_tile_w()); cols];
         }
-        let font_px = px(self.name_text_px);
+        let (font_px, name_weight, name_family) = self.name_text_style(window, cx, false);
         let key = {
             use std::hash::{Hash, Hasher};
             let mut h = std::collections::hash_map::DefaultHasher::new();
@@ -6507,6 +6508,8 @@ impl FolderView {
                 rows,
                 ext,
                 f32::from(font_px).to_bits(),
+                name_weight.0.to_bits(),
+                &name_family,
                 &self.visible,
             )
                 .hash(&mut h);
@@ -6521,20 +6524,34 @@ impl FolderView {
         {
             return w.clone();
         }
-        let style = window.text_style();
+        let mut style = window.text_style();
+        style.font_family = name_family;
+        style.font_weight = name_weight;
+        let text_w = |text: &str| -> f32 {
+            f32::from(
+                window
+                    .text_system()
+                    .layout_line(text, font_px, &[style.to_run(text.len())], None)
+                    .width,
+            )
+        };
         // Explorer's List sizes every column to the longest name of that column (UIA on Windows 11: a folder with one long
         // name in its first column and short ones in its second gives 558 px and 101 px columns, columns 10 px apart).
+        // A file's name is drawn as stem + extension in two boxes (see `grid_cell`), so the two widths count without
+        // kerning across the split: measuring only the whole string cut the last stem letter of "T001.xlsx".
         let mut widths = Vec::with_capacity(cols);
         for c in 0..cols {
             let mut most = 0f32;
             for vi in c * rows..((c + 1) * rows).min(count) {
                 let ei = self.visible[vi];
-                let name = self.row_label(&self.entries[ei as usize], ext, self.renamed.as_ref());
-                let w = window
-                    .text_system()
-                    .layout_line(&name, font_px, &[style.to_run(name.len())], None)
-                    .width;
-                most = most.max(f32::from(w));
+                let entry = &self.entries[ei as usize];
+                let name = self.row_label(entry, ext, self.renamed.as_ref());
+                let mut w = text_w(&name);
+                let (stem, ext_part) = split_for_ellipsis(&name, entry.is_dir());
+                if !ext_part.is_empty() {
+                    w = w.max(text_w(stem) + text_w(ext_part));
+                }
+                most = most.max(w);
             }
             widths.push((most + self.list_cell_chrome() + LIST_FIT_MARGIN).clamp(LIST_COL_FIT_MIN, LIST_COL_MAX));
         }
@@ -6544,21 +6561,21 @@ impl FolderView {
 
     /// The width of every item of the List filled row by row, from the Size slider (issue 797: "names are truncated after only a few
     /// characters"): one of [`LIST_WIDTHS`], or at the last stop the longest name's, as wide as the view allows.
-    fn list_cell_width(&mut self, room: f32, ext: ExtDisplay, window: &mut Window) -> f32 {
+    fn list_cell_width(&mut self, room: f32, ext: ExtDisplay, window: &mut Window, cx: &Context<Self>) -> f32 {
         match LIST_WIDTHS.get(self.list_size as usize) {
             Some(&w) => w,
-            None => self.list_fit_width(ext, window).min(room.max(LIST_COL_MIN)),
+            None => self.list_fit_width(ext, window, cx).min(room.max(LIST_COL_MIN)),
         }
     }
 
     /// The longest name of the folder as the List draws it, with the icon and the padding around it. Kept until the folder, the
     /// names or the text size change; a folder of more than `LIST_MEASURE_MOST` items gets the widest column of the List instead,
     /// as `list_column_widths` does.
-    fn list_fit_width(&mut self, ext: ExtDisplay, window: &mut Window) -> f32 {
+    fn list_fit_width(&mut self, ext: ExtDisplay, window: &mut Window, cx: &Context<Self>) -> f32 {
         if self.visible.len() > LIST_MEASURE_MOST {
             return LIST_COL_MAX;
         }
-        let font_px = px(self.name_text_px);
+        let (font_px, name_weight, name_family) = self.name_text_style(window, cx, false);
         let key = {
             use std::hash::{Hash, Hasher};
             let mut h = std::collections::hash_map::DefaultHasher::new();
@@ -6566,6 +6583,8 @@ impl FolderView {
                 self.entries_gen,
                 ext,
                 f32::from(font_px).to_bits(),
+                name_weight.0.to_bits(),
+                &name_family,
                 &self.visible,
             )
                 .hash(&mut h);
@@ -6580,15 +6599,27 @@ impl FolderView {
         {
             return w;
         }
-        let style = window.text_style();
+        let mut style = window.text_style();
+        style.font_family = name_family;
+        style.font_weight = name_weight;
+        let text_w = |text: &str| -> f32 {
+            f32::from(
+                window
+                    .text_system()
+                    .layout_line(text, font_px, &[style.to_run(text.len())], None)
+                    .width,
+            )
+        };
         let mut most = 0f32;
         for &ei in &self.visible {
-            let name = self.row_label(&self.entries[ei as usize], ext, self.renamed.as_ref());
-            let w = window
-                .text_system()
-                .layout_line(&name, font_px, &[style.to_run(name.len())], None)
-                .width;
-            most = most.max(f32::from(w));
+            let entry = &self.entries[ei as usize];
+            let name = self.row_label(entry, ext, self.renamed.as_ref());
+            let mut w = text_w(&name);
+            let (stem, ext_part) = split_for_ellipsis(&name, entry.is_dir());
+            if !ext_part.is_empty() {
+                w = w.max(text_w(stem) + text_w(ext_part));
+            }
+            most = most.max(w);
         }
         let w = (most + self.list_cell_chrome() + LIST_FIT_MARGIN).max(LIST_COL_FIT_MIN);
         self.list_fit = Some((key, w));
@@ -7739,6 +7770,9 @@ impl FolderView {
                                 .w(px(449.))
                                 .flex_shrink_0()
                                 .min_w_0()
+                                // Explorer's name edit box starts 66 px in and its text 8 px inside it (UIA box 66,
+                                // ink 74 in the item): the same inset here so the glyphs stand where Explorer's do.
+                                .pl(px(8.))
                                 .mt(px(6.))
                                 .text_size(list_text)
                                 .font_weight(name_weight)
@@ -11867,7 +11901,7 @@ impl FolderView {
                     ExtDisplay::from_settings(s),
                 );
                 self.list_size = size;
-                self.list_tile_w = self.list_cell_width(f32::from(avail), ext, window);
+                self.list_tile_w = self.list_cell_width(f32::from(avail), ext, window, cx);
             }
             // n columns need n * cell + (n - 1) * gap, not n * (cell + gap): the
             // difference matters for Extra large icons, whose measured gap is 125 px.
