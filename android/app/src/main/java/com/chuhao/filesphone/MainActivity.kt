@@ -10,6 +10,7 @@ import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -925,6 +926,19 @@ class MainActivity : SwipeBackActivity() {
     private fun dropThemeCover(cover: ImageView?) {
         val parent = cover?.parent as? android.view.ViewGroup ?: return
         parent.removeView(cover)
+    }
+
+    /**
+     * Following the phone's own dark mode: the app stays in one activity (uiMode is in the manifest's configChanges), so
+     * nothing repainted the screen and the system's own widgets switched palette on their own — the half-changed frame
+     * that reads as a jump. Re-apply the palette and rebuild through the same covered path as the in-app switch.
+     */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (Theme.mode(this) == Theme.MODE_SYSTEM) {
+            Theme.apply(this)
+            rebuildForTheme()
+        }
     }
 
     private fun openSettings() {
