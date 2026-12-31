@@ -84,7 +84,7 @@ function Snap-Rename($w, [string]$tag, [bool]$desk = $false) {
   return $rec
 }
 
-function Open-Rename([string]$w, [string]$ivName) {
+function Open-Rename($w, [string]$ivName) {
   $eh = [IntPtr]$w.HWND
   $rootEl = $AE::FromHandle($eh)
   $iv = Find-ByName $rootEl 'Items View'
@@ -114,7 +114,7 @@ function Esc-Rename {
   Tap-Key 0x1B; Start-Sleep -Milliseconds 250
 }
 
-function Delete-ItemByName([string]$w, [string]$ivName) {
+function Delete-ItemByName($w, [string]$ivName) {
   $rootEl = $AE::FromHandle([IntPtr]$w.HWND)
   $iv = Find-ByName $rootEl 'Items View'
   $el = Find-ItemEl $iv $ivName
