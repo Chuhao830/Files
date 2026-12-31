@@ -751,6 +751,33 @@ pub fn main() {
         let rest: Vec<String> = std::env::args().skip(2).collect();
         std::process::exit(convert_video_helper::run(&rest));
     }
+    // `--geometry [spacing]`: the eight layouts' item cells and pitches as this build lays them out, as JSON and nothing
+    // else: a CI run compares the numbers with Explorer's own UIA rectangles (folder_view::ViewKind::metrics)
+    if std::env::args().nth(1).as_deref() == Some("--geometry") {
+        let spacing = std::env::args()
+            .nth(2)
+            .and_then(|v| v.parse::<u8>().ok())
+            .unwrap_or(2);
+        let mut rows = Vec::new();
+        for kind in folder_view::ViewKind::ALL {
+            let m = kind.metrics(spacing);
+            let mut row = format!(
+                "{{\"view\":\"{}\",\"icon\":{},\"row_pitch\":{}}}",
+                kind.explorer_name(),
+                m.icon,
+                m.row_pitch
+            );
+            if m.cell_w > 0. {
+                row.insert_str(
+                    row.len() - 1,
+                    &format!(",\"cell_w\":{},\"col_pitch\":{}", m.cell_w, m.col_pitch),
+                );
+            }
+            rows.push(row);
+        }
+        println!("{{\"spacing\":{},\"views\":[{}]}}", spacing, rows.join(","));
+        std::process::exit(0);
+    }
     // `--state`: the running files' open folders and selection as JSON, when the user has allowed it (issue 690; see state_api)
     if std::env::args().nth(1).as_deref() == Some("--state") {
         std::process::exit(state_api::cli_main());

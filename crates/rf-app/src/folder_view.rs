@@ -13970,6 +13970,78 @@ fn explorer_name_metrics(kind: ViewKind) -> (f32, f32) {
 }
 
 const TILE_NAME_LINE: f32 = 16.;
+/// One layout's item geometry as this folder view computes it: the cell, the pitch between columns and the pitch
+/// between rows. `files --geometry` prints the table, so the numbers the UI lays items out with can be read off the
+/// build itself instead of being guessed from a screenshot, and compared with Explorer's own UIA rectangles.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct ExplorerMetrics {
+    pub icon: f32,
+    pub cell_w: f32,
+    pub col_pitch: f32,
+    pub row_pitch: f32,
+}
+
+impl ViewKind {
+    /// The name of the layout in Explorer's own menu, for the geometry table.
+    pub(crate) fn explorer_name(self) -> &'static str {
+        match self {
+            ViewKind::ExtraLargeIcons => "extra_large",
+            ViewKind::LargeIcons => "large",
+            ViewKind::MediumIcons => "medium",
+            ViewKind::SmallIcons => "small",
+            ViewKind::Tiles => "tiles",
+            ViewKind::List => "list",
+            ViewKind::Details => "details",
+            ViewKind::Content => "content",
+        }
+    }
+
+    /// This layout's cell and pitches at the given spacing stop, from the same constants the folder view draws with.
+    pub(crate) fn metrics(self, spacing: u8) -> ExplorerMetrics {
+        let step = SPACING_STEPS[(spacing as usize).min(SPACING_STEPS.len() - 1)];
+        let row_extra = f32::from(step.row_extra);
+        let gap = f32::from(step.gap);
+        let icon = self.default_icon_px();
+        let (cell_w, col_pitch, row_pitch) = match self {
+            ViewKind::SmallIcons => (
+                EXPLORER_SMALL_ICON_CELL_W,
+                EXPLORER_SMALL_ICON_CELL_W + (10. + gap - 4.).max(1.),
+                EXPLORER_SMALL_ICON_ROW_H + EXPLORER_ICON_ROW_GAP + row_extra.max(0.),
+            ),
+            ViewKind::MediumIcons => (
+                EXPLORER_MEDIUM_ICON_CELL_W,
+                EXPLORER_MEDIUM_ICON_CELL_W + (7. + gap - 4.).max(1.),
+                explorer_icon_grid_pitch(icon, 4) + row_extra.max(0.),
+            ),
+            ViewKind::LargeIcons => (
+                EXPLORER_LARGE_ICON_CELL_W,
+                EXPLORER_LARGE_ICON_CELL_W + (10. + gap - 4.).max(1.),
+                explorer_icon_grid_pitch(icon, 3) + row_extra.max(0.),
+            ),
+            ViewKind::ExtraLargeIcons => (
+                EXPLORER_EXTRA_LARGE_ICON_CELL_W,
+                EXPLORER_EXTRA_LARGE_ICON_CELL_W + (125. + gap - 4.).max(1.),
+                explorer_icon_grid_pitch(icon, 1) + row_extra.max(0.),
+            ),
+            ViewKind::Tiles => (
+                EXPLORER_TILE_W,
+                EXPLORER_TILE_W + gap,
+                icon + EXPLORER_TILE_VERT_PAD * 2. + EXPLORER_TILE_ROW_GAP + row_extra,
+            ),
+            // (the List's and Content's cell widths follow the names and the pane, so only their row pitch is a number
+            // that can be compared; 0 means "not a fixed width")
+            ViewKind::List => (
+                0.,
+                0.,
+                LIST_ROW + 1. + (row_extra + 4.).max(0.),
+            ),
+            ViewKind::Content => (0., 0., EXPLORER_CONTENT_ROW_H - 1. + row_extra),
+            ViewKind::Details => (0., 0., EXPLORER_ROW_SIZES[2] + row_extra),
+        };
+        ExplorerMetrics { icon, cell_w, col_pitch, row_pitch }
+    }
+}
+
 /// The row pitch of Explorer's three icon grids, from its own item rectangles: a 48/96/256 px picture, the 4 px
 /// gap under it, a 16 px first name line, 15 px for every further one, and the 1 px between rows. UIA measures
 /// 114 (medium, 4 lines), 147 (large, 3) and 277 (extra-large, 1).
@@ -16334,5 +16406,36 @@ mod explorer_name_font_tests {
             assert_eq!(explorer_name_metrics(kind), (12., 16.), "{kind:?}");
         }
         assert_eq!(explorer_name_metrics(ViewKind::Content), (15., 20.));
+    }
+}
+
+#[cfg(test)]
+mod explorer_geometry_tests {
+    use super::ViewKind;
+
+    /// Explorer's own item rectangles and pitches, from the UIA probe of a Windows 11 Explorer at 96 DPI and the
+    /// default spacing stop (`verify/layout_v1261/explorer-layout-probe.json`): icon, cell width, column pitch, row pitch.
+    const UIA: [(ViewKind, f32, f32, f32, f32); 8] = [
+        (ViewKind::ExtraLargeIcons, 256., 271., 396., 277.),
+        (ViewKind::LargeIcons, 96., 105., 115., 147.),
+        (ViewKind::MediumIcons, 48., 74., 81., 114.),
+        (ViewKind::SmallIcons, 16., 102., 112., 33.),
+        (ViewKind::Tiles, 48., 250., 254., 56.),
+        (ViewKind::List, 16., 0., 0., 33.),
+        (ViewKind::Details, 16., 0., 0., 28.),
+        (ViewKind::Content, 32., 0., 0., 48.),
+    ];
+
+    #[test]
+    fn every_layout_matches_explorers_measured_rectangles() {
+        for (kind, icon, cell_w, col_pitch, row_pitch) in UIA {
+            let m = kind.metrics(2);
+            assert_eq!(m.icon, icon, "{kind:?} icon");
+            assert!((m.row_pitch - row_pitch).abs() < 0.5, "{kind:?} row pitch {} vs {row_pitch}", m.row_pitch);
+            if cell_w > 0. {
+                assert!((m.cell_w - cell_w).abs() < 0.5, "{kind:?} cell {} vs {cell_w}", m.cell_w);
+                assert!((m.col_pitch - col_pitch).abs() < 0.5, "{kind:?} column pitch {} vs {col_pitch}", m.col_pitch);
+            }
+        }
     }
 }
