@@ -1,0 +1,46 @@
+name: Explorer full measure (layout, fonts, rename edit)
+
+# Measures Windows 11 Explorer on windows-latest (96 DPI) with UI Automation:
+#  - layout job: eight views, compact on/off, two folders, several window sizes;
+#    item rectangles, per-text font attributes via TextPattern, per-line text
+#    rectangles, header columns, scrollbars, screenshots.
+#  - edit job: F2 inline rename across all eight views on short and long name
+#    folders; rename box rectangle/value/selection/selection rectangle/fonts,
+#    layout before vs during editing, edit-box growth after typing, screenshots.
+on:
+  workflow_dispatch:
+
+jobs:
+  layout:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run layout and font probe
+        shell: pwsh
+        run: pwsh -NoProfile -File .github/probe/explorer-full-layout.ps1
+      - name: Upload layout artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: explorer-full-layout
+          path: C:\probe\full-layout
+          retention-days: 14
+          if-no-files-found: warn
+
+  edit:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run rename edit probe
+        shell: pwsh
+        run: pwsh -NoProfile -File .github/probe/explorer-full-edit.ps1
+      - name: Upload edit artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: explorer-full-edit
+          path: C:\probe\full-edit
+          retention-days: 14
+          if-no-files-found: warn
