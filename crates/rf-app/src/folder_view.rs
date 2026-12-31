@@ -1,3 +1,17 @@
+            // Explorer's List: one 29 px line for the 16 px icon and its name, plus the Spacing step's gap — 30 px at
+            // the tightest stop, 33 px at the default one, as its own view measures. (A row that grew with the spacing
+            // step's row_extra instead came out 3 px short at the tight stop, and the columns held more names than
+            // Explorer's.)
+            GridStyle::List => {
+                let gap = f32::from(self.spacing_gap());
+                let row = if crate::settings::compact_items() {
+                    LIST_ROW_COMPACT + gap
+                } else {
+                    LIST_ROW + gap
+                };
+                // grid_row_h adds spacing_row_extra() again below; cancel it so the gap above is the only one
+                row + (icon - LIST_ICON_BASE).max(0.) + name_growth - f32::from(self.spacing_row_extra())
+            }
 //! One tab's content: a location, its listing, selection, and the details view.
 //!
 //! Listing runs on a dedicated thread and streams batches back; the UI thread only
@@ -14075,11 +14089,7 @@ impl ViewKind {
             ),
             // (the List's and Content's cell widths follow the names and the pane, so only their row pitch is a number
             // that can be compared; 0 means "not a fixed width")
-            ViewKind::List => (
-                0.,
-                0.,
-                LIST_ROW + 1. + (row_extra + 4.).max(0.),
-            ),
+            ViewKind::List => (0., 0., LIST_ROW + gap),
             ViewKind::Content => (0., 0., EXPLORER_CONTENT_ROW_H - 1. + row_extra),
             ViewKind::Details => (0., 0., EXPLORER_ROW_SIZES[2] + row_extra),
         };
@@ -14214,7 +14224,7 @@ const EXPLORER_ROW_SIZES: [f32; 7] = [20., 24., 28., 34., 40., 46., 52.];
 /// What "Compact items" takes off a tile's height: the picture's 4 px frame, the 4 px gap under it and 4 of the cell's 8 px padding.
 const COMPACT_TILE_SAVE: f32 = 12.;
 /// A line of the List layout, and the same with compact spacing (8 px less, as a Details row of the middle size).
-const LIST_ROW: f32 = 28.;
+const LIST_ROW: f32 = 29.;
 const LIST_ROW_COMPACT: f32 = 24.;
 const DEFAULT_ROW_SIZE: u8 = 1;
 

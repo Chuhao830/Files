@@ -893,7 +893,7 @@ class MainActivity : SwipeBackActivity() {
         contentScroll.scrollTo(0, scroll)
         contentScroll.post {
             contentScroll.scrollTo(0, scroll)
-            cover.post { dropThemeCover(cover) }
+            cover?.post { dropThemeCover(cover) }
         }
     }
 
