@@ -23,7 +23,7 @@ import java.util.Locale
  * Android 15, where WeChat's "choose file" also closes). Needs "all files access" to list shared storage. Lets the user
  * select several files or send the current folder; folders keep their relative directory structure on the PC.
  */
-class FileBrowserActivity : Activity() {
+class FileBrowserActivity : SwipeBackActivity() {
     companion object {
         const val EXTRA_MODE = "mode"
         const val EXTRA_PATHS = "paths"
@@ -41,6 +41,16 @@ class FileBrowserActivity : Activity() {
     private var current: File = Environment.getExternalStorageDirectory()
     private var target = "电脑"
     private val selected = linkedMapOf<String, File>()
+
+    /** A directory is one level above the current one: back and swipe go up, and only the storage root finishes. */
+    override fun onBackStep(): Boolean {
+        val parent = current.parentFile ?: return false
+        if (parent.absolutePath.length < current.absolutePath.length) {
+            open(parent)
+            return true
+        }
+        return false
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

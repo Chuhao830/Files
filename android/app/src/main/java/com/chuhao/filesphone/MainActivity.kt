@@ -52,7 +52,7 @@ import java.util.UUID
  * phone and a trusted-device entry on the PC; later sends need no code or QR scan. Transfers run in foreground services and
  * survive screen lock; the app also runs a local receive server so the PC can send files back to the phone.
  */
-class MainActivity : Activity() {
+class MainActivity : SwipeBackActivity() {
     companion object {
         private const val REQ_PICK_FOLDER = 102
         private const val REQ_BROWSER = 103
@@ -913,35 +913,12 @@ class MainActivity : Activity() {
     }
 
 
-    /** Settings is a page inside this activity: back (button or system gesture) returns to the tab instead of exiting. */
-    override fun onBackPressed() {
-        if (settingsOpen) {
-            settingsOpen = false
-            selectTab(currentTab)
-            return
-        }
-        super.onBackPressed()
-    }
-
-    private val swipeBack by lazy {
-        GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
-            override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
-                if (e1 == null) return false
-                val dx = e2.x - e1.x
-                val dy = e2.y - e1.y
-                if (settingsOpen && dx > dp(72) && kotlin.math.abs(dy) < kotlin.math.abs(dx) / 2) {
-                    settingsOpen = false
-                    selectTab(currentTab)
-                    return true
-                }
-                return false
-            }
-        })
-    }
-
-    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        swipeBack.onTouchEvent(ev)
-        return super.dispatchTouchEvent(ev)
+    /** The settings page is one level above the tabs: back (button, system gesture or swipe) returns to the tab. */
+    override fun onBackStep(): Boolean {
+        if (!settingsOpen) return false
+        settingsOpen = false
+        selectTab(currentTab)
+        return true
     }
 
     private fun selectTab(index: Int) {

@@ -38,7 +38,7 @@ import java.util.zip.ZipInputStream
 /** Browses the PC's shared folders like a file manager, in the toolbar layout: one breadcrumb row with
  *  sort / multi-select / more as icons, a plain list, and a bottom action bar that only appears with a
  *  selection. The phone never deletes files on the PC. */
-class RemoteFilesActivity : Activity() {
+class RemoteFilesActivity : SwipeBackActivity() {
     private data class Entry(val name: String, val path: String, val isDir: Boolean, val size: Long, val mtime: Long = 0L)
 
     companion object {
@@ -517,26 +517,6 @@ class RemoteFilesActivity : Activity() {
         updateSelectionStatus()
     }
 
-    /**
-     * Gestures: a left swipe goes up one folder (never out of the page), and the system back gesture does the same —
-     * it only leaves for the main screen when the browse page already sits at the PC's drive list.
-     */
-    private val swipe = android.view.GestureDetector(this, object : android.view.GestureDetector.SimpleOnGestureListener() {
-        override fun onFling(e1: android.view.MotionEvent, e2: android.view.MotionEvent, vx: Float, vy: Float): Boolean {
-            val dx = e2.x - e1.x
-            val dy = e2.y - e1.y
-            if (kotlin.math.abs(dx) < dp(90) || kotlin.math.abs(dx) < kotlin.math.abs(dy)) return false
-            // Left swipe: up one folder. Swiping right does nothing here, so a stray swipe cannot throw the page away.
-            if (dx < 0) goUpOneFolder()
-            return true
-        }
-    })
-
-    override fun dispatchTouchEvent(ev: android.view.MotionEvent?): Boolean {
-        if (ev != null) swipe.onTouchEvent(ev)
-        return super.dispatchTouchEvent(ev)
-    }
-
     /** One folder up; at the drive list there is nothing above, so the page simply stays. */
     private fun goUpOneFolder() {
         if (currentPath.isEmpty()) return
@@ -545,12 +525,11 @@ class RemoteFilesActivity : Activity() {
         load(if (up.isEmpty()) "" else up)
     }
 
-    override fun onBackPressed() {
-        if (currentPath.isNotEmpty()) {
-            goUpOneFolder()
-            return
-        }
-        super.onBackPressed()
+    /** A folder is one level above the drive list: back and swipe go up one folder, never straight out. */
+    override fun onBackStep(): Boolean {
+        if (currentPath.isEmpty()) return false
+        goUpOneFolder()
+        return true
     }
 
     private fun renderList() {
