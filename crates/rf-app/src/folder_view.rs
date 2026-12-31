@@ -5741,7 +5741,7 @@ impl FolderView {
                     .max(EXPLORER_TILE_ICON_BASE + vertical_pad * 2.)
                     // Explorer's Tiles rows are 57-58 px: a 48 px picture, two name lines and two
                     // facts on 14 px lines, and a 2 px gap — not the spacing step's wider one.
-                    + px(EXPLORER_TILE_ROW_GAP)
+                    + EXPLORER_TILE_ROW_GAP
             }
             GridStyle::Content => {
                 // Explorer Content draws the name and one metadata line in a fixed 48 px row pitch

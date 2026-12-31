@@ -4407,7 +4407,7 @@ fn per_view_prefs_row(p: &Palette, s: &Settings, kind: ViewKind, key: &'static s
         key,
         p,
         kind.icon(),
-        crate::i18n::td(kind.label_key()),
+        crate::i18n::t(kind.label_key()),
         Some(t!("Dosya adı kalınlığı")),
         None,
         move || {
