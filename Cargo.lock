@@ -7914,7 +7914,7 @@ dependencies = [
 
 [[package]]
 name = "rustdecoder"
-version = "1.2.69"
+version = "1.2.70"
 dependencies = [
  "crc32fast",
  "flate2",
