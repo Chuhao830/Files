@@ -522,8 +522,7 @@ class RemoteFilesActivity : Activity() {
      * it only leaves for the main screen when the browse page already sits at the PC's drive list.
      */
     private val swipe = android.view.GestureDetector(this, object : android.view.GestureDetector.SimpleOnGestureListener() {
-        override fun onFling(e1: android.view.MotionEvent?, e2: android.view.MotionEvent?, vx: Float, vy: Float): Boolean {
-            if (e1 == null || e2 == null) return false
+        override fun onFling(e1: android.view.MotionEvent, e2: android.view.MotionEvent, vx: Float, vy: Float): Boolean {
             val dx = e2.x - e1.x
             val dy = e2.y - e1.y
             if (kotlin.math.abs(dx) < dp(90) || kotlin.math.abs(dx) < kotlin.math.abs(dy)) return false
