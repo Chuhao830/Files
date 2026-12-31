@@ -1,0 +1,101 @@
+name: Explorer full measure 2 (states, types, scale, scroll, locale)
+
+# Second measurement round on windows-latest (96 DPI, Windows 11, 1024x740 window):
+#  - states: selection/multi-select/range/all, blur, hover, keyboard, context menus
+#    (item/blank/header), sorting, column resizing, grouping, inline rename edge cases,
+#    new-folder inline rename.
+#  - types: many file types / sizes / dates / names / attributes / shortcuts / folders
+#    across all eight views (full child control texts and rectangles).
+#  - scale: persistence, Ctrl+wheel icon-size tiers, dark theme, DPI/text-scale/high-contrast
+#    attempts.
+#  - scroll: wheel step, bottom padding, scrollbar thumb by item count, narrow windows,
+#    scrollbar auto-hide screenshots, keyboard navigation, List with many columns.
+#  - locale: zh-CN vs en-US regional format on Details/Content/Tiles/Medium/List.
+on:
+  workflow_dispatch:
+
+jobs:
+  states:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run interaction states probe
+        shell: pwsh
+        run: pwsh -NoProfile -File .github/probe/explorer-states.ps1
+      - name: Upload states artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: explorer2-states
+          path: C:\probe\states
+          retention-days: 21
+          if-no-files-found: warn
+
+  types:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run file types probe
+        shell: pwsh
+        run: pwsh -NoProfile -File .github/probe/explorer-types.ps1
+      - name: Upload types artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: explorer2-types
+          path: C:\probe\types
+          retention-days: 21
+          if-no-files-found: warn
+
+  scale:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run scale/theme probe
+        shell: pwsh
+        run: pwsh -NoProfile -File .github/probe/explorer-scale.ps1
+      - name: Upload scale artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: explorer2-scale
+          path: C:\probe\scale
+          retention-days: 21
+          if-no-files-found: warn
+
+  scroll:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run scroll probe
+        shell: pwsh
+        run: pwsh -NoProfile -File .github/probe/explorer-scroll.ps1
+      - name: Upload scroll artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: explorer2-scroll
+          path: C:\probe\scroll
+          retention-days: 21
+          if-no-files-found: warn
+
+  locale:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run locale probe
+        shell: pwsh
+        run: pwsh -NoProfile -File .github/probe/explorer-locale.ps1
+      - name: Upload locale artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: explorer2-locale
+          path: C:\probe\locale
+          retention-days: 21
+          if-no-files-found: warn
