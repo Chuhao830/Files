@@ -7103,7 +7103,7 @@ impl FolderView {
         } else {
             date_fact.clone()
         };
-        let facts = [type_fact, size_fact, date_fact.clone()]
+        let mut facts = [type_fact, size_fact, date_fact.clone()]
             .into_iter()
             .flatten()
             .collect::<Vec<_>>();
@@ -7134,6 +7134,23 @@ impl FolderView {
             });
         let name_text = crate::rtl::display_text(&self.row_label(e, ext_display, renamed.as_ref()));
         let name_tip = name_text.clone();
+        // Explorer's Tiles item is 52 px high inside a 56 px row: a name that wraps onto two
+        // 14 px lines leaves room for its type line only, so the size line is dropped instead
+        // of overflowing the cell (Explorer does the same: the fourth line is not drawn).
+        if style == GridStyle::ExplorerTiles && facts.len() > 1 {
+            let style_text = window.text_style();
+            let name_w = window
+                .text_system()
+                .layout_line(&name_text, list_text, &[style_text.to_run(name_text.len())], None)
+                .width;
+            let col_w = tile_w
+                - self.spacing_pad() * 2.
+                - visual_px
+                - px(EXPLORER_ICON_TEXT_GAP);
+            if name_w > col_w {
+                facts.truncate(1);
+            }
+        }
         let renaming_here = self.renaming.as_ref().is_some_and(|(i, _)| *i == ei);
         // the mark of a compared split tab (Shift+F2) in the cell's own space, beside the name: in a corner it covered the name or
         // the picture (issue 1889). Only a Photos picture, which fills its whole cell, keeps it in the corner (see `finish_cell`).
@@ -7376,6 +7393,7 @@ impl FolderView {
                         v_flex()
                             .flex_1()
                             .min_w_0()
+                            .when(explorer_tiles, |d| d.overflow_hidden())
                             .gap(self.spacing_step().line_gap)
                             // A folder's one-line name is centred against the visible folder
                             // glyph (whose shadow sits low in the 48 px shell bitmap).
