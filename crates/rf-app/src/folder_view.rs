@@ -7087,8 +7087,22 @@ impl FolderView {
             .into_iter()
             .flatten()
             .collect::<Vec<_>>();
-        let content_size = size_fact.clone();
-        let content_date = date_fact.clone();
+        // Explorer's Content view always sets the modified date above the size at the right,
+        // whatever the card fact switches say for the other views.
+        let content_size = if style == GridStyle::Content {
+            if e.is_dir() {
+                card_dir_size.clone()
+            } else {
+                Some(format::size(e.size))
+            }
+        } else {
+            size_fact.clone()
+        };
+        let content_date = if style == GridStyle::Content {
+            Some(format::datetime(e.modified_ms))
+        } else {
+            date_fact.clone()
+        };
         let facts = [type_fact, size_fact, date_fact.clone()]
             .into_iter()
             .flatten()
