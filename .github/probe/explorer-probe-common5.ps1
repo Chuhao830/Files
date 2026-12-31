@@ -257,3 +257,57 @@ function Get-Env5($w) {
   }
 }
 function Broadcast5([string]$topic = 'ImmersiveColorSet') { return [FP5.Native]::Broadcast($topic) }
+
+# ---------------------------------------------------------------- env phase helpers
+# These rely on the caller script's $sample / $shots / $w (PowerShell dynamic scope).
+function Reopen5([string]$tag) {
+  Restart-Explorer
+  $ww = Open-Explorer $sample $tag
+  Size4 $ww 1024 740
+  Focus-List $ww
+  Switch-View $ww $script:Modes[5] | Out-Null
+  return $ww
+}
+function Env-Record5([string]$tag) {
+  $e = Get-Env5 $w
+  $c = Top-Colors5 (Join-Path $shots ($tag + '.png')) 200 160 500 260 10
+  $r = [ordered]@{ tag = $tag; env = $e; colors = $c }
+  Save-Json $r (Join-Path $shots ($tag + '-env.json'))
+  return $r
+}
+function Snap-EnvViews5([string]$prefix, [int[]]$idx = @(5, 4, 2, 7, 0)) {
+  $out = @()
+  foreach ($i in $idx) {
+    $m = $script:Modes[$i]
+    Switch-View $w $m | Out-Null
+    $tag = $prefix + '-' + $m.Name
+    $rec = Snap4 $w $shots $tag 0 $true
+    $raw = @(Snap-WindowTree5 $w $shots ($tag + '-raw') 900)
+    $texts = @($raw | Where-Object { $_.cls -match 'UIProperty|UISmartProperty|UILabel' -or $_.name -eq 'Name' })
+    $it0 = if ($rec.items.Count -gt 0) { $rec.items[0] } else { $null }
+    Save-Json ([ordered]@{
+      tag = $tag; view_mode = $rec.view_mode; icon_size = $rec.icon_size
+      items_view = $rec.parts.items_view
+      item0 = if ($it0) { [ordered]@{ name = $it0.name; x = $it0.x; y = $it0.y; w = $it0.w; h = $it0.h } } else { $null }
+      item_rects = @($rec.items | ForEach-Object { [ordered]@{ name = $_.name; x = $_.x; y = $_.y; w = $_.w; h = $_.h } })
+      text_nodes = @($texts | Select-Object -First 40)
+      header_columns = @($rec.parts.header.columns)
+    }) (Join-Path $shots ($tag + '-summary.json'))
+    $out += [ordered]@{ view = $m.Name; item0 = $it0; view_mode = $rec.view_mode; icon_size = $rec.icon_size }
+    Log ("$prefix $($m.Name): " + $(if ($it0) { "$($it0.w)x$($it0.h) @($($it0.x),$($it0.y))" } else { 'no items' }))
+  }
+  Save-Json ([ordered]@{ tag = $prefix + '-views'; rows = $out }) (Join-Path $shots ($prefix + '-views.json'))
+  return $out
+}
+function Init-EnvSample5([string]$sub) {
+  $root = 'C:\probe\v5'
+  Ensure-Dir $root
+  $sh = Start-Round4 $root $sub
+  $sm = Join-Path $root $sub
+  Ensure-Dir $sm
+  1..10 | ForEach-Object { New-File $sm ('T{0:d3}.xlsx' -f $_) (16 + $_ * 16) }
+  New-File $sm 'Notes.txt' 64
+  New-File $sm 'Long_File_Name_That_Wraps_In_Icon_Views_0123456789_ABCDEFGHIJ.xlsx' 2048
+  Ensure-Dir (Join-Path $sm 'AlphaFolder')
+  return @($sh, $sm)
+}

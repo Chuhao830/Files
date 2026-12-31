@@ -41,6 +41,27 @@ function IV-X5 {
   return @(-1, -1, -1, -1)
 }
 
+function Dismiss-SystemDialogs5 {
+  # runner sometimes shows a "System Properties / temporary paging file" #32770 dialog
+  # that covers the file list and blocks hover/tooltip behaviour.
+  $n = 0
+  foreach ($p in @(Get-TopWindows5)) {
+    if ($p.cls -ne '#32770' -or -not $p.visible -or $p.w -le 0) { continue }
+    try {
+      $el = $AE::FromHandle([IntPtr]$p.hwnd)
+      $btn = $el.FindFirst($TS::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, 'OK')))
+      if ($btn) {
+        $ip = $btn.GetCurrentPattern($IP::Pattern); $ip.Invoke(); $n++
+      } else {
+        Mouse-Click ([int]($p.x + $p.w / 2)) ([int]($p.y + $p.h - 20)); $n++
+      }
+      Start-Sleep -Milliseconds 300
+    } catch {}
+  }
+  if ($n -gt 0) { Log "dismissed $n system dialog(s)" }
+  return $n
+}
+
 # ================================================================ 1. splitter coordinate scan
 try {
   $eh = [long]$w.HWND
@@ -78,22 +99,29 @@ try {
 # ================================================================ 2. tooltip
 try {
   Close-Menus
+  Dismiss-SystemDialogs5 | Out-Null
   Mouse-Move 512 10
   Start-Sleep -Milliseconds 700
   Shot4 $shots 'tip-baseline'
   $baseWins = @(Get-TopWindows5)
   Save-Json ([ordered]@{ tag = 'tip-baseline-windows'; windows = $baseWins }) (Join-Path $shots 'tip-baseline-windows.json')
   $longName = 'This_Is_A_Very_Long_File_Name_That_Will_Be_Truncated_In_Most_Views_0123456789_ABCDEFGHIJKLMNOP.txt'
-  $c = Get-ItemCenter (Get-IV4 $w) $longName
-  if (-not $c) { $c = Get-ItemCenter (Get-IV4 $w) 'T001.xlsx' }
-  $cx = [int]$c.x; $cy = [int]$c.y
-  Log "tooltip over ($cx,$cy)"
-  Mouse-Move ($cx - 120) ($cy - 80)
-  Start-Sleep -Milliseconds 250
+  $iel = Find-ItemEl (Get-IV4 $w) $longName
+  if (-not $iel) { $iel = Find-ItemEl (Get-IV4 $w) 'T001.xlsx' }
+  $ir = $iel.Current.BoundingRectangle
+  $cx = [int]($ir.X + 40); $cy = [int]($ir.Y + $ir.Height / 2)
+  Log "tooltip over name text ($cx,$cy) item rect=($($ir.X),$($ir.Y),$($ir.Width),$($ir.Height))"
+  Save-Json ([ordered]@{ tag = 'tip-target'; cursor = [ordered]@{ x = $cx; y = $cy }; item = [ordered]@{ x = R2 $ir.X; y = R2 $ir.Y; w = R2 $ir.Width; h = R2 $ir.Height } }) (Join-Path $shots 'tip-target.json')
+  Mouse-Move ($cx - 150) ($cy - 100)
+  Start-Sleep -Milliseconds 350
+  Mouse-Move $cx $cy
+  Start-Sleep -Milliseconds 120
+  Mouse-Move ($cx + 2) $cy     # generate a real WM_MOUSEMOVE on the item
+  Start-Sleep -Milliseconds 80
   Mouse-Move $cx $cy
   $rows = @()
   $prevMs = 0
-  foreach ($ms in @(200, 500, 900, 1500, 2500)) {
+  foreach ($ms in @(200, 500, 900, 1500, 2500, 4000)) {
     Start-Sleep -Milliseconds ($ms - $prevMs)
     $prevMs = $ms
     $tag = 'tip-' + $ms
@@ -106,13 +134,15 @@ try {
       if ($p.w -le 0 -or $p.h -le 0) { continue }
       try { $trees += [ordered]@{ hwnd = $p.hwnd; cls = $p.cls; title = $p.title; rect = [ordered]@{ x = $p.x; y = $p.y; w = $p.w; h = $p.h }; nodes = @(Get-RawTree5 ($AE::FromHandle([IntPtr]$p.hwnd)) 6 250) } } catch {}
     }
-    Save-Json ([ordered]@{ tag = $tag; wait_ms = $ms; cursor = [ordered]@{ x = $cx; y = $cy }; windows = $wins; popup_trees = $trees; near_nodes = $near; diff = $d }) (Join-Path $shots ($tag + '.json'))
+    $tips = @(Find-All5 $AE::RootElement 1600 | Where-Object { $_.type -eq 'ControlType.ToolTip' -or $_.cls -match 'tooltips_class32|Tooltip|ToolTip' })
+    Save-Json ([ordered]@{ tag = $tag; wait_ms = $ms; cursor = [ordered]@{ x = $cx; y = $cy }; windows = $wins; popup_trees = $trees; near_nodes = $near; tooltip_nodes = $tips; diff = $d }) (Join-Path $shots ($tag + '.json'))
     $rows += [ordered]@{ ms = $ms; diff = $d; windows = @($wins | Where-Object { $_.cls -match 'tooltip|CoreWindow|Xaml|Popup' } | ForEach-Object { [ordered]@{ cls = $_.cls; title = $_.title; x = $_.x; y = $_.y; w = $_.w; h = $_.h } }) }
     Log "tooltip $ms ms diff=$($d.changed) bbox=$($d.bbox | ConvertTo-Json -Compress -Depth 4)"
   }
   Save-Json ([ordered]@{ tag = 'tooltip-summary'; rows = $rows }) (Join-Path $shots 'tooltip-summary.json')
   # tooltip on column header and toolbar button
   foreach ($t in @(@{ tag = 'tip-header'; x = 300; y = 148 }, @{ tag = 'tip-toolbar'; x = 163; y = 105 })) {
+    Dismiss-SystemDialogs5 | Out-Null
     Mouse-Move 512 10; Start-Sleep -Milliseconds 400
     Mouse-Move ([int]$t.x) ([int]$t.y)
     Start-Sleep -Milliseconds 1800

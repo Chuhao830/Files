@@ -99,12 +99,50 @@ try {
   Close-Menus
 } catch { Log ("ERR submenu :: " + $_.Exception.Message + " | " + $_.InvocationInfo.PositionMessage) }
 
+# ---------- 1b. precise submenu expansion (focus sequence: Down x1 = Sort by, x2 = Group by)
+try {
+  # (e) keyboard: Down to item then Right / Enter
+  foreach ($cfg in @(@('SortBy',1), @('GroupBy',2))) {
+    $label = $cfg[0]; $downs = [int]$cfg[1]
+    foreach ($act in @('Right','Enter')) {
+      Close-Menus
+      Mouse-Click 900 600 'right'
+      Start-Sleep -Milliseconds 450
+      for ($k=0; $k -lt $downs; $k++) { Tap-Key 0x28; Start-Sleep -Milliseconds 130 }
+      if ($act -eq 'Right') { Tap-Key 0x27 } else { Tap-Key 0x0D }
+      Start-Sleep -Milliseconds 750
+      Snap-Sub5 ('sub-kbd-' + $label + '-' + $act) 900 600 | Out-Null
+      Snap-Focus4 $shots ('sub-kbd-' + $label + '-' + $act + '-focus') | Out-Null
+      Close-Menus
+    }
+  }
+  # (f) physical click on the menu item centre
+  foreach ($cfg in @(@('SortBy',377), @('GroupBy',409))) {
+    Close-Menus
+    Mouse-Click 900 600 'right'
+    Start-Sleep -Milliseconds 450
+    Mouse-Click 766 ([int]$cfg[1])
+    Start-Sleep -Milliseconds 850
+    Snap-Sub5 ('sub-' + $cfg[0] + '-click') 766 ([int]$cfg[1]) | Out-Null
+    Close-Menus
+  }
+  # (g) View submenu (keyboard Down x0 -> View is first) for comparison
+  Close-Menus
+  Mouse-Click 900 600 'right'
+  Start-Sleep -Milliseconds 450
+  Tap-Key 0x28
+  Tap-Key 0x27
+  Start-Sleep -Milliseconds 700
+  Snap-Sub5 'sub-kbd-View-Right' 900 600 | Out-Null
+  Close-Menus
+} catch { Log ("ERR submenu-expand :: " + $_.Exception.Message + " | " + $_.InvocationInfo.PositionMessage) }
+
 # ================================================================ 2. GroupBy via COM
 function Group-Probe5([string]$key, [string]$label, [string]$view) {
   try {
     if ($view -ne '') { Switch-View $w $script:Modes[[int]$view] | Out-Null }
     $doc = $w.Document
-    if ($key -eq 'NONE') { $doc.GroupBy = '' } else { $doc.GroupBy = $key }
+    if ($key -eq 'NONE') { $doc.GroupBy = $null } else { $doc.GroupBy = $key }
     Start-Sleep -Milliseconds 1100
     $read = ''
     $sort = ''

@@ -55,14 +55,28 @@ jobs:
     timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
-      - name: Run environment limits probe
+      # Each phase runs in its own process so a native-layer crash cannot cancel
+      # the remaining phases.
+      - name: Font scaling phase
+        continue-on-error: true
         shell: pwsh
-        run: pwsh -NoProfile -File .github/probe/explorer-env5.ps1
+        run: pwsh -NoProfile -File .github/probe/explorer-env5-font.ps1
+      - name: Icon spacing phase
+        continue-on-error: true
+        shell: pwsh
+        run: pwsh -NoProfile -File .github/probe/explorer-env5-spacing.ps1
+      - name: High contrast and MUI phase
+        continue-on-error: true
+        shell: pwsh
+        run: pwsh -NoProfile -File .github/probe/explorer-env5-hc.ps1
       - name: Upload env artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: explorer5-env
-          path: C:\probe\v5\shots-env
+          path: |
+            C:\probe\v5\shots-envfont
+            C:\probe\v5\shots-envspacing
+            C:\probe\v5\shots-envhc
           retention-days: 21
           if-no-files-found: warn
