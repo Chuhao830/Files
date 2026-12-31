@@ -194,9 +194,20 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // No window transition: switching the look rebuilds the screen in place (see rebuildForTheme), and the
+        // activity-wide fade that came with it was the visible "render" the user saw while it switched.
+        window.setWindowAnimations(0)
         Theme.apply(this)
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_PERMISSIONS)
+        buildUi(savedInstanceState)
+    }
 
+    /**
+     * Builds the whole screen: the top bar, the pages, the settings page and every card on it.
+     * Called from `onCreate`, and again by `rebuildForTheme` when the light/dark palette changes — rebuilding the
+     * views in place keeps the activity (and its scroll, services and listeners) instead of recreating it.
+     */
+    private fun buildUi(state: Bundle?) {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Theme.bg)
@@ -673,7 +684,7 @@ class MainActivity : Activity() {
             b.setOnClickListener {
                 if (Theme.mode(this) != mode) {
                     Theme.setMode(this, mode)
-                    recreate()
+                    rebuildForTheme()
                 }
             }
             themeButtons.add(b)
@@ -824,29 +835,54 @@ class MainActivity : Activity() {
 
         updatePermissionUi()
         updateRecvDirUi()
-        renderHistory()
-        renderPcList()
+        // The history and the PC list are the expensive part of the screen: draw the frame first, fill them after it.
+        contentScroll.post {
+            renderHistory()
+            renderPcList()
+        }
         linkHandler.post(linkTicker)
         val hasToken = (prefs.getString("server", "") ?: "").isNotEmpty() && (prefs.getString("token", "") ?: "").isNotEmpty()
         setTrustedUi(hasToken)
         if (hasToken) {
             trustedName.text = "信任设备：${prefs.getString("pc_name", "电脑")}"
             checkTrusted()
-            ReceiveService.start(applicationContext)
-        } else {
+            if (!startedOnce) ReceiveService.start(applicationContext)
+        } else if (!startedOnce) {
             autoFind()
         }
+        startedOnce = true
         handleShareIntent(intent)
 
         // 重建（切外观/深浅色）后回到原来的页面，而不是默认第一个标签
-        val restoreSettings = savedInstanceState?.getBoolean(STATE_UI_SETTINGS, false) ?: false
-        val restoreTab = savedInstanceState?.getInt(STATE_UI_TAB, 0) ?: 0
+        val restoreSettings = state?.getBoolean(STATE_UI_SETTINGS, false) ?: false
+        val restoreTab = state?.getInt(STATE_UI_TAB, 0) ?: 0
         if (restoreSettings) {
             selectTab(restoreTab)
             openSettings()
         } else if (restoreTab != 0) selectTab(restoreTab)
-        val restoreScroll = savedInstanceState?.getInt(STATE_UI_SCROLL, 0) ?: 0
+        val restoreScroll = state?.getInt(STATE_UI_SCROLL, 0) ?: 0
         if (restoreScroll > 0) contentScroll.post { contentScroll.scrollTo(0, restoreScroll) }
+    }
+
+    /** Set once the screen has started its services/discovery, so a theme rebuild does not start them again. */
+    private var startedOnce = false
+
+    /**
+     * Repaints the whole screen in the new palette without recreating the activity: the old views go, `buildUi`
+     * builds them again, and the page and scroll position come back. One frame instead of a full activity restart.
+     */
+    private fun rebuildForTheme() {
+        val wasSettings = settingsOpen
+        val tab = currentTab
+        val scroll = if (::contentScroll.isInitialized) contentScroll.scrollY else 0
+        buildUi(null)
+        if (wasSettings) {
+            selectTab(tab)
+            openSettings()
+        } else {
+            selectTab(tab)
+        }
+        if (scroll > 0) contentScroll.post { contentScroll.scrollTo(0, scroll) }
     }
 
     private fun openSettings() {
