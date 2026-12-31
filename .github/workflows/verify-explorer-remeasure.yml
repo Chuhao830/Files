@@ -1,0 +1,117 @@
+name: Verify eight layouts against the remeasured Explorer baseline
+
+# Builds Files, prints its layout geometry (`files --geometry`, the same numbers the UI lays items out with)
+# and screenshots its eight views on the same mixed / short-name folders the Explorer remeasure run used
+# (`explorer-remeasure.yml`, UIA; shots in that run's artifact), with default settings at 96 DPI.
+on:
+  workflow_dispatch:
+
+jobs:
+  files:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release-x64
+          save-if: false
+      - name: Build current Files
+        run: cargo build --release --locked -p rf-app -p rf-dialog -p rf-elevate -p rf-launcher
+      - name: Geometry table
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory C:\verify\files -Force | Out-Null
+          Copy-Item target\release\files.exe, target\release\files_dialog.dll, target\release\files-elevated.exe, target\release\files-launcher.exe C:\verify\files\ -Force
+          $g = & C:\verify\files\files.exe --geometry
+          $g | Set-Content -Path geometry.json -Encoding UTF8
+          Get-Content geometry.json
+      - name: Capture Files eight layouts
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type -Name LNative -Namespace Win32 -MemberDefinition @'
+          [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+          [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+          [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int W, int H, bool bRepaint);
+          [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y);
+          '@
+          [Win32.LNative]::SetProcessDPIAware() | Out-Null
+
+          $root = 'C:\probe\remeasure'
+          Remove-Item $root -Recurse -Force -ErrorAction SilentlyContinue
+          $mix = Join-Path $root 'mix'
+          $short = Join-Path $root 'short'
+          New-Item -ItemType Directory -Path $mix -Force | Out-Null
+          New-Item -ItemType Directory -Path $short -Force | Out-Null
+          $when = [datetime]'2026-12-30T13:09:00'
+          $names = @(
+            'A_This_is_a_long_file_name_that_wraps_over_two_lines_in_tiles_and_icon_views_0123456789.xlsx',
+            'B_Second_long_file_name_that_wraps_over_two_lines_in_tiles_view_abcdefghijklmnop.xlsx',
+            'C_short.xlsx',
+            'D_short.xlsx',
+            'E_Medium_length_name_for_testing.xlsx'
+          )
+          foreach ($n in $names) { Set-Content -LiteralPath (Join-Path $mix $n) -Value 'x' }
+          1..30 | ForEach-Object { Set-Content -LiteralPath (Join-Path $mix ('S{0:d3}.xlsx' -f $_)) -Value 'x' }
+          New-Item -ItemType Directory -Path (Join-Path $mix 'Folder_Long_Name_that_wraps_over_two_lines_in_tiles_view_0123456789') -Force | Out-Null
+          New-Item -ItemType Directory -Path (Join-Path $mix 'Folder_Short') -Force | Out-Null
+          Get-ChildItem $mix | ForEach-Object { try { $_.LastWriteTime = $when } catch {} }
+          1..40 | ForEach-Object { Set-Content -LiteralPath (Join-Path $short ('T{0:d3}.xlsx' -f $_)) -Value 'x' }
+          Get-ChildItem $short | ForEach-Object { try { $_.LastWriteTime = $when } catch {} }
+          Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name HideFileExt -Value 0 -Type DWord
+
+          function Save-Screen([string]$Path) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            try { $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $bmp.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png) }
+            finally { $g.Dispose(); $bmp.Dispose() }
+          }
+
+          $modes = @(
+            @{ Name='extra_large'; Keys='^+1' },
+            @{ Name='large'; Keys='^+2' },
+            @{ Name='medium'; Keys='^+3' },
+            @{ Name='small'; Keys='^+4' },
+            @{ Name='list'; Keys='^+5' },
+            @{ Name='details'; Keys='^+6' },
+            @{ Name='tiles'; Keys='^+7' },
+            @{ Name='content'; Keys='^+8' }
+          )
+
+          foreach ($sample in @(@{ Tag='mix'; Dir=$mix }, @{ Tag='short'; Dir=$short })) {
+            Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Seconds 1
+            $configDir = "C:\verify\files\data-$($sample.Tag)"
+            Remove-Item $configDir -Recurse -Force -ErrorAction SilentlyContinue
+            New-Item -ItemType Directory -Path $configDir -Force | Out-Null
+            @('square_corners = true','single_click = "never"','language = "zh-Hans"') | Set-Content -Path "$configDir\settings.toml" -Encoding UTF8
+            $env:RUSTYFILES_CONFIG_DIR = $configDir
+            Start-Process C:\verify\files\files.exe -ArgumentList $sample.Dir
+            Start-Sleep -Seconds 9
+            $window = Get-Process Files -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+            if (-not $window) { throw "Files window not found ($($sample.Tag))" }
+            [Win32.LNative]::SetForegroundWindow($window.MainWindowHandle) | Out-Null
+            [Win32.LNative]::MoveWindow($window.MainWindowHandle, 0, 0, 1024, 740, $true) | Out-Null
+            Start-Sleep -Seconds 2
+            # keep the pointer off the items so no hover highlight lands in a shot
+            [Win32.LNative]::SetCursorPos(512, 12) | Out-Null
+            foreach ($mode in $modes) {
+              [System.Windows.Forms.SendKeys]::SendWait($mode.Keys)
+              Start-Sleep -Milliseconds 1200
+              [Win32.LNative]::SetCursorPos(512, 12) | Out-Null
+              Save-Screen (Join-Path $env:GITHUB_WORKSPACE ("files-" + $sample.Tag + "-" + $mode.Name + ".png"))
+            }
+            Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: files-remeasure-shots
+          path: |
+            files-mix-*.png
+            files-short-*.png
+            geometry.json
+          if-no-files-found: error

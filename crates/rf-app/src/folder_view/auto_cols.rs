@@ -33,8 +33,13 @@ use crate::t;
 /// The width of a column until somebody drags it: modified, created, type, size, tags, git, sync, in the order of
 /// `FolderView::col_widths`. They are `ColumnPrefs::default()`'s (a test holds the two together).
 pub(super) const STOCK_W: [f32; 7] = [150., 150., 150., 100., 130., 120., 150.];
-/// Minimum automatic widths for the columns shown in the Explorer look's Details layout.
-const EXPLORER_MIN: [f32; 4] = [168., 168., 132., 90.];
+/// Explorer's Details column widths at 96 DPI, measured by UI Automation on Windows 11 (1024x740 window, 848 px view):
+/// Name 272, Date modified 144, Type 120, Size 80. They are the widths of the four standard columns in the Explorer
+/// look; the columns Files adds (tags, git, sync, commit) still fit their content.
+pub(super) const EXPLORER_NAME_COL_W: f32 = 272.;
+pub(super) const EXPLORER_COL_DATE: f32 = 144.;
+pub(super) const EXPLORER_COL_TYPE: f32 = 120.;
+pub(super) const EXPLORER_COL_SIZE: f32 = 80.;
 /// The columns measured here. The sync column (an icon and a state that few folders have) keeps its stored width.
 const MEASURED: [bool; 7] = [true, true, true, true, true, true, false];
 
@@ -126,7 +131,6 @@ pub(super) struct Key {
     probes: [String; 2],
     /// The interface language (a translated text's address: another language is another table).
     language: usize,
-    explorer_look: bool,
     /// "Calculate size" can stand in the size column.
     calc_link: bool,
     /// The repository's status (its address: a refreshed status is another one), 0 outside a repository.
@@ -144,7 +148,6 @@ impl FolderView {
     /// that draws the details list.
     pub(super) fn refresh_auto_cols(&mut self, window: &Window, cx: &App) {
         let prefs = cx.global::<crate::settings::Settings>();
-        let explorer_look = prefs.windows_file_explorer_theme;
         let now = chrono::Local::now().timestamp_millis();
         let style = window.text_style();
         let rem = f32::from(window.rem_size());
@@ -159,7 +162,6 @@ impl FolderView {
             listing: self.entries_gen,
             probes: [format::datetime(now - 400 * DAY), format::size(1023)],
             language: t!("Boyut").as_ptr() as usize,
-            explorer_look,
             calc_link: !self.folder_sizes_here(cx),
             git: self.git.as_ref().map_or(0, |g| Arc::as_ptr(g) as usize),
             font: style.font_family.clone(),
@@ -179,22 +181,13 @@ impl FolderView {
             let run = TextRun { len: s.len(), font: font.clone(), color: Hsla::default(), background_color: None, underline: None, strikethrough: None };
             f32::from(ts.layout_line(s, size, &[run], None).width)
         };
-        let widest = |texts: &[String], size: Pixels| texts.iter().map(|s| width(s, size)).fold(0., f32::max);
         let heading = |label: &str| width(label, xs);
-
-        // dates: the widest forms the formatter gives in the style that is set (a full date; the longest "… ago" forms)
-        let dates: Vec<String> = [400 * DAY, 59 * 60_000, 23 * 3_600_000, 6 * DAY].iter().map(|ago| format::datetime(now - ago)).collect();
-        let date_w = widest(&dates, sm);
-        // sizes: four digits, three with a unit, a decimal point; and the "calculate" link of a folder, which is drawn smaller
-        let sizes: Vec<String> = [1023, 1023 << 10, 104_752_742, 10_726_932_152, 1023 << 30].iter().map(|b| format::size(*b)).collect();
-        let size_w = widest(&sizes, sm).max(if key.calc_link { width(t!("Boyutu hesapla"), xs) } else { 0. });
         // types: what this listing has
         let k = kinds(self.entries.iter().take(SCAN).map(|e| (e.is_dir(), &e.ext)));
         let mut types: Vec<String> = k.exts.iter().chain(k.longest_more.iter()).map(|ext| icons::type_label_of(false, ext)).collect();
         if k.dir {
             types.push(icons::type_label_of(true, ""));
         }
-        let type_w = widest(&types, sm);
         // tags: the dots (8 px and a gap each) and the first tag's name
         let tag_w = tagged
             .iter()
@@ -209,13 +202,12 @@ impl FolderView {
             _ => 0.,
         };
 
-        let fit_explorer = |width: f32, minimum: f32| if explorer_look { width.max(minimum) } else { width };
         self.auto_cols = AutoCols {
             w: [
-                Some(fit_explorer(fit(date_w, heading(t!("Değiştirme tarihi")), AIR), EXPLORER_MIN[0])),
-                Some(fit_explorer(fit(date_w, heading(t!("Oluşturma tarihi")), AIR), EXPLORER_MIN[1])),
-                (!types.is_empty()).then(|| fit_explorer(fit(type_w, heading(t!("Tür")), AIR), EXPLORER_MIN[2])),
-                Some(fit_explorer(fit(size_w, heading(t!("Boyut")), 0.), EXPLORER_MIN[3])),
+                Some(EXPLORER_COL_DATE),
+                Some(EXPLORER_COL_DATE),
+                (!types.is_empty()).then_some(EXPLORER_COL_TYPE),
+                Some(EXPLORER_COL_SIZE),
                 (!tagged.is_empty()).then(|| fit(tag_w, heading(t!("Dosya etiketi")), AIR)),
                 (key.git != 0).then(|| fit(git_w, heading(t!("Git durumu")), AIR)),
                 None,
@@ -231,13 +223,22 @@ impl FolderView {
 mod tests {
     use std::sync::Arc;
 
-    use super::{AIR, ARROW, AutoCols, KINDS, Kinds, NARROWEST, PAD, STOCK_W, WIDEST, automatic, fit, kept, kinds};
+    use super::{AIR, ARROW, AutoCols, EXPLORER_COL_DATE, EXPLORER_COL_SIZE, EXPLORER_COL_TYPE, EXPLORER_NAME_COL_W, KINDS, Kinds, NARROWEST, PAD, STOCK_W, WIDEST, automatic, fit, kept, kinds};
 
     #[test]
     fn the_stock_widths_are_the_settings_defaults() {
         let d = crate::settings::ColumnPrefs::default();
         let stored: Vec<f32> = d.widths.iter().chain(d.extra_widths.iter()).map(|w| f32::from(*w)).collect();
         assert_eq!(stored, STOCK_W, "a column is automatic while its stored width is the default one: the two lists must agree");
+    }
+
+    #[test]
+    fn the_explorer_columns_are_the_widths_measured_on_windows() {
+        // UI Automation on Windows 11 at 96 DPI, 848 px view: Name 272, Date modified 144, Type 120, Size 80.
+        assert_eq!(EXPLORER_NAME_COL_W, 272.);
+        assert_eq!(EXPLORER_COL_DATE, 144.);
+        assert_eq!(EXPLORER_COL_TYPE, 120.);
+        assert_eq!(EXPLORER_COL_SIZE, 80.);
     }
 
     #[test]
