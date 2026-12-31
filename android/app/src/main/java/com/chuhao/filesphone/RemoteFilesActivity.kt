@@ -104,7 +104,7 @@ class RemoteFilesActivity : SwipeBackActivity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(4), dp(6), dp(6), dp(6))
         }
-        topBar.addView(iconButton(R.drawable.ic_back) { goUp() })
+        topBar.addView(iconButton(R.drawable.ic_back) { goUpOneFolder() })
         val crumbScroll = android.widget.HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
         }
