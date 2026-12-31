@@ -5687,10 +5687,14 @@ impl FolderView {
                 // (96 px), extra-large 277 at 1 line (256 px). The first text line is 16 px and
                 // every extra wrapped line adds 15 px, then the 1 px row gap.
                 let lines = self.explorer_icon_grid_name_lines() as f32;
+                // The reserved line has to be the one the name actually draws on: Explorer's 14 px is
+                // shorter than this text's own line height, and reserving 14 let the last line of a
+                // long name run into the icons of the row below.
+                let line = self.name_line_h.max(EXPLORER_TILE_LINE);
                 Some(
                     self.icon_size
                         + EXPLORER_ICON_LABEL_GAP
-                        + lines * EXPLORER_TILE_LINE
+                        + lines * line
                         + EXPLORER_ICON_ROW_GAP,
                 )
             }
