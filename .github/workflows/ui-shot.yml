@@ -172,7 +172,7 @@ jobs:
               throw "Files exited before screenshot for $($mode.Name)"
             }
 
-            [Win32.NativeWindow]::MoveWindow($window.MainWindowHandle, 0, 0, 1400, 900, $true) | Out-Null
+            [Win32.NativeWindow]::MoveWindow($window.MainWindowHandle, 0, 0, 1024, 752, $true) | Out-Null
             [Win32.NativeWindow]::SetForegroundWindow($window.MainWindowHandle) | Out-Null
             Start-Sleep -Seconds 2
 
@@ -539,8 +539,8 @@ jobs:
 
           $hwnd = [IntPtr]$explorerWindow.HWND
           try {
-            $explorerWindow.Width = 1400
-            $explorerWindow.Height = 900
+            $explorerWindow.Width = 1024
+            $explorerWindow.Height = 752
             $explorerWindow.Left = 0
             $explorerWindow.Top = 0
           } catch { Add-Content $logPath "resize warning: $_" }

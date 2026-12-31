@@ -5684,16 +5684,10 @@ impl FolderView {
                 // (96 px), extra-large 277 at 1 line (256 px). The first text line is 16 px and
                 // every extra wrapped line adds 15 px, then the 1 px row gap.
                 let lines = self.explorer_icon_grid_name_lines() as f32;
-                // The reserved line has to be the one the name actually draws on: Explorer's 14 px is
-                // shorter than this text's own line height, and reserving 14 let the last line of a
-                // long name run into the icons of the row below.
-                let line = self.name_line_h.max(EXPLORER_TILE_LINE);
-                Some(
-                    self.icon_size
-                        + EXPLORER_ICON_LABEL_GAP
-                        + lines * line
-                        + EXPLORER_ICON_ROW_GAP,
-                )
+                // UIA's item rectangles, bottom to bottom: medium 68 (1 line), 83, 98, 113 (4 lines), large
+                // 116/131/146 (3 lines), extra-large 276 (1 line). Every further line therefore costs 15 px
+                // and the first one 16, and the rows sit 1 px apart: 114, 147 and 277 px pitches.
+                Some(explorer_icon_grid_pitch(self.icon_size, lines as usize))
             }
             _ => None,
         }
@@ -6935,7 +6929,15 @@ impl FolderView {
             .as_ref()
             .map(|inp| inp.read(cx).value().to_string());
         let label_text = self.row_label(e, ext_display, renamed.as_ref());
-        let label_line_h = self.name_line_h;
+        // Explorer wraps the icon grids' names in 15 px lines after the first 16 px one (UIA heights 68/83/98/113).
+        let label_line_h = if matches!(
+            icon_grid_kind,
+            Some(ViewKind::MediumIcons | ViewKind::LargeIcons | ViewKind::ExtraLargeIcons)
+        ) {
+            EXPLORER_ICON_LABEL_LINE
+        } else {
+            self.name_line_h
+        };
         let label: AnyElement = match rename_input {
             // the text stays where the label was: centered, the label's size
             Some(inp) => div()
@@ -7104,10 +7106,15 @@ impl FolderView {
             .collect::<Vec<_>>();
         let content_size = size_fact.clone();
         let content_date = date_fact.clone();
-        let facts = [type_fact, size_fact, date_fact.clone()]
+        let mut facts = [type_fact, size_fact, date_fact.clone()]
             .into_iter()
             .flatten()
             .collect::<Vec<_>>();
+        // Explorer's Tiles item is 250x52: a 48 px picture, two name lines and ONE metadata line that holds both
+        // the type and the size ("XLSX 文件 · 319 KB"). Stacking them made every tile 8 px taller than Explorer's.
+        if style == GridStyle::ExplorerTiles && facts.len() > 1 {
+            facts = vec![facts.join(" · ")];
+        }
         // Settings › "Size under the name" (discussion 529): a file's size, a folder's when it is known; a folder shows it only
         // while the folder facts switch is on.
         let size_line = (style == GridStyle::Tiles
@@ -13963,9 +13970,24 @@ fn explorer_name_metrics(kind: ViewKind) -> (f32, f32) {
 }
 
 const TILE_NAME_LINE: f32 = 16.;
+/// The row pitch of Explorer's three icon grids, from its own item rectangles: a 48/96/256 px picture, the 4 px
+/// gap under it, a 16 px first name line, 15 px for every further one, and the 1 px between rows. UIA measures
+/// 114 (medium, 4 lines), 147 (large, 3) and 277 (extra-large, 1).
+fn explorer_icon_grid_pitch(icon: f32, lines: usize) -> f32 {
+    let lines = lines.max(1) as f32;
+    icon + EXPLORER_ICON_LABEL_GAP
+        + EXPLORER_ICON_LABEL_FIRST
+        + (lines - 1.) * EXPLORER_ICON_LABEL_LINE
+        + EXPLORER_ICON_ROW_GAP
+}
+
 /// Explorer's Tiles and icon views write their name and metadata on 14 px lines (measured on the
 /// user's own Explorer: four lines of a Tiles item take 56 px), while the cards keep 16.
 const EXPLORER_TILE_LINE: f32 = 14.;
+/// Explorer's icon grids put the first name line in a 16 px box and every further one in 15 px
+/// (UIA: medium's four-line item is 113 px tall, large's three-line one 146, extra-large's single line 276).
+const EXPLORER_ICON_LABEL_FIRST: f32 = 16.;
+const EXPLORER_ICON_LABEL_LINE: f32 = 15.;
 
 /// The lines a tile's name has beyond its two, from Settings (issue 452).
 fn extra_name_lines() -> usize {
@@ -14001,7 +14023,7 @@ const EXPLORER_ICON_LABEL_GAP: f32 = 4.;
 /// Vertical padding around Explorer's centered 48 px icon/text block.
 const EXPLORER_TILE_VERT_PAD: f32 = 2.;
 /// The gap between Explorer's Tiles rows (measured 57.5 px pitch for a 48 px picture).
-const EXPLORER_TILE_ROW_GAP: f32 = 2.;
+const EXPLORER_TILE_ROW_GAP: f32 = 4.;
 /// Explorer's default Content row with name and one inline metadata line.
 const EXPLORER_CONTENT_ROW_H: f32 = 49.;
 /// Explorer icon-grid cell sizes measured by UI Automation on Windows 11 at 96 DPI.
@@ -14071,7 +14093,7 @@ const EXPLORER_ROW_SIZES: [f32; 7] = [20., 24., 28., 34., 40., 46., 52.];
 /// What "Compact items" takes off a tile's height: the picture's 4 px frame, the 4 px gap under it and 4 of the cell's 8 px padding.
 const COMPACT_TILE_SAVE: f32 = 12.;
 /// A line of the List layout, and the same with compact spacing (8 px less, as a Details row of the middle size).
-const LIST_ROW: f32 = 27.;
+const LIST_ROW: f32 = 28.;
 const LIST_ROW_COMPACT: f32 = 24.;
 const DEFAULT_ROW_SIZE: u8 = 1;
 
