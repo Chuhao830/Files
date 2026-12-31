@@ -1,0 +1,26 @@
+name: Explorer rename box measure (UIRenameTextElement)
+
+# Measures the actual inline rename element (class UIRenameTextElement) across all
+# eight views: rect, text, supported UIA patterns (Value/Text), selection, child tree,
+# layout during edit, growth after typing, duplicate-name error, new-folder inline
+# rename, blur commit, window resize during edit, multi-item rename.
+on:
+  workflow_dispatch:
+
+jobs:
+  rename2:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run rename box probe
+        shell: pwsh
+        run: pwsh -NoProfile -File .github/probe/explorer-rename2.ps1
+      - name: Upload rename artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: explorer2-rename
+          path: C:\probe\rename2
+          retention-days: 21
+          if-no-files-found: warn
