@@ -58,7 +58,7 @@ jobs:
             @{ Name='extra_large'; Fvm=1; IconSize=256 },
             @{ Name='large'; Fvm=1; IconSize=96 },
             @{ Name='medium'; Fvm=1; IconSize=48 },
-            @{ Name='small'; Fvm=1; IconSize=16 },
+            @{ Name='small'; Fvm=2; IconSize=$null },
             @{ Name='list'; Fvm=3; IconSize=$null },
             @{ Name='details'; Fvm=4; IconSize=$null },
             @{ Name='tiles'; Fvm=6; IconSize=$null },
@@ -74,6 +74,41 @@ jobs:
           }
           try { $ew.Quit() } catch {}
 
+          # Mixed sample: one long name (3 lines at 100 %) among short ones, to see whether
+          # Explorer grows only that row or every row of the icon views.
+          $mixed = 'C:\probe\mixed'
+          Remove-Item $mixed -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Path $mixed -Force | Out-Null
+          1..23 | ForEach-Object { Set-Content -LiteralPath (Join-Path $mixed ('T{0:d3}.xlsx' -f $_)) -Value 'x' }
+          Set-Content -LiteralPath (Join-Path $mixed 'this_is_a_very_long_file_name_that_wraps_onto_three_lines_in_medium_and_large_views_abcdefghijklmnopqrstuvwxyz.xlsx') -Value 'x'
+          Get-ChildItem $mixed | ForEach-Object { $_.LastWriteTime = $when }
+          $shell.Open($mixed)
+          $mw = $null
+          for ($i=0; $i -lt 30 -and -not $mw; $i++) {
+            $mw = $shell.Windows() | Where-Object { $_.LocationURL -like '*probe/mixed*' } | Select-Object -First 1
+            if (-not $mw) { Start-Sleep -Milliseconds 500 }
+          }
+          if ($mw) {
+            $mh = [IntPtr]$mw.HWND
+            [Win32.CNative]::SetForegroundWindow($mh) | Out-Null
+            [Win32.CNative]::MoveWindow($mh, 0, 0, 1024, 740, $true) | Out-Null
+            Start-Sleep -Seconds 2
+            foreach ($mode in @(
+              @{ Name='extra_large'; Fvm=1; IconSize=256 },
+              @{ Name='large'; Fvm=1; IconSize=96 },
+              @{ Name='medium'; Fvm=1; IconSize=48 },
+              @{ Name='tiles'; Fvm=6; IconSize=$null }
+            )) {
+              $doc = $mw.Document
+              try { $doc.CurrentViewMode = [int]$mode.Fvm } catch {}
+              if ($null -ne $mode.IconSize) { try { $doc.IconSize = [int]$mode.IconSize } catch {} }
+              Start-Sleep -Milliseconds 1500
+              Save-Screen (Join-Path $env:GITHUB_WORKSPACE ("expcm-" + $mode.Name + ".png"))
+              Write-Host "captured mixed $($mode.Name)"
+            }
+            try { $mw.Quit() } catch {}
+          }
+
           # Record what the runner and its Explorer report, for the notes.
           "UseCompactMode = $((Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name UseCompactMode).UseCompactMode)" | Out-File expc-info.txt
           (Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, BuildNumber | Format-List | Out-String) | Out-File expc-info.txt -Append
@@ -83,6 +118,7 @@ jobs:
           name: explorer-compact-layouts
           path: |
             expc-short-*.png
+            expcm-*.png
             expc-info.txt
           retention-days: 14
           if-no-files-found: warn
