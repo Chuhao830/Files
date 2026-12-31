@@ -1,0 +1,68 @@
+name: Explorer full measure 5 (final gaps)
+
+# Fifth round on windows-latest (96 DPI, 1024x740, compact=1). Attacks the
+# seven gaps left by round 4. Application code is NOT touched.
+#  - menus:      Sort by / Group by submenu popup layers (top-level window
+#                enumeration + RawView UIA tree + keyboard expansion), GroupBy
+#                via IShellFolderViewDual for 6 dimensions, group headers/collapse.
+#  - navigation: navigation pane splitter coordinate scan + child window classes,
+#                tooltip real rectangle (popup windows + pixel diff over time),
+#                search-results mode raw descendants, multi-tab chrome geometry.
+#  - env:        aggressive DPI registry retry with explorer restart, real font
+#                scaling via SPI_SETICONTITLELOGFONT, icon spacing via
+#                SPI_SETICONMETRICS, high contrast via SPI_SETHIGHCONTRAST,
+#                Chinese MUI capability checks.
+on:
+  workflow_dispatch:
+
+jobs:
+  menus:
+    runs-on: windows-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run menus and grouping probe
+        shell: pwsh
+        run: pwsh -NoProfile -File .github/probe/explorer-menus5.ps1
+      - name: Upload menus artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: explorer5-menus
+          path: C:\probe\v5\shots-menus
+          retention-days: 21
+          if-no-files-found: warn
+
+  navigation:
+    runs-on: windows-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run navigation tooltip search tabs probe
+        shell: pwsh
+        run: pwsh -NoProfile -File .github/probe/explorer-navigation5.ps1
+      - name: Upload navigation artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: explorer5-navigation
+          path: C:\probe\v5\shots-nav
+          retention-days: 21
+          if-no-files-found: warn
+
+  env:
+    runs-on: windows-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run environment limits probe
+        shell: pwsh
+        run: pwsh -NoProfile -File .github/probe/explorer-env5.ps1
+      - name: Upload env artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: explorer5-env
+          path: C:\probe\v5\shots-env
+          retention-days: 21
+          if-no-files-found: warn
