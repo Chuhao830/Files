@@ -2162,6 +2162,51 @@ class MainActivity : Activity() {
         }
     }
 
+    /** The received file deleted last, as (file in the trash, where it came from). */
+    private var lastDeleted: Pair<File, File>? = null
+
+    private fun confirmDeleteReceived(path: File) {
+        val what = if (path.isDirectory) "「${path.name}」和它里面的全部内容" else "「${path.name}」"
+        AlertDialog.Builder(this)
+            .setTitle("删除接收的文件")
+            .setMessage("将从手机删除$what，删掉后 8 秒内可以在列表上方撤销。")
+            .setPositiveButton("删除") { _, _ -> trashReceived(path) }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    private fun trashReceived(path: File) {
+        val trash = File(cacheDir, "trash").apply { mkdirs() }
+        val moved = File(trash, "${System.currentTimeMillis()}-${path.name}")
+        if (!path.renameTo(moved)) {
+            Toast.makeText(this, "删除失败：${path.name} 可能正被其他应用占用", Toast.LENGTH_SHORT).show()
+            return
+        }
+        lastDeleted = moved to path
+        renderHistory()
+        Toast.makeText(this, "已删除，8 秒内可撤销", Toast.LENGTH_SHORT).show()
+        Handler(Looper.getMainLooper()).postDelayed({
+            val pair = lastDeleted
+            if (pair != null && pair.first == moved) {
+                if (moved.isDirectory) moved.deleteRecursively() else moved.delete()
+                lastDeleted = null
+                renderHistory()
+            }
+        }, 8_000)
+    }
+
+    private fun undoDelete() {
+        val pair = lastDeleted ?: return
+        val (moved, original) = pair
+        if (moved.renameTo(original)) {
+            lastDeleted = null
+            Toast.makeText(this, "已恢复到原处", Toast.LENGTH_SHORT).show()
+        } else {
+            Toast.makeText(this, "恢复失败：原位置已不可写", Toast.LENGTH_SHORT).show()
+        }
+        renderHistory()
+    }
+
     private fun renderHistory() {
         runOnUiThread {
             if (!::queueLabel.isInitialized) return@runOnUiThread
@@ -2187,6 +2232,23 @@ class MainActivity : Activity() {
                 statSpeed.text = if (avg <= 0.0) "—" else if (avg >= 1024 * 1024) String.format(Locale.US, "%.1f MB/s", avg / 1024 / 1024) else String.format(Locale.US, "%.0f KB/s", avg / 1024)
             }
             historyBox.removeAllViews()
+            // A deleted received file sits in the trash for a few seconds: the strip above the list brings it back.
+            lastDeleted?.let { pair ->
+                historyBox.addView(LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    background = rounded(Theme.cardAlt, 6)
+                    setPadding(dp(10), dp(6), dp(10), dp(6))
+                    addView(TextView(this@MainActivity).apply {
+                        text = "已删除「${pair.second.name}」，还能撤销"
+                        textSize = 12f
+                        setTextColor(Theme.textSecondary)
+                    }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                    val undo = styledButton("撤销", false)
+                    undo.setOnClickListener { undoDelete() }
+                    addView(undo, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+                }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(6) })
+            }
             if (historyToggleBtn != null) historyToggleBtn?.isEnabled = history.isNotEmpty()
             if (filtered.isEmpty()) {
                 historyBox.addView(TextView(this).apply {
@@ -2238,6 +2300,12 @@ class MainActivity : Activity() {
                     val retry = styledButton("重试发送", false)
                     retry.setOnClickListener { retryHistory(h) }
                     row.addView(retry, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
+                }
+                if (h.direction == "receive" && h.ok) {
+                    val received = File(h.detail)
+                    if (received.exists()) {
+                        row.setOnLongClickListener { confirmDeleteReceived(received); true }
+                    }
                 }
                 historyBox.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                     topMargin = dp(4); bottomMargin = dp(4)
