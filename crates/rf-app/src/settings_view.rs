@@ -7311,7 +7311,7 @@ mod placement_tests {
         assert_eq!(on("general", "Dil"), None, "the language stays on the page's own sub-page");
         assert_eq!(on("files", "Arşivleri klasör gibi aç").as_deref(), Some("FilesArchives"));
         assert_eq!(on("files", "Hızlı arama dizini").as_deref(), Some("FileSearch"));
-        assert_eq!(on("files", "Boyut biçimi").as_deref(), Some("GeneralLanguage"));
+        assert_eq!(on("files", "Boyut biçimi").as_deref(), Some("FilesSizes"), "the size format sits with the disk-space cards");
         assert_eq!(on("files", "Silmeden önce onay iste").as_deref(), Some("FilesDelete"));
         assert_eq!(on("advanced", "Kopyaları doğrula").as_deref(), Some("FilesCopy"));
         assert_eq!(on("advanced", "Günlük dosyası").as_deref(), Some("Diagnostics"));
