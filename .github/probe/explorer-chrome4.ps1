@@ -46,35 +46,35 @@ $iv = Get-IV4 $w
 Log 'chrome init done'
 
 # ---------------------------------------------------------------- 1. navigation pane
-Try4 'navpane-tree' {
+try {
   $t = Full-Tree4 $w 'navpane-tree'
   $nav = @($t | Where-Object { $_.name -match 'Home|Gallery|Desktop|Downloads|Documents|Pictures|Music|Videos|This PC|Network|Quick|Navigation|OneDrive|Linux|Temp' })
   Save-Json ([ordered]@{ tag = 'navpane-items'; nodes = $nav }) (Join-Path $shots 'navpane-items.json')
-}
-Try4 'navpane-width-drag' {
+} catch { Log ("ERR navpane-tree :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
+try {
   Mouse-Drag 168 400 260 400 (Join-Path $shots 'navpane-drag-mid.png') 12 500
   Snap4 $w $shots 'navpane-resized' 0 $true
   Mouse-Drag 260 400 168 400 '' 12 500
   Snap4 $w $shots 'navpane-restored'
-}
-Try4 'navpane-expand' {
+} catch { Log ("ERR navpane-width-drag :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
+try {
   Mouse-Click 30 220   # This PC expander area
   Start-Sleep -Milliseconds 400
   Full-Tree4 $w 'navpane-expanded'
   Shot4 $shots 'navpane-expanded-shot'
-}
+} catch { Log ("ERR navpane-expand :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
 
 # ---------------------------------------------------------------- 2. address bar breadcrumbs
-Try4 'addressbar' {
+try {
   Full-Tree4 $w 'addressbar-tree'
   Mouse-Click 300 60
   Start-Sleep -Milliseconds 350
   Full-Tree4 $w 'addressbar-clicked'
   Snap-Menu4 $shots 'breadcrumb-menu'
-}
+} catch { Log ("ERR addressbar :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
 
 # ---------------------------------------------------------------- 3. search box & search results
-Try4 'search' {
+try {
   Close-Menus
   Mouse-Click 880 60
   Start-Sleep -Milliseconds 300
@@ -87,10 +87,10 @@ Try4 'search' {
   Tap-Key 0x1B
   Start-Sleep -Milliseconds 600
   Snap4 $w $shots 'search-closed'
-}
+} catch { Log ("ERR search :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
 
 # ---------------------------------------------------------------- 4. tabs
-Try4 'tabs' {
+try {
   Send-Combo 0x11 0x54 900   # Ctrl+T new tab
   Snap4 $w $shots 'tab-2' 0 $true
   Full-Tree4 $w 'tabs-tree'
@@ -100,10 +100,17 @@ Try4 'tabs' {
   Snap4 $w $shots 'tab-back'
   # NOTE: do not send Ctrl+W here - it closes the only Explorer window and
   # invalidates $w.HWND for every following block.
-}
+} catch { Log ("ERR tabs :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
+# Tab operations can invalidate the COM window object; re-acquire it in script scope.
+$w = Open-Explorer $sample 'chrome'
+Size4 $w 1024 740
+Focus-List $w
+Switch-View $w $script:Modes[5] | Out-Null
+$iv = Get-IV4 $w
+Log 'chrome window re-acquired after tabs'
 
 # ---------------------------------------------------------------- 5. legacy "Show more options" menu
-Try4 'legacy-menu' {
+try {
   Close-Menus
   $c = Get-ItemCenter $iv 'T001.xlsx'
   if ($c) { Mouse-Click ([int]$c.x) ([int]$c.y) 'right' }
@@ -114,30 +121,30 @@ Try4 'legacy-menu' {
   $m2 = Snap-Menu4 $shots 'legacy-menu'
   Save-Json ([ordered]@{ tag = 'legacy-menu-items'; first = $m1; legacy = $m2 }) (Join-Path $shots 'legacy-menu-items.json')
   Close-Menus
-}
+} catch { Log ("ERR legacy-menu :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
 
 # ---------------------------------------------------------------- 6. header context menu retry
-Try4 'header-ctx' {
+try {
   Close-Menus
   Mouse-Click 300 148 'right'
   Start-Sleep -Milliseconds 500
   Snap-Menu4 $shots 'header-ctx-menu'
   Full-Tree4 $w 'header-ctx-tree'
   Close-Menus
-}
+} catch { Log ("ERR header-ctx :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
 
 # ---------------------------------------------------------------- 7. column filter dropdown
-Try4 'filter-dropdown' {
+try {
   Close-Menus
   Mouse-Click 431 148
   Start-Sleep -Milliseconds 600
   Snap-Menu4 $shots 'filter-dropdown'
   Full-Tree4 $w 'filter-dropdown-tree'
   Close-Menus
-}
+} catch { Log ("ERR filter-dropdown :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
 
 # ---------------------------------------------------------------- 8. Sort by / Group by submenus
-Try4 'sortby-submenu' {
+try {
   Close-Menus
   Mouse-Click 900 600 'right'
   Start-Sleep -Milliseconds 400
@@ -145,15 +152,15 @@ Try4 'sortby-submenu' {
   Hover-MenuItem 'Sort by' 900 | Out-Null
   Snap-Menu4 $shots 'sortby-submenu'
   Close-Menus
-}
-Try4 'groupby-submenu' {
+} catch { Log ("ERR sortby-submenu :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
+try {
   Close-Menus
   Mouse-Click 900 600 'right'
   Start-Sleep -Milliseconds 400
   Hover-MenuItem 'Group by' 900 | Out-Null
   Snap-Menu4 $shots 'groupby-submenu'
   Close-Menus
-}
+} catch { Log ("ERR groupby-submenu :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
 foreach ($g in @('Name', 'Date modified', 'Type', 'Size')) {
   Try4 "group-$g" {
     Close-Menus
@@ -170,7 +177,7 @@ foreach ($g in @('Name', 'Date modified', 'Type', 'Size')) {
     Close-Menus
   }
 }
-Try4 'group-headers-collapse' {
+try {
   Close-Menus
   Mouse-Click 900 600 'right'
   Start-Sleep -Milliseconds 350
@@ -189,10 +196,10 @@ Try4 'group-headers-collapse' {
   Hover-MenuItem 'Group by' 800 | Out-Null
   Invoke-MenuItem 'None' 900 | Out-Null
   Close-Menus
-}
+} catch { Log ("ERR group-headers-collapse :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
 
 # ---------------------------------------------------------------- 9. column double-click autofit retry
-Try4 'column-autofit' {
+try {
   Close-Menus
   Snap-Header4 $w 'col-before-dbl'
   DoubleClick4 440 148     # Name / Date modified boundary
@@ -204,6 +211,6 @@ Try4 'column-autofit' {
   # restore by dragging the boundary back
   $h = @(Get-HeaderCols (Get-Root4 $w))
   Log "autofit columns: $(($h | ForEach-Object { $_.name + '=' + $_.w }) -join ', ')"
-}
+} catch { Log ("ERR column-autofit :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
 
 Log 'CHROME4 DONE'

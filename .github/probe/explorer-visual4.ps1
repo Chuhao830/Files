@@ -58,7 +58,7 @@ $vm = Switch-View $w $script:Modes[5]   # details
 Log "visual init vm=$($vm.vm)"
 
 # ---------------------------------------------------------------- 1. isolated hover
-Try4 'hover-clean' {
+try {
   Clear-Selection $iv
   Mouse-Move 330 230; Start-Sleep -Milliseconds 500
   Snap4 $w $shots 'hover-details-clean' 0 $false @{ note = 'no selection, mouse on row 3 (y=209..230)' }
@@ -69,7 +69,7 @@ Try4 'hover-clean' {
   Mouse-Move 330 272; Start-Sleep -Milliseconds 600
   Snap4 $w $shots 'hover-vs-selected' 0 $false @{ note = 'T001 selected (row 4), mouse on row 6' }
   Shot4 $shots 'hover-vs-selected-late'
-}
+} catch { Log ("ERR hover-clean :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
 foreach ($mi in @(4, 2, 7, 6)) {   # list, medium, content, tiles
   Try4 "hover-view-$mi" {
     $m = $script:Modes[$mi]; Switch-View $w $m | Out-Null
@@ -82,7 +82,7 @@ foreach ($mi in @(4, 2, 7, 6)) {   # list, medium, content, tiles
 Switch-View $w $script:Modes[5] | Out-Null
 
 # ---------------------------------------------------------------- 2. focus rectangle
-Try4 'focus-tab' {
+try {
   Clear-Selection $iv
   Focus-List $w
   for ($i = 1; $i -le 6; $i++) {
@@ -101,7 +101,7 @@ Try4 'focus-tab' {
   Start-Sleep -Milliseconds 250
   Snap-Focus4 $shots 'focus-keyboard-down'
   Snap4 $w $shots 'focus-keyboard-down-state'
-}
+} catch { Log ("ERR focus-tab :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
 
 # ---------------------------------------------------------------- 3. dark theme clean selection + hover
 try {
@@ -129,11 +129,11 @@ try {
   Focus-List $w
   Switch-View $w $script:Modes[5] | Out-Null
   $iv = Get-IV4 $w
-} catch { Log "ERR dark-clean :: $($_.Exception.Message)" }
+} catch { Log ("ERR dark-clean :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
 Log 'dark-clean done (top-level scope, w refreshed)'
 
 # ---------------------------------------------------------------- 4. scrollbar auto-hide timing (pixel scan)
-Try4 'scrollbar-timing' {
+try {
   Clear-Selection $iv
   Focus-List $w
   Mouse-Wheel -120 3
@@ -149,10 +149,10 @@ Try4 'scrollbar-timing' {
   Mouse-Move 1007 300; Start-Sleep -Milliseconds 400
   $p = Join-Path $shots 'sbt-hover.png'; Save-Screen $p
   Save-Json ([ordered]@{ tag = 'sbt-hover'; scan = (Scan-SB4 $p) }) (Join-Path $shots 'sbt-hover.json')
-}
+} catch { Log ("ERR scrollbar-timing :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
 
 # ---------------------------------------------------------------- 5. exact wheel step
-Try4 'wheel-steps' {
+try {
   Focus-List $w
   Send-Combo 0x11 0x24 300   # Ctrl+Home
   Snap4 $w $shots 'wheel-step-0'
@@ -160,10 +160,10 @@ Try4 'wheel-steps' {
     Mouse-Wheel -120 1
     Snap4 $w $shots "wheel-step-$i"
   }
-}
+} catch { Log ("ERR wheel-steps :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
 
 # ---------------------------------------------------------------- 6. sort arrows (crop + pixel)
-Try4 'sort-arrows' {
+try {
   Focus-List $w
   $head = @(Get-HeaderCols (Get-Root4 $w))
   Save-Json ([ordered]@{ tag = 'sort-arrow-cols'; columns = $head }) (Join-Path $shots 'sort-arrow-cols.json')
@@ -177,10 +177,10 @@ Try4 'sort-arrows' {
   $p2 = Join-Path $shots 'sort-arrow-2.png'; Save-Screen $p2
   Crop4 $p2 (Join-Path $shots 'sort-arrow-2-crop.png') 168 136 272 25
   Snap4 $w $shots 'sort-arrow-2-state'
-}
+} catch { Log ("ERR sort-arrows :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
 
 # ---------------------------------------------------------------- 7. cut / undo / F5 / external file change / empty folder
-Try4 'cut-undo' {
+try {
   Focus-List $w
   Clear-Selection $iv
   Click-Item4 $w 'T001.xlsx'
@@ -189,8 +189,8 @@ Try4 'cut-undo' {
   Shot4 $shots 'cut-state-late'
   Send-Combo 0x11 0x5A 500    # Ctrl+Z
   Snap4 $w $shots 'undo-state'
-}
-Try4 'f5-file-change' {
+} catch { Log ("ERR cut-undo :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
+try {
   $nf = Join-Path $sample 'NEW_AFTER_PROBE.txt'
   New-File $sample 'NEW_AFTER_PROBE.txt' 32
   Start-Sleep -Milliseconds 250
@@ -201,8 +201,8 @@ Try4 'f5-file-change' {
   Tap-Key 0x74
   Start-Sleep -Milliseconds 600
   Snap4 $w $shots 'after-f5-delete'
-}
-Try4 'empty-folder' {
+} catch { Log ("ERR f5-file-change :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
+try {
   $we = Open-Explorer $empty 'empty'
   Size4 $we 1024 740
   Focus-List $we
@@ -210,10 +210,10 @@ Try4 'empty-folder' {
     Switch-View $we $m | Out-Null
     Snap4 $we $shots "empty-$($m.Name)" 0 $true
   }
-}
+} catch { Log ("ERR empty-folder :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
 
 # ---------------------------------------------------------------- 8. thumbnail loading placeholder
-Try4 'thumbnails' {
+try {
   $thumb = Join-Path $root 'thumb'; Ensure-Dir $thumb
   # real 256x256 PNG and JPG via System.Drawing
   $bmp = New-Object System.Drawing.Bitmap 256, 256
@@ -234,6 +234,6 @@ Try4 'thumbnails' {
   Start-Sleep -Seconds 3
   Shot4 $shots 'thumbnail-loaded'
   Snap4 $wt $shots 'thumbnail-loaded-state'
-}
+} catch { Log ("ERR thumbnails :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
 
 Log 'VISUAL4 DONE'

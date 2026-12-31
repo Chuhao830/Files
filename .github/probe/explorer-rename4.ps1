@@ -108,7 +108,7 @@ foreach ($nm in $preselect) {
 }
 
 # ---------------------------------------------------------------- 2. CJK / IME-equivalent input
-Try4 'ime-cjk' {
+try {
   Close-Menus
   Open-Rename4 $w 'A.xlsx' | Out-Null
   Send-Paste '中文重命名测试_文件'
@@ -117,8 +117,8 @@ Try4 'ime-cjk' {
   Tap-Key 0x0D
   Start-Sleep -Milliseconds 600
   Snap4 $w $shots 'ime-committed' 0 $true
-}
-Try4 'ime-emoji-fullwidth' {
+} catch { Log ("ERR ime-cjk :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
+try {
   Close-Menus
   $nm = @(Cur-Items4 $w) | Where-Object { $_ -like '中文重命名测试*' } | Select-Object -First 1
   if (-not $nm) { $nm = 'A.xlsx' }
@@ -129,7 +129,7 @@ Try4 'ime-emoji-fullwidth' {
   Tap-Key 0x0D
   Start-Sleep -Milliseconds 600
   Snap4 $w $shots 'ime-mixed-committed' 0 $true
-}
+} catch { Log ("ERR ime-emoji-fullwidth :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
 
 # ---------------------------------------------------------------- 3. illegal characters / reserved names / boundary names
 $names4 = @(
@@ -160,7 +160,7 @@ foreach ($nn in $names4) {
 }
 
 # ---------------------------------------------------------------- 4. clean new-folder duplicate dialog
-Try4 'newfolder-dup-clean' {
+try {
   $d2 = New-Sample4 'v2'
   Restart-Explorer
   $w2 = Open-Explorer $d2 'v2'
@@ -182,10 +182,10 @@ Try4 'newfolder-dup-clean' {
   Save-Json ([ordered]@{ tag = 'newfolder-dup-clean'; tree = $t; items = @(Cur-Items4 $w2) }) (Join-Path $shots 'newfolder-dup-clean.json')
   Shot4 $shots 'newfolder-dup-clean'
   Close-Menus
-}
+} catch { Log ("ERR newfolder-dup-clean :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
 
 # ---------------------------------------------------------------- 5. Medium view: CJK long name wrapping in the rename box
-Try4 'medium-cjk-long' {
+try {
   $d3 = New-Sample4 'v3'
   Restart-Explorer
   $w3 = Open-Explorer $d3 'v3'
@@ -197,6 +197,6 @@ Try4 'medium-cjk-long' {
   Start-Sleep -Milliseconds 500
   Snap-Rename4 $w3 'medium-cjk-long'
   Tap-Key 0x1B
-}
+} catch { Log ("ERR medium-cjk-long :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
 
 Log 'RENAME4 DONE'
