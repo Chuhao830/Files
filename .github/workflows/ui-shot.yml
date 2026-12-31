@@ -197,6 +197,11 @@ jobs:
             Start-Sleep -Seconds 1
             Write-Host "Captured $($mode.Name) ($((Get-Item $shotPath).Length) bytes)"
           }
+      - name: Layout geometry of this build
+        shell: pwsh
+        run: |
+          & C:\shot\files\Files.exe --geometry 2 | Out-File -FilePath geometry.json -Encoding utf8
+          Get-Content geometry.json
       - name: Layout flyout interaction (four icon layouts)
         shell: pwsh
         run: |
@@ -598,6 +603,7 @@ jobs:
           path: |
             files-*.png
             files-*.log
+            geometry.json
             files-*-layout.json
             explorer-*.png
             explorer-view.log
