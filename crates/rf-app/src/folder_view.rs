@@ -5600,48 +5600,6 @@ impl FolderView {
             .clamp(1, RENAME_MAX_LINES);
     }
 
-    /// Number of metadata lines shown under a tile in this folder's uniform row height. Files use
-    /// the enabled type/size/date switches; folders use them only when the separate folder-facts
-    /// switch is on. A folder containing only directories therefore reserves no metadata lines.
-    fn explorer_fact_lines(&self) -> usize {
-        let file_lines = crate::settings::card_fact_lines() as usize;
-        let folder_lines = if crate::settings::card_fact_folder() {
-            file_lines
-        } else {
-            0
-        };
-        let mut has_file = false;
-        let mut has_folder = false;
-        for entry in &self.entries {
-            if entry.is_dir() {
-                has_folder = true;
-            } else {
-                has_file = true;
-            }
-        }
-        if has_file {
-            file_lines
-        } else if has_folder {
-            folder_lines
-        } else {
-            file_lines
-        }
-    }
-
-    /// Height of one label plus its metadata block in Tiles. The name is a single wrapped
-    /// element, while each metadata line is a separate flex child, so the gaps run between the
-    /// name and every fact and between adjacent facts.
-    fn explorer_tile_text_height(&self) -> f32 {
-        let name_lines = crate::settings::tile_name_lines().clamp(1, 4) as f32;
-        let facts = self.explorer_fact_lines() as f32;
-        let gap = f32::from(self.spacing_step().line_gap);
-        let mut height = EXPLORER_TILE_LINE * name_lines;
-        if facts > 0. {
-            height += facts * EXPLORER_TILE_LINE + facts * gap;
-        }
-        height
-    }
-
     /// The text column's height matches the flex column. Explorer's 12 px name and
     /// metadata use a 16 px line box; `line_gap` is the optional additional spacing.
     const fn explorer_text_height(
@@ -5663,8 +5621,8 @@ impl FolderView {
         let base = match self.view_kind() {
             ViewKind::SmallIcons if self.grid_style == GridStyle::Tiles => 10.,
             ViewKind::MediumIcons if self.grid_style == GridStyle::Tiles => 7.,
-            ViewKind::LargeIcons if self.grid_style == GridStyle::Tiles => 10.,
-            ViewKind::ExtraLargeIcons if self.grid_style == GridStyle::Tiles => 125.,
+            ViewKind::LargeIcons if self.grid_style == GridStyle::Tiles => 11.,
+            ViewKind::ExtraLargeIcons if self.grid_style == GridStyle::Tiles => 1.,
             _ => return self.spacing_gap(),
         };
         px((base + f32::from(self.spacing_gap()) - 4.).max(1.))
@@ -5673,9 +5631,13 @@ impl FolderView {
     /// How many wrapped name lines Explorer gives each icon-grid view before ellipsis.
     fn explorer_icon_grid_name_lines(&self) -> usize {
         match self.view_kind() {
-            ViewKind::SmallIcons | ViewKind::ExtraLargeIcons => 1,
-            ViewKind::LargeIcons => 3,
-            ViewKind::MediumIcons => 4,
+            // Explorer's compact icon grids have 21 px rows (medium 69, large 117,
+            // extra-large 277 px pitches): a 16 px first name line and no room for a second.
+            // Longer names end in an ellipsis, as they do in Explorer's compact mode.
+            ViewKind::SmallIcons
+            | ViewKind::MediumIcons
+            | ViewKind::LargeIcons
+            | ViewKind::ExtraLargeIcons => 1,
             _ => 2 + extra_name_lines(),
         }
     }
@@ -5738,29 +5700,15 @@ impl FolderView {
                     + (self.name_line_h - CARD_NAME_LINE).max(0.) * 2.
             }
             GridStyle::ExplorerTiles => {
-                let vertical_pad = if crate::settings::compact_items() {
-                    0.
-                } else {
-                    EXPLORER_TILE_VERT_PAD
-                };
-                let text_height =
-                    self.explorer_tile_text_height() + vertical_pad * 2.;
-                let icon_height = icon + vertical_pad * 2.;
-                icon_height
-                    .max(text_height)
-                    .max(EXPLORER_TILE_ICON_BASE + vertical_pad * 2.)
-                    // Explorer's Tiles rows are 57-58 px: a 48 px picture, two name lines and two
-                    // facts on 14 px lines, and a 2 px gap — not the spacing step's wider one.
-                    + EXPLORER_TILE_ROW_GAP
+                // Explorer's compact Tiles rows are 56 px apart: a 48 px picture, two name lines
+                // and the type and size lines on 14 px lines. The row stays fixed so every tile
+                // keeps Explorer's 56 px pitch (a long name ends in an ellipsis).
+                EXPLORER_TILE_ROW_H
             }
             GridStyle::Content => {
-                // Explorer Content draws the name and one metadata line in a fixed 48 px row pitch
-                // (UIA item 810x49, rows every 48 px), however many facts the switches enable.
-                if crate::settings::compact_items() {
-                    LIST_ROW_COMPACT
-                } else {
-                    EXPLORER_CONTENT_ROW_H - 1.
-                }
+                // Explorer's compact Content rows are 48 px apart (two metadata lines at the right,
+                // date modified above size), whatever the switches enable.
+                EXPLORER_CONTENT_ROW_H - 1.
             }
             // (List is measured above by `explorer_icon_grid_height`, the same 20 + 1 px compact line
             // as Explorer's small icons; the arm stays so the match covers every GridStyle.)
@@ -7141,15 +7089,12 @@ impl FolderView {
             .collect::<Vec<_>>();
         let content_size = size_fact.clone();
         let content_date = date_fact.clone();
-        let mut facts = [type_fact, size_fact, date_fact.clone()]
+        let facts = [type_fact, size_fact, date_fact.clone()]
             .into_iter()
             .flatten()
             .collect::<Vec<_>>();
-        // Explorer's Tiles item is 250x52: a 48 px picture, two name lines and ONE metadata line that holds both
-        // the type and the size ("XLSX 文件 · 319 KB"). Stacking them made every tile 8 px taller than Explorer's.
-        if style == GridStyle::ExplorerTiles && facts.len() > 1 {
-            facts = vec![facts.join(" · ")];
-        }
+        // Explorer's compact Tiles item is 250x52: a 48 px picture, two name lines and the type
+        // and size on their own 14 px lines ("XLSX File", "3 bytes"), as Explorer stacks them.
         // Settings › "Size under the name" (discussion 529): a file's size, a folder's when it is known; a folder shows it only
         // while the folder facts switch is on.
         let size_line = (style == GridStyle::Tiles
@@ -7434,9 +7379,11 @@ impl FolderView {
                                     } else {
                                         self.name_line_h
                                     }))
-                                    .line_clamp(usize::from(
-                                        crate::settings::tile_name_lines().clamp(2, 4),
-                                    ))
+                                    .line_clamp(if explorer_tiles {
+                                        2
+                                    } else {
+                                        usize::from(crate::settings::tile_name_lines().clamp(2, 4))
+                                    })
                                     .overflow_hidden()
                                     .text_ellipsis()
                                     .when(dim, |d| d.opacity(0.6))
@@ -7517,28 +7464,24 @@ impl FolderView {
                                 })
                                 .child(content_name)
                         })
-                        .when_some(content_size, |d, size| {
+                        .when(content_date.is_some() || content_size.is_some(), |d| {
+                            // Explorer's Content view stacks the modified date above the size on
+                            // two right-aligned lines at the row's right edge.
                             d.child(
-                                div()
-                                    .w(px(88.))
+                                v_flex()
+                                    .w(px(210.))
                                     .flex_shrink_0()
+                                    .items_end()
+                                    .gap(px(0.))
                                     .text_size(px(12.))
-                                    .text_right()
-                                    .whitespace_nowrap()
+                                    .line_height(px(14.))
                                     .text_color(p.text_secondary)
-                                    .child(size),
-                            )
-                        })
-                        .when_some(content_date, |d, date| {
-                            d.child(
-                                div()
-                                    .w(px(132.))
-                                    .flex_shrink_0()
-                                    .text_size(px(12.))
-                                    .text_right()
-                                    .whitespace_nowrap()
-                                    .text_color(p.text_secondary)
-                                    .child(date),
+                                    .when_some(content_date, |d, date| {
+                                        d.child(div().whitespace_nowrap().child(date))
+                                    })
+                                    .when_some(content_size, |d, size| {
+                                        d.child(div().whitespace_nowrap().child(size))
+                                    }),
                             )
                         })
                         .children(mark)
@@ -14051,16 +13994,16 @@ impl ViewKind {
             ViewKind::MediumIcons => (
                 EXPLORER_MEDIUM_ICON_CELL_W,
                 EXPLORER_MEDIUM_ICON_CELL_W + (7. + gap - 4.).max(1.),
-                explorer_icon_grid_pitch(icon, 4) + row_extra.max(0.),
+                explorer_icon_grid_pitch(icon, 1) + row_extra.max(0.),
             ),
             ViewKind::LargeIcons => (
                 EXPLORER_LARGE_ICON_CELL_W,
-                EXPLORER_LARGE_ICON_CELL_W + (10. + gap - 4.).max(1.),
-                explorer_icon_grid_pitch(icon, 3) + row_extra.max(0.),
+                EXPLORER_LARGE_ICON_CELL_W + (11. + gap - 4.).max(1.),
+                explorer_icon_grid_pitch(icon, 1) + row_extra.max(0.),
             ),
             ViewKind::ExtraLargeIcons => (
                 EXPLORER_EXTRA_LARGE_ICON_CELL_W,
-                EXPLORER_EXTRA_LARGE_ICON_CELL_W + (125. + gap - 4.).max(1.),
+                EXPLORER_EXTRA_LARGE_ICON_CELL_W + (1. + gap - 4.).max(1.),
                 explorer_icon_grid_pitch(icon, 1) + row_extra.max(0.),
             ),
             ViewKind::Tiles => (
@@ -14078,9 +14021,9 @@ impl ViewKind {
     }
 }
 
-/// The row pitch of Explorer's three icon grids, from its own item rectangles: a 48/96/256 px picture, the 4 px
-/// gap under it, a 16 px first name line, 15 px for every further one, and the 1 px between rows. UIA measures
-/// 114 (medium, 4 lines), 147 (large, 3) and 277 (extra-large, 1).
+/// The row pitch of Explorer's three icon grids in compact mode: a 48/96/256 px picture, the 4 px gap under it,
+/// a 16 px first name line, 15 px for every further one, and the 1 px between rows. Measured on Explorer's compact
+/// view: 69 (medium, 1 line), 117 (large, 1 line) and 277 (extra-large, 1 line).
 fn explorer_icon_grid_pitch(icon: f32, lines: usize) -> f32 {
     let lines = lines.max(1) as f32;
     icon + EXPLORER_ICON_LABEL_GAP
@@ -14199,9 +14142,11 @@ const DEFAULT_GRID_SIZE: u8 = 2;
 /// Details row heights for the "Size" slider (30 = the classic one; 22 = as tight as File Explorer's compact rows, asked for on Threads).
 pub(crate) const ROW_SIZES: [f32; 7] = [20., 25., 30., 36., 42., 48., 54.];
 /// The same with "Compact items" on (Explorer's compact view: its rows are 22 px at the default size).
-const COMPACT_ROW_SIZES: [f32; 7] = [18., 21., 25., 29., 34., 39., 44.];
-/// The same with File Explorer's measures (`explorer_metrics`): its Details rows are 28 px apart at 100 % (Windows 11, classic look).
-const EXPLORER_ROW_SIZES: [f32; 7] = [20., 24., 28., 34., 40., 46., 52.];
+const COMPACT_ROW_SIZES: [f32; 7] = [14., 17., 21., 24., 28., 33., 38.];
+/// File Explorer's compact Details rows: 21 px apart at 100 % (the same rhythm as its List and small icons).
+const EXPLORER_ROW_SIZES: [f32; 7] = [15., 18., 21., 25., 29., 34., 39.];
+/// Explorer's compact Tiles row pitch: a 48 px picture and two name + type + size lines on 14 px lines.
+const EXPLORER_TILE_ROW_H: f32 = 56.;
 /// What "Compact items" takes off a tile's height: the picture's 4 px frame, the 4 px gap under it and 4 of the cell's 8 px padding.
 const COMPACT_TILE_SAVE: f32 = 12.;
 /// A line of the List layout: Explorer's compact 20 px row plus its 1 px gap (rows 21 px apart,
@@ -14209,8 +14154,6 @@ const COMPACT_TILE_SAVE: f32 = 12.;
 const LIST_ROW: f32 = EXPLORER_SMALL_ICON_ROW_H + EXPLORER_ICON_ROW_GAP;
 /// The List row with "Compact items" on (4 px less than the 21 px baseline).
 const LIST_ROW_TIGHT: f32 = 17.;
-/// Content's row with "Compact items" on (as before: 24 px).
-const LIST_ROW_COMPACT: f32 = 24.;
 const DEFAULT_ROW_SIZE: u8 = 1;
 
 const SLOW_LOAD: std::time::Duration = std::time::Duration::from_millis(400);
@@ -16460,15 +16403,20 @@ mod explorer_geometry_tests {
     /// Explorer's own item rectangles and pitches, from the UIA probe of a Windows 11 Explorer at 96 DPI and the
     /// default spacing stop (`verify/layout_v1261/explorer-layout-probe.json`): icon, cell width, column pitch, row pitch.
     const UIA: [(ViewKind, f32, f32, f32, f32); 8] = [
-        (ViewKind::ExtraLargeIcons, 256., 271., 396., 277.),
-        (ViewKind::LargeIcons, 96., 105., 115., 147.),
-        (ViewKind::MediumIcons, 48., 74., 81., 114.),
+        // Explorer's compact view (UseCompactMode=1) on Windows 11, measured from its own screenshots at 96 DPI:
+        // extra-large 272 px column pitch (271 px cell + 1 px), 277 px rows; large 116/117; medium 81/69.
+        (ViewKind::ExtraLargeIcons, 256., 271., 272., 277.),
+        (ViewKind::LargeIcons, 96., 105., 116., 117.),
+        (ViewKind::MediumIcons, 48., 74., 81., 69.),
         // Small icons on the user's own Explorer: rows 21 px apart and 90 px cells for short names (a folder of long
         // names widens them to 308 px). The UIA probe's 33/102 was taken at 133 % scaling and is not that baseline.
         (ViewKind::SmallIcons, 16., 90., 92., 21.),
+        // Tiles: 250 px cell + 4 px, 56 px rows (48 px picture, two 14 px name lines, 14 px type and size lines).
         (ViewKind::Tiles, 48., 250., 254., 56.),
         (ViewKind::List, 16., 0., 0., 21.),
-        (ViewKind::Details, 16., 0., 0., 28.),
+        // Details: compact rows are 21 px apart, like Explorer's List and small icons.
+        (ViewKind::Details, 16., 0., 0., 21.),
+        // Content: 48 px rows with the date modified above the size at the right.
         (ViewKind::Content, 32., 0., 0., 48.),
     ];
 
