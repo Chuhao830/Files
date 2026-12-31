@@ -80,7 +80,7 @@ jobs:
           Remove-Item $mixed -Recurse -Force -ErrorAction SilentlyContinue
           New-Item -ItemType Directory -Path $mixed -Force | Out-Null
           1..23 | ForEach-Object { Set-Content -LiteralPath (Join-Path $mixed ('T{0:d3}.xlsx' -f $_)) -Value 'x' }
-          Set-Content -LiteralPath (Join-Path $mixed 'this_is_a_very_long_file_name_that_wraps_onto_three_lines_in_medium_and_large_views_abcdefghijklmnopqrstuvwxyz.xlsx') -Value 'x'
+          Set-Content -LiteralPath (Join-Path $mixed 'A_this_is_a_very_long_file_name_that_wraps_onto_three_lines_in_medium_and_large_views_abcdefghijklmnopqrstuvwxyz.xlsx') -Value 'x'
           Get-ChildItem $mixed | ForEach-Object { $_.LastWriteTime = $when }
           $shell.Open($mixed)
           $mw = $null
