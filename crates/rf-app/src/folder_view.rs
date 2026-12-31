@@ -13967,7 +13967,7 @@ const LIST_COL_MIN: f32 = 80.;
 const LIST_COL_FIT_MIN: f32 = 102.;
 /// Slack between the measured ink of the longest name and the column it sits in: a name that measures
 /// exactly the column's width came out as "T0…xlsx" (the truncation kicked in at the rounding).
-const LIST_FIT_MARGIN: f32 = 6.;
+const LIST_FIT_MARGIN: f32 = 15.;
 /// Explorer List's icon inset inside a column cell (measured 47 px from the pane edge: 35 px of
 /// pane gutter and padding, then the row's own 12 px).
 const LIST_ROW_LEFT_PAD: f32 = 12.;
@@ -14049,7 +14049,7 @@ impl ViewKind {
         let (cell_w, col_pitch, row_pitch) = match self {
             ViewKind::SmallIcons => (
                 EXPLORER_SMALL_ICON_CELL_W,
-                EXPLORER_SMALL_ICON_CELL_W + (10. + gap - 4.).max(1.),
+                EXPLORER_SMALL_ICON_CELL_W + (2. + gap - 4.).max(1.),
                 EXPLORER_SMALL_ICON_ROW_H + EXPLORER_ICON_ROW_GAP + row_extra.max(0.),
             ),
             ViewKind::MediumIcons => (
@@ -14140,13 +14140,13 @@ const EXPLORER_TILE_ROW_GAP: f32 = 4.;
 const EXPLORER_CONTENT_ROW_H: f32 = 49.;
 /// Explorer icon-grid cell sizes measured by UI Automation on Windows 11 at 96 DPI.
 /// Items: small 308x30, medium 74 px wide, large 105 px wide, extra-large 271x276.
-const EXPLORER_SMALL_ICON_ROW_H: f32 = 32.;
+const EXPLORER_SMALL_ICON_ROW_H: f32 = 20.;
 const EXPLORER_ICON_ROW_GAP: f32 = 1.;
-const EXPLORER_SMALL_ICON_CELL_W: f32 = 102.;
+const EXPLORER_SMALL_ICON_CELL_W: f32 = 90.;
 /// Explorer's small-icon cells grow to the longest name and stop at 308 px (UIA: 308 px cells in a folder of long names).
 const EXPLORER_SMALL_ICON_CELL_MAX: f32 = 308.;
 /// What a small-icon cell adds around its name: the 16 px icon, the gap beside it and the cell's own padding.
-const SMALL_ICON_NAME_CHROME: f32 = 26.;
+const SMALL_ICON_NAME_CHROME: f32 = 17.;
 const EXPLORER_MEDIUM_ICON_CELL_W: f32 = 74.;
 const EXPLORER_LARGE_ICON_CELL_W: f32 = 105.;
 const EXPLORER_EXTRA_LARGE_ICON_CELL_W: f32 = 271.;
@@ -16463,8 +16463,9 @@ mod explorer_geometry_tests {
         (ViewKind::ExtraLargeIcons, 256., 271., 396., 277.),
         (ViewKind::LargeIcons, 96., 105., 115., 147.),
         (ViewKind::MediumIcons, 48., 74., 81., 114.),
-        // (102 px is the narrowest small-icon cell: Explorer widens it to the longest name, up to 308 px)
-        (ViewKind::SmallIcons, 16., 102., 112., 33.),
+        // Small icons on the user's own Explorer: rows 21 px apart and 90 px cells for short names (a folder of long
+        // names widens them to 308 px). The UIA probe's 33/102 was taken at 133 % scaling and is not that baseline.
+        (ViewKind::SmallIcons, 16., 90., 92., 21.),
         (ViewKind::Tiles, 48., 250., 254., 56.),
         (ViewKind::List, 16., 0., 0., 33.),
         (ViewKind::Details, 16., 0., 0., 28.),
