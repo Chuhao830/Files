@@ -1365,6 +1365,8 @@ pub struct FolderView {
     /// The List's Size stop (Settings' `list_item_width`, read when the List is drawn) and the width of its items that follows from it.
     list_size: u8,
     list_tile_w: f32,
+    /// The width of a Small-icons cell: as wide as the folder's longest name, as Explorer sizes them (102-308 px).
+    small_tile_w: f32,
     /// The longest name's width in the List, and what it was measured for (see `list_fit_width`).
     list_fit: Option<(u64, f32)>,
     /// Index into GRID_SIZES.
@@ -1778,6 +1780,7 @@ impl FolderView {
             list_widths: None,
             list_size: 6,
             list_tile_w: LIST_WIDTHS[1],
+            small_tile_w: EXPLORER_SMALL_ICON_CELL_W,
             list_fit: None,
             grid_size: DEFAULT_GRID_SIZE,
             row_size: DEFAULT_ROW_SIZE,
@@ -5506,7 +5509,7 @@ impl FolderView {
                 | ViewKind::ExtraLargeIcons
         ) {
             let base = match kind {
-                ViewKind::SmallIcons => EXPLORER_SMALL_ICON_CELL_W,
+                ViewKind::SmallIcons => self.small_tile_w,
                 ViewKind::MediumIcons => EXPLORER_MEDIUM_ICON_CELL_W,
                 ViewKind::LargeIcons => EXPLORER_LARGE_ICON_CELL_W,
                 ViewKind::ExtraLargeIcons => EXPLORER_EXTRA_LARGE_ICON_CELL_W,
@@ -6338,6 +6341,28 @@ impl FolderView {
             Some(&w) => w,
             None => self.list_fit_width(ext, window).min(room.max(LIST_COL_MIN)),
         }
+    }
+
+    /// The width of a Small-icons cell, from the folder's longest name: Explorer's small-icon items are as wide as their
+    /// names need, 102 px for "T001.xlsx" and 308 px for a long one (UIA: two cells of 308 px in a folder of long names,
+    /// 102 px cells in one of short names), so a fixed width clips names Explorer shows whole.
+    fn small_icon_cell_width(&self, ext: ExtDisplay, window: &mut Window) -> f32 {
+        if self.visible.len() > LIST_MEASURE_MOST {
+            return EXPLORER_SMALL_ICON_CELL_MAX;
+        }
+        let font_px = px(self.name_text_px);
+        let style = window.text_style();
+        let mut most = 0f32;
+        for &ei in &self.visible {
+            let name = self.row_label(&self.entries[ei as usize], ext, self.renamed.as_ref());
+            let w = window
+                .text_system()
+                .layout_line(&name, font_px, &[style.to_run(name.len())], None)
+                .width;
+            most = most.max(f32::from(w));
+        }
+        (most + self.icon_size + SMALL_ICON_NAME_CHROME)
+            .clamp(EXPLORER_SMALL_ICON_CELL_W, EXPLORER_SMALL_ICON_CELL_MAX)
     }
 
     /// The longest name of the folder as the List draws it, with the icon and the padding around it. Kept until the folder, the
@@ -11547,6 +11572,10 @@ impl FolderView {
             self.render_column_list(list_rows_before, window, cx)
         } else if self.view_mode == ViewMode::Grid {
             let avail = self.content_width - px(12.);
+            if self.view_kind() == ViewKind::SmallIcons {
+                let ext = ExtDisplay::from_settings(cx.global::<crate::settings::Settings>());
+                self.small_tile_w = self.small_icon_cell_width(ext, window);
+            }
             if self.grid_style == GridStyle::List {
                 let s = cx.global::<crate::settings::Settings>();
                 let (size, ext) = (
@@ -14103,6 +14132,10 @@ const EXPLORER_CONTENT_ROW_H: f32 = 49.;
 const EXPLORER_SMALL_ICON_ROW_H: f32 = 32.;
 const EXPLORER_ICON_ROW_GAP: f32 = 1.;
 const EXPLORER_SMALL_ICON_CELL_W: f32 = 102.;
+/// Explorer's small-icon cells grow to the longest name and stop at 308 px (UIA: 308 px cells in a folder of long names).
+const EXPLORER_SMALL_ICON_CELL_MAX: f32 = 308.;
+/// What a small-icon cell adds around its name: the 16 px icon, the gap beside it and the cell's own padding.
+const SMALL_ICON_NAME_CHROME: f32 = 26.;
 const EXPLORER_MEDIUM_ICON_CELL_W: f32 = 74.;
 const EXPLORER_LARGE_ICON_CELL_W: f32 = 105.;
 const EXPLORER_EXTRA_LARGE_ICON_CELL_W: f32 = 271.;
@@ -16419,6 +16452,7 @@ mod explorer_geometry_tests {
         (ViewKind::ExtraLargeIcons, 256., 271., 396., 277.),
         (ViewKind::LargeIcons, 96., 105., 115., 147.),
         (ViewKind::MediumIcons, 48., 74., 81., 114.),
+        // (102 px is the narrowest small-icon cell: Explorer widens it to the longest name, up to 308 px)
         (ViewKind::SmallIcons, 16., 102., 112., 33.),
         (ViewKind::Tiles, 48., 250., 254., 56.),
         (ViewKind::List, 16., 0., 0., 33.),
