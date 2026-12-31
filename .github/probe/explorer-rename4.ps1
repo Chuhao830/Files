@@ -60,12 +60,16 @@ function Scan-Preselect4([string]$png, [int]$x, [int]$y, [int]$w, [int]$h) {
     $segs = @(); $inSeg = $false; $s = 0
     for ($xx = $x; $xx -lt ($x + $w); $xx++) {
       $p = $bmp.GetPixel($xx, $yy)
-      $blue = ($p.B -gt 140 -and $p.B - $p.R -gt 50 -and $p.B - $p.G -gt 20)
-      if ($blue -and -not $inSeg) { $s = $xx; $inSeg = $true }
-      if (-not $blue -and $inSeg) { $segs += ,@($s - $x, $xx - 1 - $x); $inSeg = $false }
+      $pr = [int]$p.R; $pg = [int]$p.G; $pb = [int]$p.B
+      $blue = (($pb -gt 140) -and (($pb - $pr) -gt 50) -and (($pb - $pg) -gt 20))
+      if ($blue -and -not $inSeg) { $s = [int]$xx; $inSeg = $true }
+      if (-not $blue -and $inSeg) {
+        $a = [int]$s - [int]$x; $b = [int]$xx - 1 - [int]$x
+        $segs += ,@($a, $b); $inSeg = $false
+      }
     }
-    if ($inSeg) { $segs += ,@($s - $x, $w - 1) }
-    if ($segs.Count -gt 0) { $rows += [ordered]@{ y = $yy - $y; segs = $segs } }
+    if ($inSeg) { $a = [int]$s - [int]$x; $b = [int]$w - 1; $segs += ,@($a, $b) }
+    if ($segs.Count -gt 0) { $dy = [int]$yy - [int]$y; $rows += [ordered]@{ y = $dy; segs = $segs } }
   }
   $bmp.Dispose()
   return [ordered]@{ box = [ordered]@{ x = $x; y = $y; w = $w; h = $h }; blue_rows = $rows }
@@ -117,7 +121,7 @@ try {
   Tap-Key 0x0D
   Start-Sleep -Milliseconds 600
   Snap4 $w $shots 'ime-committed' 0 $true
-} catch { Log ("ERR ime-cjk :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
+} catch { Log ("ERR ime-cjk :: " + $_.Exception.Message + " | " + $_.InvocationInfo.PositionMessage) }
 try {
   Close-Menus
   $nm = @(Cur-Items4 $w) | Where-Object { $_ -like '中文重命名测试*' } | Select-Object -First 1
@@ -129,7 +133,7 @@ try {
   Tap-Key 0x0D
   Start-Sleep -Milliseconds 600
   Snap4 $w $shots 'ime-mixed-committed' 0 $true
-} catch { Log ("ERR ime-emoji-fullwidth :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
+} catch { Log ("ERR ime-emoji-fullwidth :: " + $_.Exception.Message + " | " + $_.InvocationInfo.PositionMessage) }
 
 # ---------------------------------------------------------------- 3. illegal characters / reserved names / boundary names
 $names4 = @(
@@ -182,7 +186,7 @@ try {
   Save-Json ([ordered]@{ tag = 'newfolder-dup-clean'; tree = $t; items = @(Cur-Items4 $w2) }) (Join-Path $shots 'newfolder-dup-clean.json')
   Shot4 $shots 'newfolder-dup-clean'
   Close-Menus
-} catch { Log ("ERR newfolder-dup-clean :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
+} catch { Log ("ERR newfolder-dup-clean :: " + $_.Exception.Message + " | " + $_.InvocationInfo.PositionMessage) }
 
 # ---------------------------------------------------------------- 5. Medium view: CJK long name wrapping in the rename box
 try {
@@ -197,6 +201,6 @@ try {
   Start-Sleep -Milliseconds 500
   Snap-Rename4 $w3 'medium-cjk-long'
   Tap-Key 0x1B
-} catch { Log ("ERR medium-cjk-long :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
+} catch { Log ("ERR medium-cjk-long :: " + $_.Exception.Message + " | " + $_.InvocationInfo.PositionMessage) }
 
 Log 'RENAME4 DONE'

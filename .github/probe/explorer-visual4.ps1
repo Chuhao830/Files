@@ -26,11 +26,12 @@ function Scan-SB4([string]$png) {
     $key = "$($p.R),$($p.G),$($p.B)"
     if (-not $colors.ContainsKey($key)) { $colors[$key] = 0 }
     $colors[$key] = $colors[$key] + 1
-    $isThumb = ($p.R -lt 200 -and [math]::Abs($p.R - $p.G) -lt 6 -and [math]::Abs($p.G - $p.B) -lt 6)
-    if ($isThumb -and -not $inSeg) { $s = $y; $inSeg = $true }
-    if (-not $isThumb -and $inSeg) { $segs += ,@($s, $y - 1); $inSeg = $false }
+    $pr = [int]$p.R; $pg = [int]$p.G; $pb = [int]$p.B
+    $isThumb = (($pr -lt 200) -and ([math]::Abs($pr - $pg) -lt 6) -and ([math]::Abs($pg - $pb) -lt 6))
+    if ($isThumb -and -not $inSeg) { $s = [int]$y; $inSeg = $true }
+    if (-not $isThumb -and $inSeg) { $yPrev = [int]$y - 1; $segs += ,@([int]$s, $yPrev); $inSeg = $false }
   }
-  if ($inSeg) { $segs += ,@($s, 707) }
+  if ($inSeg) { $segs += ,@([int]$s, 707) }
   $bmp.Dispose()
   $top = (($colors.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 5 | ForEach-Object { "$($_.Key):$($_.Value)" }) -join ' ')
   return [ordered]@{ thumb_segments = $segs; column_colors = $top }
@@ -69,7 +70,7 @@ try {
   Mouse-Move 330 272; Start-Sleep -Milliseconds 600
   Snap4 $w $shots 'hover-vs-selected' 0 $false @{ note = 'T001 selected (row 4), mouse on row 6' }
   Shot4 $shots 'hover-vs-selected-late'
-} catch { Log ("ERR hover-clean :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
+} catch { Log ("ERR hover-clean :: " + $_.Exception.Message + " | " + $_.InvocationInfo.PositionMessage) }
 foreach ($mi in @(4, 2, 7, 6)) {   # list, medium, content, tiles
   Try4 "hover-view-$mi" {
     $m = $script:Modes[$mi]; Switch-View $w $m | Out-Null
@@ -101,7 +102,7 @@ try {
   Start-Sleep -Milliseconds 250
   Snap-Focus4 $shots 'focus-keyboard-down'
   Snap4 $w $shots 'focus-keyboard-down-state'
-} catch { Log ("ERR focus-tab :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
+} catch { Log ("ERR focus-tab :: " + $_.Exception.Message + " | " + $_.InvocationInfo.PositionMessage) }
 
 # ---------------------------------------------------------------- 3. dark theme clean selection + hover
 try {
@@ -129,7 +130,7 @@ try {
   Focus-List $w
   Switch-View $w $script:Modes[5] | Out-Null
   $iv = Get-IV4 $w
-} catch { Log ("ERR dark-clean :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
+} catch { Log ("ERR dark-clean :: " + $_.Exception.Message + " | " + $_.InvocationInfo.PositionMessage) }
 Log 'dark-clean done (top-level scope, w refreshed)'
 
 # ---------------------------------------------------------------- 4. scrollbar auto-hide timing (pixel scan)
@@ -149,7 +150,7 @@ try {
   Mouse-Move 1007 300; Start-Sleep -Milliseconds 400
   $p = Join-Path $shots 'sbt-hover.png'; Save-Screen $p
   Save-Json ([ordered]@{ tag = 'sbt-hover'; scan = (Scan-SB4 $p) }) (Join-Path $shots 'sbt-hover.json')
-} catch { Log ("ERR scrollbar-timing :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
+} catch { Log ("ERR scrollbar-timing :: " + $_.Exception.Message + " | " + $_.InvocationInfo.PositionMessage) }
 
 # ---------------------------------------------------------------- 5. exact wheel step
 try {
@@ -160,7 +161,7 @@ try {
     Mouse-Wheel -120 1
     Snap4 $w $shots "wheel-step-$i"
   }
-} catch { Log ("ERR wheel-steps :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
+} catch { Log ("ERR wheel-steps :: " + $_.Exception.Message + " | " + $_.InvocationInfo.PositionMessage) }
 
 # ---------------------------------------------------------------- 6. sort arrows (crop + pixel)
 try {
@@ -177,7 +178,7 @@ try {
   $p2 = Join-Path $shots 'sort-arrow-2.png'; Save-Screen $p2
   Crop4 $p2 (Join-Path $shots 'sort-arrow-2-crop.png') 168 136 272 25
   Snap4 $w $shots 'sort-arrow-2-state'
-} catch { Log ("ERR sort-arrows :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
+} catch { Log ("ERR sort-arrows :: " + $_.Exception.Message + " | " + $_.InvocationInfo.PositionMessage) }
 
 # ---------------------------------------------------------------- 7. cut / undo / F5 / external file change / empty folder
 try {
@@ -189,7 +190,7 @@ try {
   Shot4 $shots 'cut-state-late'
   Send-Combo 0x11 0x5A 500    # Ctrl+Z
   Snap4 $w $shots 'undo-state'
-} catch { Log ("ERR cut-undo :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
+} catch { Log ("ERR cut-undo :: " + $_.Exception.Message + " | " + $_.InvocationInfo.PositionMessage) }
 try {
   $nf = Join-Path $sample 'NEW_AFTER_PROBE.txt'
   New-File $sample 'NEW_AFTER_PROBE.txt' 32
@@ -201,7 +202,7 @@ try {
   Tap-Key 0x74
   Start-Sleep -Milliseconds 600
   Snap4 $w $shots 'after-f5-delete'
-} catch { Log ("ERR f5-file-change :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
+} catch { Log ("ERR f5-file-change :: " + $_.Exception.Message + " | " + $_.InvocationInfo.PositionMessage) }
 try {
   $we = Open-Explorer $empty 'empty'
   Size4 $we 1024 740
@@ -210,7 +211,7 @@ try {
     Switch-View $we $m | Out-Null
     Snap4 $we $shots "empty-$($m.Name)" 0 $true
   }
-} catch { Log ("ERR empty-folder :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
+} catch { Log ("ERR empty-folder :: " + $_.Exception.Message + " | " + $_.InvocationInfo.PositionMessage) }
 
 # ---------------------------------------------------------------- 8. thumbnail loading placeholder
 try {
@@ -234,6 +235,6 @@ try {
   Start-Sleep -Seconds 3
   Shot4 $shots 'thumbnail-loaded'
   Snap4 $wt $shots 'thumbnail-loaded-state'
-} catch { Log ("ERR thumbnails :: " + $_.Exception.Message + " | " + $_.ScriptStackTrace) }
+} catch { Log ("ERR thumbnails :: " + $_.Exception.Message + " | " + $_.InvocationInfo.PositionMessage) }
 
 Log 'VISUAL4 DONE'
