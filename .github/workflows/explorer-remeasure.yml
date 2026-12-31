@@ -195,7 +195,7 @@ jobs:
               $items = @(Get-Items $eh)
               $shot = Join-Path $shots ("c{0}-{1}-{2}.png" -f $compact, $tag, $m.Name)
               Save-Screen $shot
-              if ($compact -eq 1 -and ($m.Name -eq 'details' -or $m.Name -eq 'tiles')) {
+              if ($compact -eq 1) {
                 Dump-Tree $eh (Join-Path $root ("tree-c{0}-{1}-{2}.json" -f $compact, $tag, $m.Name))
               }
               $rec = [ordered]@{
