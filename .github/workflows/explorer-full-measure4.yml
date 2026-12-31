@@ -1,0 +1,90 @@
+name: Explorer full measure 4 (gap-closing round)
+
+# Fourth round on windows-latest (96 DPI, 1024x740, compact=1). Closes the gaps left
+# by rounds 1-3. Application code is NOT touched.
+#  - visual:    isolated hover colour, focus rectangle (Tab/Shift+Tab), dark theme
+#               selected+hover on a clean folder, scrollbar auto-hide timing with
+#               pixel scans, exact wheel-step pixels, sort arrows, cut/undo/F5,
+#               external file change, empty folder, thumbnail placeholder.
+#  - chrome:    navigation pane items/width drag/expand, address bar breadcrumbs,
+#               search box + result list, tabs, legacy "Show more options" menu,
+#               header context menu retry, column Filter dropdown, Sort by / Group by
+#               submenus, grouping by each dimension + headers/collapse,
+#               column double-click autofit retry.
+#  - interact:  drag & drop highlight/insert indicator (folder, blank, nav pane,
+#               multi-select), tooltips, maximize/snap, header sync on horizontal
+#               scroll, very long path.
+#  - rename:    pixel-quantified F2 preselection, CJK input, illegal characters,
+#               reserved device names, whitespace/dot/255-char boundaries, clean
+#               new-folder duplicate dialog, CJK long-name wrapping in icon views.
+on:
+  workflow_dispatch:
+
+jobs:
+  visual:
+    runs-on: windows-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run visual states probe
+        shell: pwsh
+        run: pwsh -NoProfile -File .github/probe/explorer-visual4.ps1
+      - name: Upload visual artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: explorer4-visual
+          path: C:\probe\v4\shots-visual
+          retention-days: 21
+          if-no-files-found: warn
+
+  chrome:
+    runs-on: windows-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run chrome and menus probe
+        shell: pwsh
+        run: pwsh -NoProfile -File .github/probe/explorer-chrome4.ps1
+      - name: Upload chrome artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: explorer4-chrome
+          path: C:\probe\v4\shots-chrome
+          retention-days: 21
+          if-no-files-found: warn
+
+  interact:
+    runs-on: windows-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run drag and interaction probe
+        shell: pwsh
+        run: pwsh -NoProfile -File .github/probe/explorer-interact4.ps1
+      - name: Upload interact artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: explorer4-interact
+          path: C:\probe\v4\shots-interact
+          retention-days: 21
+          if-no-files-found: warn
+
+  rename:
+    runs-on: windows-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run rename edge cases probe
+        shell: pwsh
+        run: pwsh -NoProfile -File .github/probe/explorer-rename4.ps1
+      - name: Upload rename artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: explorer4-rename
+          path: C:\probe\v4\shots-rename
+          retention-days: 21
+          if-no-files-found: warn
