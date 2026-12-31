@@ -1,0 +1,88 @@
+name: Explorer compact layouts
+
+# Captures Explorer's eight layouts with "Compact view" on (HKCU\...\Explorer\Advanced
+# UseCompactMode = 1), which is the spacing the user's own Explorer shows (List rows 21 px,
+# columns 90 px). Started by hand; the screenshots are measurement material only.
+on:
+  workflow_dispatch:
+
+jobs:
+  explorer:
+    runs-on: windows-latest
+    steps:
+      - name: Enable compact view and capture eight layouts
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type -Name CNative -Namespace Win32 -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd); [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int W, int H, bool bRepaint);'
+          [Win32.CNative]::SetProcessDPIAware() | Out-Null
+          # Compact view on (1), and show file extensions so the sample names read as on the user's PC.
+          Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name UseCompactMode -Value 1 -Type DWord
+          Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name HideFileExt -Value 0 -Type DWord
+          # Restart Explorer so the new spacing applies to the window opened below.
+          Get-Process explorer -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 2
+          if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }
+          Start-Sleep -Seconds 3
+          Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name UseCompactMode | Select-Object -ExpandProperty UseCompactMode
+
+          $short = 'C:\probe\short'
+          Remove-Item $short -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Path $short -Force | Out-Null
+          1..160 | ForEach-Object { Set-Content -LiteralPath (Join-Path $short ('T{0:d3}.xlsx' -f $_)) -Value 'x' }
+          $when = [datetime]'2026-12-30T13:09:00'
+          Get-ChildItem $short | ForEach-Object { $_.LastWriteTime = $when }
+
+          function Save-Screen([string]$Path) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            try { $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $bmp.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png) }
+            finally { $g.Dispose(); $bmp.Dispose() }
+          }
+
+          $shell = New-Object -ComObject Shell.Application
+          $shell.Open($short)
+          $ew = $null
+          for ($i=0; $i -lt 30 -and -not $ew; $i++) {
+            $ew = $shell.Windows() | Where-Object { $_.LocationURL -like '*probe/short*' } | Select-Object -First 1
+            if (-not $ew) { Start-Sleep -Milliseconds 500 }
+          }
+          if (-not $ew) { throw 'Explorer window not found' }
+          $eh = [IntPtr]$ew.HWND
+          [Win32.CNative]::SetForegroundWindow($eh) | Out-Null
+          [Win32.CNative]::MoveWindow($eh, 0, 0, 1024, 740, $true) | Out-Null
+          Start-Sleep -Seconds 2
+
+          $modes = @(
+            @{ Name='extra_large'; Fvm=1; IconSize=256 },
+            @{ Name='large'; Fvm=1; IconSize=96 },
+            @{ Name='medium'; Fvm=1; IconSize=48 },
+            @{ Name='small'; Fvm=1; IconSize=16 },
+            @{ Name='list'; Fvm=3; IconSize=$null },
+            @{ Name='details'; Fvm=4; IconSize=$null },
+            @{ Name='tiles'; Fvm=6; IconSize=$null },
+            @{ Name='content'; Fvm=8; IconSize=$null }
+          )
+          foreach ($mode in $modes) {
+            $doc = $ew.Document
+            try { $doc.CurrentViewMode = [int]$mode.Fvm } catch { Write-Warning "view $($mode.Name): $_" }
+            if ($null -ne $mode.IconSize) { try { $doc.IconSize = [int]$mode.IconSize } catch { Write-Warning "icon $($mode.Name): $_" } }
+            Start-Sleep -Milliseconds 1500
+            Save-Screen (Join-Path $env:GITHUB_WORKSPACE ("expc-short-" + $mode.Name + ".png"))
+            Write-Host "captured $($mode.Name)"
+          }
+          try { $ew.Quit() } catch {}
+
+          # Record what the runner and its Explorer report, for the notes.
+          "UseCompactMode = $((Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name UseCompactMode).UseCompactMode)" | Out-File expc-info.txt
+          (Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, BuildNumber | Format-List | Out-String) | Out-File expc-info.txt -Append
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: explorer-compact-layouts
+          path: |
+            expc-short-*.png
+            expc-info.txt
+          retention-days: 14
+          if-no-files-found: warn
