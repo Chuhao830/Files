@@ -4,7 +4,6 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.BroadcastReceiver
 import android.content.IntentFilter
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
@@ -43,8 +42,6 @@ class RemoteFilesActivity : SwipeBackActivity() {
 
     companion object {
         private const val REQ_UPLOAD = 301
-        private var clipPaths: MutableList<String> = mutableListOf()
-        private var clipCut = false
     }
 
     private lateinit var base: String
@@ -248,18 +245,6 @@ class RemoteFilesActivity : SwipeBackActivity() {
             .setNegativeButton(getString(R.string.s0024), null)
             .show()
     }
-
-    /** Copies the single selected item's PC path, so it can be pasted into the desktop app. */
-    private fun copySelectedPath() {
-        if (selected.size != 1) {
-            Toast.makeText(this, getString(R.string.s0025), Toast.LENGTH_SHORT).show()
-            return
-        }
-        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        cm.setPrimaryClip(android.content.ClipData.newPlainText(getString(R.string.s0026), selected.first()))
-        Toast.makeText(this, getString(R.string.s0102, selected.first()), Toast.LENGTH_LONG).show()
-    }
-
 
     override fun onStart() {
         super.onStart()
@@ -646,56 +631,6 @@ class RemoteFilesActivity : SwipeBackActivity() {
             .show()
     }
 
-    private fun newFolder() {
-        prompt(getString(R.string.s0017), "") { name ->
-            if (name.isEmpty()) return@prompt
-            Thread {
-                try {
-                    val body = JSONObject().put("dir", currentPath).put("name", name).toString().toByteArray(StandardCharsets.UTF_8)
-                    val r = LanHttp.request("$base/api/fs/mkdir", "POST", token, "application/json", body)
-                    runOnUiThread {
-                        if (r.code == 200) {
-                            Toast.makeText(this, getString(R.string.s0120, name), Toast.LENGTH_SHORT).show()
-                            load(currentPath)
-                        } else {
-                            Toast.makeText(this, if (r.code == 409) getString(R.string.s0048) else getString(R.string.s0104, r.code), Toast.LENGTH_LONG).show()
-                        }
-                    }
-                } catch (e: Exception) {
-                    runOnUiThread { Toast.makeText(this, getString(R.string.s0114, e.message ?: getString(R.string.s0034)), Toast.LENGTH_LONG).show() }
-                }
-            }.start()
-        }
-    }
-
-    private fun renameSelected() {
-        if (selected.size != 1) {
-            Toast.makeText(this, getString(R.string.s0049), Toast.LENGTH_SHORT).show()
-            return
-        }
-        val path = selected.first()
-        val old = entries.firstOrNull { it.path == path }?.name ?: File(path).name
-        prompt(getString(R.string.s0050), old) { name ->
-            if (name.isEmpty() || name == old) return@prompt
-            Thread {
-                try {
-                    val body = JSONObject().put("path", path).put("name", name).toString().toByteArray(StandardCharsets.UTF_8)
-                    val r = LanHttp.request("$base/api/fs/rename", "POST", token, "application/json", body)
-                    runOnUiThread {
-                        if (r.code == 200) {
-                            Toast.makeText(this, getString(R.string.s0051), Toast.LENGTH_SHORT).show()
-                            reload()
-                        } else {
-                            Toast.makeText(this, if (r.code == 409) getString(R.string.s0052) else getString(R.string.s0105, r.code), Toast.LENGTH_LONG).show()
-                        }
-                    }
-                } catch (e: Exception) {
-                    runOnUiThread { Toast.makeText(this, getString(R.string.s0115, e.message ?: getString(R.string.s0034)), Toast.LENGTH_LONG).show() }
-                }
-            }.start()
-        }
-    }
-
     private fun searchHere() {
         prompt(getString(R.string.s0053), lastQuery) { q ->
             if (q.isEmpty()) {
@@ -733,53 +668,6 @@ class RemoteFilesActivity : SwipeBackActivity() {
                 }
             } catch (e: Exception) {
                 runOnUiThread { setStatus(getString(R.string.s0113, e.message ?: getString(R.string.s0034)), true) }
-            }
-        }.start()
-    }
-
-    private fun goUp() {
-        if (currentPath.isEmpty()) return
-        val parent = File(currentPath).parent
-        load(parent ?: "")
-    }
-
-    private fun copySelection(cut: Boolean) {
-        if (selected.isEmpty()) {
-            Toast.makeText(this, getString(R.string.s0056), Toast.LENGTH_SHORT).show()
-            return
-        }
-        clipPaths = selected.toMutableList()
-        clipCut = cut
-        statusView.text = getString(R.string.s0111, if (cut) getString(R.string.s0011) else getString(R.string.s0010), clipPaths.size)
-    }
-
-    private fun pasteHere() {
-        if (clipPaths.isEmpty()) {
-            Toast.makeText(this, getString(R.string.s0057), Toast.LENGTH_SHORT).show()
-            return
-        }
-        if (currentPath.isEmpty()) {
-            Toast.makeText(this, getString(R.string.s0058), Toast.LENGTH_SHORT).show()
-            return
-        }
-        val paths = JSONArray().apply { for (p in clipPaths) put(p) }
-        val body = JSONObject().put("paths", paths).put("to_dir", currentPath).put("cut", clipCut).toString().toByteArray(StandardCharsets.UTF_8)
-        statusView.text = getString(R.string.s0059)
-        Thread {
-            try {
-                val r = LanHttp.request("$base/api/fs/transfer", "POST", token, "application/json", body)
-                runOnUiThread {
-                    if (r.code == 200 && JSONObject(r.body).optBoolean("ok", false)) {
-                        statusView.text = getString(R.string.s0108, clipPaths.size)
-                        clipPaths.clear()
-                        clipCut = false
-                        load(currentPath)
-                    } else {
-                        statusView.text = getString(R.string.s0107, r.code)
-                    }
-                }
-            } catch (e: Exception) {
-                runOnUiThread { statusView.text = getString(R.string.s0116, e.message ?: getString(R.string.s0034)) }
             }
         }.start()
     }
