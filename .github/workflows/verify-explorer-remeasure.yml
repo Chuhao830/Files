@@ -24,8 +24,9 @@ jobs:
         run: |
           New-Item -ItemType Directory C:\verify\files -Force | Out-Null
           Copy-Item target\release\files.exe, target\release\files_dialog.dll, target\release\files-elevated.exe, target\release\files-launcher.exe C:\verify\files\ -Force
-          $g = & C:\verify\files\files.exe --geometry
-          $g | Set-Content -Path geometry.json -Encoding UTF8
+          # files.exe is a GUI-subsystem binary: redirect its stdout to a file instead of a PowerShell pipe
+          $p = Start-Process -FilePath C:\verify\files\files.exe -ArgumentList '--geometry' -NoNewWindow -Wait -PassThru -RedirectStandardOutput geometry.json
+          Write-Host "exit code: $($p.ExitCode)"
           Get-Content geometry.json
       - name: Capture Files eight layouts
         shell: pwsh
