@@ -1,0 +1,24 @@
+name: Explorer tooltip gap (round 5c isolated)
+
+# Isolated tooltip probe - avoids the window-close operations that made the
+# combined navigation job unstable. Application code is NOT touched.
+on:
+  workflow_dispatch:
+
+jobs:
+  tooltip:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run isolated tooltip probe
+        shell: pwsh
+        run: pwsh -NoProfile -File .github/probe/explorer-tooltip5.ps1
+      - name: Upload tooltip artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: explorer5-tooltip
+          path: C:\probe\v5\shots-tooltip
+          retention-days: 21
+          if-no-files-found: warn
