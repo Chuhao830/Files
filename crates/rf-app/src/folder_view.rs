@@ -5548,7 +5548,7 @@ impl FolderView {
     }
 
     /// The width the rename box measures the edited text at: the list's own font (12 px Segoe UI, Content 15 px).
-    fn rename_text_px(&self, text: &str, window: &Window, cx: &App) -> f32 {
+    fn rename_text_px(&self, text: &str, window: &Window, cx: &Context<Self>) -> f32 {
         if text.is_empty() {
             return 0.;
         }
@@ -5567,7 +5567,7 @@ impl FolderView {
 
     /// Explorer's rename box width for `text`: the measured text plus [`RENAME_BOX_CHROME`]. In the icon grids and Tiles
     /// the box never grows wider than its cell (cell width − 2: 72 / 103 / 269 / 248) — a longer name wraps there instead.
-    fn rename_box_px(&self, text: &str, window: &Window, cx: &App) -> f32 {
+    fn rename_box_px(&self, text: &str, window: &Window, cx: &Context<Self>) -> f32 {
         let text_w = self.rename_text_px(text, window, cx);
         let wanted = (text_w + RENAME_BOX_CHROME).max(24.);
         if self.rename_wraps() {
