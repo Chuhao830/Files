@@ -172,13 +172,9 @@ class RemoteFilesActivity : Activity() {
         opsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         selectAllBtn = chipButton(getString(R.string.s0008), false, false) { toggleSelectAll() }
         opsRow.addView(selectAllBtn)
+        // This page only browses: download the PC's files here, upload the phone's files to it. Copy, cut, paste,
+        // rename, new folder and "copy path" were all removed — those belong to the desktop app.
         opsRow.addView(chipButton(getString(R.string.s0009), true, false) { downloadSelection() })
-        opsRow.addView(chipButton(getString(R.string.s0010), false, false) { copySelection(false) })
-        opsRow.addView(chipButton(getString(R.string.s0011), false, false) { copySelection(true) })
-        opsRow.addView(chipButton(getString(R.string.s0012), false, false) { pasteHere() })
-        opsRow.addView(chipButton(getString(R.string.s0013), false, false) { renameSelected() })
-        opsRow.addView(chipButton(getString(R.string.s0014), false, false) { copySelectedPath() })
-        opsRow.addView(chipButton(getString(R.string.s0007), false, false) { pickUpload() })
         opsScroll.addView(opsRow)
         bottomBar.addView(opsScroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(40)))
         root.addView(bottomBar)
@@ -229,10 +225,9 @@ class RemoteFilesActivity : Activity() {
             .show()
     }
 
-    /** Everything that used to sit in two rows of buttons: new folder, search, hidden files, refresh. */
+    /** Browsing only: search, hidden files, refresh, back to the PC's drive list. No new folder. */
     private fun showMoreMenu() {
         val items = arrayOf(
-            getString(R.string.s0017),
             getString(R.string.s0018),
             (if (showHidden) getString(R.string.s0019) else getString(R.string.s0020)),
             getString(R.string.s0021),
@@ -241,13 +236,12 @@ class RemoteFilesActivity : Activity() {
         AlertDialog.Builder(this).setTitle(getString(R.string.s0023))
             .setItems(items) { _, which ->
                 when (which) {
-                    0 -> newFolder()
-                    1 -> searchHere()
-                    2 -> {
+                    0 -> searchHere()
+                    1 -> {
                         showHidden = !showHidden
                         load(currentPath)
                     }
-                    3 -> reload()
+                    2 -> reload()
                     else -> load("")
                 }
             }
@@ -513,39 +507,51 @@ class RemoteFilesActivity : Activity() {
         }
     }
 
-    /** Long-press actions for one row; there is deliberately no delete: the phone never removes PC files. */
+    /** Long press selects one row. There is deliberately no menu: no delete (the phone never removes PC files) and
+     *  no copy, cut, paste, rename or "copy path" either — this page only browses, uploads and downloads. */
     private fun showItemMenu(e: Entry) {
-        val actions = mutableListOf<String>()
-        val run = mutableListOf<() -> Unit>()
-        if (e.isDir) {
-            actions.add(getString(R.string.s0036)); run.add { load(e.path) }
-            actions.add(getString(R.string.s0037)); run.add { downloadEntries(listOf(e)) }
-        } else {
-            actions.add(getString(R.string.s0009)); run.add { downloadEntries(listOf(e)) }
-            actions.add(getString(R.string.s0010)); run.add {
-                clipPaths = mutableListOf(e.path); clipCut = false
-                setStatus(getString(R.string.s0038))
-            }
-            actions.add(getString(R.string.s0011)); run.add {
-                clipPaths = mutableListOf(e.path); clipCut = true
-                setStatus(getString(R.string.s0039))
-            }
+        // Long press selects, like Explorer: this page has no menu of its own any more (no copy, cut, paste,
+        // rename or path copying — the desktop app is where those live).
+        if (selected.contains(e.path)) selected.remove(e.path) else selected.add(e.path)
+        renderList()
+        updateSelectionStatus()
+    }
+
+    /**
+     * Gestures: a left swipe goes up one folder (never out of the page), and the system back gesture does the same —
+     * it only leaves for the main screen when the browse page already sits at the PC's drive list.
+     */
+    private val swipe = android.view.GestureDetector(this, object : android.view.GestureDetector.SimpleOnGestureListener() {
+        override fun onFling(e1: android.view.MotionEvent?, e2: android.view.MotionEvent?, vx: Float, vy: Float): Boolean {
+            if (e1 == null || e2 == null) return false
+            val dx = e2.x - e1.x
+            val dy = e2.y - e1.y
+            if (kotlin.math.abs(dx) < dp(90) || kotlin.math.abs(dx) < kotlin.math.abs(dy)) return false
+            // Left swipe: up one folder. Swiping right does nothing here, so a stray swipe cannot throw the page away.
+            if (dx < 0) goUpOneFolder()
+            return true
         }
-        if (currentPath.isNotEmpty() && clipPaths.isNotEmpty()) {
-            actions.add(getString(R.string.s0040)); run.add { pasteHere() }
+    })
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent?): Boolean {
+        if (ev != null) swipe.onTouchEvent(ev)
+        return super.dispatchTouchEvent(ev)
+    }
+
+    /** One folder up; at the drive list there is nothing above, so the page simply stays. */
+    private fun goUpOneFolder() {
+        if (currentPath.isEmpty()) return
+        val cut = currentPath.trimEnd('/', '\\')
+        val up = cut.substringBeforeLast('/', "").substringBeforeLast('\\', "")
+        load(if (up.isEmpty()) "" else up)
+    }
+
+    override fun onBackPressed() {
+        if (currentPath.isNotEmpty()) {
+            goUpOneFolder()
+            return
         }
-        actions.add(getString(R.string.s0041)); run.add {
-            selected.clear(); selected.add(e.path); renameSelected()
-        }
-        actions.add(getString(R.string.s0042)); run.add {
-            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            cm.setPrimaryClip(android.content.ClipData.newPlainText(getString(R.string.s0026), e.path))
-            Toast.makeText(this, getString(R.string.s0102, e.path), Toast.LENGTH_LONG).show()
-        }
-        AlertDialog.Builder(this).setTitle(e.name)
-            .setItems(actions.toTypedArray()) { _, which -> run[which]() }
-            .setNegativeButton(getString(R.string.s0024), null)
-            .show()
+        super.onBackPressed()
     }
 
     private fun renderList() {
