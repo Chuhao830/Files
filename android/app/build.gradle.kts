@@ -9,8 +9,8 @@ android {
         applicationId = "com.chuhao.filesphone"
         minSdk = 26
         targetSdk = 34
-        versionCode = 162
-        versionName = "1.2.63"
+        versionCode = 163
+        versionName = "1.2.65"
     }
     signingConfigs {
         create("files") {
