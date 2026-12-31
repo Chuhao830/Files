@@ -156,6 +156,7 @@ try {
 try {
   Focus-List $w
   Send-Combo 0x11 0x24 300   # Ctrl+Home
+  Mouse-Move 600 400          # wheel events only reach the list when the cursor is over it
   Snap4 $w $shots 'wheel-step-0'
   for ($i = 1; $i -le 6; $i++) {
     Mouse-Wheel -120 1

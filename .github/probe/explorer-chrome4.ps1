@@ -52,9 +52,9 @@ try {
   Save-Json ([ordered]@{ tag = 'navpane-items'; nodes = $nav }) (Join-Path $shots 'navpane-items.json')
 } catch { Log ("ERR navpane-tree :: " + $_.Exception.Message + " | " + $_.InvocationInfo.PositionMessage) }
 try {
-  Mouse-Drag 168 400 260 400 (Join-Path $shots 'navpane-drag-mid.png') 12 500
+  Mouse-Drag 164 400 240 400 (Join-Path $shots 'navpane-drag-mid.png') 12 500
   Snap4 $w $shots 'navpane-resized' 0 $true
-  Mouse-Drag 260 400 168 400 '' 12 500
+  Mouse-Drag 240 400 164 400 '' 12 500
   Snap4 $w $shots 'navpane-restored'
 } catch { Log ("ERR navpane-width-drag :: " + $_.Exception.Message + " | " + $_.InvocationInfo.PositionMessage) }
 try {
@@ -151,16 +151,18 @@ try {
   Mouse-Click 900 600 'right'
   Start-Sleep -Milliseconds 400
   Snap-Menu4 $shots 'chrome-blank-menu'
-  Hover-MenuItem 'Sort by' 900 | Out-Null
+  $okSort = Invoke-MenuItem 'Sort by' 900
   Snap-Menu4 $shots 'sortby-submenu'
+  Save-Json ([ordered]@{ tag = 'sortby-submenu-invoke'; invoked = $okSort }) (Join-Path $shots 'sortby-submenu-invoke.json')
   Close-Menus
 } catch { Log ("ERR sortby-submenu :: " + $_.Exception.Message + " | " + $_.InvocationInfo.PositionMessage) }
 try {
   Close-Menus
   Mouse-Click 900 600 'right'
   Start-Sleep -Milliseconds 400
-  Hover-MenuItem 'Group by' 900 | Out-Null
+  $okGroup = Invoke-MenuItem 'Group by' 900
   Snap-Menu4 $shots 'groupby-submenu'
+  Save-Json ([ordered]@{ tag = 'groupby-submenu-invoke'; invoked = $okGroup }) (Join-Path $shots 'groupby-submenu-invoke.json')
   Close-Menus
 } catch { Log ("ERR groupby-submenu :: " + $_.Exception.Message + " | " + $_.InvocationInfo.PositionMessage) }
 foreach ($g in @('Name', 'Date modified', 'Type', 'Size')) {
