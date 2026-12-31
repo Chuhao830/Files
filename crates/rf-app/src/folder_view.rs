@@ -5684,6 +5684,13 @@ impl FolderView {
         let kind = self.view_kind();
         match kind {
             ViewKind::SmallIcons => Some(EXPLORER_SMALL_ICON_ROW_H + EXPLORER_ICON_ROW_GAP),
+            // Explorer's List is the same compact line as its small icons: a 16 px icon and one name
+            // line in a 20 px row, rows 21 px apart (measured on the user's own Explorer at 100 %).
+            ViewKind::List => Some(if crate::settings::compact_items() {
+                LIST_ROW_TIGHT
+            } else {
+                LIST_ROW
+            }),
             ViewKind::MediumIcons | ViewKind::LargeIcons | ViewKind::ExtraLargeIcons => {
                 // UIA row pitches: medium 114 at 4 lines (48 px icon), large 147 at 3 lines
                 // (96 px), extra-large 277 at 1 line (256 px). The first text line is 16 px and
@@ -5755,19 +5762,9 @@ impl FolderView {
                     EXPLORER_CONTENT_ROW_H - 1.
                 }
             }
-            // Explorer's List is one 29 px line for the 16 px icon and its name plus the Spacing step's gap: 30 px at the
-            // tightest stop, 33 px at the default one, as its own view measures. (Growing the row with the step's
-            // row_extra instead came out 3 px short at the tight stop.)
-            GridStyle::List => {
-                let gap = f32::from(self.spacing_gap());
-                let row = if crate::settings::compact_items() {
-                    LIST_ROW_COMPACT + gap
-                } else {
-                    LIST_ROW + gap
-                };
-                // grid_row_h adds spacing_row_extra() again below; cancel it, so the gap above is the only one
-                row + (icon - LIST_ICON_BASE).max(0.) + name_growth - f32::from(self.spacing_row_extra())
-            }
+            // (List is measured above by `explorer_icon_grid_height`, the same 20 + 1 px compact line
+            // as Explorer's small icons; the arm stays so the match covers every GridStyle.)
+            GridStyle::List => LIST_ROW,
             }
         };
         if self.renaming.is_some() {
@@ -6273,19 +6270,17 @@ impl FolderView {
     }
 
     fn list_cell_chrome(&self) -> f32 {
-        // Horizontal space the list row spends besides the name: both side paddings, the
-        // row's left inset, the icon and the 4 px icon-to-name gap. Keep this in sync with
-        // the GridStyle::List row below. v1.2.61 added a 28 px inset to the row without
-        // updating this formula; the same 28 px is now accounted for, and List uses the
-        // Explorer-measured 12 px inset (102 px cell for T001.xlsx, 112 px pitch).
-        self.icon_size + LIST_ROW_LEFT_PAD + f32::from(self.spacing_pad()) * 2. + 4.
+        // Horizontal space a List column spends besides its longest name: the row's left inset
+        // (padding + LIST_ROW_LEFT_PAD), the 16 px icon, the gap to the name and the cell's right
+        // padding. Explorer's List at 100 %: 16 px icon, 2 px to the name, a 90 px column pitch
+        // for "T001.xlsx".
+        self.icon_size + LIST_ROW_LEFT_PAD + f32::from(self.spacing_pad()) * 2. + LIST_ICON_TEXT_GAP
     }
 
-    /// Explorer List has a 102 px cell for T001.xlsx at 100 % and a 112 px column pitch
-    /// (10 px between cells) at the default spacing; looser stops add the spacing slider's
-    /// increase on top of that.
+    /// Explorer's List columns sit 90 px apart for short names at 100 % and the default spacing:
+    /// the 88 px cell plus this 2 px gap. Looser spacing stops widen it; the tightest keeps 1 px.
     fn list_column_gap(&self) -> Pixels {
-        self.spacing_gap() + px(6.)
+        (self.spacing_gap() - px(2.)).max(px(1.))
     }
 
     /// The shell/thumbnail request in physical pixels for the current logical icon size.
@@ -7551,9 +7546,9 @@ impl FolderView {
                 GridStyle::List => h_flex()
                     .px(self.spacing_pad())
                     .pl(self.spacing_pad() + px(LIST_ROW_LEFT_PAD))
-                    // Explorer's List icon sits 4 px from its name; the column-width probe
+                    // Explorer's List icon sits 2 px from its name; the column-width probe
                     // (`list_cell_chrome`) accounts for this inset, icon and gap.
-                    .when(show_file_icons, |d| d.gap_1())
+                    .when(show_file_icons, |d| d.gap(px(LIST_ICON_TEXT_GAP)))
                     .items_center()
                     .children(list_check)
                     .child(
@@ -7570,8 +7565,8 @@ impl FolderView {
                             }),
                     )
                     .child({
-                        // Explorer's List item is one line: its icon and the name, and nothing under it
-                        // (UIA: every item 102 x 32 at a 112 px column pitch, a 32 px row).
+                        // Explorer's List item is one compact line: its icon and the name, and nothing under it
+                        // (measured on the user's Explorer at 100 %: 20 px rows 21 px apart, 90 px column pitch).
                         // a name too long for the tile is cut before its extension, which stays in view (issue 170: "some names are cut
                         // off before I can see the .safetensors extension")
                         let shown = self.row_label(e, ext_display, renamed.as_ref());
@@ -13963,20 +13958,21 @@ const LIST_PAD_LEFT: f32 = 6.;
 /// The List filled column by column: a column's narrowest and widest, what a cell adds to its name (the icon, the gaps and the
 /// padding), and the most items whose names are measured for the columns' widths.
 const LIST_COL_MIN: f32 = 80.;
-/// Explorer List's measured minimum cell width for its shortest 12 px names (T001.xlsx at 100 %).
-const LIST_COL_FIT_MIN: f32 = 102.;
+/// Explorer List's measured minimum cell width for its shortest 12 px names: an 88 px cell whose
+/// 2 px column gap makes the 90 px pitch measured for "T001.xlsx" at 100 % on the user's Explorer.
+const LIST_COL_FIT_MIN: f32 = 88.;
 /// Slack between the measured ink of the longest name and the column it sits in: a name that measures
 /// exactly the column's width came out as "T0…xlsx" (the truncation kicked in at the rounding).
-const LIST_FIT_MARGIN: f32 = 15.;
+const LIST_FIT_MARGIN: f32 = 4.;
 /// Explorer List's icon inset inside a column cell (measured 47 px from the pane edge: 35 px of
-/// pane gutter and padding, then the row's own 12 px).
-const LIST_ROW_LEFT_PAD: f32 = 12.;
+/// pane gutter and padding, then the row's own inset; 20 px from the pane at the default spacing).
+const LIST_ROW_LEFT_PAD: f32 = 10.;
+/// The space between a List row's 16 px icon and its name (measured 2 px on the user's Explorer).
+const LIST_ICON_TEXT_GAP: f32 = 2.;
 /// The widest a List column grows to fit its longest name. Explorer sizes the column to the longest
 /// name even past a quarter of the window; 260 cut "CNC金属-21141-2TB1080 Slider Leg.x_t" down to
 /// "…Slider…x_t", so the ceiling now leaves room for a long engineering name.
 const LIST_COL_MAX: f32 = 700.;
-/// The list's icon is drawn at 20 CSS px in its compact row metrics.
-const LIST_ICON_BASE: f32 = 20.;
 /// Details rows are measured around a 16 px icon.
 const DETAILS_ICON_BASE: f32 = 16.;
 /// Horizontal padding/gaps around a centered icon-grid label, and the narrowest label cell.
@@ -14074,7 +14070,7 @@ impl ViewKind {
             ),
             // (the List's and Content's cell widths follow the names and the pane, so only their row pitch is a number
             // that can be compared; 0 means "not a fixed width")
-            ViewKind::List => (0., 0., LIST_ROW + gap),
+            ViewKind::List => (0., 0., LIST_ROW + row_extra.max(0.)),
             ViewKind::Content => (0., 0., EXPLORER_CONTENT_ROW_H - 1. + row_extra),
             ViewKind::Details => (0., 0., EXPLORER_ROW_SIZES[2] + row_extra),
         };
@@ -14208,8 +14204,12 @@ const COMPACT_ROW_SIZES: [f32; 7] = [18., 21., 25., 29., 34., 39., 44.];
 const EXPLORER_ROW_SIZES: [f32; 7] = [20., 24., 28., 34., 40., 46., 52.];
 /// What "Compact items" takes off a tile's height: the picture's 4 px frame, the 4 px gap under it and 4 of the cell's 8 px padding.
 const COMPACT_TILE_SAVE: f32 = 12.;
-/// A line of the List layout, and the same with compact spacing (8 px less, as a Details row of the middle size).
-const LIST_ROW: f32 = 29.;
+/// A line of the List layout: Explorer's compact 20 px row plus its 1 px gap (rows 21 px apart,
+/// the same pitch as its small icons).
+const LIST_ROW: f32 = EXPLORER_SMALL_ICON_ROW_H + EXPLORER_ICON_ROW_GAP;
+/// The List row with "Compact items" on (4 px less than the 21 px baseline).
+const LIST_ROW_TIGHT: f32 = 17.;
+/// Content's row with "Compact items" on (as before: 24 px).
 const LIST_ROW_COMPACT: f32 = 24.;
 const DEFAULT_ROW_SIZE: u8 = 1;
 
@@ -16467,7 +16467,7 @@ mod explorer_geometry_tests {
         // names widens them to 308 px). The UIA probe's 33/102 was taken at 133 % scaling and is not that baseline.
         (ViewKind::SmallIcons, 16., 90., 92., 21.),
         (ViewKind::Tiles, 48., 250., 254., 56.),
-        (ViewKind::List, 16., 0., 0., 33.),
+        (ViewKind::List, 16., 0., 0., 21.),
         (ViewKind::Details, 16., 0., 0., 28.),
         (ViewKind::Content, 32., 0., 0., 48.),
     ];

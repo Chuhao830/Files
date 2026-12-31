@@ -1,0 +1,174 @@
+name: List layout shot and portable build
+
+# Manual: builds the current branch on Windows, captures the List layout next to Explorer's
+# on the same 684-short-name folder as the layout screenshots, prints the --geometry table
+# and uploads the portable program folder. Nothing here is published.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  list:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+        with:
+          toolchain: stable
+      - name: Build cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ui-shot
+          save-if: false
+      - name: Build current Files
+        run: cargo build --release --locked -p rf-app -p rf-dialog -p rf-elevate -p rf-launcher
+      - name: Portable copy
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory C:\list\files -Force | Out-Null
+          Copy-Item target\release\files.exe, target\release\files_dialog.dll, target\release\files-elevated.exe, target\release\files-launcher.exe, LICENSE C:\list\files\ -Force
+      - name: Sample folder
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory C:\list\short -Force | Out-Null
+          1..684 | ForEach-Object {
+            [IO.File]::WriteAllBytes((Join-Path 'C:\list\short' ('T{0:D3}.xlsx' -f $_)), (New-Object byte[] 2048))
+          }
+      - name: Layout geometry of this build
+        shell: pwsh
+        run: |
+          & C:\list\files\files.exe --geometry 2 | Tee-Object -FilePath geometry.json
+          & C:\list\files\files.exe --geometry 0 | Tee-Object -FilePath geometry-s0.json
+      - name: Screenshot Files List and Explorer List
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type -Name ListNative -Namespace Win32 -MemberDefinition '[DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int W, int H, bool bRepaint); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd); [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();'
+          [Win32.ListNative]::SetProcessDPIAware() | Out-Null
+
+          function Save-Screen([string]$Path) {
+            $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bitmap = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+            $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+            try {
+              $graphics.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+              $bitmap.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
+            } finally {
+              $graphics.Dispose()
+              $bitmap.Dispose()
+            }
+          }
+
+          $workspace = $env:GITHUB_WORKSPACE
+          $folder = 'C:\list\short'
+
+          foreach ($spacing in @(2, 0)) {
+            $name = if ($spacing -eq 2) { 'default' } else { 'tight' }
+            $configDir = "C:\list\data-$name"
+            New-Item -ItemType Directory -Path $configDir -Force | Out-Null
+            $settingsLines = @(
+              'default_view = "list"',
+              'default_grid_size = 2',
+              'default_row_size = 2',
+              "default_spacing = $spacing",
+              'tile_name_lines = 2',
+              'card_fact_type = true',
+              'card_fact_size = true',
+              'card_fact_date = true',
+              'card_fact_folder = false',
+              'explorer_defaults_version = 1',
+              'square_corners = true'
+            )
+            Set-Content -Path "$configDir\settings.toml" -Value $settingsLines -Encoding UTF8
+
+            $viewPrefs = @(1..8 | ForEach-Object { [pscustomobject]@{ text_px = 12; weight = 0 } })
+            $layout = [ordered]@{
+              view = 4
+              view_kind = 2
+              sort = 'Name'
+              desc = $false
+              dirs_first = $true
+              files_first = $false
+              row_size = 2
+              grid_size = 2
+              spacing = $spacing
+              group = 0
+              then = @()
+              view_prefs = $viewPrefs
+              geometry_version = 1
+            }
+            $layoutMap = [ordered]@{ 'c:\list\short' = $layout }
+            Set-Content -Path "$configDir\folder-layouts.json" -Value ($layoutMap | ConvertTo-Json -Depth 10) -Encoding UTF8
+
+            Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Seconds 1
+            $env:RUSTYFILES_CONFIG_DIR = $configDir
+            Start-Process C:\list\files\files.exe -ArgumentList $folder | Out-Null
+            Start-Sleep -Seconds 12
+            $window = Get-Process Files -ErrorAction SilentlyContinue |
+              Where-Object { $_.MainWindowHandle -ne 0 } |
+              Select-Object -First 1
+            if (-not $window) {
+              $logPath = Join-Path $configDir 'files.log'
+              if (Test-Path $logPath) { Get-Content $logPath -Tail 120 }
+              throw "Files main window was not found for $name"
+            }
+            [Win32.ListNative]::MoveWindow($window.MainWindowHandle, 0, 0, 1024, 752, $true) | Out-Null
+            [Win32.ListNative]::SetForegroundWindow($window.MainWindowHandle) | Out-Null
+            Start-Sleep -Seconds 2
+            Save-Screen (Join-Path $workspace "files-list-$name.png")
+            $logPath = Join-Path $configDir 'files.log'
+            if (Test-Path $logPath) { Copy-Item $logPath (Join-Path $workspace "files-list-$name.log") -Force }
+            Stop-Process -Id $window.Id -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Seconds 1
+          }
+
+          # Explorer on the same folder and window size, List view (FVM 3).
+          Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          $shellApp = New-Object -ComObject Shell.Application
+          $shellApp.Open($folder)
+          $explorerWindow = $null
+          for ($attempt = 0; $attempt -lt 15 -and -not $explorerWindow; $attempt++) {
+            $explorerWindow = $shellApp.Windows() |
+              Where-Object { $_.LocationURL -like '*list/short*' } |
+              Select-Object -First 1
+            if (-not $explorerWindow) { Start-Sleep -Seconds 1 }
+          }
+          if (-not $explorerWindow) { throw 'Explorer window not found' }
+          $hwnd = [IntPtr]$explorerWindow.HWND
+          [Win32.ListNative]::SetForegroundWindow($hwnd) | Out-Null
+          [Win32.ListNative]::MoveWindow($hwnd, 0, 0, 1024, 752, $true) | Out-Null
+          Start-Sleep -Seconds 2
+          $explorerWindow.Document.CurrentViewMode = 3
+          Start-Sleep -Seconds 2
+          Save-Screen (Join-Path $workspace 'explorer-list.png')
+      - name: Zip portable
+        shell: pwsh
+        run: |
+          Compress-Archive -Path C:\list\files\* -DestinationPath files-win-Portable-listfix.zip -Force
+          Get-FileHash files-win-Portable-listfix.zip -Algorithm SHA256 | Out-File files-win-Portable-listfix.sha256
+      - name: Upload screenshots and geometry
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: list-layout-shot
+          path: |
+            geometry.json
+            geometry-s0.json
+            files-list-*.png
+            files-list-*.log
+            explorer-list.png
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Upload portable build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: files-win-portable
+          path: |
+            files-win-Portable-listfix.zip
+            files-win-Portable-listfix.sha256
+          if-no-files-found: error
+          retention-days: 7
