@@ -6553,7 +6553,7 @@ impl FolderView {
                 }
                 most = most.max(w);
             }
-            widths.push((most + self.list_cell_chrome() + LIST_FIT_MARGIN).clamp(LIST_COL_FIT_MIN, LIST_COL_MAX));
+            widths.push((most + LIST_TEXT_SLACK + self.list_cell_chrome() + LIST_FIT_MARGIN).clamp(LIST_COL_FIT_MIN, LIST_COL_MAX));
         }
         self.list_widths = Some((key, widths.clone()));
         widths
@@ -6621,7 +6621,7 @@ impl FolderView {
             }
             most = most.max(w);
         }
-        let w = (most + self.list_cell_chrome() + LIST_FIT_MARGIN).max(LIST_COL_FIT_MIN);
+        let w = (most + LIST_TEXT_SLACK + self.list_cell_chrome() + LIST_FIT_MARGIN).max(LIST_COL_FIT_MIN);
         self.list_fit = Some((key, w));
         w
     }
@@ -14282,6 +14282,10 @@ const LIST_COL_FIT_MIN: f32 = 96.;
 /// Slack between the measured ink of the longest name and the column it sits in: a name that measures
 /// exactly the column's width came out as "T0…xlsx" (the truncation kicked in at the rounding).
 const LIST_FIT_MARGIN: f32 = 4.;
+/// Explorer measures List names with GDI/DirectWrite, GPUI with HarfBuzz: the same 12 px Segoe UI name comes out 3 px
+/// narrower here ("T001.xlsx" 47 px vs Explorer's 50, the long mix name 502 vs 506). Adding the difference keeps the
+/// columns Explorer's own widths (short folder 102 px, mix 558 px) and leaves the name room to stay whole.
+const LIST_TEXT_SLACK: f32 = 3.;
 /// Explorer List's icon inset inside a column cell: UIA puts the name box 48 px into the cell, the 16 px icon at 26 px
 /// (the row's own padding) and the name 6 px after the icon.
 const LIST_ROW_LEFT_PAD: f32 = 22.;
