@@ -5739,7 +5739,9 @@ impl FolderView {
                 icon_height
                     .max(text_height)
                     .max(EXPLORER_TILE_ICON_BASE + vertical_pad * 2.)
-                    + f32::from(self.spacing_gap())
+                    // Explorer's Tiles rows are 57-58 px: a 48 px picture, two name lines and two
+                    // facts on 14 px lines, and a 2 px gap — not the spacing step's wider one.
+                    + px(EXPLORER_TILE_ROW_GAP)
             }
             GridStyle::Content => {
                 // Explorer Content draws the name and one metadata line in a fixed 48 px row pitch
@@ -14020,6 +14022,8 @@ const EXPLORER_ROW_LEFT_PAD: f32 = 28.;
 const EXPLORER_ICON_LABEL_GAP: f32 = 4.;
 /// Vertical padding around Explorer's centered 48 px icon/text block.
 const EXPLORER_TILE_VERT_PAD: f32 = 2.;
+/// The gap between Explorer's Tiles rows (measured 57.5 px pitch for a 48 px picture).
+const EXPLORER_TILE_ROW_GAP: f32 = 2.;
 /// Explorer's default Content row with name and one inline metadata line.
 const EXPLORER_CONTENT_ROW_H: f32 = 49.;
 /// Explorer icon-grid cell sizes measured by UI Automation on Windows 11 at 96 DPI.
