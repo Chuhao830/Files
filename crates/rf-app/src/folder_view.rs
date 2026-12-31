@@ -1,17 +1,3 @@
-            // Explorer's List: one 29 px line for the 16 px icon and its name, plus the Spacing step's gap — 30 px at
-            // the tightest stop, 33 px at the default one, as its own view measures. (A row that grew with the spacing
-            // step's row_extra instead came out 3 px short at the tight stop, and the columns held more names than
-            // Explorer's.)
-            GridStyle::List => {
-                let gap = f32::from(self.spacing_gap());
-                let row = if crate::settings::compact_items() {
-                    LIST_ROW_COMPACT + gap
-                } else {
-                    LIST_ROW + gap
-                };
-                // grid_row_h adds spacing_row_extra() again below; cancel it so the gap above is the only one
-                row + (icon - LIST_ICON_BASE).max(0.) + name_growth - f32::from(self.spacing_row_extra())
-            }
 //! One tab's content: a location, its listing, selection, and the details view.
 //!
 //! Listing runs on a dedicated thread and streams batches back; the UI thread only
@@ -5769,19 +5755,18 @@ impl FolderView {
                     EXPLORER_CONTENT_ROW_H - 1.
                 }
             }
-            // (Settings › Compact spacing: lower lines, as Details' rows are; it did not touch the List, a Discord report)
+            // Explorer's List is one 29 px line for the 16 px icon and its name plus the Spacing step's gap: 30 px at the
+            // tightest stop, 33 px at the default one, as its own view measures. (Growing the row with the step's
+            // row_extra instead came out 3 px short at the tight stop.)
             GridStyle::List => {
+                let gap = f32::from(self.spacing_gap());
                 let row = if crate::settings::compact_items() {
-                    LIST_ROW_COMPACT
+                    LIST_ROW_COMPACT + gap
                 } else {
-                    LIST_ROW
+                    LIST_ROW + gap
                 };
-                // Explorer's List rows are 21 px apart at 100 % (screenshot: y = 289, 310, 331...).
-                // grid_row_h adds spacing_row_extra() again below, so cancel it here and add the
-                // desired slider increase on top of Explorer's 21 px base instead.
-                let row_extra = f32::from(self.spacing_row_extra());
-                let spacing_extra = (row_extra + 4.).max(0.);
-                row + spacing_extra + (icon - LIST_ICON_BASE).max(0.) + name_growth + 1. - row_extra
+                // grid_row_h adds spacing_row_extra() again below; cancel it, so the gap above is the only one
+                row + (icon - LIST_ICON_BASE).max(0.) + name_growth - f32::from(self.spacing_row_extra())
             }
             }
         };
