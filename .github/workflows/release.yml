@@ -324,7 +324,25 @@ jobs:
           }
       - name: Publish
         if: steps.v.outputs.pre != 'true'
-        run: vpk upload github --repoUrl https://github.com/${{ github.repository }} --token ${{ github.token }} --publish --releaseName "files ${{ steps.v.outputs.version }}" --tag ${{ github.ref_name }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # This version's release may already be public (a rebuild replaces its assets instead of
+        # opening a new one), and vpk refuses a tag that already has a release: upload over it then.
+        run: |
+          $tag = '${{ github.ref_name }}'
+          gh release view $tag --repo ${{ github.repository }} *> $null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "release $tag exists: replacing its assets"
+            foreach ($f in Get-ChildItem Releases -File | Where-Object { $_.Name -notlike '*.portable' }) {
+              gh release upload $tag $f.FullName --repo ${{ github.repository }} --clobber
+              if ($LASTEXITCODE -ne 0) { throw "uploading $($f.Name) failed" }
+              Write-Host "replaced $($f.Name)"
+            }
+            exit 0
+          }
+          vpk upload github --repoUrl https://github.com/${{ github.repository }} --token ${{ github.token }} --publish --releaseName "files ${{ steps.v.outputs.version }}" --tag $tag
+          exit $LASTEXITCODE
       - name: Publish Android APK
         if: steps.v.outputs.pre != 'true'
         shell: pwsh
