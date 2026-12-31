@@ -161,7 +161,9 @@ impl ViewKind {
             ViewKind::ExtraLargeIcons => 256.,
             ViewKind::LargeIcons => 96.,
             ViewKind::MediumIcons | ViewKind::Tiles => 48.,
-            ViewKind::SmallIcons | ViewKind::List | ViewKind::Details | ViewKind::Content => 16.,
+            // (Explorer's Content view draws 32 px icons: UIA measured a 32 px symbol in an 810x49 item)
+            ViewKind::Content => 32.,
+            ViewKind::SmallIcons | ViewKind::List | ViewKind::Details => 16.,
         }
     }
 
