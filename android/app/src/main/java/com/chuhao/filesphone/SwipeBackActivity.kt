@@ -17,10 +17,11 @@ import android.view.MotionEvent
 open class SwipeBackActivity : Activity() {
     private val swipe by lazy {
         GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
-            override fun onFling(e1: MotionEvent, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
+            override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
+                if (e1 == null) return false
                 val dx = e2.x - e1.x
                 val dy = e2.y - e1.y
-                if (dx < dp(90) || kotlin.math.abs(dx) < kotlin.math.abs(dy)) return false
+                if (dx < swipeDp(90) || kotlin.math.abs(dx) < kotlin.math.abs(dy)) return false
                 return onBackStep()
             }
         })
@@ -38,5 +39,5 @@ open class SwipeBackActivity : Activity() {
     /** One level up inside this screen; `false` when this screen has nothing above it. */
     open fun onBackStep(): Boolean = false
 
-    protected fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+    protected fun swipeDp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 }
