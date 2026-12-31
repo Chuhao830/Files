@@ -1,0 +1,26 @@
+name: Explorer types measure 2 (all items + hidden items)
+
+# Second pass over the many-types sample: captures Details/List/Content/Medium/Tiles
+# at top and scrolled to the end (UIA only realizes visible rows), then enables
+# "show hidden items" and captures hidden / system files and the hidden folder.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  types2:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run types pass 2
+        shell: pwsh
+        run: pwsh -NoProfile -File .github/probe/explorer-types2.ps1
+      - name: Upload types2 artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: explorer2-types2
+          path: C:\probe\types2
+          retention-days: 21
+          if-no-files-found: warn
