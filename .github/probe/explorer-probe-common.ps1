@@ -406,7 +406,7 @@ function Mouse-Wheel([int]$delta, [int]$times = 1, [int]$after = 250) {
 
 # ---------------------------------------------------------------- menu helpers
 function Get-OpenMenuItems {
-  $root = [AE]::RootElement
+  $root = $AE::RootElement
   $items = @()
   $menuRoots = @()
   try {
@@ -437,7 +437,7 @@ function Get-OpenMenuItems {
   return $items
 }
 function Get-MenuSnapshot {
-  $root = [AE]::RootElement
+  $root = $AE::RootElement
   $out = @()
   try {
     $cond = New-Object System.Windows.Automation.PropertyCondition($AE::ClassNameProperty, '#32768')

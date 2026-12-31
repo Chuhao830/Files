@@ -46,7 +46,7 @@ function Snap-Rename($w, [string]$tag, [bool]$desk = $false) {
   } catch {}
   if ($null -eq $rename) {
     try {
-      $fe = [AE]::FocusedElement
+      $fe = $AE::FocusedElement
       if ($fe -and $fe.Current.ClassName -eq 'UIRenameTextElement') { $rename = $fe }
     } catch {}
   }
@@ -67,7 +67,7 @@ function Snap-Rename($w, [string]$tag, [bool]$desk = $false) {
   }
   $feInfo = $null
   try {
-    $e = [AE]::FocusedElement
+    $e = $AE::FocusedElement
     if ($e) {
       $fc = $e.Current; $fr = $fc.BoundingRectangle
       $feInfo = [ordered]@{ cls = $fc.ClassName; type = $fc.ControlType.ProgrammaticName; name = $fc.Name; x = R2 $fr.X; y = R2 $fr.Y; w = R2 $fr.Width; h = R2 $fr.Height; value = (Get-Value $e) }
@@ -79,7 +79,7 @@ function Snap-Rename($w, [string]$tag, [bool]$desk = $false) {
     screenshot = [System.IO.Path]::GetFileName($shot)
   }
   try { $rec.view_mode = [int]$w.Document.CurrentViewMode; $rec.icon_size = [int]$w.Document.IconSize } catch {}
-  if ($desk) { try { $rec.desktop_tree = @(Get-Tree ([AE]::RootElement) 5 250) } catch {} }
+  if ($desk) { try { $rec.desktop_tree = @(Get-Tree ($AE::RootElement) 5 250) } catch {} }
   Save-Json $rec (Join-Path $shots ($tag + '.json'))
   return $rec
 }
@@ -105,7 +105,7 @@ function Open-Rename($w, [string]$ivName) {
 function Esc-Rename {
   for ($i = 0; $i -lt 3; $i++) {
     try {
-      $fe = [AE]::FocusedElement
+      $fe = $AE::FocusedElement
       $cl = ''; $tp = ''
       if ($fe) { $cl = $fe.Current.ClassName; $tp = $fe.Current.ControlType.ProgrammaticName }
       if ($cl -eq 'UIRenameTextElement' -or $tp -eq 'ControlType.Window' -or $tp -eq 'ControlType.Dialog' -or $tp -eq 'ControlType.Button') { Tap-Key 0x1B; Start-Sleep -Milliseconds 280 } else { break }

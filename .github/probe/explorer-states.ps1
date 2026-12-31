@@ -93,7 +93,7 @@ function Snap-All($w, [string]$tag, [int]$maxDetail = 0, [bool]$desk = $false) {
   }
   try { $rec.view_mode = [int]$w.Document.CurrentViewMode; $rec.icon_size = [int]$w.Document.IconSize } catch {}
   if ($desk) {
-    try { $rec.desktop_tree = @(Get-Tree ([AE]::RootElement) 5 300) } catch {}
+    try { $rec.desktop_tree = @(Get-Tree ($AE::RootElement) 5 300) } catch {}
   }
   Save-Json $rec (Join-Path $shots ($tag + '.json'))
   return $rec
@@ -169,7 +169,7 @@ function Open-BlankMenu([string]$wanted) {
 function Dismiss-Dialogs {
   for ($i = 0; $i -lt 3; $i++) {
     try {
-      $fe = [AE]::FocusedElement
+      $fe = $AE::FocusedElement
       $t = $fe.Current.ControlType.ProgrammaticName
       if ($t -eq 'ControlType.Window' -or $t -eq 'ControlType.Dialog' -or $t -eq 'ControlType.Button') { Tap-Key 0x1B; Start-Sleep -Milliseconds 300 } else { break }
     } catch { break }
