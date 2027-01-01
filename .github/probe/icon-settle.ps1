@@ -66,15 +66,32 @@ function Get-Pixels([string]$path) {
     } finally { $bmp.Dispose() }
 }
 
+# Only the file-list area is compared: the taskbar clock, the sidebar and a hover tooltip are
+# not icons. Keep the cursor parked in the bottom-right corner of the window so no row is hovered.
+$listX = 240
+$listY = 130
+$listW = 760
+$listH = 600
+
+function Crop-List($p) {
+    $buf = New-Object byte[] ($listW * $listH * 4)
+    for ($y = 0; $y -lt $listH; $y++) {
+        $src = (($listY + $y) * $p.width + $listX) * 4
+        [Array]::Copy($p.bytes, $src, $buf, $y * $listW * 4, $listW * 4)
+    }
+    return $buf
+}
+
 function Diff-Of([string]$a, [string]$b) {
     $pa = Get-Pixels $a
     $pb = Get-Pixels $b
     if ($pa.stride -ne $pa.width * 4 -or $pb.stride -ne $pb.width * 4 -or $pa.width -ne $pb.width -or $pa.height -ne $pb.height) {
         return -1
     }
-    return [int]([ShotDiff]::DiffBytes($pa.bytes, $pb.bytes, $pa.width, $pa.height).Split(',')[0])
+    return [int]([ShotDiff]::DiffBytes((Crop-List $pa), (Crop-List $pb), $listW, $listH).Split(',')[0])
 }
 
+[System.Windows.Forms.Cursor]::Position = [System.Drawing.Point]::new($W - 4, $H - 4)
 Get-Process Files, files, files-elevated, files-launcher -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Start-Sleep -Milliseconds 400
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
