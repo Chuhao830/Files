@@ -13,7 +13,8 @@
 | `settings-effect/` | `results.json`、`summary.json`、`设置项实测报告.html`、`设置项无效清单.txt`、`evidence/*.png` | 309 个设置项的实际效果测试：271 项自动逐像素实测（56 项有可见变化、215 项无差异、0 错误），38 项人工/特殊项；含桌面隐藏/系统文件三项专项 |
 | `hidden-toggle/` | `实测结论.md`、`old/`、`fixed/`、`eye-old/`、`eye-new/` | 内容白板历史清理与桌面隐藏显示切换的 A/B 实测，`dht-results.json` 与 `dht-evidence/*.png` |
 | `list-layout/` | `实测与修复说明.md`、`修复后-*.png`、`眼睛按钮-*.png`、`new/ui-layout-matrix/` | 列表视图「列优先」与眼睛按钮填充问题的对照证据，以及八视图布局矩阵（Explorer vs Files 的 UIA/geometry/截图） |
-| `icon-settle/` | `old/icon-settle.json`、`old/icon-settle-evidence/*.png` | 打开多文件时内置图标→Windows 图标切换的逐帧差分证据 |
+| `icon-settle/` | `old/icon-settle.json`、`new/icon-settle.json`、`图标切换实测结论.md`、`*/icon-settle-evidence/*.png` | 打开多文件时内置图标→Windows 图标切换的逐帧差分证据与修复前后对照 |
+| `list-spacing/` | `list-spacing.json`、`list-spacing-evidence/*.png` | Explorer 与 Files 的 List 视图行距、列距、图标/文字偏移与选中框 UIA 对照（同一 684 文件文件夹与窗口尺寸） |
 | `eight-views/` | `八视图效果.html`、`八视图效果总览.png` 及各视图截图/布局 JSON | v1.2.70 八视图布局对齐后的实体机截图 |
 | `i18n-verify/` | 中英文界面验证截图 4 张 | 设置页分类名与界面文案中英文对照 |
 | `reports/` | `整改完成报告.md` | 八项待办完成汇总 |
@@ -35,6 +36,7 @@
 
 ### 图标切换
 - `icon-settle/old/icon-settle.json`：旧版首帧与稳定帧差 724692 px，2284 ms 才稳定（53 个扩展名）。
+- `icon-settle/new/icon-settle.json`：修复后首帧差 16980 px（↓ 97.7%），930 ms 第二帧即稳定为 0 px；详见 `icon-settle/图标切换实测结论.md`。
 - 修复：`crates/rf-win/src/thumbs.rs` 的 `icon_sync()` + `image_cache.rs` 的同步图标窗口（500 ms / 120 ms 预算），首帧同步解析通用类型图标。
 
 ## 复现方式

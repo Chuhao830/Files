@@ -87,7 +87,7 @@ function Select-Item([IntPtr]$hwnd, [string]$name) {
   Start-Sleep -Milliseconds 400
   return 'mouse-click'
 }
-function Measure([string]$label, [IntPtr]$hwnd, [string]$png) {
+function Measure-List([string]$label, [IntPtr]$hwnd, [string]$png) {
   $wr = [LSP.Native]::WinRect($hwnd)
   $before = @(Get-Items $hwnd)
   $how = Select-Item $hwnd 'T003.xlsx'
@@ -150,7 +150,7 @@ $eh = [IntPtr]$ex.HWND
 Start-Sleep -Seconds 1
 $ex.Document.CurrentViewMode = 3
 Start-Sleep -Seconds 2
-$exResult = Measure 'explorer' $eh (Join-Path $ws 'list-spacing-evidence/explorer-list.png')
+$exResult = Measure-List 'explorer' $eh (Join-Path $ws 'list-spacing-evidence/explorer-list.png')
 
 # Files: default settings, List view, same window size.
 $configDir = 'C:\list-spacing\data'
@@ -186,7 +186,7 @@ $fh = $filesWin.MainWindowHandle
 [LSP.Native]::MoveWindow($fh, 0, 0, 1024, 752, $true) | Out-Null
 [LSP.Native]::SetForegroundWindow($fh) | Out-Null
 Start-Sleep -Seconds 3
-$filesResult = Measure 'files' $fh (Join-Path $ws 'list-spacing-evidence/files-list.png')
+$filesResult = Measure-List 'files' $fh (Join-Path $ws 'list-spacing-evidence/files-list.png')
 
 $result = [ordered]@{
   folder = $folder
