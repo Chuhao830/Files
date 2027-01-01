@@ -1,4 +1,4 @@
-name: Verify icon sharpness (Explorer vs Files v1.2.95)
+name: Verify icon sharpness (Explorer vs Files v1.2.96)
 
 on:
   workflow_dispatch:

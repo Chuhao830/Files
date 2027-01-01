@@ -7347,7 +7347,7 @@ impl Workspace {
         });
         let perf = cx.global::<crate::settings::Settings>().show_perf_info;
         h_flex()
-            .h(px(32.))
+            .h(px(24.))
             .flex_shrink_0()
             .px_3()
             .items_center()

@@ -1,4 +1,4 @@
-# Captures Windows Explorer and Files v1.2.95 side by side in all eight layouts
+# Captures Windows Explorer and Files v1.2.96 side by side in all eight layouts
 # on a GitHub-hosted Windows runner (1024x740 window, 100% DPI, compact view on)
 # and composes the comparison sheets.
 $ErrorActionPreference = 'Stop'
@@ -115,9 +115,9 @@ foreach ($mode in $explorerModes) {
 try { $ew.Quit() } catch {}
 Start-Sleep -Seconds 1
 
-# ---------------------------------------------------------------- Files v1.2.95
+# ---------------------------------------------------------------- Files v1.2.96
 $pkgZip = 'C:\cmplong\pkg.zip'
-Invoke-WebRequest -Uri 'https://github.com/Chuhao830/Files/releases/download/v1.2.95/files-win-Portable.zip' -OutFile $pkgZip -UseBasicParsing
+Invoke-WebRequest -Uri 'https://github.com/Chuhao830/Files/releases/download/v1.2.96/files-win-Portable.zip' -OutFile $pkgZip -UseBasicParsing
 Expand-Archive -Path $pkgZip -DestinationPath 'C:\cmplong\files' -Force
 $filesExe = 'C:\cmplong\files\current\files.exe'
 if (-not (Test-Path $filesExe)) { throw "Files binary missing: $filesExe" }
@@ -236,7 +236,7 @@ function Compose-Sheet {
     $sf.LineAlignment = [System.Drawing.StringAlignment]::Center
     $g.FillRectangle($dark, 0, 0, $W, $headerH)
     $g.DrawString('Windows Explorer', $fontHeader, $white, (New-Object System.Drawing.RectangleF 0, 0, $winW, $headerH), $sf)
-    $g.DrawString('Files v1.2.95', $fontHeader, $white, (New-Object System.Drawing.RectangleF $winW, 0, $winW, $headerH), $sf)
+    $g.DrawString('Files v1.2.96', $fontHeader, $white, (New-Object System.Drawing.RectangleF $winW, 0, $winW, $headerH), $sf)
 
     $y = $headerH
     foreach ($name in $Names) {

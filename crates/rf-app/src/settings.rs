@@ -1694,7 +1694,7 @@ impl Default for Settings {
             default_grid_size: 2,
             default_spacing: 2,
             view_prefs: ViewPrefTable::default(),
-            explorer_defaults_version: 3,
+            explorer_defaults_version: 4,
             show_hidden: false,
             // New profiles start with the main-window preview pane closed.
             preview_open: false,
@@ -2281,8 +2281,8 @@ enum FileRead {
     Read(Box<Settings>),
 }
 
-const DEFAULT_SIDEBAR_WIDTH: f32 = 232.;
-const DEFAULT_EXPLORER_SIDEBAR_WIDTH: f32 = 366.;
+const DEFAULT_SIDEBAR_WIDTH: f32 = 160.;
+const DEFAULT_EXPLORER_SIDEBAR_WIDTH: f32 = 160.;
 
 impl Settings {
     pub(crate) fn quick_search_file_limit(&self) -> usize {
@@ -2431,6 +2431,20 @@ impl Settings {
             // once for a file from before v1.2.95; turning it back off in Settings is kept.
             self.compact_items = true;
             self.explorer_defaults_version = 3;
+        }
+        if self.explorer_defaults_version < 4 {
+            // Windows 11 Explorer's navigation pane is 168 px wide (160 px content + 8 px gap), not
+            // the 232/366 px this fork used to ship. Replace only a value that is still one of the
+            // old defaults so a width the user dragged is kept.
+            if (self.sidebar_width - 232.).abs() < 0.5 {
+                self.sidebar_width = 160.;
+            }
+            if let Some(w) = self.explorer_sidebar_width
+                && (w - 366.).abs() < 0.5
+            {
+                self.explorer_sidebar_width = Some(160.);
+            }
+            self.explorer_defaults_version = 4;
         }
         // This build opens square by default. A file saved by an earlier build of this fork carries the `false` its rounded default
         // wrote into it, so the look would never change on an update; the switch is turned on once here, and turning it back off in
