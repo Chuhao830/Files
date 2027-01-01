@@ -5201,14 +5201,20 @@ impl Workspace {
             "edit" => Some(cmd("ab-edit", L::FilePen, "Metin düzenleyicide düzenle  (F4)", has_sel, look("edit"), cx, |_, w, cx| w.dispatch_action(Box::new(EditFiles), cx)).into_any_element()),
             "terminal" => Some(cmd("ab-terminal", L::SquareTerminal, "Terminalde aç  (Ctrl+Shift+`)", in_folder, look("terminal"), cx, |_, w, cx| w.dispatch_action(Box::new(OpenTerminal), cx)).into_any_element()),
             "terminaladmin" => Some(cmd("ab-terminaladmin", L::ShieldCheck, "Terminalde yönetici olarak aç", in_folder, look("terminaladmin"), cx, |_, w, cx| w.dispatch_action(Box::new(OpenTerminalAdmin), cx)).into_any_element()),
+            // The eye is a toggle that speaks through its picture: open while hidden items show,
+            // struck out while they do not. No selected fill on top of it (issue 277's fix overdid it).
             "hidden" => Some(cmd("ab-hidden", if hidden_shown { L::Eye } else { L::EyeOff }, "Gizli öğeleri göster/gizle  (Ctrl+H)", in_folder, look("hidden"), cx, |_, w, cx| {
                 w.dispatch_action(Box::new(ToggleHidden), cx)
-            }).when(hidden_shown && in_folder, |d| d.bg(p.selection)).into_any_element()),
+            })
+            .aria_toggled(if hidden_shown { Toggled::True } else { Toggled::False })
+            .into_any_element()),
             "extensions" => Some(cmd("ab-extensions", if ext_shown { L::FileType } else { L::File }, "Dosya uzantıları", true, look("extensions"), cx, |_, w, cx| {
                 let v = !cx.global::<crate::settings::Settings>().show_extensions;
                 crate::settings::update(cx, |s| s.show_extensions = v);
                 w.refresh();
-            }).when(ext_shown, |d| d.bg(p.selection)).into_any_element()),
+            })
+            .aria_toggled(if ext_shown { Toggled::True } else { Toggled::False })
+            .into_any_element()),
             "dual" => Some(cmd("ab-dual", L::Columns2, "Çift panel  (Ctrl+Shift+D)", true, look("dual"), cx, |_, w, cx| w.dispatch_action(Box::new(ToggleDualPane), cx))
                 .when(dual_on, |d| d.bg(p.selection)).into_any_element()),
             "shelf" => Some(cmd("ab-shelf", L::Inbox, "Raf", true, look("shelf"), cx, |_, w, cx| w.dispatch_action(Box::new(ToggleShelf), cx))
@@ -5493,16 +5499,17 @@ impl Workspace {
                     })
                     .into_any_element()
                 }),
-                // the button shows whether hidden items are shown: an open eye on the selected fill while they are, a struck-out one
-                // while they are not (issue 277: it looked switched on either way)
+                // Icon-only toggle: open eye while hidden items show, struck-out eye while they do
+                // not. The icon is the state, so the selected fill is deliberately absent here.
                 "hidden" => extra("hidden").then(|| {
                     cmd("cb-hidden", if hidden_shown { L::Eye } else { L::EyeOff }, "Gizli öğeleri göster/gizle  (Ctrl+H)", in_folder, look("hidden"), cx, |_, w, cx| {
                         w.dispatch_action(Box::new(ToggleHidden), cx)
                     })
-                    .when(hidden_shown && in_folder, |d| d.bg(p.selection))
+                    .aria_toggled(if hidden_shown { Toggled::True } else { Toggled::False })
                     .into_any_element()
                 }),
-                // the View menu's switches as buttons of their own, on the selected fill while on (off unless asked for: issue 405)
+                // the View menu's switches as buttons of their own (off unless asked for: issue 405).
+                // Ones whose picture changes carry their state in the picture, not in a fill.
                 "extensions" => extra("extensions").then(|| {
                     // (the picture says which: a file with its type while extensions show, a plain one while they do not, issue 443)
                     cmd("cb-extensions", if ext_shown { L::FileType } else { L::File }, "Dosya uzantıları", true, look("extensions"), cx, |_, w, cx| {
@@ -5510,7 +5517,7 @@ impl Workspace {
                         crate::settings::update(cx, |s| s.show_extensions = v);
                         w.refresh();
                     })
-                    .when(ext_shown, |d| d.bg(p.selection))
+                    .aria_toggled(if ext_shown { Toggled::True } else { Toggled::False })
                     .into_any_element()
                 }),
                 "dual" => (self.picker.is_none() && extra("dual")).then(|| {
