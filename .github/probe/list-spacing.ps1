@@ -37,20 +37,10 @@ function Save-Screen([string]$Path) {
   } finally { $g.Dispose(); $bmp.Dispose() }
 }
 function Get-Items([IntPtr]$hwnd) {
-  $root = [System.Windows.Automation.AutomationElement]::FromHandle($hwnd)
+  $root = $AE::FromHandle($hwnd)
   if ($null -eq $root) { return @() }
-  $cond = New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, 'T001.xlsx')
-  $sample = $root.FindFirst($TS::Descendants, $cond)
-  if ($null -eq $sample) { return @() }
-  # Walk up to the Items View (the closest ancestor that contains many items), then collect its ListItems.
-  $parent = $sample.Parent
-  for ($i = 0; $i -lt 6 -and $null -ne $parent; $i++) {
-    $kids = $parent.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition)
-    if ($kids.Count -ge 10) { break }
-    $parent = $parent.Parent
-  }
   $listCond = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, $CT::ListItem)
-  $all = $parent.FindAll($TS::Descendants, $listCond)
+  $all = $root.FindAll($TS::Descendants, $listCond)
   $out = @()
   foreach ($el in $all) {
     try {
@@ -72,9 +62,11 @@ function Get-Items([IntPtr]$hwnd) {
   return $out
 }
 function Select-Item([IntPtr]$hwnd, [string]$name) {
-  $root = [System.Windows.Automation.AutomationElement]::FromHandle($hwnd)
-  $cond = New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, $name)
-  $el = $root.FindFirst($TS::Descendants, $cond)
+  $root = $AE::FromHandle($hwnd)
+  $listCond = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, $CT::ListItem)
+  $all = $root.FindAll($TS::Descendants, $listCond)
+  $el = $null
+  foreach ($cand in $all) { if ($cand.Current.Name -eq $name) { $el = $cand; break } }
   if ($null -eq $el) { return 'not-found' }
   try {
     $p = $el.GetCurrentPattern($SIP::Pattern)
@@ -105,6 +97,9 @@ function Measure-List([string]$label, [IntPtr]$hwnd, [string]$png) {
   }
   $sel = @($after | Where-Object { $_.selected })
   $t001 = $after | Where-Object { $_.name -eq 'T001.xlsx' } | Select-Object -First 1
+  if ($after.Count -lt 2 -or $null -eq $t001) {
+    return [ordered]@{ label = $label; how_selected = $how; item_count = $after.Count; error = 'too few ListItem elements'; first_items = $after | Select-Object -First 5 }
+  }
   return [ordered]@{
     label = $label
     window_rect = $wr
