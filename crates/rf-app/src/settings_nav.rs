@@ -2,7 +2,7 @@
 //! category is a list of cards, a card opens a sub-page, a path on top). Pure data and the rules on it; `settings_view` draws it.
 //!
 //! The categories are grouped by what a person is trying to do, from the most general to the most technical:
-//! 通用 → 外观与界面 → 视图与布局 → 文件与操作 → 搜索与菜单 → 传输与设备 → 系统与高级. Every sub-page appears under exactly one
+//! 基础与通用 → 外观与界面 → 视图与布局 → 文件与操作 → 搜索与菜单 → 传输与设备 → 系统与高级. Every sub-page appears under exactly one
 //! category, and every category keeps its sub-pages in a stable, predictable order.
 //!
 //! WHY (2026-12-07): seventeen flat pages of about 290 settings, five of them very long. People looked for a setting where it was
@@ -79,7 +79,7 @@ pub enum Sub {
 
 /// The categories, in the order of the list: icon and name.
 pub const CATS: [(Cat, L, &str); 7] = [
-    (Cat::General, L::Settings, "通用"),
+    (Cat::General, L::Settings, "基础与通用"),
     (Cat::Appearance, L::Palette, "外观与界面"),
     (Cat::Views, L::LayoutGrid, "视图与布局"),
     (Cat::Files, L::Folder, "文件与操作"),

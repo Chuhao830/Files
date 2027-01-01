@@ -800,6 +800,28 @@ pub(crate) fn button(id: impl Into<ElementId>, p: &Palette, label: impl Into<Sha
         .into_any_element()
 }
 
+/// The accented twin of [`button`]: the confirming action of a dialog. Ferry's question window used to
+/// keep its own copy of this geometry; both now come from the settings page's button pair.
+pub(crate) fn primary_button(id: &'static str, p: &Palette, label: &str, run: impl Fn(&mut Window, &mut App) + 'static) -> AnyElement {
+    div()
+        .id(id)
+        .h(px(32.))
+        .px_4()
+        .flex()
+        .items_center()
+        .rounded(crate::theme::radius_sm())
+        .bg(p.accent)
+        .text_color(p.accent_text)
+        .text_size(px(12.))
+        .cursor_pointer()
+        .tab_index(0)
+        .hover(|s| s.opacity(0.9))
+        .active(|s| s.opacity(0.8))
+        .child(label.to_string())
+        .on_click(move |_, window, cx| run(window, cx))
+        .into_any_element()
+}
+
 fn icon_button(id: impl Into<ElementId>, p: &Palette, icon: L, tip: impl Into<SharedString>, run: impl Fn(&mut Window, &mut App) + 'static) -> AnyElement {
     let tip: SharedString = tip.into();
     let dark = p.dark;

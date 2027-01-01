@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Environment
 import android.text.TextUtils
@@ -105,7 +104,7 @@ class FileBrowserActivity : SwipeBackActivity() {
         root.addView(hint)
 
         val scroll = ScrollView(this).apply {
-            background = rounded(Theme.card, 12)
+            background = rounded(Theme.card, Ui.CARD_RADIUS_DP)
             isFillViewport = true
         }
         listBox = LinearLayout(this).apply {
@@ -130,20 +129,12 @@ class FileBrowserActivity : SwipeBackActivity() {
         open(start)
     }
 
-    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
-
-    private fun rounded(color: Int, radiusDp: Int): GradientDrawable = GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
-        cornerRadius = dp(radiusDp).toFloat()
-        setColor(color)
-    }
-
     private fun smallButton(label: String): Button = Button(this).apply {
         text = label
         isAllCaps = false
-        textSize = 13f
+        textSize = Ui.BUTTON_TEXT_SP
         stateListAnimator = null
-        background = rounded(Theme.accent, 9)
+        background = rounded(Theme.accent, Ui.BUTTON_RADIUS_DP)
         setTextColor(Theme.onAccent)
         setPadding(dp(6), dp(9), dp(6), dp(9))
         minHeight = 0
@@ -209,7 +200,7 @@ class FileBrowserActivity : SwipeBackActivity() {
                     ellipsize = TextUtils.TruncateAt.MIDDLE
                 })
                 col.addView(TextView(this).apply {
-                    text = sizeText(f.length())
+                    text = Format.size(f.length())
                     textSize = 11f
                     setTextColor(Theme.textMuted)
                 })
@@ -240,15 +231,6 @@ class FileBrowserActivity : SwipeBackActivity() {
             for (f in visibleFiles) selected[f.absolutePath] = f
         }
         open(current)
-    }
-
-    private fun sizeText(bytes: Long): String {
-        if (bytes < 1024) return "$bytes B"
-        val kb = bytes / 1024.0
-        if (kb < 1024) return String.format(Locale.US, "%.1f KB", kb)
-        val mb = kb / 1024.0
-        if (mb < 1024) return String.format(Locale.US, "%.1f MB", mb)
-        return String.format(Locale.US, "%.2f GB", mb / 1024.0)
     }
 
     private fun sendSelected() {

@@ -372,7 +372,7 @@ impl Phone {
     pub(crate) fn queue(cx: &mut App, paths: &[PathBuf], device_id: Option<&str>) -> Result<usize, String> {
         let server_trusted = cx.try_global::<Phone>().and_then(|f| f.server.as_ref().map(|s| (s.trusted(), f.selected.clone())));
         let Some((trusted, selected)) = server_trusted else {
-            return Err(zh("手机传输还没有开启：请连接 Wi‑Fi 并打开「设置 → 闪传 → 手机连接（Wi‑Fi）」").into());
+            return Err(zh("手机传输还没有开启：请连接 Wi‑Fi 并打开「设置 → 传输与设备 → 手机连接（Wi‑Fi）」").into());
         };
         let chosen = device_id.map(str::to_string).or(selected).and_then(|id| trusted.iter().find(|d| d.id == id && online(d)).cloned()).or_else(|| trusted.iter().find(|d| online(d)).cloned());
         let Some(device) = chosen else {
@@ -1472,6 +1472,21 @@ fn stop(cx: &mut App) {
 }
 
 /// The phone section added at the end of Settings > Ferry.
+/// The pairing QR, drawn once for both places that show it (Settings and the Ferry tab): a 4 px cell,
+/// a white frame and the theme's small corner radius, so the square-corners setting reaches it too.
+pub(crate) fn qr_view(url: &str, code: &str) -> AnyElement {
+    let qr = rf_phone::qr_matrix(&format!("{url}?code={code}"));
+    let mut grid = v_flex().gap_0();
+    for row in &qr {
+        let mut line = h_flex().gap_0();
+        for &dark in row {
+            line = line.child(div().size(px(4.)).bg(if dark { rgb(0x111111) } else { rgb(0xffffff) }));
+        }
+        grid = grid.child(line);
+    }
+    div().p_2().rounded(crate::theme::corner(px(6.))).bg(rgb(0xffffff)).child(grid).into_any_element()
+}
+
 pub(crate) fn page(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
     use crate::settings_view::{button, card, section, switch};
     let on = s.phone_enabled;
@@ -1529,23 +1544,12 @@ pub(crate) fn page(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             })
             .into_any_element(),
     ));
-    // QR code for the phone camera: opens the page with the pairing code already filled in.
-    let qr_text = format!("{url}?code={code}");
-    let qr = rf_phone::qr_matrix(&qr_text);
-    let mut grid = v_flex().gap_0();
-    for row in &qr {
-        let mut line = h_flex().gap_0();
-        for &dark in row {
-            line = line.child(div().size(px(4.)).bg(if dark { rgb(0x111111) } else { rgb(0xffffff) }));
-        }
-        grid = grid.child(line);
-    }
     v.push(card(
         p,
         L::QrCode,
         t!("扫码配对"),
         Some(t!("手机相机或浏览器扫描二维码，会打开配对页并自动填入配对码（手机需与电脑在同一 Wi‑Fi）。配对一次后即成为信任设备，下次直接打开地址即可，无需再扫码。")),
-        div().p_2().rounded(px(6.)).bg(rgb(0xffffff)).child(grid).into_any_element(),
+        qr_view(&url, &code),
     ));
     let inbox = inbox_of(s).to_string_lossy().into_owned();
     let custom = !s.phone_inbox.trim().is_empty();
@@ -1593,7 +1597,7 @@ pub(crate) fn page(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         v.push(section(p, t!("信任设备")));
         for (i, dev) in trusted.iter().enumerate() {
             let id = dev.id.clone();
-            let seen = if dev.last_seen > 0 { format!("{}", dev.last_seen) } else { String::new() };
+            let seen = if dev.last_seen > 0 { rf_core::format::datetime(dev.last_seen as i64 * 1000) } else { String::new() };
             let desc = if seen.is_empty() { t!("已信任，无需再次配对").to_string() } else { format!("{} · {}", t!("已信任，无需再次配对"), seen) };
             v.push(card(
                 p,

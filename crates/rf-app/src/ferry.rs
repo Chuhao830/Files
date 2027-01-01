@@ -750,7 +750,7 @@ impl Render for QuestionView {
                     .gap_2()
                     .justify_end()
                     .child(crate::settings_view::button("ferry-no", &p, no, move |_, cx| answer(&qn, false, cx)))
-                    .child(primary("ferry-yes", &p, yes, move |_, cx| answer(&qy, true, cx))),
+                    .child(crate::settings_view::primary_button("ferry-yes", &p, yes, move |_, cx| answer(&qy, true, cx))),
             );
         // the window is as tall as what it says, growing upwards (its bottom stays above the taskbar)
         let vh = window.viewport_size().height;
@@ -781,26 +781,6 @@ impl Render for QuestionView {
             )
             .into_any_element()
     }
-}
-
-fn primary(id: &'static str, p: &Palette, label: &str, run: impl Fn(&mut Window, &mut App) + 'static) -> AnyElement {
-    div()
-        .id(id)
-        .h(px(32.))
-        .px_4()
-        .flex()
-        .items_center()
-        .rounded(crate::theme::radius_sm())
-        .bg(p.accent)
-        .text_color(p.accent_text)
-        .text_size(px(12.))
-        .cursor_pointer()
-        .tab_index(0)
-        .hover(|s| s.opacity(0.9))
-        .active(|s| s.opacity(0.8))
-        .child(label.to_string())
-        .on_click(move |_, window, cx| run(window, cx))
-        .into_any_element()
 }
 
 // ------------------------------------------------------------------------------------------------------------------ sending
@@ -856,7 +836,7 @@ pub(crate) fn page(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         switch("ferry-on", p, on, move |_, cx| settings::update(cx, |s| s.ferry_enabled = !on)),
     )];
     if !on {
-        // (the phone section is independent of Ferry: it lives under Settings > 闪传)
+        // (the phone section is independent of Ferry: it lives under Settings > 传输与设备 > 手机连接（Wi‑Fi）)
         crate::settings_view::part_at(v.len(), crate::settings_nav::Sub::PhoneTransfer);
         v.extend(crate::phone::page(p, s, cx));
         return v;

@@ -9,14 +9,12 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
-import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.text.InputType
@@ -193,12 +191,12 @@ class RemoteFilesActivity : SwipeBackActivity() {
     private fun chipButton(text: String, primary: Boolean, weighted: Boolean, click: () -> Unit): TextView =
         TextView(this).apply {
             this.text = text
-            textSize = 13f
+            textSize = Ui.BUTTON_TEXT_SP
             gravity = Gravity.CENTER
             isClickable = true
             isFocusable = true
             setTextColor(if (primary) Theme.onAccent else Theme.chipText)
-            background = rounded(if (primary) Theme.accent else Theme.chip, 10)
+            background = rounded(if (primary) Theme.accent else Theme.chip, Ui.BUTTON_RADIUS_DP)
             setPadding(dp(14), dp(9), dp(14), dp(9))
             layoutParams = LinearLayout.LayoutParams(
                 if (weighted) 0 else LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -258,35 +256,6 @@ class RemoteFilesActivity : SwipeBackActivity() {
             unregisterReceiver(dlReceiver)
         } catch (_: Exception) {
         }
-    }
-
-    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
-
-    private fun rounded(color: Int, radiusDp: Int): GradientDrawable = GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
-        cornerRadius = dp(radiusDp).toFloat()
-        setColor(color)
-    }
-
-    private fun row(): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) }
-    }
-
-    private fun button(text: String, primary: Boolean, click: () -> Unit): Button = Button(this).apply {
-        this.text = text
-        isAllCaps = false
-        textSize = 13f
-        stateListAnimator = null
-        background = rounded(if (primary) Theme.accent else Theme.chip, 8)
-        setTextColor(if (primary) Theme.onAccent else Theme.chipText)
-        setPadding(dp(6), dp(9), dp(6), dp(9))
-        minHeight = 0
-        minimumHeight = 0
-        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-            leftMargin = dp(2); rightMargin = dp(2)
-        }
-        setOnClickListener { click() }
     }
 
     private fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
@@ -430,7 +399,7 @@ class RemoteFilesActivity : SwipeBackActivity() {
         multiSelect = !multiSelect
         if (!multiSelect) selected.clear()
         multiBtn.imageTintList = ColorStateList.valueOf(if (multiSelect) Theme.accent else Theme.chipText)
-        multiBtn.background = if (multiSelect) rounded(Theme.selectedChip, 10) else null
+        multiBtn.background = if (multiSelect) rounded(Theme.selectedChip, Ui.BUTTON_RADIUS_DP) else null
         renderList()
         updateSelectionStatus()
     }
@@ -487,7 +456,7 @@ class RemoteFilesActivity : SwipeBackActivity() {
             "pdf" -> R.drawable.ic_pdf
             "doc", "docx", "rtf", "odt", "txt", "md", "xls", "xlsx", "csv", "ppt", "pptx" -> R.drawable.ic_doc
             "kt", "java", "rs", "py", "js", "ts", "c", "cpp", "h", "json", "xml", "html", "css", "sh", "bat", "ps1", "toml", "yml", "yaml" -> R.drawable.ic_code
-            "exe", "msi", "apk", "dll" -> R.drawable.ic_archive
+            "exe", "msi", "apk", "dll" -> R.drawable.ic_code
             else -> R.drawable.ic_file
         }
     }
@@ -598,7 +567,7 @@ class RemoteFilesActivity : SwipeBackActivity() {
 
     /** Right-hand second line: size and modified time, like the desktop list's detail column. */
     private fun subText(e: Entry): String {
-        val size = if (e.isDir) getString(R.string.s0046) else sizeText(e.size)
+        val size = if (e.isDir) getString(R.string.s0046) else Format.size(e.size)
         val when_ = if (e.mtime > 0) timeText(e.mtime) else ""
         return if (when_.isEmpty()) size else "$size · $when_"
     }
@@ -690,7 +659,7 @@ class RemoteFilesActivity : SwipeBackActivity() {
         val elapsed = ((now - startedAt).coerceAtLeast(1)) / 1000.0
         val speed = (got / elapsed).toLong()
         val pct = if (total > 0) "${got * 100 / total}% · " else ""
-        val head = "$prefix ${name}：$pct${sizeText(got)}" + (if (total > 0) " / ${sizeText(total)}" else "") + " · ${sizeText(speed)}/s"
+        val head = "$prefix ${name}：$pct${Format.size(got)}" + (if (total > 0) " / ${Format.size(total)}" else "") + " · ${Format.size(speed)}/s"
         runOnUiThread { statusView.text = head }
     }
 
@@ -822,18 +791,11 @@ class RemoteFilesActivity : SwipeBackActivity() {
                 val elapsed = ((System.currentTimeMillis() - startedAt).coerceAtLeast(1)) / 1000.0
                 val speed = (offset / elapsed).toLong()
                 val pct = if (total > 0) offset * 100 / total else 0
-                runOnUiThread { statusView.text = "正在上传 ${file.name}：$pct% · ${sizeText(offset)} / ${sizeText(total)} · ${sizeText(speed)}/s" }
+                runOnUiThread { statusView.text = "正在上传 ${file.name}：$pct% · ${Format.size(offset)} / ${Format.size(total)} · ${Format.size(speed)}/s" }
             }
         }
         val fin = LanHttp.request("$base/api/upload/$id/finish", "POST", token, null, null)
         if (fin.code != 200) throw RuntimeException("完成上传失败（HTTP ${fin.code}）")
     }
 
-    private fun sizeText(n: Long): String {
-        val units = arrayOf("B", "KB", "MB", "GB", "TB")
-        var v = n.toDouble()
-        var i = 0
-        while (v >= 1024 && i < units.size - 1) { v /= 1024; i++ }
-        return if (i == 0) "${v.toLong()} ${units[i]}" else String.format(java.util.Locale.US, "%.1f %s", v, units[i])
-    }
 }

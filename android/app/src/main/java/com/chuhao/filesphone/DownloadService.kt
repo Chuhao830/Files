@@ -21,7 +21,6 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
-import java.util.Locale
 import java.util.zip.ZipInputStream
 
 /**
@@ -181,7 +180,7 @@ class DownloadService : Service() {
         val root = recvRoot()
         val need = targets.filter { !it.isDir }.sumOf { it.size }
         if (need > 0 && freeBytes(root) < need + 8L * 1024 * 1024) {
-            finish("手机剩余空间不足：需要 ${sizeText(need)}，可用 ${sizeText(freeBytes(root))}")
+            finish("手机剩余空间不足：需要 ${Format.size(need)}，可用 ${Format.size(freeBytes(root))}")
             return
         }
         var ok = 0
@@ -211,7 +210,7 @@ class DownloadService : Service() {
                                 "$base/api/fs/download?path=${enc(t.path.trimEnd('\\', '/') + "/" + rel)}", token, part, already,
                                 onProgress = { got, _ ->
                                     val shown = doneBytes + got
-                                    updateNotification("$label 正在下载 ${t.name}/$rel：${sizeText(shown)} / ${sizeText(totalBytes)}", shown to totalBytes, "$t.name/$rel", shown, totalBytes, index, targets.size)
+                                    updateNotification("$label 正在下载 ${t.name}/$rel：${Format.size(shown)} / ${Format.size(totalBytes)}", shown to totalBytes, "$t.name/$rel", shown, totalBytes, index, targets.size)
                                     last = got
                                 },
                                 shouldStop = { cancelRequested }
@@ -232,7 +231,7 @@ class DownloadService : Service() {
                             LanHttp.download(
                                 "$base/api/fs/download_zip?path=${enc(t.path)}&show_hidden=0", token, zip, 0L,
                                 onProgress = { got, total ->
-                                    updateNotification("$label 电脑不支持逐文件下载，正在打包 ${t.name}：${sizeText(got)}", got to total, t.name, got, total, index, targets.size)
+                                    updateNotification("$label 电脑不支持逐文件下载，正在打包 ${t.name}：${Format.size(got)}", got to total, t.name, got, total, index, targets.size)
                                 },
                                 shouldStop = { cancelRequested }
                             )
@@ -251,7 +250,7 @@ class DownloadService : Service() {
                     val written = LanHttp.download(
                         "$base/api/fs/download?path=${enc(t.path)}", token, part, already,
                         onProgress = { got, total ->
-                            updateNotification("$label 正在下载 ${t.name}：${if (total > 0) "${got * 100 / total}% · " else ""}${sizeText(got)}", got to (if (total > 0) total else t.size), t.name, got, if (total > 0) total else t.size, index, targets.size)
+                            updateNotification("$label 正在下载 ${t.name}：${if (total > 0) "${got * 100 / total}% · " else ""}${Format.size(got)}", got to (if (total > 0) total else t.size), t.name, got, if (total > 0) total else t.size, index, targets.size)
                         },
                         shouldStop = { cancelRequested }
                     )
@@ -375,12 +374,4 @@ class DownloadService : Service() {
         }
     }
 
-    private fun sizeText(bytes: Long): String {
-        if (bytes < 1024) return "$bytes B"
-        val kb = bytes / 1024.0
-        if (kb < 1024) return String.format(Locale.US, "%.1f KB", kb)
-        val mb = kb / 1024.0
-        if (mb < 1024) return String.format(Locale.US, "%.1f MB", mb)
-        return String.format(Locale.US, "%.2f GB", mb / 1024.0)
-    }
 }

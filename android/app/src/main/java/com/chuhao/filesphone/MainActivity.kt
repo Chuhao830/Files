@@ -15,7 +15,6 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -253,11 +252,11 @@ class MainActivity : SwipeBackActivity() {
         statusRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = rounded(Theme.infoBg, 8)
+            background = rounded(Theme.infoBg, Ui.CARD_RADIUS_DP)
             setPadding(dp(12), dp(10), dp(12), dp(10))
         }
         indicatorDot = View(this).apply {
-            background = rounded(LINK_RED, 99)
+            background = rounded(LINK_RED, Ui.PILL_RADIUS_DP)
             layoutParams = LinearLayout.LayoutParams(dp(10), dp(10)).apply { rightMargin = dp(8) }
         }
         statusRow.addView(indicatorDot)
@@ -493,7 +492,7 @@ class MainActivity : SwipeBackActivity() {
             minLines = 4
             maxLines = 10
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-            background = rounded(Theme.card, 5)
+            background = rounded(Theme.card, Ui.CARD_RADIUS_DP)
             setPadding(dp(10), dp(8), dp(10), dp(8))
         }
         boardEdit.addTextChangedListener(object : TextWatcher {
@@ -710,7 +709,7 @@ class MainActivity : SwipeBackActivity() {
             setTextColor(Theme.textPrimary)
             setHintTextColor(Theme.textFieldHint)
             hint = "设备名称"
-            background = rounded(Theme.cardAlt, 5)
+            background = rounded(Theme.cardAlt, Ui.CARD_RADIUS_DP)
             setPadding(dp(10), dp(8), dp(10), dp(8))
         }
         deviceCard.addView(deviceNameEdit, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
@@ -737,7 +736,7 @@ class MainActivity : SwipeBackActivity() {
         }
         deviceCard.addView(bootSwitch)
         val notifySwitch = ToggleRow(this, "传输完成时通知我", prefs.getBoolean("notify_done", true)) { checked ->
-            prefs.edit().putBoolean("notify_done", checked).commit()
+            prefs.edit().putBoolean("notify_done", checked).apply()
         }
         deviceCard.addView(notifySwitch)
         val portLabel = TextView(this).apply {
@@ -788,7 +787,7 @@ class MainActivity : SwipeBackActivity() {
                 if (dir == null) continue
                 dir.listFiles()?.forEach { f -> freed += f.length(); f.deleteRecursively() }
             }
-            Toast.makeText(this, "已清理缓存 ${sizeText(freed)}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "已清理缓存 ${Format.size(freed)}", Toast.LENGTH_SHORT).show()
         }
         settingsPage.addView(cleanCard, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) })
 
@@ -1009,7 +1008,7 @@ class MainActivity : SwipeBackActivity() {
             STATE_ACTIVE, STATE_CONNECTING -> LINK_ORANGE
             else -> LINK_RED
         }
-        indicatorDot.background = rounded(color, 99)
+        indicatorDot.background = rounded(color, Ui.PILL_RADIUS_DP)
         indicatorDot.alpha = if (linkState == STATE_ACTIVE || linkState == STATE_CONNECTING) (if (linkPulse) 1f else 0.25f) else 1f
     }
 
@@ -1286,17 +1285,9 @@ class MainActivity : SwipeBackActivity() {
         return if (s < 60) String.format(Locale.getDefault(), "%.1f 秒", s) else String.format(Locale.getDefault(), "%d 分 %.0f 秒", (ms / 60000), ((ms % 60000) / 1000.0))
     }
 
-    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
-
-    private fun rounded(color: Int, radiusDp: Int): GradientDrawable = GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
-        cornerRadius = dp(radiusDp).toFloat()
-        setColor(color)
-    }
-
     private fun card(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = rounded(Theme.card, 10)
+        background = rounded(Theme.card, Ui.CARD_RADIUS_DP)
         setPadding(dp(14), dp(14), dp(14), dp(14))
         elevation = dp(1).toFloat()
     }
@@ -1311,9 +1302,9 @@ class MainActivity : SwipeBackActivity() {
     private fun styledButton(text: String, primary: Boolean): Button = Button(this).apply {
         this.text = text
         isAllCaps = false
-        textSize = 14f
+        textSize = Ui.BUTTON_TEXT_SP
         stateListAnimator = null
-        background = rounded(if (primary) Theme.accent else Theme.chip, 6)
+        background = rounded(if (primary) Theme.accent else Theme.chip, Ui.BUTTON_RADIUS_DP)
         setTextColor(if (primary) Theme.onAccent else Theme.chipText)
         setPadding(dp(12), dp(10), dp(12), dp(10))
         minHeight = 0
@@ -2035,7 +2026,7 @@ class MainActivity : SwipeBackActivity() {
             val isCurrent = server.trimEnd('/').equals(current, ignoreCase = true)
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                background = rounded(if (isCurrent) Theme.selectedChip else Theme.cardAlt, 6)
+                background = rounded(if (isCurrent) Theme.selectedChip else Theme.cardAlt, Ui.BUTTON_RADIUS_DP)
                 setPadding(dp(10), dp(8), dp(10), dp(8))
             }
             row.addView(TextView(this).apply {
@@ -2121,7 +2112,7 @@ class MainActivity : SwipeBackActivity() {
             "队列是空的。选文件或文件夹发送后，会在这里显示每个文件的进度。"
         } else {
             val pausedCount = queue.count { it.paused }
-            "共 ${queue.size} 项 · 待传 ${sizeText(remaining)}" + (if (pausedCount > 0) " · ${pausedCount} 项已单独暂停" else "") + (if (paused) " · 队列已暂停" else "")
+            "共 ${queue.size} 项 · 待传 ${Format.size(remaining)}" + (if (pausedCount > 0) " · ${pausedCount} 项已单独暂停" else "") + (if (paused) " · 队列已暂停" else "")
         }
         queueSummary.text = queueBaseSummary
         queueToggleBtn.text = if (paused) "继续队列" else "暂停队列"
@@ -2132,7 +2123,7 @@ class MainActivity : SwipeBackActivity() {
         for ((index, item) in queue.withIndex()) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                background = rounded(Theme.cardAlt, 6)
+                background = rounded(Theme.cardAlt, Ui.CARD_RADIUS_DP)
                 setPadding(dp(10), dp(8), dp(10), dp(8))
             }
             val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -2157,7 +2148,7 @@ class MainActivity : SwipeBackActivity() {
             })
             row.addView(top)
             row.addView(TextView(this).apply {
-                text = sizeText(item.size) + (if (item.rel.isNotEmpty()) " · 保存到 ${item.rel}" else "")
+                text = Format.size(item.size) + (if (item.rel.isNotEmpty()) " · 保存到 ${item.rel}" else "")
                 textSize = 11f
                 setTextColor(Theme.textSecondary)
                 setPadding(0, dp(2), 0, 0)
@@ -2215,7 +2206,7 @@ class MainActivity : SwipeBackActivity() {
         queueProgress.visibility = if (active) View.VISIBLE else View.GONE
         if (!active) return
         queueProgress.progress = (liveOffset * 100 / maxOf(1L, liveSize)).toInt()
-        val speed = if (liveSpeed > 0) " · ${sizeText(liveSpeed)}/s" else ""
+        val speed = if (liveSpeed > 0) " · ${Format.size(liveSpeed)}/s" else ""
         if (::queueSummary.isInitialized) {
             queueSummary.text = "$queueBaseSummary\n正在传 ${liveName} · ${liveOffset * 100 / maxOf(1L, liveSize)}%$speed"
         }
@@ -2226,7 +2217,7 @@ class MainActivity : SwipeBackActivity() {
     private fun refreshHistoryFilter() {
         for ((i, b) in historyFilterBtns.withIndex()) {
             val on = i == historyFilter
-            b.background = rounded(if (on) Theme.accent else Theme.chip, 8)
+            b.background = rounded(if (on) Theme.accent else Theme.chip, Ui.BUTTON_RADIUS_DP)
             b.setTextColor(if (on) Theme.onAccent else Theme.chipText)
         }
     }
@@ -2294,7 +2285,7 @@ class MainActivity : SwipeBackActivity() {
             if (::recvCountLabel.isInitialized) recvCountLabel.text = "本次已接收 $received 个文件"
             if (::statSent.isInitialized) {
                 statSent.text = "${sent.size} 个文件"
-                statSize.text = sizeText(sent.sumOf { it.size })
+                statSize.text = Format.size(sent.sumOf { it.size })
                 val totalMs = sent.sumOf { it.elapsedMs }
                 val totalBytes = sent.sumOf { it.size }
                 val avg = if (totalMs > 0) (totalBytes * 1000.0 / totalMs) else 0.0
@@ -2306,7 +2297,7 @@ class MainActivity : SwipeBackActivity() {
                 historyBox.addView(LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
-                    background = rounded(Theme.cardAlt, 6)
+                    background = rounded(Theme.cardAlt, Ui.CARD_RADIUS_DP)
                     setPadding(dp(10), dp(6), dp(10), dp(6))
                     addView(TextView(this@MainActivity).apply {
                         text = "已删除「${pair.second.name}」，还能撤销"
@@ -2332,7 +2323,7 @@ class MainActivity : SwipeBackActivity() {
             for (h in if (historyAll) filtered else filtered.take(15)) {
                 val row = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
-                    background = rounded(Theme.cardAlt, 6)
+                    background = rounded(Theme.cardAlt, Ui.CARD_RADIUS_DP)
                     setPadding(dp(10), dp(8), dp(10), dp(8))
                 }
                 val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -2357,9 +2348,9 @@ class MainActivity : SwipeBackActivity() {
                     setTextColor(if (h.ok) Theme.green else Theme.red)
                 })
                 row.addView(top)
-                val perf = if (h.elapsedMs > 0) " · 耗时 ${fmtDuration(h.elapsedMs)} · 平均 ${sizeText(h.avgBps)}/s" else ""
+                val perf = if (h.elapsedMs > 0) " · 耗时 ${fmtDuration(h.elapsedMs)} · 平均 ${Format.size(h.avgBps)}/s" else ""
                 row.addView(TextView(this).apply {
-                    text = "${fmt.format(Date(h.time))} · ${sizeText(h.size)} · ${h.detail}$perf"
+                    text = "${fmt.format(Date(h.time))} · ${Format.size(h.size)} · ${h.detail}$perf"
                     textSize = 11f
                     setTextColor(Theme.textSecondary)
                     setPadding(0, dp(3), 0, 0)
@@ -2406,12 +2397,4 @@ class MainActivity : SwipeBackActivity() {
         }.start()
     }
 
-    private fun sizeText(bytes: Long): String {
-        if (bytes < 1024) return "$bytes B"
-        val kb = bytes / 1024.0
-        if (kb < 1024) return String.format(Locale.US, "%.1f KB", kb)
-        val mb = kb / 1024.0
-        if (mb < 1024) return String.format(Locale.US, "%.1f MB", mb)
-        return String.format(Locale.US, "%.2f GB", mb / 1024.0)
-    }
 }

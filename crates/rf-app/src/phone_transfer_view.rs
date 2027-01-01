@@ -264,7 +264,7 @@ fn link_presentation(p: &Palette, snap: &PhoneSnapshot, blink_on: bool) -> (Rgba
         i.2.iter().filter(|d| online(d)).map(|d| d.name.clone()).collect()
     }).unwrap_or_default();
     if !snap.enabled {
-        return (red, zh("未连接").to_string(), zh("手机传输未开启，请在「设置 → 闪传」中开启").to_string());
+        return (red, zh("未连接").to_string(), zh("手机传输未开启，请在「设置 → 传输与设备 → 手机连接（Wi‑Fi）」中开启").to_string());
     }
     if let Some(problem) = &snap.problem {
         return (red, zh("未连接").to_string(), problem.clone());
@@ -495,6 +495,17 @@ fn panel(p: &Palette) -> Div {
     v_flex().w_full().rounded(corner(px(10.))).border_1().border_color(p.border).bg(p.tile_bg).p_4().gap_3()
 }
 
+/// The one progress bar used by both the receive and the send queues (5 px, pill corners,
+/// the divider as its track). Kept here instead of copy-pasting two slightly different bars.
+fn progress_bar(p: &Palette, pct: u32, color: Hsla) -> Div {
+    div()
+        .h(px(5.))
+        .w_full()
+        .rounded(crate::theme::radius_full())
+        .bg(p.divider)
+        .child(div().h_full().rounded(crate::theme::radius_full()).bg(color).w(relative((pct as f32 / 100.).clamp(0.0, 1.0))))
+}
+
 fn connection_or_warnings(
     p: &Palette,
     snap: &PhoneSnapshot,
@@ -568,19 +579,9 @@ fn connection_or_warnings(
             .child(button("pt-copy-code", p, t!("复制配对码"), move |_, cx| cx.write_to_clipboard(ClipboardItem::new_string(code2.clone()))))
             .child(button("pt-rotate-code", p, zh("更换配对码"), |_, cx| phone::rotate_code(cx))),
     );
-    // QR code for scanning with the phone camera/browser.
-    let qr = rf_phone::qr_matrix(&format!("{url}?code={code}"));
-    let mut grid = v_flex().gap_0();
-    for row in &qr {
-        let mut line = h_flex().gap_0();
-        for &dark in row {
-            line = line.child(div().size(px(3.)).bg(if dark { rgb(0x111111) } else { rgb(0xffffff) }));
-        }
-        grid = grid.child(line);
-    }
     info = info.child(
         h_flex().gap_4().items_start().flex_wrap()
-            .child(div().p_2().rounded(corner(px(6.))).bg(rgb(0xffffff)).child(grid))
+            .child(phone::qr_view(url, code))
             .child(v_flex().gap_1().max_w(px(560.))
                 .child(div().text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child(zh("手机端第一次连接")))
                 .child(div().text_size(px(12.)).text_color(p.text_secondary).child(zh("1. 安装 Files 闪传 APK 并打开；电脑地址和配对码会长期保留，端口固定，重启电脑后不用重新输入。")))
@@ -683,9 +684,7 @@ fn incoming(p: &Palette, snap: &PhoneSnapshot) -> Vec<AnyElement> {
                 .child(div().text_size(px(11.)).text_color(p.text_tertiary).child(zh("手机 → 电脑")))
                 .child(div().text_size(px(11.)).text_color(status_color).child(status)),
         );
-        row = row.child(div().h(px(5.)).w_full().rounded(crate::theme::radius_full()).bg(p.divider).child(
-            div().h_full().rounded(crate::theme::radius_full()).bg(bar_color).w(relative((pct as f32 / 100.).clamp(0.0, 1.0))),
-        ));
+        row = row.child(progress_bar(p, pct, bar_color));
         let mut meta = h_flex().gap_3().items_center().flex_wrap()
             .child(div().text_size(px(11.)).text_color(p.text_tertiary).child(format!("{} / {}", format::size(item.received), format::size(item.total))));
         if item.state == "receiving" {
@@ -750,7 +749,7 @@ fn queue(p: &Palette, snap: &PhoneSnapshot) -> Vec<AnyElement> {
                 .child(div().text_size(px(11.)).text_color(p.text_tertiary).child(format!("→ {}", j.device_name)))
                 .child(div().text_size(px(11.)).text_color(status_color).child(format!("{} {}%", j.state.label(), pct))),
         );
-        row = row.child(div().h(px(5.)).w_full().rounded(corner(px(99.))).bg(p.divider).child(div().h_full().rounded(corner(px(99.))).bg(if j.state == SendState::Failed { p.danger } else { p.progress }).w(relative((pct as f32 / 100.).clamp(0.0, 1.0)))));
+        row = row.child(progress_bar(p, pct, if j.state == SendState::Failed { p.danger } else { p.progress }));
         row = row.child(
             h_flex().gap_2().items_center().flex_wrap()
                 .child(div().text_size(px(11.)).text_color(p.text_tertiary).child(format!("{} / {}", format::size(j.sent), format::size(j.total))))
@@ -1142,15 +1141,15 @@ fn wireless_debug_panel(p: &Palette, snap: &PhoneSnapshot, view: &PhoneTransferV
     let hint = |text: &'static str| div().w_full().text_size(px(11.)).text_color(p.text_tertiary).child(text);
 
     let (status_color, device_line, status_note) = if running {
-        (rgb(0x16A34A), zfmt!("当前设备：{url}", url), zh("闪传服务运行中，可在下方自检或连接手机。").to_string())
+        (p.progress, zfmt!("当前设备：{url}", url), zh("闪传服务运行中，可在下方自检或连接手机。").to_string())
     } else {
-        (rgb(0xDC2626), zh("当前设备：未连接").to_string(), zh("闪传服务未运行，请先在「设备」页开启手机传输。").to_string())
+        (p.danger, zh("当前设备：未连接").to_string(), zh("闪传服务未运行，请先在「设备」页开启手机传输。").to_string())
     };
     let mut overview = h_flex().w_full().gap_2().items_center().flex_wrap()
         .child(div().flex_1().min_w(px(260.)).child(
             v_flex().gap_0p5()
                 .child(h_flex().gap_2().items_center()
-                    .child(div().size(px(8.)).rounded(corner(px(99.))).bg(status_color))
+                    .child(div().size(px(8.)).rounded(crate::theme::radius_full()).bg(status_color))
                     .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).text_color(p.text).child(device_line)))
                 .child(div().text_size(px(11.)).text_color(p.text_secondary).child(status_note))
         ))
