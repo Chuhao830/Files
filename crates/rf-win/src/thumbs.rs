@@ -650,7 +650,21 @@ fn make_picture(req: &Request) -> anyhow::Result<Bgra> {
     Ok(fit_to(b, kept_px(req.size, req.fit)))
 }
 
+/// A picture Windows asks a type's own provider to draw costs what that provider costs: Mastercam's `.mcam` handler opens the
+/// whole drawing, and this PC's work folder holds 1847 of them, 27 GB, the largest 729 MB — a thumbnail for each pegged two cores
+/// and never finished (the user, 2027-01-01, "彻底卡死"). Above this size a tile shows the type's icon instead; the files stay
+/// openable, only their drawn preview is skipped.
+const HUGE_FILE_CAP: u64 = 64 * 1024 * 1024;
+
 fn make_or_read(req: &Request) -> Option<Bgra> {
+    if matches!(req.kind, Kind::Thumbnail | Kind::ThumbnailOnly)
+        && std::fs::metadata(&req.path).map(|m| m.len()).unwrap_or(0) > HUGE_FILE_CAP
+    {
+        // the type's icon, asked exactly as the icon path asks it
+        let mut icon = Request::new(req.key, req.path.clone(), req.size, Kind::Icon);
+        icon.fit = req.fit;
+        return make_picture(&icon).ok();
+    }
     let make = || make_picture(req).ok();
     let kind = match req.kind {
         Kind::Thumbnail => 1,
@@ -778,10 +792,14 @@ impl ThumbPool {
             std::thread::Builder::new()
                 .name(format!("rf-thumb-{i}"))
                 .spawn(move || {
-                    if !foreground {
+                    {
+                        // Background mode lowers CPU *and* I/O priority: never compete with the user's work. Also on the file
+                        // desktop's own pool: a provider that draws a picture for a moment (Mastercam's) held two cores and the
+                        // window sat still (the user, 2027-01-01), so its workers stay below the interface's own.
                         unsafe {
-                            // Background mode lowers CPU *and* I/O priority: never compete with the user's work.
-                            let _ = SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
+                            if !foreground {
+                                let _ = SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
+                            }
                             let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
                         }
                     }

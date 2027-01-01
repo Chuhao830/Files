@@ -256,7 +256,9 @@ impl ImageCache {
 
     fn make(foreground: bool, cx: &mut Context<Self>) -> Self {
         let (tx, mut rx) = mpsc::unbounded::<Response>();
-        let workers = std::thread::available_parallelism().map(|n| (n.get() / 4).clamp(2, 4)).unwrap_or(2);
+        // two workers, not four: a folder whose every file asks a slow provider for its picture (Mastercam's `.mcam`, see
+        // `rf_win::thumbs::HUGE_FILE_CAP`) must not take a whole machine while it fills in
+        let workers = 2;
         // video thumbnails from our own engine (rf-win does not know it; see video_thumb.rs)
         crate::video_thumb::register();
         let pool = ThumbPool::with_priority(workers, foreground, move |r| {
