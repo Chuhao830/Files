@@ -1694,7 +1694,7 @@ impl Default for Settings {
             default_grid_size: 2,
             default_spacing: 2,
             view_prefs: ViewPrefTable::default(),
-            explorer_defaults_version: 2,
+            explorer_defaults_version: 3,
             show_hidden: false,
             // New profiles start with the main-window preview pane closed.
             preview_open: false,
@@ -2423,6 +2423,14 @@ impl Settings {
                 self.view_prefs.set(kind, prefs);
             }
             self.explorer_defaults_version = 2;
+        }
+        if self.explorer_defaults_version < 3 {
+            // Older builds wrote their old `compact_items = false` default into settings.toml;
+            // Windows 11 Explorer runs its compact view by default and every measured layout
+            // (small/List/Details rows 20-23 px, not 30-33) is that compact rhythm. Turn it on
+            // once for a file from before v1.2.95; turning it back off in Settings is kept.
+            self.compact_items = true;
+            self.explorer_defaults_version = 3;
         }
         // This build opens square by default. A file saved by an earlier build of this fork carries the `false` its rounded default
         // wrote into it, so the look would never change on an update; the switch is turned on once here, and turning it back off in

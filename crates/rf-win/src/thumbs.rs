@@ -501,17 +501,14 @@ fn hbitmap_to_bgra(hbmp: HBITMAP) -> anyhow::Result<Bgra> {
             for p in data.chunks_exact_mut(4) {
                 p[3] = 255;
             }
-        } else {
-            // Shell bitmaps are premultiplied; GPUI wants straight alpha.
-            for p in data.chunks_exact_mut(4) {
-                let a = p[3] as u32;
-                if a != 0 && a != 255 {
-                    p[0] = ((p[0] as u32 * 255 + a / 2) / a).min(255) as u8;
-                    p[1] = ((p[1] as u32 * 255 + a / 2) / a).min(255) as u8;
-                    p[2] = ((p[2] as u32 * 255 + a / 2) / a).min(255) as u8;
-                }
-            }
         }
+        // Shell bitmaps already carry straight (non-premultiplied) alpha: semi-transparent icon and
+        // thumbnail pixels have RGB values higher than their alpha (a 96 px TXT icon's border pixel is
+        // BGRA 149,149,147 with A=128). Dividing by alpha turned those pixels white and washed out
+        // every 1 px outline and anti-aliased edge, while opaque pixels stayed the same. GPUI also
+        // composites with straight alpha, so pass the channels through unchanged (measured on the
+        // user's Windows 11, 2027-01-01: direct compositing matches Explorer within 1 level, while
+        // the old un-premultiply step made Files' border pixel 252 against the 249 background).
         Ok(Bgra { width: w, height: h, data })
     }
 }
@@ -650,21 +647,11 @@ fn make_picture(req: &Request) -> anyhow::Result<Bgra> {
     Ok(fit_to(b, kept_px(req.size, req.fit)))
 }
 
-/// A picture Windows asks a type's own provider to draw costs what that provider costs: Mastercam's `.mcam` handler opens the
-/// whole drawing, and this PC's work folder holds 1847 of them, 27 GB, the largest 729 MB — a thumbnail for each pegged two cores
-/// and never finished (the user, 2027-01-01, "彻底卡死"). Above this size a tile shows the type's icon instead; the files stay
-/// openable, only their drawn preview is skipped.
-const HUGE_FILE_CAP: u64 = 64 * 1024 * 1024;
-
+/// Windows' own Shell image factory falls back to the type's icon when a provider cannot draw the file,
+/// so there is no size cut-off here: on this PC the Mastercam `.mcam` provider answers in 5-26 ms even
+/// for the 729 MB drawings (the tile's own preview is used, as in Explorer). The earlier 64 MB cap was
+/// added for a freeze that turned out to be the `scroll_base()` recursion fixed in 1.2.93.
 fn make_or_read(req: &Request) -> Option<Bgra> {
-    if matches!(req.kind, Kind::Thumbnail | Kind::ThumbnailOnly)
-        && std::fs::metadata(&req.path).map(|m| m.len()).unwrap_or(0) > HUGE_FILE_CAP
-    {
-        // the type's icon, asked exactly as the icon path asks it
-        let mut icon = Request::new(req.key, req.path.clone(), req.size, Kind::Icon);
-        icon.fit = req.fit;
-        return make_picture(&icon).ok();
-    }
     let make = || make_picture(req).ok();
     let kind = match req.kind {
         Kind::Thumbnail => 1,
