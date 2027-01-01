@@ -1,4 +1,4 @@
-# Captures Windows Explorer and Files v1.2.98 side by side with real files of many
+# Captures Windows Explorer and Files v1.2.99 side by side with real files of many
 # formats (PDF, PNG, JPG, TXT, DOCX, XLSX, PPTX, ZIP, EXE, folder) in Large icons and
 # Extra large icons, plus a PDF-only folder for a zoomed sharpness comparison.
 $ErrorActionPreference = 'Stop'
@@ -130,7 +130,7 @@ Capture-ExplorerFolder $pdfonly '*cmpicons/pdfonly*' $pdfMode 'explorer-pdfonly'
 
 # ---------------------------------------------------------------- Files icons
 $pkgZip = 'C:\cmpicons\pkg.zip'
-Invoke-WebRequest -Uri 'https://github.com/Chuhao830/Files/releases/download/v1.2.98/files-win-Portable.zip' -OutFile $pkgZip -UseBasicParsing
+Invoke-WebRequest -Uri 'https://github.com/Chuhao830/Files/releases/download/v1.2.99/files-win-Portable.zip' -OutFile $pkgZip -UseBasicParsing
 Expand-Archive -Path $pkgZip -DestinationPath 'C:\cmpicons\files' -Force
 $filesExe = 'C:\cmpicons\files\current\files.exe'
 if (-not (Test-Path $filesExe)) { throw "Files binary missing: $filesExe" }
@@ -229,7 +229,7 @@ function Compose-IconsSheet([string]$expPath, [string]$filesPath, [string]$label
     $sfLeft.LineAlignment = [System.Drawing.StringAlignment]::Center
     $g.FillRectangle($dark, 0, 0, $W, $headerH)
     $g.DrawString('Windows Explorer', $fontHeader, $white, (New-Object System.Drawing.RectangleF 0, 0, $winW, $headerH), $sf)
-    $g.DrawString('Files v1.2.98', $fontHeader, $white, (New-Object System.Drawing.RectangleF $winW, 0, $winW, $headerH), $sf)
+    $g.DrawString('Files v1.2.99', $fontHeader, $white, (New-Object System.Drawing.RectangleF $winW, 0, $winW, $headerH), $sf)
     $g.FillRectangle($bar, 0, $headerH, $W, $labelH)
     $labelW = $W - 28
     $g.DrawString($label, $fontLabel, $ink, (New-Object System.Drawing.RectangleF 14, $headerH, $labelW, $labelH), $sfLeft)

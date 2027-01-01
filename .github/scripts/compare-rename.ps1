@@ -1,4 +1,4 @@
-# Captures the inline rename-editing state in Windows Explorer and Files v1.2.98
+# Captures the inline rename-editing state in Windows Explorer and Files v1.2.99
 # for all eight layouts, once for a short name and once for a very long name.
 # GitHub-hosted Windows runner, 1024x740 window, 100% DPI, Explorer compact view on.
 $ErrorActionPreference = 'Stop'
@@ -133,7 +133,7 @@ Start-Sleep -Seconds 1
 
 # ---------------------------------------------------------------- Files rename
 $pkgZip = 'C:\cmprename\pkg.zip'
-Invoke-WebRequest -Uri 'https://github.com/Chuhao830/Files/releases/download/v1.2.98/files-win-Portable.zip' -OutFile $pkgZip -UseBasicParsing
+Invoke-WebRequest -Uri 'https://github.com/Chuhao830/Files/releases/download/v1.2.99/files-win-Portable.zip' -OutFile $pkgZip -UseBasicParsing
 Expand-Archive -Path $pkgZip -DestinationPath 'C:\cmprename\files' -Force
 $filesExe = 'C:\cmprename\files\current\files.exe'
 if (-not (Test-Path $filesExe)) { throw "Files binary missing: $filesExe" }
@@ -241,7 +241,7 @@ function Compose-Sheet {
     $sfLeft.LineAlignment = [System.Drawing.StringAlignment]::Center
     $g.FillRectangle($dark, 0, 0, $W, $headerH)
     $g.DrawString('Windows Explorer', $fontHeader, $white, (New-Object System.Drawing.RectangleF 0, 0, $winW, $headerH), $sf)
-    $g.DrawString('Files v1.2.98', $fontHeader, $white, (New-Object System.Drawing.RectangleF $winW, 0, $winW, $headerH), $sf)
+    $g.DrawString('Files v1.2.99', $fontHeader, $white, (New-Object System.Drawing.RectangleF $winW, 0, $winW, $headerH), $sf)
     $y = $headerH
     $suffix = if ($Kind -eq 'long') { 'rename editing — long filename' } else { 'rename editing — short filename' }
     foreach ($name in $Names) {
