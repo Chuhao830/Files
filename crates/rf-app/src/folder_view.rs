@@ -14800,9 +14800,9 @@ const EXPLORER_COMFORT_ROW_SIZES: [f32; 7] = [20., 24., 28., 32., 36., 41., 46.]
 const EXPLORER_TILE_ROW_H: f32 = 62.;
 /// What "Compact items" takes off a tile's height: the picture's 4 px frame, the 4 px gap under it and 4 of the cell's 8 px padding.
 const COMPACT_TILE_SAVE: f32 = 12.;
-/// A line of the List layout with Explorer's compact view on: a 20 px row plus its 1 px gap (rows 21 px apart,
-/// the same pitch as its small icons).
-const LIST_ROW: f32 = EXPLORER_SMALL_ICON_ROW_H + EXPLORER_ICON_ROW_GAP;
+/// A line of the List layout with Explorer's compact view on: a 20 px row plus its 1 px gap (rows 21 px apart).
+/// Its item is 2 px shorter than a small-icon item (20 vs 22 px), so it needs its own number.
+const LIST_ROW: f32 = 21.;
 /// The List row with "Compact items" off: Explorer's standard 32 px row plus its 1 px gap (rows 33 px apart,
 /// like its 30 px small icons in rows 31 px apart).
 const LIST_ROW_COMFORT: f32 = 33.;
