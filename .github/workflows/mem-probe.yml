@@ -1,0 +1,51 @@
+name: Mem probe
+on:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: windows-latest
+    steps:
+      - name: Run portable Files and read memory
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory C:\mem\files, C:\mem\pics -Force | Out-Null
+          Invoke-WebRequest -Uri "https://github.com/Chuhao830/Files/releases/download/v1.2.26/files-win-Portable.zip" -OutFile C:\mem\files.zip
+          Expand-Archive C:\mem\files.zip -DestinationPath C:\mem\files -Force
+          $exe = (Get-ChildItem C:\mem\files -Recurse -Filter files.exe | Select-Object -First 1).FullName
+          Write-Output "exe=$exe"
+          $src = (Get-ChildItem C:\mem\files -Recurse -Filter files.exe | Select-Object -First 1).DirectoryName
+          Add-Type -AssemblyName System.Drawing
+          1..80 | ForEach-Object {
+            $bmp = New-Object System.Drawing.Bitmap 640, 480
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.Clear([System.Drawing.Color]::FromArgb(($_ * 3) % 255, ($_ * 7) % 255, ($_ * 11) % 255))
+            $g.FillEllipse([System.Drawing.Brushes]::White, 50, 50, 200, 200)
+            $bmp.Save("C:\mem\pics\img$_.png")
+            $g.Dispose(); $bmp.Dispose()
+          }
+          function Show($label) {
+            Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Filter "Name LIKE 'files%'" | ForEach-Object {
+              Write-Output "$label $($_.Name) privateWS=$([math]::Round($_.WorkingSetPrivate/1MB,1))MB workingSet=$([math]::Round($_.WorkingSet/1MB,1))MB"
+            }
+            Get-Process files -ErrorAction SilentlyContinue | ForEach-Object {
+              Write-Output "$label $($_.Id) privateBytes=$([math]::Round($_.PrivateMemorySize64/1MB,1))MB ws=$([math]::Round($_.WorkingSet64/1MB,1))MB peak=$([math]::Round($_.PeakWorkingSet64/1MB,1))MB threads=$($_.Threads.Count)"
+            }
+          }
+          function KillFiles { Get-Process files -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Seconds 2 }
+          Start-Process -FilePath $exe -WorkingDirectory $src
+          Start-Sleep -Seconds 8
+          Show "idle"
+          KillFiles
+          Start-Process -FilePath $exe -ArgumentList "C:\mem\pics" -WorkingDirectory $src
+          Start-Sleep -Seconds 12
+          Show "pics"
+          KillFiles
+          $ws = New-Object -ComObject WScript.Shell
+          Start-Process -FilePath $exe -ArgumentList "C:\mem\pics" -WorkingDirectory $src
+          Start-Sleep -Seconds 7
+          $ws.AppActivate("files") | Out-Null
+          Start-Sleep -Milliseconds 500
+          $ws.SendKeys("^+{1}")
+          Start-Sleep -Seconds 10
+          Show "xlarge"
+          KillFiles

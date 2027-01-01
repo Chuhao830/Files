@@ -19,7 +19,7 @@
 //! thumbnail files; it touches nothing of Windows'.
 //!
 //! The memory limit is a setting (`thumb_cache_mb`, absent from the settings file while it is the default
-//! 32 MB), applied to each cache, so the total can be that much per cache that exists (the page
+//! 64 MB), applied to each cache, so the total can be that much per cache that exists (the page
 //! says so, and shows how many caches it adds up). The rule that turns the setting into a budget,
 //! and which pictures go over it, is `rf_core::thumbcache`.
 
