@@ -1,0 +1,38 @@
+name: Icon freeze probe
+
+# A/B the published portable builds on a real Windows machine: open a folder with many file
+# types and real pictures, thumbnails + preview pane on, and ping the UI thread every 50 ms.
+# The icon_sync change landed between v1.2.83 and v1.2.85. Facts only; the app is not changed.
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        tag: [v1.2.83, v1.2.85]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Portable copy
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory 'C:\icon-freeze' -Force | Out-Null
+          Invoke-WebRequest "https://github.com/Chuhao830/Files/releases/download/${{ matrix.tag }}/files-win-Portable.zip" -OutFile 'C:\icon-freeze\portable.zip'
+          Expand-Archive 'C:\icon-freeze\portable.zip' -DestinationPath 'C:\icon-freeze\files' -Force
+      - name: Measure UI responsiveness
+        shell: pwsh
+        env:
+          PROBE_TAG: ${{ matrix.tag }}
+        run: .github\probe\icon-freeze.ps1
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: icon-freeze-${{ matrix.tag }}
+          path: |
+            icon-freeze.json
+            icon-freeze-evidence
+          if-no-files-found: warn
