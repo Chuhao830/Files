@@ -5967,7 +5967,10 @@ impl FolderView {
         if self.icon_grid_variable() {
             self.grid_var_scroll.clone()
         } else {
-            self.scroll_base()
+            // the uniform list's own handle: `self.scroll_base()` here called this very function again, so with
+            // `icon_grid_variable()` off (1.2.91 on) every List / Details / Tiles frame spun for ever on the UI thread
+            // and the window never answered ("files主程序都打不开了", the user, 2027-01-01).
+            self.scroll.0.borrow().base_handle.clone()
         }
     }
 
