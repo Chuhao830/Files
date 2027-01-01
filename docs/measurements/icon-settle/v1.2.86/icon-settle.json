@@ -1,0 +1,63 @@
+{
+  "files": 53,
+  "frames": [
+    {
+      "diff_vs_settled": 29112,
+      "name": "00-first.png",
+      "ms_since_start": 547
+    },
+    {
+      "diff_vs_settled": 8928,
+      "name": "01-frame.png",
+      "ms_since_start": 746
+    },
+    {
+      "diff_vs_settled": 0,
+      "name": "02-frame.png",
+      "ms_since_start": 938
+    },
+    {
+      "diff_vs_settled": 0,
+      "name": "03-frame.png",
+      "ms_since_start": 1125
+    },
+    {
+      "diff_vs_settled": 0,
+      "name": "04-frame.png",
+      "ms_since_start": 1315
+    },
+    {
+      "diff_vs_settled": 0,
+      "name": "05-frame.png",
+      "ms_since_start": 1520
+    },
+    {
+      "diff_vs_settled": 0,
+      "name": "06-frame.png",
+      "ms_since_start": 1710
+    },
+    {
+      "diff_vs_settled": 0,
+      "name": "07-frame.png",
+      "ms_since_start": 1884
+    },
+    {
+      "diff_vs_settled": 0,
+      "name": "08-frame.png",
+      "ms_since_start": 2075
+    },
+    {
+      "diff_vs_settled": 0,
+      "name": "09-frame.png",
+      "ms_since_start": 2263
+    },
+    {
+      "diff_vs_settled": 0,
+      "name": "10-frame.png",
+      "ms_since_start": 2452
+    }
+  ],
+  "extensions": 53,
+  "noise_diff": 0,
+  "window_appeared_ms": 171
+}

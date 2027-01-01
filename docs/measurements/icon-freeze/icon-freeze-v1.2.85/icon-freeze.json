@@ -1,0 +1,1220 @@
+{
+  "tag": "v1.2.85",
+  "files": 62,
+  "distinct_extensions": 50,
+  "thumbnails": true,
+  "preview_open": true,
+  "window_appeared_ms": 192,
+  "sample_count": 240,
+  "ping_timeout_ms": 120,
+  "unresponsive_samples": 0,
+  "total_blocked_ms": 0,
+  "longest_unresponsive_gap_ms": 0,
+  "max_ping_ms": 0,
+  "first_calm_ms": 1522,
+  "threads_start": 32,
+  "threads_max": 42,
+  "threads_end": 41,
+  "samples": [
+    {
+      "ms": 321,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 390,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 461,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 516,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 579,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 642,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 705,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 769,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 831,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 894,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 957,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 1014,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 1083,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 1146,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 1202,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 1272,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 1334,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 1398,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 1460,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 1522,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 1586,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 1648,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 1712,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 1776,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 1838,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 1900,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 1963,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 2026,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 2089,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 2139,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 2214,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 2267,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 2340,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 2391,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 2465,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 2528,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 2580,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 2655,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 2732,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 2783,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 2858,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 2920,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 2983,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 3045,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 3122,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 3173,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 3247,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 3297,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 3361,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 3422,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 3483,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 3558,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 3621,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 3683,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 3734,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 3796,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 3860,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 3934,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 3997,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 4060,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 4123,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 4217,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 4280,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 4342,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 4406,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 4468,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 4530,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 4593,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 4655,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 4719,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 4781,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 4843,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 4905,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 4969,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 5032,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 5094,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 5157,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 5220,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 5283,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 5345,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 5408,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 5470,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 5534,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 5597,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 5659,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 5722,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 5785,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 5848,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 5910,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 5972,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 6035,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 6097,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 6160,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 6223,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 6286,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 6348,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 6412,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 6475,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 6538,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 6593,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 6663,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 6726,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 6788,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 6851,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 6912,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 6975,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 7037,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 7100,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 7163,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 7219,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 7287,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 7350,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 7413,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 7475,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 7538,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 7600,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 7661,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 7723,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 7785,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 7848,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 7910,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 7972,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 8035,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 8097,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 8160,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 8222,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 8285,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 8348,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 8411,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 8474,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 8536,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 8598,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 8661,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 8723,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 8785,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 8848,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 8910,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 8973,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 9035,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 9098,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 9162,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 9226,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 9289,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 9353,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 9416,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 9477,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 9539,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 9602,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 9663,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 9726,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 9789,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 9852,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 9915,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 9979,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 10042,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 10105,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 10157,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 10232,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 10284,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 10342,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 10404,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 10482,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 10545,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 10608,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 10670,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 10733,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 10799,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 10861,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 10921,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 10999,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 11062,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 11125,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 11188,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 11251,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 11313,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 11376,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 11439,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 11501,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 11563,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 11626,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 11689,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 11751,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 11814,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 11875,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 11938,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 12001,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 12063,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 12125,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 12189,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 12251,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 12314,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 12376,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 12439,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 12501,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 12565,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 12627,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 12690,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 12752,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 12814,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 12877,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 12940,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 13003,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 13066,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 13128,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 13190,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 13253,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 13315,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 13378,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 13441,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 13503,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 13565,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 13627,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 13691,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 13753,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 13815,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 13877,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 13940,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 14002,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 14065,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 14126,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 14189,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 14252,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 14315,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 14378,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 14440,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 14503,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 14567,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 14628,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 14690,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 14752,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 14814,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 14877,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 14940,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 15003,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 15065,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 15128,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 15190,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 15253,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 15316,
+      "alive": true,
+      "ping_ms": 0
+    },
+    {
+      "ms": 15379,
+      "alive": true,
+      "ping_ms": 0
+    }
+  ]
+}
