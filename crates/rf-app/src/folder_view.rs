@@ -5716,6 +5716,10 @@ impl FolderView {
     }
 
     fn grid_row_h(&self) -> Pixels {
+        if self.icon_grid_name_lines() {
+            // the tallest a wrapped name can be in this size, for every row: the tiles are drawn by a uniform list
+            return px(self.grid_row_h_for_lines(self.explorer_icon_grid_name_lines()));
+        }
         let icon = self.icon_size;
         let name_growth = (self.name_line_h - TILE_NAME_LINE).max(0.);
         let extra_tile_lines = extra_name_lines();
@@ -5791,6 +5795,16 @@ impl FolderView {
     /// Whether the icon grid in view is one of Explorer's three grids whose rows grow with the longest wrapped name
     /// (medium, large, extra-large): those rows have their own heights and are drawn by `render_icon_grid_variable`.
     fn icon_grid_variable(&self) -> bool {
+        // Off, and the grids drawn by the uniform list instead: the box `render_icon_grid_variable` scrolled on its own never
+        // moved — the wheel turned and the tiles stayed on the first rows, which is the "大图标布局就是卡死的 上下滑动都没了" the user
+        // reported on 2027-01-01 — while the uniform list has always scrolled. Those grids keep Explorer's wrapped names by being
+        // as tall as the tallest name their setting allows (`icon_grid_name_lines`), in every row.
+        false
+    }
+
+    /// Whether the grid in view is one whose tiles wrap their names onto more than one line (medium, large, extra-large icons):
+    /// every row is as tall as those lines allow, so a wrapped name has room in a uniform list.
+    fn icon_grid_name_lines(&self) -> bool {
         self.view_mode == ViewMode::Grid
             && self.grid_style == GridStyle::Tiles
             && matches!(
@@ -6868,7 +6882,11 @@ impl FolderView {
                 .global::<crate::settings::Settings>()
                 .heatmap
                 .then(now_ms),
-            cell_lines: 0,
+            cell_lines: if self.icon_grid_name_lines() {
+                self.explorer_icon_grid_name_lines()
+            } else {
+                0
+            },
         };
         // the row of tiles (by its first tile) that the lines above have drawn already
         let mut drawn = None;
