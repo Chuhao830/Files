@@ -562,7 +562,13 @@ mod tests {
                     let mut lit = String::new();
                     let mut it = src[at + start..].chars();
                     while let Some(c) = it.next() {
-                        if c == '\\' { if let Some(n) = it.next() { lit.push(c); lit.push(n); } continue; }
+                        // The EN table holds decoded text; a source literal may contain \\ or \" escapes.
+                        if c == '\\' {
+                            if let Some(n) = it.next() {
+                                lit.push(match n { 'n' => '\n', 't' => '\t', 'r' => '\r', '0' => '\0', other => other });
+                            }
+                            continue;
+                        }
                         if c == '"' { break; }
                         lit.push(c);
                     }
