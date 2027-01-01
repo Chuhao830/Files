@@ -27,10 +27,10 @@ function Write-Settings([string[]]$lines) {
     [IO.File]::WriteAllText($settingsPath, (($lines -join "`r`n") + "`r`n"), $utf8)
 }
 
-function Restart-Files {
+function Restart-Files([string]$path = $script:sample) {
     Get-Process Files, files, files-elevated, files-launcher -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     Start-Sleep -Milliseconds 350
-    $p = Start-Process $exe -ArgumentList $sample -PassThru
+    $p = Start-Process $exe -ArgumentList $path -PassThru
     $win = $null
     for ($i = 0; $i -lt 25; $i++) {
         Start-Sleep -Milliseconds 400
@@ -126,7 +126,14 @@ foreach ($it in $matrix.items) {
 }
 Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 
-# ---- desktop hidden-file special: what the report singled out ----
+# ---- desktop hidden-file special: exactly the scene the report singled out ----
+# The real Desktop holds se-hidden-desktop.txt (HIDDEN), se-system-desktop.txt (HIDDEN|SYSTEM)
+# and se-dot-desktop.txt, so these captures show which of them Files actually lists.
+$script:sample = Join-Path $env:USERPROFILE 'Desktop'
+$desktopBaseline = "$evidence\desktop-baseline.png"
+Write-Settings @()
+Restart-Files $script:sample
+Take $desktopBaseline
 $special = @(
     @{ name = 'desktop-hidden-on'; lines = @('show_hidden = true') },
     @{ name = 'desktop-hidden-system-on'; lines = @('show_hidden = true', 'show_system_files = true') },
@@ -136,9 +143,9 @@ $specialResults = @()
 foreach ($sp in $special) {
     try {
         Write-Settings $sp.lines
-        Restart-Files
+        Restart-Files $script:sample
         Take "$evidence\$($sp.name).png"
-        $d = Diff-Of "$evidence\baseline.png" "$evidence\$($sp.name).png"
+        $d = Diff-Of $desktopBaseline "$evidence\$($sp.name).png"
         $specialResults += [ordered]@{ name = $sp.name; diff = $d.n; bbox = "$($d.minx),$($d.miny),$($d.maxx),$($d.maxy)" }
     } catch { $specialResults += [ordered]@{ name = $sp.name; error = $_.Exception.Message } }
 }

@@ -5,23 +5,10 @@
    "type": "ThemePref",
    "default": "ThemePref::System",
    "scenes": [
-    "主题",
-    "传输",
-    "侧边栏",
-    "其他",
-    "右键菜单",
-    "启动",
-    "导航",
-    "工具栏",
-    "性能",
-    "手机/传输",
-    "打开/保存对话框",
-    "搜索",
-    "文件夹视图",
-    "状态栏",
-    "玻璃/渲染",
+    "加载项",
+    "图标主题",
     "窗口/工具栏",
-    "预览窗格"
+    "设置页"
    ],
    "test": "\"light\""
   },
@@ -31,7 +18,8 @@
    "default": "DefaultView::Tiles",
    "scenes": [
     "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "\"details\""
   },
@@ -58,7 +46,6 @@
    "type": "u8",
    "default": "2",
    "scenes": [
-    "其他",
     "文件夹视图"
    ],
    "test": "3"
@@ -75,16 +62,13 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "传输",
     "侧边栏",
     "其他",
     "右键菜单",
-    "启动",
-    "导航",
     "手机/传输",
-    "搜索",
     "文件夹视图",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -95,7 +79,7 @@
    "scenes": [
     "其他",
     "窗口/工具栏",
-    "预览窗格"
+    "设置页"
    ],
    "test": "true"
   },
@@ -113,8 +97,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "false"
   },
@@ -123,8 +107,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -144,8 +128,8 @@
    "default": "false",
    "scenes": [
     "侧边栏",
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -163,8 +147,8 @@
    "type": "Vec<String>",
    "default": "Vec::new()",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "[\"__probe__\"]"
   },
@@ -173,7 +157,6 @@
    "type": "Vec<String>",
    "default": "Vec::new()",
    "scenes": [
-    "侧边栏",
     "窗口/工具栏"
    ],
    "test": "[\"__probe__\"]"
@@ -183,8 +166,8 @@
    "type": "u16",
    "default": "0",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "1"
   },
@@ -193,8 +176,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -203,8 +186,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -214,8 +197,8 @@
    "default": "false",
    "scenes": [
     "侧边栏",
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -224,9 +207,9 @@
    "type": "Vec<String>",
    "default": "vec![\"recent\".to_string()]",
    "scenes": [
-    "其他",
     "右键菜单",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "[\"__probe__\"]"
   },
@@ -235,9 +218,9 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
     "右键菜单",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "true"
   },
@@ -246,7 +229,7 @@
    "type": "i64",
    "default": "0",
    "scenes": [
-    "传输",
+    "手机/传输",
     "文件夹视图"
    ],
    "test": "1"
@@ -256,7 +239,7 @@
    "type": "Vec<String>",
    "default": "Vec::new()",
    "scenes": [
-    "传输",
+    "手机/传输",
     "窗口/工具栏"
    ],
    "test": "[\"__probe__\"]"
@@ -266,9 +249,9 @@
    "type": "Vec<String>",
    "default": "Vec::new()",
    "scenes": [
-    "其他",
     "右键菜单",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "[\"__probe__\"]"
   },
@@ -277,9 +260,9 @@
    "type": "Vec<String>",
    "default": "Vec::new()",
    "scenes": [
-    "其他",
     "右键菜单",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "[\"__probe__\"]"
   },
@@ -288,9 +271,8 @@
    "type": "Vec<String>",
    "default": "Vec::new()",
    "scenes": [
-    "其他",
-    "工具栏",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "[\"__probe__\"]"
   },
@@ -299,8 +281,8 @@
    "type": "Vec<String>",
    "default": "Vec::new()",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "[\"__probe__\"]"
   },
@@ -309,9 +291,8 @@
    "type": "Vec<String>",
    "default": "Vec::new()",
    "scenes": [
-    "其他",
-    "工具栏",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "[\"__probe__\"]"
   },
@@ -320,8 +301,8 @@
    "type": "ToolbarIconSize",
    "default": "ToolbarIconSize::Medium",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "\"small\""
   },
@@ -330,8 +311,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -341,8 +322,8 @@
    "default": "false",
    "scenes": [
     "侧边栏",
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -351,8 +332,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -361,7 +342,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他"
+    "其他",
+    "设置页"
    ],
    "test": "true"
   },
@@ -370,8 +352,8 @@
    "type": "Vec<String>",
    "default": "Vec::new()",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "[\"__probe__\"]"
   },
@@ -390,11 +372,11 @@
    "type": "Option<String>",
    "default": "None",
    "scenes": [
-    "传输",
-    "其他",
     "启动",
+    "外观",
     "安装/集成",
-    "托盘"
+    "手机/传输",
+    "设置页"
    ],
    "test": "\"__probe__\""
   },
@@ -403,7 +385,7 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
+    "设置页",
     "预览窗格"
    ],
    "test": "false"
@@ -413,11 +395,8 @@
    "type": "RendererPref",
    "default": "RendererPref::Auto",
    "scenes": [
-    "其他",
-    "启动",
-    "文件夹视图",
-    "玻璃/渲染",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "\"gpu\""
   },
@@ -425,10 +404,7 @@
    "key": "restore_session",
    "type": "bool",
    "default": "true",
-   "scenes": [
-    "其他",
-    "性能"
-   ],
+   "scenes": [],
    "test": "false"
   },
   {
@@ -436,9 +412,10 @@
    "type": "Vec<String>",
    "default": "Vec::new()",
    "scenes": [
-    "传输",
     "其他",
-    "窗口/工具栏"
+    "手机/传输",
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "[\"__probe__\"]"
   },
@@ -447,8 +424,7 @@
    "type": "usize",
    "default": "0",
    "scenes": [
-    "传输",
-    "其他",
+    "手机/传输",
     "窗口/工具栏"
    ],
    "test": "1"
@@ -458,7 +434,7 @@
    "type": "Vec<String>",
    "default": "Vec::new()",
    "scenes": [
-    "其他"
+    "设置页"
    ],
    "test": "[\"__probe__\"]"
   },
@@ -467,8 +443,8 @@
    "type": "Vec<String>",
    "default": "Vec::new()",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "[\"__probe__\"]"
   },
@@ -477,7 +453,7 @@
    "type": "String",
    "default": "String::new()",
    "scenes": [
-    "其他"
+    "设置页"
    ],
    "test": "\"#ff0000\""
   },
@@ -486,8 +462,8 @@
    "type": "String",
    "default": "String::new()",
    "scenes": [
-    "其他",
-    "启动"
+    "启动",
+    "设置页"
    ],
    "test": "\"#ff0000\""
   },
@@ -496,8 +472,8 @@
    "type": "String",
    "default": "String::new()",
    "scenes": [
-    "其他",
-    "启动"
+    "启动",
+    "设置页"
    ],
    "test": "\"#ff0000\""
   },
@@ -506,7 +482,7 @@
    "type": "String",
    "default": "String::new()",
    "scenes": [
-    "其他"
+    "设置页"
    ],
    "test": "\"#ff0000\""
   },
@@ -515,8 +491,9 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "磁盘占用",
+    "设置页"
    ],
    "test": "false"
   },
@@ -525,8 +502,9 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "磁盘占用",
+    "设置页"
    ],
    "test": "true"
   },
@@ -535,8 +513,9 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "磁盘占用",
+    "设置页"
    ],
    "test": "false"
   },
@@ -566,7 +545,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他"
+    "磁盘占用",
+    "设置页"
    ],
    "test": "false"
   },
@@ -613,9 +593,10 @@
    "default": "true",
    "scenes": [
     "其他",
+    "启动",
     "外壳集成",
-    "性能",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "false"
   },
@@ -624,8 +605,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "false"
   },
@@ -634,8 +615,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -644,7 +625,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他"
+    "背景",
+    "设置页"
    ],
    "test": "false"
   },
@@ -653,7 +635,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他"
+    "背景",
+    "设置页"
    ],
    "test": "true"
   },
@@ -662,9 +645,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
     "安装/集成",
-    "性能"
+    "设置页"
    ],
    "test": "false"
   },
@@ -673,9 +655,9 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
     "启动",
-    "安装/集成"
+    "安装/集成",
+    "设置页"
    ],
    "test": "true"
   },
@@ -693,23 +675,9 @@
    "type": "u32",
    "default": "0",
    "scenes": [
-    "传输",
-    "侧边栏",
     "其他",
-    "启动",
     "安装/集成",
-    "导航",
-    "性能",
-    "手机/传输",
-    "打开/保存对话框",
-    "托盘",
-    "搜索",
-    "文件夹视图",
-    "文件操作",
-    "状态栏",
-    "玻璃/渲染",
-    "窗口/工具栏",
-    "预览窗格"
+    "窗口/工具栏"
    ],
    "test": "1"
   },
@@ -718,8 +686,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
+    "其他",
     "安装/集成",
-    "性能",
     "窗口/工具栏"
    ],
    "test": "true"
@@ -792,7 +760,8 @@
    "scenes": [
     "其他",
     "文件夹视图",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "false"
   },
@@ -800,9 +769,7 @@
    "key": "show_file_icons",
    "type": "bool",
    "default": "true",
-   "scenes": [
-    "文件夹视图"
-   ],
+   "scenes": [],
    "test": "false"
   },
   {
@@ -810,8 +777,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "true"
   },
@@ -820,8 +787,8 @@
    "type": "Vec<String>",
    "default": "Vec::new()",
    "scenes": [
-    "其他",
-    "打开/保存对话框"
+    "打开/保存对话框",
+    "设置页"
    ],
    "test": "[\"__probe__\"]"
   },
@@ -830,7 +797,7 @@
    "type": "DatePref",
    "default": "DatePref::Application",
    "scenes": [
-    "其他"
+    "设置页"
    ],
    "test": "\"system\""
   },
@@ -839,15 +806,8 @@
    "type": "StartupPref",
    "default": "StartupPref::Continue",
    "scenes": [
-    "主题",
-    "其他",
-    "启动",
-    "安装/集成",
-    "导航",
-    "打开/保存对话框",
-    "搜索",
     "窗口/工具栏",
-    "预览窗格"
+    "设置页"
    ],
    "test": "\"newtab\""
   },
@@ -856,8 +816,8 @@
    "type": "Vec<String>",
    "default": "Vec::new()",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "[\"__probe__\"]"
   },
@@ -866,9 +826,9 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
     "文件夹视图",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -877,8 +837,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "false"
   },
@@ -887,8 +847,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "false"
   },
@@ -897,8 +857,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "true"
   },
@@ -907,8 +867,8 @@
    "type": "NewTabOpens",
    "default": "NewTabOpens::Home",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "\"current\""
   },
@@ -917,8 +877,8 @@
    "type": "String",
    "default": "String::new()",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "\"__probe__\""
   },
@@ -927,8 +887,8 @@
    "type": "LastTabClose",
    "default": "LastTabClose::Window",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "\"home\""
   },
@@ -937,8 +897,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "false"
   },
@@ -947,8 +907,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "false"
   },
@@ -957,7 +917,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他"
+    "其他",
+    "设置页"
    ],
    "test": "false"
   },
@@ -966,8 +927,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "右键菜单"
+    "右键菜单",
+    "设置页"
    ],
    "test": "true"
   },
@@ -976,8 +937,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -986,9 +947,9 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
     "文件夹视图",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -997,8 +958,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "false"
   },
@@ -1007,8 +968,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "false"
   },
@@ -1017,8 +978,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -1027,8 +988,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "false"
   },
@@ -1037,8 +998,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -1047,8 +1008,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -1057,8 +1018,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -1067,8 +1028,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -1077,8 +1038,8 @@
    "type": "DualPaneClose",
    "default": "DualPaneClose::Right",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "\"left\""
   },
@@ -1089,7 +1050,7 @@
    "scenes": [
     "其他",
     "窗口/工具栏",
-    "预览窗格"
+    "设置页"
    ],
    "test": "false"
   },
@@ -1098,8 +1059,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "false"
   },
@@ -1108,8 +1069,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -1127,7 +1088,7 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他"
+    "设置页"
    ],
    "test": "false"
   },
@@ -1137,7 +1098,8 @@
    "default": "true",
    "scenes": [
     "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "false"
   },
@@ -1146,7 +1108,7 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他"
+    "设置页"
    ],
    "test": "true"
   },
@@ -1155,11 +1117,7 @@
    "type": "IconThemePref",
    "default": "IconThemePref::Windows",
    "scenes": [
-    "侧边栏",
-    "其他",
-    "启动",
-    "文件夹视图",
-    "窗口/工具栏"
+    "设置页"
    ],
    "test": "\"freedesktop\""
   },
@@ -1168,9 +1126,7 @@
    "type": "String",
    "default": "String::new()",
    "scenes": [
-    "其他",
-    "文件夹视图",
-    "窗口/工具栏"
+    "设置页"
    ],
    "test": "\"__probe__\""
   },
@@ -1179,14 +1135,7 @@
    "type": "AnimPref",
    "default": "AnimPref::System",
    "scenes": [
-    "主题",
-    "传输",
-    "侧边栏",
-    "其他",
-    "文件夹视图",
-    "状态栏",
-    "玻璃/渲染",
-    "窗口/工具栏"
+    "设置页"
    ],
    "test": "\"on\""
   },
@@ -1195,13 +1144,13 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "主题",
     "侧边栏",
     "其他",
     "右键菜单",
     "文件夹视图",
     "状态栏",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -1212,7 +1161,8 @@
    "scenes": [
     "其他",
     "手机/传输",
-    "状态栏"
+    "状态栏",
+    "设置页"
    ],
    "test": "\"automatic\""
   },
@@ -1221,10 +1171,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "主题",
-    "其他",
     "窗口/工具栏",
-    "预览窗格"
+    "设置页"
    ],
    "test": "true"
   },
@@ -1233,10 +1181,7 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "主题",
-    "其他",
-    "文件夹视图",
-    "窗口/工具栏"
+    "设置页"
    ],
    "test": "true"
   },
@@ -1252,8 +1197,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "false"
   },
@@ -1262,8 +1207,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "false"
   },
@@ -1272,8 +1217,7 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "玻璃/渲染"
+    "设置页"
    ],
    "test": "true"
   },
@@ -1282,8 +1226,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -1292,8 +1236,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -1302,8 +1246,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "false"
   },
@@ -1321,8 +1265,7 @@
    "type": "u8",
    "default": "0",
    "scenes": [
-    "主题",
-    "其他"
+    "设置页"
    ],
    "test": "1"
   },
@@ -1331,8 +1274,7 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "设置页"
    ],
    "test": "false"
   },
@@ -1341,8 +1283,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "true"
   },
@@ -1351,9 +1293,9 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
     "右键菜单",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "true"
   },
@@ -1361,18 +1303,14 @@
    "key": "tile_name_lines",
    "type": "u8",
    "default": "2",
-   "scenes": [
-    "文件夹视图"
-   ],
+   "scenes": [],
    "test": "3"
   },
   {
    "key": "tile_size_line",
    "type": "bool",
    "default": "false",
-   "scenes": [
-    "文件夹视图"
-   ],
+   "scenes": [],
    "test": "true"
   },
   {
@@ -1416,8 +1354,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "false"
   },
@@ -1426,8 +1364,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "true"
   },
@@ -1436,8 +1374,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "true"
   },
@@ -1446,14 +1384,7 @@
    "type": "BackdropPref",
    "default": "BackdropPref::Mica",
    "scenes": [
-    "主题",
-    "其他",
-    "启动",
-    "手机/传输",
-    "搜索",
-    "状态栏",
-    "玻璃/渲染",
-    "窗口/工具栏"
+    "设置页"
    ],
    "test": "\"micaalt\""
   },
@@ -1462,9 +1393,7 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "主题",
-    "其他",
-    "窗口/工具栏"
+    "设置页"
    ],
    "test": "true"
   },
@@ -1473,13 +1402,10 @@
    "type": "Option<u32>",
    "default": "None",
    "scenes": [
-    "主题",
     "其他",
     "启动",
-    "搜索",
-    "文件夹视图",
-    "玻璃/渲染",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "8"
   },
@@ -1488,8 +1414,8 @@
    "type": "f32",
    "default": "0.2",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "1.2"
   },
@@ -1498,7 +1424,7 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他"
+    "设置页"
    ],
    "test": "true"
   },
@@ -1508,12 +1434,8 @@
    "default": "None",
    "scenes": [
     "其他",
-    "右键菜单",
-    "启动",
-    "性能",
     "文件夹视图",
-    "状态栏",
-    "预览窗格"
+    "设置页"
    ],
    "test": "\"__probe__\""
   },
@@ -1522,8 +1444,8 @@
    "type": "u16",
    "default": "100",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "101"
   },
@@ -1532,7 +1454,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他"
+    "其他",
+    "外观"
    ],
    "test": "true"
   },
@@ -1559,7 +1482,8 @@
    "scenes": [
     "其他",
     "右键菜单",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "false"
   },
@@ -1568,8 +1492,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "false"
   },
@@ -1578,8 +1502,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -1588,9 +1512,9 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
     "右键菜单",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "true"
   },
@@ -1599,8 +1523,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "true"
   },
@@ -1609,8 +1533,8 @@
    "type": "String",
    "default": "\"none\".into()",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "\"__probe__\""
   },
@@ -1619,9 +1543,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "启动",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "false"
   },
@@ -1632,7 +1555,6 @@
    "scenes": [
     "其他",
     "右键菜单",
-    "启动",
     "文件夹视图"
    ],
    "test": "true"
@@ -1643,9 +1565,8 @@
    "default": "false",
    "scenes": [
     "侧边栏",
-    "其他",
-    "启动",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "true"
   },
@@ -1655,8 +1576,8 @@
    "default": "true",
    "scenes": [
     "侧边栏",
-    "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "false"
   },
@@ -1666,7 +1587,8 @@
    "default": "true",
    "scenes": [
     "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "false"
   },
@@ -1675,8 +1597,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "false"
   },
@@ -1686,7 +1608,8 @@
    "default": "false",
    "scenes": [
     "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -1695,7 +1618,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他"
+    "其他",
+    "设置页"
    ],
    "test": "false"
   },
@@ -1713,8 +1637,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "false"
   },
@@ -1723,8 +1647,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "true"
   },
@@ -1733,8 +1657,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "启动"
+    "启动",
+    "设置页"
    ],
    "test": "true"
   },
@@ -1743,8 +1667,8 @@
    "type": "ClickPref",
    "default": "ClickPref::Never",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "\"folders\""
   },
@@ -1753,8 +1677,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "true"
   },
@@ -1764,7 +1688,8 @@
    "default": "DeletePref::PermanentOnly",
    "scenes": [
     "其他",
-    "文件操作"
+    "文件操作",
+    "设置页"
    ],
    "test": "\"always\""
   },
@@ -1773,8 +1698,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "文件操作"
+    "文件操作",
+    "设置页"
    ],
    "test": "false"
   },
@@ -1783,8 +1708,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "文件操作"
+    "文件操作",
+    "设置页"
    ],
    "test": "false"
   },
@@ -1795,7 +1720,8 @@
    "scenes": [
     "其他",
     "文件操作",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "false"
   },
@@ -1804,8 +1730,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "true"
   },
@@ -1814,8 +1740,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "true"
   },
@@ -1824,8 +1750,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -1834,8 +1760,7 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "其他"
    ],
    "test": "true"
   },
@@ -1853,8 +1778,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "true"
   },
@@ -1863,8 +1788,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "true"
   },
@@ -1873,7 +1798,7 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他"
+    "设置页"
    ],
    "test": "false"
   },
@@ -1882,8 +1807,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -1893,7 +1818,9 @@
    "default": "false",
    "scenes": [
     "其他",
-    "安装/集成"
+    "启动",
+    "安装/集成",
+    "设置页"
    ],
    "test": "true"
   },
@@ -1902,8 +1829,8 @@
    "type": "String",
    "default": "String::new()",
    "scenes": [
-    "传输",
-    "其他"
+    "手机/传输",
+    "设置页"
    ],
    "test": "\"__probe__\""
   },
@@ -1912,8 +1839,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "false"
   },
@@ -1922,8 +1849,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "true"
   },
@@ -1932,8 +1859,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -1942,8 +1869,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "true"
   },
@@ -1952,8 +1879,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "false"
   },
@@ -1962,8 +1889,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "false"
   },
@@ -1972,8 +1899,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "false"
   },
@@ -1982,7 +1909,7 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他"
+    "设置页"
    ],
    "test": "true"
   },
@@ -1991,7 +1918,7 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他"
+    "设置页"
    ],
    "test": "true"
   },
@@ -2000,8 +1927,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "true"
   },
@@ -2010,7 +1937,7 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
+    "设置页",
     "预览窗格"
    ],
    "test": "true"
@@ -2020,8 +1947,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "false"
   },
@@ -2030,8 +1957,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "true"
   },
@@ -2040,7 +1967,8 @@
    "type": "u32",
    "default": "1",
    "scenes": [
-    "其他"
+    "其他",
+    "设置页"
    ],
    "test": "2"
   },
@@ -2049,8 +1977,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
     "文件夹视图",
+    "设置页",
     "预览窗格"
    ],
    "test": "true"
@@ -2060,8 +1988,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "状态栏"
+    "状态栏",
+    "设置页"
    ],
    "test": "false"
   },
@@ -2070,8 +1998,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "状态栏"
+    "状态栏",
+    "设置页"
    ],
    "test": "false"
   },
@@ -2080,7 +2008,8 @@
    "type": "u32",
    "default": "0",
    "scenes": [
-    "其他"
+    "回收站",
+    "设置页"
    ],
    "test": "1"
   },
@@ -2089,8 +2018,8 @@
    "type": "CopyVerify",
    "default": "CopyVerify::Off",
    "scenes": [
-    "其他",
-    "状态栏"
+    "状态栏",
+    "设置页"
    ],
    "test": "\"quick\""
   },
@@ -2099,8 +2028,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "状态栏"
+    "状态栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -2109,8 +2038,8 @@
    "type": "u32",
    "default": "0",
    "scenes": [
-    "其他",
-    "状态栏"
+    "状态栏",
+    "设置页"
    ],
    "test": "1"
   },
@@ -2119,9 +2048,9 @@
    "type": "TransferProgress",
    "default": "TransferProgress::StatusBar",
    "scenes": [
-    "其他",
     "状态栏",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "\"floatingcard\""
   },
@@ -2130,8 +2059,8 @@
    "type": "u32",
    "default": "0",
    "scenes": [
-    "其他",
-    "状态栏"
+    "状态栏",
+    "设置页"
    ],
    "test": "1"
   },
@@ -2167,8 +2096,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -2177,8 +2106,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -2196,7 +2125,7 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
+    "加载项",
     "窗口/工具栏"
    ],
    "test": "true"
@@ -2213,8 +2142,8 @@
    "type": "SidebarRecyclePlace",
    "default": "SidebarRecyclePlace::Bottom",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "\"list\""
   },
@@ -2223,7 +2152,7 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他"
+    "加载项"
    ],
    "test": "true"
   },
@@ -2232,8 +2161,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -2242,8 +2171,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "false"
   },
@@ -2252,8 +2181,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -2262,8 +2191,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -2273,9 +2202,8 @@
    "default": "false",
    "scenes": [
     "侧边栏",
-    "其他",
-    "文件夹视图",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -2285,7 +2213,7 @@
    "default": "true",
    "scenes": [
     "侧边栏",
-    "其他"
+    "设置页"
    ],
    "test": "false"
   },
@@ -2294,8 +2222,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "地址栏",
+    "设置页"
    ],
    "test": "false"
   },
@@ -2304,8 +2232,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -2314,9 +2242,9 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
     "右键菜单",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "false"
   },
@@ -2325,8 +2253,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "true"
   },
@@ -2335,8 +2263,8 @@
    "type": "ArchiveOpen",
    "default": "ArchiveOpen::Here",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "\"new_tab\""
   },
@@ -2345,8 +2273,8 @@
    "type": "QuickCompress",
    "default": "QuickCompress::Zip",
    "scenes": [
-    "其他",
-    "右键菜单"
+    "右键菜单",
+    "设置页"
    ],
    "test": "\"menu\""
   },
@@ -2355,8 +2283,8 @@
    "type": "QuickExtract",
    "default": "QuickExtract::Named",
    "scenes": [
-    "其他",
-    "右键菜单"
+    "右键菜单",
+    "设置页"
    ],
    "test": "\"menu\""
   },
@@ -2365,7 +2293,7 @@
    "type": "PlainDrag",
    "default": "PlainDrag::Auto",
    "scenes": [
-    "其他"
+    "设置页"
    ],
    "test": "\"move\""
   },
@@ -2374,7 +2302,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他"
+    "其他",
+    "设置页"
    ],
    "test": "true"
   },
@@ -2382,9 +2311,7 @@
    "key": "own_thumbnails",
    "type": "bool",
    "default": "true",
-   "scenes": [
-    "其他"
-   ],
+   "scenes": [],
    "test": "false"
   },
   {
@@ -2392,8 +2319,8 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
-    "状态栏"
+    "状态栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -2402,9 +2329,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "性能",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "false"
   },
@@ -2413,10 +2339,9 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
     "右键菜单",
-    "性能",
-    "搜索"
+    "搜索",
+    "设置页"
    ],
    "test": "false"
   },
@@ -2425,8 +2350,8 @@
    "type": "Vec<String>",
    "default": "Vec::new()",
    "scenes": [
-    "其他",
-    "右键菜单"
+    "右键菜单",
+    "设置页"
    ],
    "test": "[\"__probe__\"]"
   },
@@ -2435,7 +2360,7 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他"
+    "设置页"
    ],
    "test": "true"
   },
@@ -2444,7 +2369,7 @@
    "type": "Vec<String>",
    "default": "Vec::new()",
    "scenes": [
-    "其他"
+    "设置页"
    ],
    "test": "[\"__probe__\"]"
   },
@@ -2453,7 +2378,7 @@
    "type": "Vec<String>",
    "default": "Vec::new()",
    "scenes": [
-    "其他"
+    "设置页"
    ],
    "test": "[\"__probe__\"]"
   },
@@ -2462,8 +2387,8 @@
    "type": "IdePref",
    "default": "IdePref::GitRepos",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "\"always\""
   },
@@ -2472,9 +2397,9 @@
    "type": "String",
    "default": "String::new()",
    "scenes": [
-    "传输",
-    "其他",
-    "窗口/工具栏"
+    "手机/传输",
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "\"__probe__\""
   },
@@ -2483,8 +2408,8 @@
    "type": "String",
    "default": "String::new()",
    "scenes": [
-    "传输",
-    "其他"
+    "手机/传输",
+    "设置页"
    ],
    "test": "\"__probe__\""
   },
@@ -2493,8 +2418,8 @@
    "type": "String",
    "default": "String::new()",
    "scenes": [
-    "传输",
-    "其他"
+    "手机/传输",
+    "设置页"
    ],
    "test": "\"__probe__\""
   },
@@ -2503,9 +2428,9 @@
    "type": "String",
    "default": "String::new()",
    "scenes": [
-    "传输",
-    "其他",
-    "窗口/工具栏"
+    "手机/传输",
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "\"__probe__\""
   },
@@ -2514,9 +2439,9 @@
    "type": "String",
    "default": "String::new()",
    "scenes": [
-    "传输",
-    "其他",
-    "文件夹视图"
+    "手机/传输",
+    "文件夹视图",
+    "设置页"
    ],
    "test": "\"__probe__\""
   },
@@ -2525,8 +2450,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ],
    "test": "false"
   },
@@ -2535,9 +2460,9 @@
    "type": "bool",
    "default": "false",
    "scenes": [
-    "其他",
     "右键菜单",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "true"
   },
@@ -2546,10 +2471,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "启动",
     "搜索",
-    "窗口/工具栏"
+    "设置页"
    ],
    "test": "false"
   },
@@ -2558,8 +2481,9 @@
    "type": "String",
    "default": "\"alt-space\".into()",
    "scenes": [
-    "其他",
-    "搜索"
+    "快捷键",
+    "搜索",
+    "设置页"
    ],
    "test": "\"__probe__\""
   },
@@ -2568,8 +2492,8 @@
    "type": "WebSearch",
    "default": "WebSearch::Google",
    "scenes": [
-    "其他",
-    "搜索"
+    "搜索",
+    "设置页"
    ],
    "test": "\"bing\""
   },
@@ -2578,8 +2502,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "搜索"
+    "搜索",
+    "设置页"
    ],
    "test": "false"
   },
@@ -2588,8 +2512,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "搜索"
+    "搜索",
+    "设置页"
    ],
    "test": "false"
   },
@@ -2598,8 +2522,8 @@
    "type": "bool",
    "default": "true",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ],
    "test": "false"
   },
@@ -2635,7 +2559,6 @@
    "type": "String",
    "default": "String::new()",
    "scenes": [
-    "传输",
     "手机/传输"
    ],
    "test": "\"__probe__\""
@@ -2645,7 +2568,6 @@
    "type": "String",
    "default": "String::new()",
    "scenes": [
-    "传输",
     "手机/传输"
    ],
    "test": "\"__probe__\""
@@ -2655,7 +2577,8 @@
    "type": "String",
    "default": "String::new()",
    "scenes": [
-    "其他"
+    "其他",
+    "加载项"
    ],
    "test": "\"__probe__\""
   },
@@ -2745,21 +2668,10 @@
    "type": "Lang",
    "default": "Lang::System",
    "scenes": [
-    "主题",
-    "传输",
     "其他",
-    "右键菜单",
+    "加载项",
     "启动",
-    "导航",
-    "性能",
-    "打开/保存对话框",
-    "托盘",
-    "搜索",
-    "文件夹视图",
-    "文件操作",
-    "状态栏",
-    "窗口/工具栏",
-    "预览窗格"
+    "设置页"
    ]
   },
   {
@@ -2768,7 +2680,8 @@
    "default": "ViewPrefTable::default()",
    "scenes": [
     "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ]
   },
   {
@@ -2811,9 +2724,10 @@
    "type": "Vec<crate::quick_commands::QuickCommand>",
    "default": "Vec::new()",
    "scenes": [
-    "传输",
     "其他",
-    "窗口/工具栏"
+    "手机/传输",
+    "窗口/工具栏",
+    "设置页"
    ]
   },
   {
@@ -2823,6 +2737,7 @@
    "scenes": [
     "其他",
     "窗口/工具栏",
+    "设置页",
     "预览窗格"
    ]
   },
@@ -2839,6 +2754,7 @@
    "type": "f32",
    "default": "rf_core::previewpane::BOTTOM_DEFAULT_H",
    "scenes": [
+    "其他",
     "窗口/工具栏",
     "预览窗格"
    ]
@@ -2848,7 +2764,7 @@
    "type": "Vec<SessionPane>",
    "default": "Vec::new()",
    "scenes": [
-    "传输",
+    "手机/传输",
     "窗口/工具栏"
    ]
   },
@@ -2857,7 +2773,7 @@
    "type": "Vec<SessionTabMark>",
    "default": "Vec::new()",
    "scenes": [
-    "传输",
+    "手机/传输",
     "窗口/工具栏"
    ]
   },
@@ -2866,7 +2782,7 @@
    "type": "Vec<NamedSession>",
    "default": "Vec::new()",
    "scenes": [
-    "传输",
+    "手机/传输",
     "窗口/工具栏"
    ]
   },
@@ -2875,17 +2791,11 @@
    "type": "Option<Vec<PathBuf>>",
    "default": "None",
    "scenes": [
-    "传输",
-    "侧边栏",
     "其他",
-    "右键菜单",
     "启动",
-    "安装/集成",
     "手机/传输",
-    "打开/保存对话框",
     "文件夹视图",
     "文件操作",
-    "状态栏",
     "窗口/工具栏"
    ]
   },
@@ -2894,7 +2804,8 @@
    "type": "std::collections::BTreeMap<String",
    "default": "Default::default()",
    "scenes": [
-    "其他"
+    "其他",
+    "设置页"
    ]
   },
   {
@@ -2902,12 +2813,7 @@
    "type": "Option<CornersPref>",
    "default": "Some(CornersPref::System)",
    "scenes": [
-    "主题",
-    "其他",
-    "启动",
-    "搜索",
-    "玻璃/渲染",
-    "窗口/工具栏"
+    "设置页"
    ]
   },
   {
@@ -2915,9 +2821,7 @@
    "type": "bool",
    "default": "CornersPref::System.square()",
    "scenes": [
-    "主题",
-    "其他",
-    "玻璃/渲染"
+    "设置页"
    ]
   },
   {
@@ -2925,8 +2829,8 @@
    "type": "Vec<rf_core::openrules::OpenRule>",
    "default": "Vec::new()",
    "scenes": [
-    "传输",
-    "其他"
+    "其他",
+    "手机/传输"
    ]
   },
   {
@@ -2934,7 +2838,8 @@
    "type": "std::collections::BTreeMap<String",
    "default": "Default::default()",
    "scenes": [
-    "其他"
+    "其他",
+    "快捷键"
    ]
   },
   {
@@ -2942,9 +2847,9 @@
    "type": "std::collections::BTreeMap<String",
    "default": "Default::default()",
    "scenes": [
-    "传输",
-    "其他",
-    "打开/保存对话框"
+    "手机/传输",
+    "打开/保存对话框",
+    "设置页"
    ]
   },
   {
@@ -2960,27 +2865,11 @@
    "type": "Option<[f32; 5]>",
    "default": "None",
    "scenes": [
-    "主题",
-    "传输",
-    "侧边栏",
     "其他",
-    "右键菜单",
     "启动",
-    "外壳集成",
-    "安装/集成",
-    "导航",
-    "工具栏",
-    "性能",
     "手机/传输",
-    "打开/保存对话框",
-    "托盘",
     "搜索",
-    "文件夹视图",
-    "文件操作",
-    "状态栏",
-    "玻璃/渲染",
-    "窗口/工具栏",
-    "预览窗格"
+    "窗口/工具栏"
    ]
   },
   {
@@ -2997,22 +2886,12 @@
    "type": "MenuPrefs",
    "default": "MenuPrefs::default()",
    "scenes": [
-    "主题",
-    "侧边栏",
     "其他",
     "右键菜单",
-    "启动",
-    "外壳集成",
-    "导航",
-    "工具栏",
-    "手机/传输",
-    "托盘",
     "文件夹视图",
     "文件操作",
-    "状态栏",
-    "玻璃/渲染",
     "窗口/工具栏",
-    "预览窗格"
+    "设置页"
    ]
   },
   {
@@ -3020,9 +2899,7 @@
    "type": "std::collections::BTreeMap<String",
    "default": "Default::default()",
    "scenes": [
-    "其他",
-    "右键菜单",
-    "启动"
+    "转换"
    ]
   },
   {
@@ -3030,8 +2907,8 @@
    "type": "Option<PathBuf>",
    "default": "None",
    "scenes": [
-    "其他",
-    "窗口/工具栏"
+    "窗口/工具栏",
+    "设置页"
    ]
   },
   {
@@ -3039,7 +2916,7 @@
    "type": "u8",
    "default": "HG_DEFAULT[0]",
    "scenes": [
-    "其他"
+    "设置页"
    ]
   },
   {
@@ -3047,7 +2924,7 @@
    "type": "u8",
    "default": "HG_DEFAULT[1]",
    "scenes": [
-    "其他"
+    "设置页"
    ]
   },
   {
@@ -3055,7 +2932,7 @@
    "type": "u8",
    "default": "HG_DEFAULT[2]",
    "scenes": [
-    "其他"
+    "设置页"
    ]
   },
   {
@@ -3063,7 +2940,7 @@
    "type": "u8",
    "default": "HG_DEFAULT[3]",
    "scenes": [
-    "其他"
+    "设置页"
    ]
   },
   {
@@ -3071,8 +2948,7 @@
    "type": "u8",
    "default": "HG_DEFAULT[4]",
    "scenes": [
-    "主题",
-    "其他"
+    "设置页"
    ]
   },
   {
@@ -3080,8 +2956,8 @@
    "type": "rf_core::SortKey",
    "default": "rf_core::SortKey::Name",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ]
   },
   {
@@ -3089,14 +2965,9 @@
    "type": "ColumnPrefs",
    "default": "ColumnPrefs::default()",
    "scenes": [
-    "主题",
     "其他",
-    "右键菜单",
-    "性能",
-    "手机/传输",
     "文件夹视图",
-    "玻璃/渲染",
-    "预览窗格"
+    "设置页"
    ]
   },
   {
@@ -3104,8 +2975,8 @@
    "type": "PlaceholderIconsPref",
    "default": "PlaceholderIconsPref::Off",
    "scenes": [
-    "其他",
-    "文件夹视图"
+    "文件夹视图",
+    "设置页"
    ]
   },
   {
@@ -3113,7 +2984,7 @@
    "type": "Option<PlaceholderIconsPref>",
    "default": "None",
    "scenes": [
-    "其他"
+    "设置页"
    ]
   },
   {
@@ -3121,8 +2992,8 @@
    "type": "std::collections::BTreeMap<String",
    "default": "Default::default()",
    "scenes": [
-    "其他",
-    "状态栏"
+    "状态栏",
+    "设置页"
    ]
   },
   {
@@ -3138,7 +3009,7 @@
    "type": "usize",
    "default": "crate::quick_search::DEFAULT_FILE_RESULT_LIMIT",
    "scenes": [
-    "其他"
+    "设置页"
    ]
   }
  ]
