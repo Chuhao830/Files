@@ -7,7 +7,7 @@
 //! charged, and which pictures go when the budget is exceeded.
 
 /// The budget when the user has not chosen one (what the cache always used).
-pub const DEFAULT_MB: u32 = 64;
+pub const DEFAULT_MB: u32 = 256;
 /// Smallest and largest limit the setting can hold; a value outside is cut to these.
 pub const MIN_MB: u32 = 16;
 pub const MAX_MB: u32 = 2048;
