@@ -540,6 +540,23 @@ pub fn has_unique_icon(ext: &str) -> bool {
     matches!(ext, "exe" | "lnk" | "ico" | "url" | "cur" | "ani" | "scr" | "cpl" | "msc" | "appref-ms" | "website")
 }
 
+/// Resolve one type icon synchronously, off the UI thread and with a short timeout. Only for
+/// generic icons shared by every file of an extension (a handful per folder): having them on the
+/// first draw avoids the visible swap from our colored fallback to Windows' own icon. Shell calls
+/// must never run on the UI thread (they can pump messages and re-enter our app), so this uses a
+/// short-lived worker; on timeout or error the caller falls back to the worker pool.
+pub fn icon_sync(path: &Path, size: u32) -> Option<Bgra> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let path = path.to_path_buf();
+    std::thread::Builder::new()
+        .name("rf-icon-sync".into())
+        .spawn(move || {
+            let _ = tx.send(get_image(&path, size, Kind::Icon).ok());
+        })
+        .ok()?;
+    rx.recv_timeout(std::time::Duration::from_millis(40)).ok().flatten()
+}
+
 pub struct Request {
     pub key: u64,
     pub path: PathBuf,

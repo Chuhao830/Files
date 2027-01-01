@@ -1,7 +1,9 @@
-//! Shared cache of shell icons and thumbnails. Misses are queued to rf-win's low-priority
-//! worker pool; rows render a symbol fallback until the real image arrives.
+//! Shared cache of shell icons and thumbnails. Generic type icons (one per extension) are resolved
+//! on the first draw so rows start with Windows' own icon; per-file icons and thumbnails are queued
+//! to rf-win's low-priority worker pool, with a symbol fallback until the real image arrives.
 
 use std::collections::{HashMap, HashSet};
+use std::time::{Duration, Instant};
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -53,6 +55,9 @@ pub struct ImageCache {
     budget: usize,
     /// What the settings page shows about this cache (see `thumb_cache`).
     stats: Arc<crate::thumb_cache::CacheStats>,
+    /// Sliding window of synchronous generic-icon work, so a slow handler cannot stall the UI.
+    sync_window: Instant,
+    sync_spent: Duration,
     _task: Task<()>,
     _settings_sub: Subscription,
 }
@@ -105,6 +110,13 @@ static FOLDER_ICON_GEN: std::sync::atomic::AtomicU32 = std::sync::atomic::Atomic
 /// running app: 95 ms against an empty folder's 55, where Arke took 82; the speed test of 2026-12-08). These are few and small.
 static SHARED_ICONS: Mutex<Option<HashMap<u64, Arc<RenderImage>>>> = Mutex::new(None);
 const SHARED_ICONS_LIMIT: usize = 4096;
+
+/// Budget for resolving generic type icons on the first draw. Off the UI thread and with a short
+/// timeout each, so a slow shell handler can never stall the list: past this budget the request
+/// falls back to the worker pool as before.
+const SYNC_ICON_WINDOW: Duration = Duration::from_millis(500);
+const SYNC_ICON_BUDGET: Duration = Duration::from_millis(120);
+const SYNC_ICON_ESTIMATE: Duration = Duration::from_millis(4);
 
 fn shared_icon(key: u64) -> Option<Arc<RenderImage>> {
     SHARED_ICONS.lock().ok()?.as_ref()?.get(&key).cloned()
@@ -335,9 +347,23 @@ impl ImageCache {
             evicted: Vec::new(),
             budget: crate::thumb_cache::budget(cx),
             stats,
+            sync_window: Instant::now(),
+            sync_spent: Duration::ZERO,
             _task: task,
             _settings_sub: sub,
         }
+    }
+
+    fn sync_icon_allowed(&mut self) -> bool {
+        if self.sync_window.elapsed() >= SYNC_ICON_WINDOW {
+            self.sync_window = Instant::now();
+            self.sync_spent = Duration::ZERO;
+        }
+        if self.sync_spent >= SYNC_ICON_BUDGET {
+            return false;
+        }
+        self.sync_spent += SYNC_ICON_ESTIMATE;
+        true
     }
 
     /// Tells the settings page how much this cache holds (two relaxed stores).
@@ -500,8 +526,31 @@ impl ImageCache {
             key_of(&[&"ext", &&*e.ext, &size])
         };
         let path = if remote { rf_win::thumbs::stand_in(e.is_dir(), &e.ext) } else { dir.join(&*e.name) };
-        // Per-file icons (exe/lnk/…) are unbounded in number: keep them in the LRU too.
-        let r = self.lookup(key, || Request::new(key, path, size, Kind::Icon), unique);
+        // Generic type icons are one per extension (and one for plain folders), so a folder has only
+        // a handful of them. Resolve each on the first draw off the UI thread instead of queueing it
+        // to the low-priority pool: rows then start with Windows' own icon and never show the visible
+        // swap from our colored fallback to the shell's. Per-file icons (exe/lnk/custom folders) are
+        // unbounded, so they stay on the pool; a slow shell handler is capped by `sync_icon_allowed`.
+        let r = if !unique
+            && !self.map.contains_key(&key)
+            && shared_icon(key).is_none()
+            && self.sync_icon_allowed()
+        {
+            let started = Instant::now();
+            let got = rf_win::thumbs::icon_sync(&path, size).and_then(|b| to_render_image(&b));
+            self.sync_spent += started.elapsed().saturating_sub(SYNC_ICON_ESTIMATE);
+            match got {
+                Some(img) => {
+                    self.map.insert(key, Slot::Ready(img.clone()));
+                    share_icon(key, &img);
+                    Some(img)
+                }
+                None => self.lookup(key, || Request::new(key, path, size, Kind::Icon), unique),
+            }
+        } else {
+            // Per-file icons (exe/lnk/…) are unbounded in number: keep them in the LRU too.
+            self.lookup(key, || Request::new(key, path, size, Kind::Icon), unique)
+        };
         self.evict_over_budget();
         self.release_evicted(cx);
         r
