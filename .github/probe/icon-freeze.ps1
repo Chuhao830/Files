@@ -42,7 +42,7 @@ $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $W = [Math]::Min(1024, $bounds.Width)
 $H = [Math]::Min(752, $bounds.Height)
 $PING_MS = 120
-$SAMPLES = 240          # 240 * (50 ms + ping) ~= 12 s
+$SAMPLE_COUNT = 240     # 240 * (50 ms + ping) ~= 12 s
 $SLEEP_MS = 50
 
 # The user's case: many files, thumbnails visible, preview pane showing a picture.
@@ -112,7 +112,7 @@ $maxPing = 0
 $maxThreads = $threadStart
 $firstCalmMs = -1
 $calmRun = 0
-for ($i = 0; $i -lt $SAMPLES; $i++) {
+for ($i = 0; $i -lt $SAMPLE_COUNT; $i++) {
     $us = [long]0
     $alive = [UiPing]::Alive($hwnd, $PING_MS, [ref]$us)
     $ms = $sw.ElapsedMilliseconds
@@ -147,7 +147,7 @@ $result = [ordered]@{
     thumbnails = $true
     preview_open = $true
     window_appeared_ms = $appearMs
-    sample_count = $SAMPLES
+    sample_count = $SAMPLE_COUNT
     ping_timeout_ms = $PING_MS
     unresponsive_samples = $unresponsive
     total_blocked_ms = $totalBlocked
@@ -161,4 +161,4 @@ $result = [ordered]@{
 }
 [IO.File]::WriteAllText((Join-Path $workspace 'icon-freeze.json'), ($result | ConvertTo-Json -Depth 6), $utf8)
 Write-Output ("tag={0} window={1}ms unresponsive={2}/{3} blocked={4}ms longest_gap={5}ms max_ping={6}ms threads {7}->{8}->{9} first_calm={10}" -f `
-    $env:PROBE_TAG, $appearMs, $unresponsive, $SAMPLES, $totalBlocked, $longestGap, $maxPing, $threadStart, $maxThreads, $threadEnd, $firstCalmMs)
+    $env:PROBE_TAG, $appearMs, $unresponsive, $SAMPLE_COUNT, $totalBlocked, $longestGap, $maxPing, $threadStart, $maxThreads, $threadEnd, $firstCalmMs)
