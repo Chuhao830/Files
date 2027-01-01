@@ -1,7 +1,7 @@
 name: Verify long names, rename editing, and icon sharpness
 
 # Manual: three GitHub-hosted Windows runner jobs capture Windows Explorer and the
-# released Files v1.2.97 side by side:
+# released Files v1.2.98 side by side:
 #  - longnames: all eight layouts with mixed short/medium/very long file names
 #  - rename:    inline rename editing (short name and long name) in all eight layouts
 #  - icons:     many real file formats (PDF, PNG, JPG, TXT, DOCX, XLSX, PPTX, ZIP, EXE, folder)

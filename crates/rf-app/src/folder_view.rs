@@ -7314,6 +7314,7 @@ impl FolderView {
                     .flex_shrink_0()
                     .h(px(box_h))
                     .px(px(3.))
+                    .overflow_hidden()
                     .rounded(crate::theme::corner(px(4.)))
                     .bg(p.card_bg)
                     .border_1()
@@ -7661,7 +7662,12 @@ impl FolderView {
                             crate::text_menu::textarea(&inp)
                                 .appearance(false)
                                 .small()
-                                .w_full()
+                                // The editor keeps a 10 px right margin of its own (gpui_base RIGHT_MARGIN).
+                                // Ask for that much extra width and let the box clip it, so the text wraps
+                                // at the same 64 px Explorer's 72 px medium rename box offers while the
+                                // border and selection band stay inside the 72 px box.
+                                .when(wraps, |d| d.w(px((box_w - 8. + 10.).max(24.))))
+                                .when(!wraps, |d| d.w_full())
                                 .editor_padding(gpui::Edges::default())
                                 .text_size(list_text)
                                 .line_height(px(if wraps { RENAME_WRAP_LINE } else { self.name_line_h }))
