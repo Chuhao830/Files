@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tag: [v1.2.83, v1.2.85]
+        tag: [v1.2.83, v1.2.85, v1.2.86]
     steps:
       - uses: actions/checkout@v4
       - name: Portable copy
