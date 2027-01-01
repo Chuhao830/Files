@@ -14562,17 +14562,17 @@ impl ViewKind {
             ),
             ViewKind::MediumIcons => (
                 EXPLORER_MEDIUM_ICON_CELL_W,
-                EXPLORER_MEDIUM_ICON_CELL_W + (1. + gap - 4.).max(1.),
+                EXPLORER_MEDIUM_ICON_CELL_W + (3. + gap - 4.).max(1.),
                 explorer_icon_grid_pitch(icon, 1) + row_extra.max(0.),
             ),
             ViewKind::LargeIcons => (
                 EXPLORER_LARGE_ICON_CELL_W,
-                EXPLORER_LARGE_ICON_CELL_W + (14. + gap - 4.).max(1.),
+                EXPLORER_LARGE_ICON_CELL_W + (9. + gap - 4.).max(1.),
                 explorer_icon_grid_pitch(icon, 1) + row_extra.max(0.),
             ),
             ViewKind::ExtraLargeIcons => (
                 EXPLORER_EXTRA_LARGE_ICON_CELL_W,
-                EXPLORER_EXTRA_LARGE_ICON_CELL_W + (1. + gap - 4.).max(1.),
+                EXPLORER_EXTRA_LARGE_ICON_CELL_W + (33. + gap - 4.).max(1.),
                 explorer_icon_grid_pitch(icon, 1) + row_extra.max(0.),
             ),
             ViewKind::Tiles => (
