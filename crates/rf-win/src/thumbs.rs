@@ -540,23 +540,6 @@ pub fn has_unique_icon(ext: &str) -> bool {
     matches!(ext, "exe" | "lnk" | "ico" | "url" | "cur" | "ani" | "scr" | "cpl" | "msc" | "appref-ms" | "website")
 }
 
-/// Resolve one type icon synchronously, off the UI thread and with a short timeout. Only for
-/// generic icons shared by every file of an extension (a handful per folder): having them on the
-/// first draw avoids the visible swap from our colored fallback to Windows' own icon. Shell calls
-/// must never run on the UI thread (they can pump messages and re-enter our app), so this uses a
-/// short-lived worker; on timeout or error the caller falls back to the worker pool.
-pub fn icon_sync(path: &Path, size: u32) -> Option<Bgra> {
-    let (tx, rx) = std::sync::mpsc::channel();
-    let path = path.to_path_buf();
-    std::thread::Builder::new()
-        .name("rf-icon-sync".into())
-        .spawn(move || {
-            let _ = tx.send(get_image(&path, size, Kind::Icon).ok());
-        })
-        .ok()?;
-    rx.recv_timeout(std::time::Duration::from_millis(40)).ok().flatten()
-}
-
 pub struct Request {
     pub key: u64,
     pub path: PathBuf,
@@ -764,15 +747,63 @@ impl Lane {
     }
 }
 
+/// The lane for generic type icons: a couple of normal-priority threads, started by the first such
+/// request, with a shallow queue. A folder has only a handful of extensions, so these arrive on the
+/// first frames; they must not sit behind the low-priority workers' backlog of thumbnail requests.
+struct IconLane {
+    queue: Arc<Mutex<Vec<Request>>>,
+    wake: Sender<()>,
+}
+
+/// How many generic-icon requests may stand waiting; the oldest is dropped past that (its asker
+/// gets a `dropped` answer and asks again on the next draw).
+const ICON_QUEUE_KEEP: usize = 128;
+
+impl IconLane {
+    fn spawn(on_done: Arc<dyn Fn(Response) + Send + Sync>) -> Self {
+        let queue: Arc<Mutex<Vec<Request>>> = Arc::new(Mutex::new(Vec::new()));
+        let (wake, rx): (Sender<()>, Receiver<()>) = crossbeam_channel::unbounded();
+        for i in 0..LANE_THREADS {
+            let (q, rx, on_done) = (queue.clone(), rx.clone(), on_done.clone());
+            std::thread::Builder::new()
+                .name(format!("rf-thumb-icon-{i}"))
+                .spawn(move || {
+                    // COM is initialized once for the lane's life, and never on the UI thread.
+                    ensure_com();
+                    while rx.recv().is_ok() {
+                        loop {
+                            let req = q.lock().pop();
+                            let Some(req) = req else { break };
+                            let started = std::time::Instant::now();
+                            let image = make_or_read(&req).map(Arc::new);
+                            on_done(Response {
+                                key: req.key,
+                                image,
+                                dropped: false,
+                                waited: started - req.queued,
+                                took: started.elapsed(),
+                                urgent: false,
+                            });
+                        }
+                    }
+                })
+                .ok();
+        }
+        Self { queue, wake }
+    }
+}
+
 /// Worker pool for icon/thumbnail extraction. Newest requests are served first (they belong to what the user is
 /// looking at right now). The workers run in background mode (lowest CPU and I/O priority), all alike, so one slow
 /// file (a video, a big PDF) can hold a worker for seconds. A request marked `urgent` goes to a lane of its own
 /// instead: a couple of normal-priority threads that are started by the first such request, only a couple of requests deep.
+/// Generic type icons have their own lane too, so a slow shell handler never holds the UI thread or the workers.
 pub struct ThumbPool {
     stack: Arc<Mutex<Vec<Request>>>,
     wake: Sender<()>,
     on_done: Arc<dyn Fn(Response) + Send + Sync>,
     lane: std::sync::OnceLock<Lane>,
+    icons: std::sync::OnceLock<IconLane>,
 }
 
 impl ThumbPool {
@@ -816,7 +847,7 @@ impl ThumbPool {
                 })
                 .ok();
         }
-        Self { stack, wake, on_done, lane: std::sync::OnceLock::new() }
+        Self { stack, wake, on_done, lane: std::sync::OnceLock::new(), icons: std::sync::OnceLock::new() }
     }
 
     pub fn request(&self, req: Request) {
@@ -833,6 +864,22 @@ impl ThumbPool {
             (self.on_done)(Response { key: d.key, image: None, dropped: true, waited: d.queued.elapsed(), took: std::time::Duration::ZERO, urgent: d.urgent });
         }
         let _ = self.wake.send(());
+    }
+
+    /// A generic type icon (one per extension): resolved on a small normal-priority lane, not on
+    /// the UI thread and not behind the low-priority workers. The answer comes back through the
+    /// same `Response` channel as every other request.
+    pub fn request_icon(&self, req: Request) {
+        let lane = self.icons.get_or_init(|| IconLane::spawn(self.on_done.clone()));
+        let mut q = lane.queue.lock();
+        let over = (q.len() + 1).saturating_sub(ICON_QUEUE_KEEP);
+        let dropped: Vec<Request> = if over > 0 { q.drain(0..over).collect() } else { Vec::new() };
+        q.push(req);
+        drop(q);
+        for d in dropped {
+            (self.on_done)(Response { key: d.key, image: None, dropped: true, waited: d.queued.elapsed(), took: std::time::Duration::ZERO, urgent: false });
+        }
+        let _ = lane.wake.send(());
     }
 
     fn request_urgent(&self, req: Request) {
@@ -853,6 +900,9 @@ impl ThumbPool {
     pub fn clear(&self) {
         self.stack.lock().clear();
         if let Some(l) = self.lane.get() {
+            l.queue.lock().clear();
+        }
+        if let Some(l) = self.icons.get() {
             l.queue.lock().clear();
         }
     }
