@@ -1,0 +1,15 @@
+acrylic_offered = true
+adaptive_offered = true
+background_offered = true
+corners = "square"
+default_view = "tiles"
+du_folder_colors_offered = true
+explorer_defaults_version = 2
+paste_shortcut_offered = true
+phone_menu_off_offered = true
+recent_default_offered = true
+seasonal_off_offered = true
+selection_color = "#0A141E"
+session_tabs = [""]
+square_corners = true
+tab_active_color = "#00FFFF"

@@ -1,0 +1,28 @@
+{
+  "screen": "1024x768",
+  "region": "1024x752",
+  "noise": 294,
+  "threshold": 882,
+  "tested": 271,
+  "changed": 56,
+  "no_difference": 215,
+  "errors": 0,
+  "manual": 38,
+  "special": [
+    {
+      "name": "desktop-hidden-on",
+      "diff": 7529,
+      "bbox": "253,144,681,719"
+    },
+    {
+      "name": "desktop-hidden-system-on",
+      "diff": 7529,
+      "bbox": "253,144,681,719"
+    },
+    {
+      "name": "desktop-all-on",
+      "diff": 7529,
+      "bbox": "253,144,681,719"
+    }
+  ]
+}

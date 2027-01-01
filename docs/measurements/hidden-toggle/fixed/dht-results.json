@@ -1,0 +1,54 @@
+{
+  "desktop_files": [
+    {
+      "attributes": "Normal",
+      "name": "dht-plain.txt"
+    },
+    {
+      "attributes": "Hidden",
+      "name": "dht-hidden.txt"
+    },
+    {
+      "attributes": "System",
+      "name": "dht-system.txt"
+    },
+    {
+      "attributes": "Hidden, System",
+      "name": "dht-both.txt"
+    },
+    {
+      "attributes": "Normal",
+      "name": ".dht-dot.txt"
+    },
+    {
+      "attributes": "Hidden, System, Archive",
+      "name": "desktop.ini"
+    }
+  ],
+  "noise": {
+    "diff": 42,
+    "bbox": "267,144,554,243"
+  },
+  "startup_off_vs_startup_on": {
+    "diff": 9830,
+    "bbox": "253,144,958,739"
+  },
+  "after_toggle_vs_startup_on": {
+    "diff": 3,
+    "bbox": "521,144,554,187"
+  },
+  "startup_off_vs_toggled_back": {
+    "diff": 85,
+    "bbox": "267,144,958,739"
+  },
+  "after_vs_toggled_back": {
+    "diff": 9773,
+    "bbox": "253,144,645,719"
+  },
+  "settings_after_two_toggles": "acrylic_offered = true\nadaptive_offered = true\nbackground_offered = true\ncorners = \"system\"\ndu_folder_colors_offered = true\npaste_shortcut_offered = true\nphone_menu_off_offered = true\nrecent_default_offered = true\nseasonal_off_offered = true\nsession_tabs = ['C:\\Users\\runneradmin\\Desktop']\nshow_hidden = false",
+  "settings_after_first_toggle": "acrylic_offered = true\nadaptive_offered = true\nbackground_offered = true\ncorners = \"system\"\ndu_folder_colors_offered = true\npaste_shortcut_offered = true\nphone_menu_off_offered = true\nrecent_default_offered = true\nseasonal_off_offered = true\nsession_tabs = ['C:\\Users\\runneradmin\\Desktop']\nshow_hidden = true",
+  "before_vs_after_toggle": {
+    "diff": 9773,
+    "bbox": "253,144,645,719"
+  }
+}

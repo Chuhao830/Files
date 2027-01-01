@@ -1,0 +1,3747 @@
+[
+  {
+    "key": "theme",
+    "type": "ThemePref",
+    "default": "ThemePref::System",
+    "test": "\"light\"",
+    "scenes": [
+      "加载项",
+      "图标主题",
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 294,
+    "bbox": "262,148,558,442",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "default_view",
+    "type": "DefaultView",
+    "default": "DefaultView::Tiles",
+    "test": "\"details\"",
+    "scenes": [
+      "其他",
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 294,
+    "bbox": "262,148,558,442",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "default_row_size",
+    "type": "u8",
+    "default": "2",
+    "test": "3",
+    "scenes": [
+      "文件夹视图"
+    ],
+    "diff": 294,
+    "bbox": "262,148,558,442",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "default_grid_size",
+    "type": "u8",
+    "default": "2",
+    "test": "3",
+    "scenes": [
+      "文件夹视图"
+    ],
+    "diff": 294,
+    "bbox": "262,148,558,442",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "default_spacing",
+    "type": "u8",
+    "default": "2",
+    "test": "3",
+    "scenes": [
+      "文件夹视图"
+    ],
+    "diff": 41110,
+    "bbox": "262,148,785,555",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "explorer_defaults_version",
+    "type": "u8",
+    "default": "2",
+    "test": "3",
+    "scenes": [],
+    "diff": 294,
+    "bbox": "262,148,558,442",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "show_hidden",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "侧边栏",
+      "其他",
+      "右键菜单",
+      "手机/传输",
+      "文件夹视图",
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 13270,
+    "bbox": "257,148,785,719",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "preview_open",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "其他",
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 41063,
+    "bbox": "262,94,998,702",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "picker_preview_open",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "窗口/工具栏"
+    ],
+    "diff": 294,
+    "bbox": "262,148,558,442",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "picker_sidebar_rail",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 294,
+    "bbox": "262,148,558,442",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "picker_see_through",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 294,
+    "bbox": "262,148,558,442",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "sidebar_open",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "侧边栏",
+      "窗口/工具栏"
+    ],
+    "diff": 186131,
+    "bbox": "16,88,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "sidebar_rail",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "侧边栏",
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 163812,
+    "bbox": "16,88,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "explorer_sidebar_width",
+    "type": "Option<f32>",
+    "default": "None",
+    "test": "1.0",
+    "scenes": [
+      "窗口/工具栏"
+    ],
+    "diff": 337,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "sidebar_hidden",
+    "type": "Vec<String>",
+    "default": "Vec::new()",
+    "test": "[\"__probe__\"]",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 337,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "sidebar_folded",
+    "type": "Vec<String>",
+    "default": "Vec::new()",
+    "test": "[\"__probe__\"]",
+    "scenes": [
+      "窗口/工具栏"
+    ],
+    "diff": 337,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "sidebar_text_percent",
+    "type": "u16",
+    "default": "0",
+    "test": "1",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 6464,
+    "bbox": "24,104,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "sidebar_compact",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 12582,
+    "bbox": "16,96,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "sidebar_medium",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 11969,
+    "bbox": "16,98,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "sidebar_extra_compact",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "侧边栏",
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 12590,
+    "bbox": "16,94,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "home_hidden",
+    "type": "Vec<String>",
+    "default": "vec![\"recent\".to_string()]",
+    "test": "[\"__probe__\"]",
+    "scenes": [
+      "右键菜单",
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 837,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "home_split_drives",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "右键菜单",
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 837,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "recent_cleared_ms",
+    "type": "i64",
+    "default": "0",
+    "test": "1",
+    "scenes": [
+      "手机/传输",
+      "文件夹视图"
+    ],
+    "diff": 837,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "search_history",
+    "type": "Vec<String>",
+    "default": "Vec::new()",
+    "test": "[\"__probe__\"]",
+    "scenes": [
+      "手机/传输",
+      "窗口/工具栏"
+    ],
+    "diff": 837,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "toolbar_hidden",
+    "type": "Vec<String>",
+    "default": "Vec::new()",
+    "test": "[\"__probe__\"]",
+    "scenes": [
+      "右键菜单",
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 837,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "toolbar_extra",
+    "type": "Vec<String>",
+    "default": "Vec::new()",
+    "test": "[\"__probe__\"]",
+    "scenes": [
+      "右键菜单",
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 837,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "toolbar_order",
+    "type": "Vec<String>",
+    "default": "Vec::new()",
+    "test": "[\"__probe__\"]",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 2476,
+    "bbox": "262,100,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "toolbar_right_order",
+    "type": "Vec<String>",
+    "default": "Vec::new()",
+    "test": "[\"__probe__\"]",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 837,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "toolbar_look",
+    "type": "Vec<String>",
+    "default": "Vec::new()",
+    "test": "[\"__probe__\"]",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 837,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "toolbar_icon_size",
+    "type": "ToolbarIconSize",
+    "default": "ToolbarIconSize::Medium",
+    "test": "\"small\"",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 3187,
+    "bbox": "257,100,987,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "toolbar_windows_icons",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 2782,
+    "bbox": "257,102,988,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "sidebar_windows_icons",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "侧边栏",
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 2921,
+    "bbox": "24,100,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "toolbar_accent_icons",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 1537,
+    "bbox": "257,102,987,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "menu_windows_icons",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "其他",
+      "设置页"
+    ],
+    "diff": 837,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "address_buttons",
+    "type": "Vec<String>",
+    "default": "Vec::new()",
+    "test": "[\"__probe__\"]",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 837,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "preview_width",
+    "type": "f32",
+    "default": "300.",
+    "test": "301.0",
+    "scenes": [
+      "窗口/工具栏",
+      "预览窗格"
+    ],
+    "diff": 837,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "app_icon",
+    "type": "Option<String>",
+    "default": "None",
+    "test": "\"__probe__\"",
+    "scenes": [
+      "启动",
+      "外观",
+      "安装/集成",
+      "手机/传输",
+      "设置页"
+    ],
+    "diff": 837,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "preview_details",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "设置页",
+      "预览窗格"
+    ],
+    "diff": 837,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "renderer",
+    "type": "RendererPref",
+    "default": "RendererPref::Auto",
+    "test": "\"gpu\"",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 837,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "restore_session",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [],
+    "diff": 837,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "session_tabs",
+    "type": "Vec<String>",
+    "default": "Vec::new()",
+    "test": "[\"__probe__\"]",
+    "scenes": [
+      "其他",
+      "手机/传输",
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 826,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "session_active",
+    "type": "usize",
+    "default": "0",
+    "test": "1",
+    "scenes": [
+      "手机/传输",
+      "窗口/工具栏"
+    ],
+    "diff": 826,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "hidden_drives",
+    "type": "Vec<String>",
+    "default": "Vec::new()",
+    "test": "[\"__probe__\"]",
+    "scenes": [
+      "设置页"
+    ],
+    "diff": 826,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "hidden_places",
+    "type": "Vec<String>",
+    "default": "Vec::new()",
+    "test": "[\"__probe__\"]",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 826,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "accent_color",
+    "type": "String",
+    "default": "String::new()",
+    "test": "\"#ff0000\"",
+    "scenes": [
+      "设置页"
+    ],
+    "diff": 2115,
+    "bbox": "24,17,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "selection_color",
+    "type": "String",
+    "default": "String::new()",
+    "test": "\"#ff0000\"",
+    "scenes": [
+      "启动",
+      "设置页"
+    ],
+    "diff": 826,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "tab_active_color",
+    "type": "String",
+    "default": "String::new()",
+    "test": "\"#ff0000\"",
+    "scenes": [
+      "启动",
+      "设置页"
+    ],
+    "diff": 6941,
+    "bbox": "56,9,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "progress_color",
+    "type": "String",
+    "default": "String::new()",
+    "test": "\"#ff0000\"",
+    "scenes": [
+      "设置页"
+    ],
+    "diff": 1128,
+    "bbox": "48,148,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "du_show_bar",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "文件夹视图",
+      "磁盘占用",
+      "设置页"
+    ],
+    "diff": 826,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "du_show_percent",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "文件夹视图",
+      "磁盘占用",
+      "设置页"
+    ],
+    "diff": 826,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "du_show_size",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "文件夹视图",
+      "磁盘占用",
+      "设置页"
+    ],
+    "diff": 826,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "square_corners_offered",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [],
+    "diff": 826,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "acrylic_offered",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [],
+    "diff": 826,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "seasonal_off_offered",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [],
+    "diff": 826,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "du_folder_colors",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "磁盘占用",
+      "设置页"
+    ],
+    "diff": 826,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "du_folder_colors_offered",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [],
+    "diff": 826,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "recent_default_offered",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [],
+    "diff": 826,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "paste_shortcut_offered",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [],
+    "diff": 826,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "phone_menu_off_offered",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [],
+    "diff": 826,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "open_packaged_alone",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "其他"
+    ],
+    "diff": 826,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "run_in_background",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "其他",
+      "启动",
+      "外壳集成",
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 826,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "minimize_on_close",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 826,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "show_perf_info",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 1919,
+    "bbox": "262,148,994,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "notify_long_ops",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "背景",
+      "设置页"
+    ],
+    "diff": 826,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "sound_long_ops",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "背景",
+      "设置页"
+    ],
+    "diff": 826,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "auto_update",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "安装/集成",
+      "设置页"
+    ],
+    "diff": 826,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "beta_updates",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "启动",
+      "安装/集成",
+      "设置页"
+    ],
+    "diff": 826,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "first_start_ms",
+    "type": "i64",
+    "default": "0",
+    "test": "1",
+    "scenes": [
+      "安装/集成"
+    ],
+    "diff": 826,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "starts",
+    "type": "u32",
+    "default": "0",
+    "test": "1",
+    "scenes": [
+      "其他",
+      "安装/集成",
+      "窗口/工具栏"
+    ],
+    "diff": 826,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "star_asked",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "其他",
+      "安装/集成",
+      "窗口/工具栏"
+    ],
+    "diff": 826,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "donate_next_ms",
+    "type": "i64",
+    "default": "0",
+    "test": "1",
+    "scenes": [
+      "安装/集成"
+    ],
+    "diff": 834,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "donate_never",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "安装/集成",
+      "窗口/工具栏"
+    ],
+    "diff": 836,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "donate_seen",
+    "type": "u32",
+    "default": "0",
+    "test": "1",
+    "scenes": [
+      "安装/集成",
+      "窗口/工具栏"
+    ],
+    "diff": 836,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "tips_done",
+    "type": "Vec<String>",
+    "default": "Vec::new()",
+    "test": "[\"__probe__\"]",
+    "scenes": [
+      "其他"
+    ],
+    "diff": 836,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "adaptive_offered",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [],
+    "diff": 836,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "background_offered",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [],
+    "diff": 836,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "background_notice_due",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "其他"
+    ],
+    "diff": 4898,
+    "bbox": "241,148,1006,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "show_extensions",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "其他",
+      "文件夹视图",
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 1429,
+    "bbox": "262,148,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "show_file_icons",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [],
+    "diff": 836,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "hide_shortcut_extensions",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 836,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "dialog_windows_apps",
+    "type": "Vec<String>",
+    "default": "Vec::new()",
+    "test": "[\"__probe__\"]",
+    "scenes": [
+      "打开/保存对话框",
+      "设置页"
+    ],
+    "diff": 836,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "date_format",
+    "type": "DatePref",
+    "default": "DatePref::Application",
+    "test": "\"system\"",
+    "scenes": [
+      "设置页"
+    ],
+    "diff": 1284,
+    "bbox": "262,148,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "startup",
+    "type": "StartupPref",
+    "default": "StartupPref::Continue",
+    "test": "\"newtab\"",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 836,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "startup_pages",
+    "type": "Vec<String>",
+    "default": "Vec::new()",
+    "test": "[\"__probe__\"]",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 836,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "focus_new_tab",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "文件夹视图",
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 836,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "reuse_existing_tab",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 836,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "reuse_home_tab",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 836,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "middle_click_new_tab",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 836,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "new_tab_opens",
+    "type": "NewTabOpens",
+    "default": "NewTabOpens::Home",
+    "test": "\"current\"",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 836,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "new_tab_folder",
+    "type": "String",
+    "default": "String::new()",
+    "test": "\"__probe__\"",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 836,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "last_tab_close",
+    "type": "LastTabClose",
+    "default": "LastTabClose::Window",
+    "test": "\"home\"",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 836,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "tab_close_buttons",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 962,
+    "bbox": "225,18,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "tabs_reach_top",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 836,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "menu_side_buttons",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "其他",
+      "设置页"
+    ],
+    "diff": 836,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "menu_show_all",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "右键菜单",
+      "设置页"
+    ],
+    "diff": 836,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "new_tab_address",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 836,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "backspace_to_parent",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "文件夹视图",
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 836,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "ctrl_number_tabs",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 836,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "ctrl_9_last_tab",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 836,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "pages_in_new_tab",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 862,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "item_hover_details",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 6828,
+    "bbox": "262,148,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "launch_in_new_window",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 860,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "sessions_in_this_window",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 860,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "dual_pane_new_tabs",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 66995,
+    "bbox": "241,133,1006,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "reveal_single_pane",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 860,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "dual_pane_close",
+    "type": "DualPaneClose",
+    "default": "DualPaneClose::Right",
+    "test": "\"left\"",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 860,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "dual_pane_vertical",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "其他",
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 860,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "dual_pane_paths",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 860,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "dual_pane_tab_titles",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 860,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "dual_pane_split",
+    "type": "f32",
+    "default": "0.5",
+    "test": "1.5",
+    "scenes": [
+      "窗口/工具栏"
+    ],
+    "diff": 860,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "smooth_scroll",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "设置页"
+    ],
+    "diff": 860,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "show_scrollbar",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "其他",
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 860,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "scrollbar_always",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "设置页"
+    ],
+    "diff": 3124,
+    "bbox": "230,92,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "icon_theme",
+    "type": "IconThemePref",
+    "default": "IconThemePref::Windows",
+    "test": "\"freedesktop\"",
+    "scenes": [
+      "设置页"
+    ],
+    "diff": 2441,
+    "bbox": "24,148,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "icon_theme_pack",
+    "type": "String",
+    "default": "String::new()",
+    "test": "\"__probe__\"",
+    "scenes": [
+      "设置页"
+    ],
+    "diff": 860,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "animations",
+    "type": "AnimPref",
+    "default": "AnimPref::System",
+    "test": "\"on\"",
+    "scenes": [
+      "设置页"
+    ],
+    "diff": 860,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "windows_file_explorer_theme",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "侧边栏",
+      "其他",
+      "右键菜单",
+      "文件夹视图",
+      "状态栏",
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 199057,
+    "bbox": "8,15,1015,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "menu_material",
+    "type": "MenuMaterial",
+    "default": "MenuMaterial::default()",
+    "test": "\"automatic\"",
+    "scenes": [
+      "其他",
+      "手机/传输",
+      "状态栏",
+      "设置页"
+    ],
+    "diff": 860,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "compact_window",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 99160,
+    "bbox": "16,1,1015,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "explorer_metrics",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "设置页"
+    ],
+    "diff": 860,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "card_name_weight",
+    "type": "u8",
+    "default": "1",
+    "test": "2",
+    "scenes": [],
+    "diff": 860,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "address_history",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 860,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "record_folder_history",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 860,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "compact_menus",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "设置页"
+    ],
+    "diff": 860,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "commandbar_over_list",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 860,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "commandbar_on_home",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 860,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "commandbar_on_home_explorer_look",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 860,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "picker_search_everywhere",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "窗口/工具栏"
+    ],
+    "diff": 860,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "command_bar_height",
+    "type": "u8",
+    "default": "0",
+    "test": "1",
+    "scenes": [
+      "设置页"
+    ],
+    "diff": 46339,
+    "bbox": "241,89,1006,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "compact_items",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "设置页"
+    ],
+    "diff": 866,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "alternating_rows",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 866,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "heatmap",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "右键菜单",
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 116948,
+    "bbox": "255,139,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "tile_name_lines",
+    "type": "u8",
+    "default": "2",
+    "test": "3",
+    "scenes": [],
+    "diff": 866,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "tile_size_line",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [],
+    "diff": 866,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "card_fact_type",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "文件夹视图"
+    ],
+    "diff": 866,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "card_fact_size",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "文件夹视图"
+    ],
+    "diff": 866,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "card_fact_date",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "文件夹视图"
+    ],
+    "diff": 866,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "card_fact_folder",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "文件夹视图"
+    ],
+    "diff": 1496,
+    "bbox": "262,148,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "video_badge",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 866,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "video_badge_corner",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 866,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "thumb_app_badge",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 1169,
+    "bbox": "262,148,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "backdrop",
+    "type": "BackdropPref",
+    "default": "BackdropPref::Mica",
+    "test": "\"micaalt\"",
+    "scenes": [
+      "设置页"
+    ],
+    "diff": 664435,
+    "bbox": "8,1,1015,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "solid_cleartype",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "设置页"
+    ],
+    "diff": 866,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "tint",
+    "type": "Option<u32>",
+    "default": "None",
+    "test": "8",
+    "scenes": [
+      "其他",
+      "启动",
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 670393,
+    "bbox": "8,1,1015,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "background_opacity",
+    "type": "f32",
+    "default": "0.2",
+    "test": "1.2",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 866,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "hg_freeze_behind",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "设置页"
+    ],
+    "diff": 866,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "font",
+    "type": "Option<String>",
+    "default": "None",
+    "test": "\"__probe__\"",
+    "scenes": [
+      "其他",
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 7081,
+    "bbox": "24,21,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "text_percent",
+    "type": "u16",
+    "default": "100",
+    "test": "101",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 866,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "seasonal_decor",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "其他",
+      "外观"
+    ],
+    "diff": 866,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "seasonal_notice",
+    "type": "String",
+    "default": "String::new()",
+    "test": "\"__probe__\"",
+    "scenes": [],
+    "diff": 866,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "seasonal_strip_seen",
+    "type": "String",
+    "default": "String::new()",
+    "test": "\"__probe__\"",
+    "scenes": [
+      "其他"
+    ],
+    "diff": 866,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "show_toolbar",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "其他",
+      "右键菜单",
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 44892,
+    "bbox": "241,100,1006,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "show_statusbar",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 1712,
+    "bbox": "241,148,1006,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "statusbar_media_duration",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 866,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "sync_layout",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "右键菜单",
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 866,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "default_sort_desc",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 19177,
+    "bbox": "262,148,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "default_group",
+    "type": "String",
+    "default": "\"none\".into()",
+    "test": "\"__probe__\"",
+    "scenes": [
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 866,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "folders_first",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 13970,
+    "bbox": "262,144,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "files_first",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "其他",
+      "右键菜单",
+      "文件夹视图"
+    ],
+    "diff": 868,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "show_system_files",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "侧边栏",
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 868,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "show_dot_files",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "侧边栏",
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 18406,
+    "bbox": "257,148,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "show_thumbnails",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "其他",
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 870,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "list_thumbnails",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 870,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "bookmarks_bar",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "其他",
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 77433,
+    "bbox": "8,88,1015,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "bookmarks_live_drag",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "其他",
+      "设置页"
+    ],
+    "diff": 870,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "bookmarks_bar_tab_height",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "其他"
+    ],
+    "diff": 870,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "show_overlays",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 870,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "show_checkboxes",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 1122,
+    "bbox": "262,148,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "state_api",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "启动",
+      "设置页"
+    ],
+    "diff": 870,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "single_click",
+    "type": "ClickPref",
+    "default": "ClickPref::Never",
+    "test": "\"folders\"",
+    "scenes": [
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 870,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "open_folders_in_new_tab",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 870,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "confirm_delete",
+    "type": "DeletePref",
+    "default": "DeletePref::PermanentOnly",
+    "test": "\"always\"",
+    "scenes": [
+      "其他",
+      "文件操作",
+      "设置页"
+    ],
+    "diff": 870,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "delete_to_bin",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "文件操作",
+      "设置页"
+    ],
+    "diff": 870,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "warn_extension_change",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "文件操作",
+      "设置页"
+    ],
+    "diff": 870,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "fix_name_characters",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "其他",
+      "文件操作",
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 870,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "rename_several_in_place",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 870,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "select_on_hover",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 10458,
+    "bbox": "262,102,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "tabs_fit_names",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 3341,
+    "bbox": "143,9,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "list_columns_first",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "其他"
+    ],
+    "diff": 870,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "list_item_width",
+    "type": "u8",
+    "default": "6",
+    "test": "7",
+    "scenes": [
+      "文件夹视图"
+    ],
+    "diff": 870,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "ctrl_wheel_layouts",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 870,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "ctrl_wheel_scrolls",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 870,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "recent_arrivals",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "设置页"
+    ],
+    "diff": 870,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "tab_shows_path",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 1235,
+    "bbox": "91,18,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "catch_explorer_windows",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "其他",
+      "启动",
+      "安装/集成",
+      "设置页"
+    ],
+    "diff": 870,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "theme_folder",
+    "type": "String",
+    "default": "String::new()",
+    "test": "\"__probe__\"",
+    "scenes": [
+      "手机/传输",
+      "设置页"
+    ],
+    "diff": 870,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "tab_terminal_button",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 919,
+    "bbox": "225,18,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "type_to_filter",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 870,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "filter_arrow_navigation",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 864,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "type_to_search",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 858,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "double_click_up",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 858,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "row_selection_box",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 858,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "select_previous_on_up",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 858,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "decimal_sizes",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "设置页"
+    ],
+    "diff": 1331,
+    "bbox": "262,148,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "binary_prefixes",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "设置页"
+    ],
+    "diff": 1964,
+    "bbox": "262,148,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "calculate_folder_sizes",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 858,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "preview_folder_size_on_request",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "设置页",
+      "预览窗格"
+    ],
+    "diff": 858,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "folder_sizes_on_network",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 858,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "folder_sizes_everything",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 858,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "duplicates_min_mb",
+    "type": "u32",
+    "default": "1",
+    "test": "2",
+    "scenes": [
+      "其他",
+      "设置页"
+    ],
+    "diff": 858,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "folder_size_on_disk",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "文件夹视图",
+      "设置页",
+      "预览窗格"
+    ],
+    "diff": 858,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "fast_file_ops",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "状态栏",
+      "设置页"
+    ],
+    "diff": 858,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "fast_recycle",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "状态栏",
+      "设置页"
+    ],
+    "diff": 858,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "recycle_auto_clean_days",
+    "type": "u32",
+    "default": "0",
+    "test": "1",
+    "scenes": [
+      "回收站",
+      "设置页"
+    ],
+    "diff": 858,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "copy_verify",
+    "type": "CopyVerify",
+    "default": "CopyVerify::Off",
+    "test": "\"quick\"",
+    "scenes": [
+      "状态栏",
+      "设置页"
+    ],
+    "diff": 858,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "wsl_drop_zone",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "状态栏",
+      "设置页"
+    ],
+    "diff": 858,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "copy_speed_limit",
+    "type": "u32",
+    "default": "0",
+    "test": "1",
+    "scenes": [
+      "状态栏",
+      "设置页"
+    ],
+    "diff": 858,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "transfer_progress",
+    "type": "TransferProgress",
+    "default": "TransferProgress::StatusBar",
+    "test": "\"floatingcard\"",
+    "scenes": [
+      "状态栏",
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 858,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "status_clear_hours",
+    "type": "u32",
+    "default": "0",
+    "test": "1",
+    "scenes": [
+      "状态栏",
+      "设置页"
+    ],
+    "diff": 858,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "thumb_cache_mb",
+    "type": "Option<u32>",
+    "default": "None",
+    "test": "8",
+    "scenes": [
+      "其他"
+    ],
+    "diff": 858,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "thumb_disk_cache",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "其他"
+    ],
+    "diff": 858,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "thumb_disk_mb",
+    "type": "Option<u32>",
+    "default": "None",
+    "test": "8",
+    "scenes": [
+      "其他"
+    ],
+    "diff": 858,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "show_libraries",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 2385,
+    "bbox": "24,148,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "sidebar_user_folders",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 5016,
+    "bbox": "24,148,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "hd_pinned_top",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "窗口/工具栏"
+    ],
+    "diff": 858,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "hd_own_window",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "加载项",
+      "窗口/工具栏"
+    ],
+    "diff": 858,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "sidebar_bin_in_list",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [],
+    "diff": 1930,
+    "bbox": "16,148,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "sidebar_recycle_place",
+    "type": "SidebarRecyclePlace",
+    "default": "SidebarRecyclePlace::Bottom",
+    "test": "\"list\"",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 1934,
+    "bbox": "16,148,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "addons_auto_update",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "加载项"
+    ],
+    "diff": 862,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "sidebar_drive_space",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 4699,
+    "bbox": "24,148,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "sidebar_drive_bars",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 3779,
+    "bbox": "24,148,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "sidebar_drive_free",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 882,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "sidebar_network_drives_apart",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 882,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "sidebar_tree",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "侧边栏",
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 13267,
+    "bbox": "8,148,958,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "sidebar_tree_follow",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "侧边栏",
+      "设置页"
+    ],
+    "diff": 882,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "address_commands",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "地址栏",
+      "设置页"
+    ],
+    "diff": 882,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "address_real_names",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 882,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "browse_archives",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "右键菜单",
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 882,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "archives_external",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 882,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "archives_open_in",
+    "type": "ArchiveOpen",
+    "default": "ArchiveOpen::Here",
+    "test": "\"new_tab\"",
+    "scenes": [
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 882,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "quick_compress",
+    "type": "QuickCompress",
+    "default": "QuickCompress::Zip",
+    "test": "\"menu\"",
+    "scenes": [
+      "右键菜单",
+      "设置页"
+    ],
+    "diff": 882,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "quick_extract",
+    "type": "QuickExtract",
+    "default": "QuickExtract::Named",
+    "test": "\"menu\"",
+    "scenes": [
+      "右键菜单",
+      "设置页"
+    ],
+    "diff": 882,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "plain_drag",
+    "type": "PlainDrag",
+    "default": "PlainDrag::Auto",
+    "test": "\"move\"",
+    "scenes": [
+      "设置页"
+    ],
+    "diff": 882,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "spring_folders",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "其他",
+      "设置页"
+    ],
+    "diff": 882,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "own_thumbnails",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [],
+    "diff": 882,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "open_after_extract",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "状态栏",
+      "设置页"
+    ],
+    "diff": 882,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "search_index",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 882,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "name_index",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "右键菜单",
+      "搜索",
+      "设置页"
+    ],
+    "diff": 882,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "index_excluded",
+    "type": "Vec<String>",
+    "default": "Vec::new()",
+    "test": "[\"__probe__\"]",
+    "scenes": [
+      "右键菜单",
+      "设置页"
+    ],
+    "diff": 882,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "index_hard_drives",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "设置页"
+    ],
+    "diff": 882,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "index_drives",
+    "type": "Vec<String>",
+    "default": "Vec::new()",
+    "test": "[\"__probe__\"]",
+    "scenes": [
+      "设置页"
+    ],
+    "diff": 882,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "index_clouds",
+    "type": "Vec<String>",
+    "default": "Vec::new()",
+    "test": "[\"__probe__\"]",
+    "scenes": [
+      "设置页"
+    ],
+    "diff": 882,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "ide_button",
+    "type": "IdePref",
+    "default": "IdePref::GitRepos",
+    "test": "\"always\"",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 962,
+    "bbox": "262,148,985,739",
+    "verdict": "changed",
+    "error": ""
+  },
+  {
+    "key": "ide_path",
+    "type": "String",
+    "default": "String::new()",
+    "test": "\"__probe__\"",
+    "scenes": [
+      "手机/传输",
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 882,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "terminal_path",
+    "type": "String",
+    "default": "String::new()",
+    "test": "\"__probe__\"",
+    "scenes": [
+      "手机/传输",
+      "设置页"
+    ],
+    "diff": 882,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "terminal_profile",
+    "type": "String",
+    "default": "String::new()",
+    "test": "\"__probe__\"",
+    "scenes": [
+      "手机/传输",
+      "设置页"
+    ],
+    "diff": 882,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "text_editor_path",
+    "type": "String",
+    "default": "String::new()",
+    "test": "\"__probe__\"",
+    "scenes": [
+      "手机/传输",
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 882,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "git_path",
+    "type": "String",
+    "default": "String::new()",
+    "test": "\"__probe__\"",
+    "scenes": [
+      "手机/传输",
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 873,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "git_integration",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "文件夹视图",
+      "设置页"
+    ],
+    "diff": 869,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "show_flatten",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "右键菜单",
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 869,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "quick_search",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "搜索",
+      "设置页"
+    ],
+    "diff": 869,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "quick_search_keys",
+    "type": "String",
+    "default": "\"alt-space\".into()",
+    "test": "\"__probe__\"",
+    "scenes": [
+      "快捷键",
+      "搜索",
+      "设置页"
+    ],
+    "diff": 869,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "web_search",
+    "type": "WebSearch",
+    "default": "WebSearch::Google",
+    "test": "\"bing\"",
+    "scenes": [
+      "搜索",
+      "设置页"
+    ],
+    "diff": 869,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "quick_search_bookmarks",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "搜索",
+      "设置页"
+    ],
+    "diff": 869,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "quick_search_recent",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "搜索",
+      "设置页"
+    ],
+    "diff": 869,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "palette_folder_history",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "窗口/工具栏",
+      "设置页"
+    ],
+    "diff": 869,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "snip_autosave",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "其他"
+    ],
+    "diff": 869,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "ferry_enabled",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "手机/传输"
+    ],
+    "diff": 869,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "ferry_visibility",
+    "type": "FerryVisibility",
+    "default": "FerryVisibility::Trusted",
+    "test": "\"off\"",
+    "scenes": [
+      "手机/传输"
+    ],
+    "diff": 869,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "ferry_name",
+    "type": "String",
+    "default": "String::new()",
+    "test": "\"__probe__\"",
+    "scenes": [
+      "手机/传输"
+    ],
+    "diff": 869,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "ferry_inbox",
+    "type": "String",
+    "default": "String::new()",
+    "test": "\"__probe__\"",
+    "scenes": [
+      "手机/传输"
+    ],
+    "diff": 869,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "hd_downloads",
+    "type": "String",
+    "default": "String::new()",
+    "test": "\"__probe__\"",
+    "scenes": [
+      "其他",
+      "加载项"
+    ],
+    "diff": 869,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "ferry_auto_accept_trusted",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "手机/传输"
+    ],
+    "diff": 869,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "phone_enabled",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [
+      "手机/传输"
+    ],
+    "diff": 869,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "phone_inbox",
+    "type": "String",
+    "default": "String::new()",
+    "test": "\"__probe__\"",
+    "scenes": [
+      "手机/传输"
+    ],
+    "diff": 869,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "phone_date_folders",
+    "type": "bool",
+    "default": "true",
+    "test": "false",
+    "scenes": [
+      "手机/传输"
+    ],
+    "diff": 869,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "phone_shared_dir",
+    "type": "String",
+    "default": "String::new()",
+    "test": "\"__probe__\"",
+    "scenes": [
+      "手机/传输"
+    ],
+    "diff": 869,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "phone_host",
+    "type": "String",
+    "default": "String::new()",
+    "test": "\"__probe__\"",
+    "scenes": [
+      "手机/传输"
+    ],
+    "diff": 869,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "phone_port",
+    "type": "u16",
+    "default": "0",
+    "test": "1",
+    "scenes": [
+      "手机/传输"
+    ],
+    "diff": 869,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "phone_board_auto_clip",
+    "type": "bool",
+    "default": "false",
+    "test": "true",
+    "scenes": [],
+    "diff": 869,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  },
+  {
+    "key": "adb_save_dir",
+    "type": "String",
+    "default": "String::new()",
+    "test": "\"__probe__\"",
+    "scenes": [
+      "手机/传输"
+    ],
+    "diff": 869,
+    "bbox": "262,148,958,739",
+    "verdict": "no-difference",
+    "error": ""
+  }
+]

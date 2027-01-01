@@ -1,0 +1,10 @@
+Explorer COM view-mode probe 2027-01-01T05:21:19.7281495+00:00
+extra_large: requested=FVM1,icon=256 expected=FVM1 actual=FVM1,icon=256
+large: requested=FVM1,icon=96 expected=FVM1 actual=FVM1,icon=96
+medium: requested=FVM1,icon=48 expected=FVM1 actual=FVM1,icon=48
+small: requested=FVM1,icon=16 expected=FVM2 actual=FVM2,icon=16
+list: requested=FVM3,icon=n/a expected=FVM3 actual=FVM3,icon=16
+details: requested=FVM4,icon=n/a expected=FVM4 actual=FVM4,icon=16
+tiles: requested=FVM6,icon=n/a expected=FVM6 actual=FVM6,icon=48
+content: requested=FVM8,icon=n/a expected=FVM8 actual=FVM8,icon=32
+unique screenshots=8

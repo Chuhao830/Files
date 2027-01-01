@@ -1,0 +1,251 @@
+﻿Files · Windows 设置项全量实测清单
+环境: Windows 实体机 / GitHub Actions Settings effect probe
+屏幕: 1024x768  截图区域: 1024x752
+噪声: 294 px  阈值: 882 px
+自动实测 271 项: 有变化 56, 无差异 215, 错误 0; 另需人工/跳过 38 项
+说明: 只拍默认 Tiles 视图的静态画面, 无差异不等于设置无效; 需其他视图/交互/集成的项未被覆盖。
+=== 一、桌面隐藏文件专项 ===
+  desktop-hidden-on            diff=7529   bbox=253,144,681,719
+  desktop-hidden-system-on     diff=7529   bbox=253,144,681,719
+  desktop-all-on               diff=7529   bbox=253,144,681,719
+  基线只显示 se-dot-desktop.txt; show_hidden=true 后 desktop.ini / se-hidden-desktop.txt / se-system-desktop.txt 全部出现。
+  再加 show_system_files / show_dot_files 无额外变化。
+=== 二、56 项有可见变化 ===
+  default_spacing                      u8             2            -> 3              diff=41110   文件夹视图
+  show_hidden                          bool           false        -> true           diff=13270   侧边栏,其他,右键菜单,手机/传输,文件夹视图,窗口/工具栏,设置页
+  preview_open                         bool           false        -> true           diff=41063   其他,窗口/工具栏,设置页
+  sidebar_open                         bool           true         -> false          diff=186131  侧边栏,窗口/工具栏
+  sidebar_rail                         bool           false        -> true           diff=163812  侧边栏,窗口/工具栏,设置页
+  sidebar_text_percent                 u16            0            -> 1              diff=6464    窗口/工具栏,设置页
+  sidebar_compact                      bool           false        -> true           diff=12582   窗口/工具栏,设置页
+  sidebar_medium                       bool           false        -> true           diff=11969   窗口/工具栏,设置页
+  sidebar_extra_compact                bool           false        -> true           diff=12590   侧边栏,窗口/工具栏,设置页
+  toolbar_order                        Vec<String>    Vec::new()   -> ["__probe__"]  diff=2476    窗口/工具栏,设置页
+  toolbar_icon_size                    ToolbarIconSize ToolbarIconSize::Medium -> "small"        diff=3187    窗口/工具栏,设置页
+  toolbar_windows_icons                bool           false        -> true           diff=2782    窗口/工具栏,设置页
+  sidebar_windows_icons                bool           false        -> true           diff=2921    侧边栏,窗口/工具栏,设置页
+  toolbar_accent_icons                 bool           false        -> true           diff=1537    窗口/工具栏,设置页
+  accent_color                         String         String::new() -> "#ff0000"      diff=2115    设置页
+  tab_active_color                     String         String::new() -> "#ff0000"      diff=6941    启动,设置页
+  progress_color                       String         String::new() -> "#ff0000"      diff=1128    设置页
+  show_perf_info                       bool           false        -> true           diff=1919    窗口/工具栏,设置页
+  background_notice_due                bool           false        -> true           diff=4898    其他
+  show_extensions                      bool           true         -> false          diff=1429    其他,文件夹视图,窗口/工具栏,设置页
+  date_format                          DatePref       DatePref::Application -> "system"       diff=1284    设置页
+  tab_close_buttons                    bool           true         -> false          diff=962     窗口/工具栏,设置页
+  item_hover_details                   bool           true         -> false          diff=6828    文件夹视图,设置页
+  dual_pane_new_tabs                   bool           false        -> true           diff=66995   窗口/工具栏,设置页
+  scrollbar_always                     bool           false        -> true           diff=3124    设置页
+  icon_theme                           IconThemePref  IconThemePref::Windows -> "freedesktop"  diff=2441    设置页
+  windows_file_explorer_theme          bool           false        -> true           diff=199057  侧边栏,其他,右键菜单,文件夹视图,状态栏,窗口/工具栏,设置页
+  compact_window                       bool           false        -> true           diff=99160   窗口/工具栏,设置页
+  command_bar_height                   u8             0            -> 1              diff=46339   设置页
+  heatmap                              bool           false        -> true           diff=116948  右键菜单,文件夹视图,设置页
+  card_fact_folder                     bool           false        -> true           diff=1496    文件夹视图
+  thumb_app_badge                      bool           false        -> true           diff=1169    文件夹视图,设置页
+  backdrop                             BackdropPref   BackdropPref::Mica -> "micaalt"      diff=664435  设置页
+  tint                                 Option<u32>    None         -> 8              diff=670393  其他,启动,窗口/工具栏,设置页
+  font                                 Option<String> None         -> "__probe__"    diff=7081    其他,文件夹视图,设置页
+  show_toolbar                         bool           true         -> false          diff=44892   其他,右键菜单,窗口/工具栏,设置页
+  show_statusbar                       bool           true         -> false          diff=1712    窗口/工具栏,设置页
+  default_sort_desc                    bool           false        -> true           diff=19177   文件夹视图,设置页
+  folders_first                        bool           true         -> false          diff=13970   文件夹视图,设置页
+  show_dot_files                       bool           true         -> false          diff=18406   侧边栏,文件夹视图,设置页
+  bookmarks_bar                        bool           false        -> true           diff=77433   其他,窗口/工具栏,设置页
+  show_checkboxes                      bool           false        -> true           diff=1122    文件夹视图,设置页
+  select_on_hover                      bool           false        -> true           diff=10458   文件夹视图,设置页
+  tabs_fit_names                       bool           false        -> true           diff=3341    窗口/工具栏,设置页
+  tab_shows_path                       bool           false        -> true           diff=1235    窗口/工具栏,设置页
+  tab_terminal_button                  bool           true         -> false          diff=919     窗口/工具栏,设置页
+  decimal_sizes                        bool           false        -> true           diff=1331    设置页
+  binary_prefixes                      bool           false        -> true           diff=1964    设置页
+  show_libraries                       bool           false        -> true           diff=2385    窗口/工具栏,设置页
+  sidebar_user_folders                 bool           false        -> true           diff=5016    窗口/工具栏,设置页
+  sidebar_bin_in_list                  bool           false        -> true           diff=1930    -
+  sidebar_recycle_place                SidebarRecyclePlace SidebarRecyclePlace::Bottom -> "list"         diff=1934    窗口/工具栏,设置页
+  sidebar_drive_space                  bool           false        -> true           diff=4699    窗口/工具栏,设置页
+  sidebar_drive_bars                   bool           true         -> false          diff=3779    窗口/工具栏,设置页
+  sidebar_tree                         bool           false        -> true           diff=13267   侧边栏,窗口/工具栏,设置页
+  ide_button                           IdePref        IdePref::GitRepos -> "always"       diff=962     窗口/工具栏,设置页
+=== 三、215 项无可见差异（按场景分组） ===
+  [窗口/工具栏 + 设置页]  39 项
+     picker_sidebar_rail, picker_see_through, sidebar_hidden, toolbar_right_order
+     toolbar_look, address_buttons, renderer, hidden_places
+     minimize_on_close, startup, startup_pages, reuse_existing_tab
+     reuse_home_tab, new_tab_opens, new_tab_folder, last_tab_close
+     tabs_reach_top, new_tab_address, ctrl_number_tabs, ctrl_9_last_tab
+     pages_in_new_tab, launch_in_new_window, sessions_in_this_window, reveal_single_pane
+     dual_pane_close, dual_pane_paths, dual_pane_tab_titles, address_history
+     commandbar_over_list, commandbar_on_home, commandbar_on_home_explorer_look, background_opacity
+     text_percent, statusbar_media_duration, filter_arrow_navigation, sidebar_drive_free
+     sidebar_network_drives_apart, address_real_names, palette_folder_history
+  [文件夹视图 + 设置页]  26 项
+     hide_shortcut_extensions, middle_click_new_tab, record_folder_history, alternating_rows
+     video_badge, video_badge_corner, default_group, list_thumbnails
+     show_overlays, single_click, open_folders_in_new_tab, rename_several_in_place
+     ctrl_wheel_layouts, ctrl_wheel_scrolls, type_to_filter, type_to_search
+     double_click_up, row_selection_box, select_previous_on_up, calculate_folder_sizes
+     folder_sizes_on_network, folder_sizes_everything, archives_external, archives_open_in
+     search_index, git_integration
+  [无代码读取点]  18 项
+     explorer_defaults_version, restore_session, square_corners_offered, acrylic_offered
+     seasonal_off_offered, du_folder_colors_offered, recent_default_offered, paste_shortcut_offered
+     phone_menu_off_offered, adaptive_offered, background_offered, show_file_icons
+     card_name_weight, tile_name_lines, tile_size_line, seasonal_notice
+     own_thumbnails, phone_board_auto_clip
+  [设置页]  14 项
+     hidden_drives, smooth_scroll, icon_theme_pack, animations
+     explorer_metrics, compact_menus, compact_items, solid_cleartype
+     hg_freeze_behind, recent_arrivals, plain_drag, index_hard_drives
+     index_drives, index_clouds
+  [手机/传输]  12 项
+     ferry_enabled, ferry_visibility, ferry_name, ferry_inbox
+     ferry_auto_accept_trusted, phone_enabled, phone_inbox, phone_date_folders
+     phone_shared_dir, phone_host, phone_port, adb_save_dir
+  [其他]  9 项
+     open_packaged_alone, tips_done, seasonal_strip_seen, bookmarks_bar_tab_height
+     list_columns_first, thumb_cache_mb, thumb_disk_cache, thumb_disk_mb
+     snip_autosave
+  [状态栏 + 设置页]  7 项
+     fast_file_ops, fast_recycle, copy_verify, wsl_drop_zone
+     copy_speed_limit, status_clear_hours, open_after_extract
+  [文件夹视图]  6 项
+     default_row_size, default_grid_size, card_fact_type, card_fact_size
+     card_fact_date, list_item_width
+  [窗口/工具栏]  6 项
+     picker_preview_open, explorer_sidebar_width, sidebar_folded, dual_pane_split
+     picker_search_everywhere, hd_pinned_top
+  [其他 + 设置页]  5 项
+     menu_windows_icons, menu_side_buttons, bookmarks_live_drag, duplicates_min_mb
+     spring_folders
+  [右键菜单 + 文件夹视图 + 设置页]  4 项
+     home_hidden, home_split_drives, sync_layout, browse_archives
+  [右键菜单 + 设置页]  4 项
+     menu_show_all, quick_compress, quick_extract, index_excluded
+  [搜索 + 设置页]  4 项
+     quick_search, web_search, quick_search_bookmarks, quick_search_recent
+  [其他 + 文件夹视图 + 设置页]  3 项
+     default_view, show_scrollbar, show_thumbnails
+  [右键菜单 + 窗口/工具栏 + 设置页]  3 项
+     toolbar_hidden, toolbar_extra, show_flatten
+  [文件夹视图 + 磁盘占用 + 设置页]  3 项
+     du_show_bar, du_show_percent, du_show_size
+  [手机/传输 + 设置页]  3 项
+     theme_folder, terminal_path, terminal_profile
+  [手机/传输 + 窗口/工具栏]  2 项
+     search_history, session_active
+  [设置页 + 预览窗格]  2 项
+     preview_details, preview_folder_size_on_request
+  [启动 + 设置页]  2 项
+     selection_color, state_api
+  [背景 + 设置页]  2 项
+     notify_long_ops, sound_long_ops
+  [安装/集成]  2 项
+     first_start_ms, donate_next_ms
+  [其他 + 安装/集成 + 窗口/工具栏]  2 项
+     starts, star_asked
+  [安装/集成 + 窗口/工具栏]  2 项
+     donate_never, donate_seen
+  [文件夹视图 + 窗口/工具栏 + 设置页]  2 项
+     focus_new_tab, backspace_to_parent
+  [文件操作 + 设置页]  2 项
+     delete_to_bin, warn_extension_change
+  [手机/传输 + 窗口/工具栏 + 设置页]  2 项
+     ide_path, text_editor_path
+  [加载项 + 图标主题 + 窗口/工具栏 + 设置页]  1 项
+     theme
+  [手机/传输 + 文件夹视图]  1 项
+     recent_cleared_ms
+  [窗口/工具栏 + 预览窗格]  1 项
+     preview_width
+  [启动 + 外观 + 安装/集成 + 手机/传输 + 设置页]  1 项
+     app_icon
+  [其他 + 手机/传输 + 窗口/工具栏 + 设置页]  1 项
+     session_tabs
+  [磁盘占用 + 设置页]  1 项
+     du_folder_colors
+  [其他 + 启动 + 外壳集成 + 窗口/工具栏 + 设置页]  1 项
+     run_in_background
+  [安装/集成 + 设置页]  1 项
+     auto_update
+  [启动 + 安装/集成 + 设置页]  1 项
+     beta_updates
+  [打开/保存对话框 + 设置页]  1 项
+     dialog_windows_apps
+  [其他 + 窗口/工具栏 + 设置页]  1 项
+     dual_pane_vertical
+  [其他 + 手机/传输 + 状态栏 + 设置页]  1 项
+     menu_material
+  [其他 + 外观]  1 项
+     seasonal_decor
+  [其他 + 右键菜单 + 文件夹视图]  1 项
+     files_first
+  [侧边栏 + 文件夹视图 + 设置页]  1 项
+     show_system_files
+  [其他 + 文件操作 + 设置页]  1 项
+     confirm_delete
+  [其他 + 文件操作 + 窗口/工具栏 + 设置页]  1 项
+     fix_name_characters
+  [其他 + 启动 + 安装/集成 + 设置页]  1 项
+     catch_explorer_windows
+  [文件夹视图 + 设置页 + 预览窗格]  1 项
+     folder_size_on_disk
+  [回收站 + 设置页]  1 项
+     recycle_auto_clean_days
+  [状态栏 + 窗口/工具栏 + 设置页]  1 项
+     transfer_progress
+  [加载项 + 窗口/工具栏]  1 项
+     hd_own_window
+  [加载项]  1 项
+     addons_auto_update
+  [侧边栏 + 设置页]  1 项
+     sidebar_tree_follow
+  [地址栏 + 设置页]  1 项
+     address_commands
+  [右键菜单 + 搜索 + 设置页]  1 项
+     name_index
+  [手机/传输 + 文件夹视图 + 设置页]  1 项
+     git_path
+  [快捷键 + 搜索 + 设置页]  1 项
+     quick_search_keys
+  [其他 + 加载项]  1 项
+     hd_downloads
+=== 四、38 项需人工/跳过 ===
+  language                             Lang                 default=Lang::System
+  view_prefs                           ViewPrefTable        default=ViewPrefTable::default()
+  picker_size                          Option<[u16; 2]>     default=None
+  sidebar_width                        f32                  default=DEFAULT_SIDEBAR_WIDTH
+  drive_places                         Vec<std::path::PathBuf> default=Vec::new()
+  drive_place_icons                    Vec<(std::path::PathBuf default=Vec::new()
+  toolbar_commands                     Vec<crate::quick_commands::QuickCommand> default=Vec::new()
+  preview_position                     rf_core::previewpane::PreviewPos default=rf_core::previewpane::PreviewPos::Right
+  props_size                           Option<[f32; 2]>     default=None
+  preview_height                       f32                  default=rf_core::previewpane::BOTTOM_DEFAULT_H
+  session_panes                        Vec<SessionPane>     default=Vec::new()
+  session_tab_marks                    Vec<SessionTabMark>  default=Vec::new()
+  saved_sessions                       Vec<NamedSession>    default=Vec::new()
+  pinned                               Option<Vec<PathBuf>> default=None
+  folder_aliases                       std::collections::BTreeMap<String default=Default::default()
+  corners                              Option<CornersPref>  default=Some(CornersPref::System)
+  square_corners                       bool                 default=CornersPref::System.square()
+  open_rules                           Vec<rf_core::openrules::OpenRule> default=Vec::new()
+  keybindings                          std::collections::BTreeMap<String default=Default::default()
+  dialog_folders                       std::collections::BTreeMap<String default=Default::default()
+  dialog_last_folders                  std::collections::BTreeMap<String default=Default::default()
+  window                               Option<[f32; 5]>     default=None
+  window_display                       Option<(String       default=None
+  menu                                 MenuPrefs            default=MenuPrefs::default()
+  convert_defaults                     std::collections::BTreeMap<String default=Default::default()
+  background_image                     Option<PathBuf>      default=None
+  hg_frost                             u8                   default=HG_DEFAULT[0]
+  hg_tint                              u8                   default=HG_DEFAULT[1]
+  hg_refraction                        u8                   default=HG_DEFAULT[2]
+  hg_saturation                        u8                   default=HG_DEFAULT[3]
+  hg_surface                           u8                   default=HG_DEFAULT[4]
+  default_sort                         rf_core::SortKey     default=rf_core::SortKey::Name
+  columns                              ColumnPrefs          default=ColumnPrefs::default()
+  windows_placeholder_icons            PlaceholderIconsPref default=PlaceholderIconsPref::Off
+  windows_preview_icons                Option<PlaceholderIconsPref> default=None
+  copy_disk_kinds                      std::collections::BTreeMap<String default=Default::default()
+  recycle_pin_position                 Option<usize>        default=None
+  quick_search_file_limit              usize                default=crate::quick_search::DEFAULT_FILE_RESULT_LIMIT

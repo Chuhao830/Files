@@ -1,0 +1,63 @@
+{
+  "window_appeared_ms": 873,
+  "files": 53,
+  "noise_diff": 0,
+  "frames": [
+    {
+      "ms_since_start": 1227,
+      "diff_vs_settled": 724692,
+      "name": "00-first.png"
+    },
+    {
+      "ms_since_start": 1459,
+      "diff_vs_settled": 31932,
+      "name": "01-frame.png"
+    },
+    {
+      "ms_since_start": 1672,
+      "diff_vs_settled": 31932,
+      "name": "02-frame.png"
+    },
+    {
+      "ms_since_start": 1876,
+      "diff_vs_settled": 18787,
+      "name": "03-frame.png"
+    },
+    {
+      "ms_since_start": 2087,
+      "diff_vs_settled": 10115,
+      "name": "04-frame.png"
+    },
+    {
+      "ms_since_start": 2284,
+      "diff_vs_settled": 0,
+      "name": "05-frame.png"
+    },
+    {
+      "ms_since_start": 2506,
+      "diff_vs_settled": 0,
+      "name": "06-frame.png"
+    },
+    {
+      "ms_since_start": 2696,
+      "diff_vs_settled": 0,
+      "name": "07-frame.png"
+    },
+    {
+      "ms_since_start": 2902,
+      "diff_vs_settled": 0,
+      "name": "08-frame.png"
+    },
+    {
+      "ms_since_start": 3110,
+      "diff_vs_settled": 0,
+      "name": "09-frame.png"
+    },
+    {
+      "ms_since_start": 3315,
+      "diff_vs_settled": 0,
+      "name": "10-frame.png"
+    }
+  ],
+  "extensions": 53
+}

@@ -1,0 +1,9 @@
+color picker smoke 2027-01-01T05:19:41.8849968+00:00
+[05:19:43.843] dialog opened: Color
+[05:19:44.238] set RGB 701=10
+[05:19:44.242] set RGB 702=20
+[05:19:44.245] set RGB 703=30
+[05:19:45.611] PASS persisted selection_color=#0A141E
+[05:19:47.904] dialog opened: Color
+[05:19:48.930] PASS persisted tab_active_color=#00FFFF
+[05:19:49.935] PASS: native confirm/cancel, persistence, and process survival

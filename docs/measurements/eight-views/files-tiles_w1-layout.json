@@ -1,0 +1,50 @@
+{
+  "c:\\shot\\sample": {
+    "view": 6,
+    "view_kind": 0,
+    "sort": "Name",
+    "desc": false,
+    "dirs_first": true,
+    "files_first": false,
+    "row_size": 2,
+    "grid_size": 2,
+    "spacing": 2,
+    "group": 0,
+    "then": [],
+    "view_prefs": [
+      {
+        "text_px": 12,
+        "weight": 1
+      },
+      {
+        "text_px": 12,
+        "weight": 1
+      },
+      {
+        "text_px": 12,
+        "weight": 1
+      },
+      {
+        "text_px": 12,
+        "weight": 1
+      },
+      {
+        "text_px": 12,
+        "weight": 1
+      },
+      {
+        "text_px": 12,
+        "weight": 1
+      },
+      {
+        "text_px": 12,
+        "weight": 1
+      },
+      {
+        "text_px": 12,
+        "weight": 1
+      }
+    ],
+    "geometry_version": 1
+  }
+}

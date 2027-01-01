@@ -1,0 +1,4 @@
+[2027-01-01T00:55:57.735Z INFO  gpui_windows::direct_write] Use Segoe UI as UI font.
+[2027-01-01T00:55:57.739Z INFO  gpui_windows::directx_devices] Using GPU: Microsoft Basic Render Driver
+[2027-01-01T00:55:57.741Z INFO  gpui_windows::directx_devices] Created GPU device with Direct3D 11.1 feature level.
+[2027-01-01T00:55:57.754Z INFO  files::start] shortcuts: Ctrl+Shift+1..6 and the terminal's keys arrive as [ctrl-! ctrl-@ ctrl-# ctrl-$ ctrl-% ctrl-^ ctrl-& ctrl-* ctrl-~] on this keyboard layout
