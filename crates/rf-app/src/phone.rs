@@ -193,7 +193,7 @@ fn job_sig(jobs: &[SendJob]) -> String {
 }
 
 fn incoming_sig(incoming: &[IncomingTransfer]) -> String {
-    incoming.iter().map(|i| format!("{}:{}:{}:{}:{}:{}:{}", i.id, i.state, i.received, i.speed, i.elapsed_ms, i.avg_bps, i.path)).collect::<Vec<_>>().join("|")
+    incoming.iter().map(|i| format!("{}:{}:{}:{}:{}:{}:{}", i.id, i.state.as_str(), i.received, i.speed, i.elapsed_ms, i.avg_bps, i.path)).collect::<Vec<_>>().join("|")
 }
 
 /// At start, in the main process only.

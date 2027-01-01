@@ -119,6 +119,24 @@ pub struct FsListing {
     pub entries: Vec<FsEntry>,
 }
 
+/// State of one incoming transfer. The JSON wire format stays the lowercase strings the phone app sends,
+/// so `incoming.json` and the HTTP API are unchanged while the PC side gets a checked state instead of
+/// freely-written strings.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RecvState {
+    Receiving,
+    Done,
+    Failed,
+}
+
+impl RecvState {
+    pub fn as_str(self) -> &'static str {
+        match self { RecvState::Receiving => "receiving", RecvState::Done => "done", RecvState::Failed => "failed" }
+    }
+    pub fn is_active(self) -> bool { self == RecvState::Receiving }
+}
+
 /// One transfer received from a phone, shown live on the PC's phone-transfer page.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct IncomingTransfer {
@@ -127,8 +145,8 @@ pub struct IncomingTransfer {
     pub rel: String,
     pub total: u64,
     pub received: u64,
-    /// `receiving`, `done` or `failed`.
-    pub state: String,
+    /// `receiving`, `done` or `failed` on the wire.
+    pub state: RecvState,
     /// Where the finished file was saved.
     pub path: String,
     /// Bytes per second, refreshed as chunks arrive.
@@ -252,8 +270,8 @@ fn load_incoming(state_dir: &Path) -> Vec<IncomingTransfer> {
         .and_then(|t| serde_json::from_str(&t).ok())
         .unwrap_or_default();
     for item in &mut list {
-        if item.state == "receiving" {
-            item.state = "failed".into();
+        if item.state == RecvState::Receiving {
+            item.state = RecvState::Failed;
             item.speed = 0;
         }
     }
@@ -447,7 +465,7 @@ impl PhoneServer {
     /// Removes finished/failed receive records; active transfers stay.
     pub fn clear_finished_incoming(&self) {
         if let Ok(mut t) = self.inner.incoming.lock() {
-            t.list.retain(|x| x.state == "receiving");
+            t.list.retain(|x| x.state.is_active());
             let alive: std::collections::HashSet<String> = t.list.iter().map(|x| x.id.clone()).collect();
             t.samples.retain(|id, _| alive.contains(id));
             t.started.retain(|id, _| alive.contains(id));
@@ -974,7 +992,7 @@ impl Inner {
         if let Ok(mut t) = self.incoming.lock() {
             while t.list.len() >= MAX_INCOMING_RECORDS {
                 // Drop the oldest finished record first, keeping any transfer still in progress.
-                if let Some(pos) = t.list.iter().rposition(|x| x.state != "receiving") {
+                if let Some(pos) = t.list.iter().rposition(|x| !x.state.is_active()) {
                     let removed = t.list.remove(pos);
                     t.samples.remove(&removed.id);
                     t.started.remove(&removed.id);
@@ -988,7 +1006,7 @@ impl Inner {
                 rel: rel.to_string(),
                 total,
                 received: 0,
-                state: "receiving".into(),
+                state: RecvState::Receiving,
                 path: String::new(),
                 speed: 0,
                 elapsed_ms: 0,
@@ -1040,12 +1058,12 @@ impl Inner {
             let started = t.started.get(id).copied();
             if let Some(item) = t.list.iter_mut().find(|x| x.id == id) {
                 if ok {
-                    item.state = "done".into();
+                    item.state = RecvState::Done;
                     item.received = total;
                     item.path = path.to_string();
                     item.sha256 = sha256;
                 } else {
-                    item.state = "failed".into();
+                    item.state = RecvState::Failed;
                 }
                 if let Some(start) = started {
                     let elapsed = start.elapsed();
@@ -1064,7 +1082,7 @@ impl Inner {
     fn incoming_fail(&self, id: &str) {
         if let Ok(mut t) = self.incoming.lock() {
             if let Some(item) = t.list.iter_mut().find(|x| x.id == id) {
-                item.state = "failed".into();
+                item.state = RecvState::Failed;
                 item.speed = 0;
                 item.updated = now_secs();
             }
@@ -1551,7 +1569,7 @@ mod tests {
         let id = serde_json::from_slice::<serde_json::Value>(&body).unwrap()["id"].as_str().unwrap().to_string();
         let incoming = server.incoming();
         assert_eq!(incoming.len(), 1);
-        assert_eq!(incoming[0].state, "receiving");
+        assert_eq!(incoming[0].state, RecvState::Receiving);
         assert_eq!(incoming[0].name, "photo.jpg");
         assert_eq!(incoming[0].received, 0);
         let (st, _, body) = call(addr, "PUT", &format!("/api/upload/{id}?offset=0"), Some(&token), b"abc");
@@ -1559,7 +1577,7 @@ mod tests {
         assert_eq!(serde_json::from_slice::<serde_json::Value>(&body).unwrap()["received"], 3);
         let incoming = server.incoming();
         assert_eq!(incoming[0].received, 3);
-        assert_eq!(incoming[0].state, "receiving");
+        assert_eq!(incoming[0].state, RecvState::Receiving);
         let (st, _, body) = call(addr, "PUT", &format!("/api/upload/{id}?offset=0"), Some(&token), b"abc");
         assert_eq!(st, 409);
         assert_eq!(serde_json::from_slice::<serde_json::Value>(&body).unwrap()["received"], 3);
@@ -1573,7 +1591,7 @@ mod tests {
         assert!(path.contains("photo.jpg"));
         let incoming = server.incoming();
         assert_eq!(incoming.len(), 1);
-        assert_eq!(incoming[0].state, "done");
+        assert_eq!(incoming[0].state, RecvState::Done);
         assert_eq!(incoming[0].received, 5);
         assert_eq!(incoming[0].path, path);
         assert_eq!(incoming[0].speed, 0);

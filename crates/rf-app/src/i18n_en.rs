@@ -3874,4 +3874,7 @@ pub const EN: &[(&str, &str)] = &[
     ("传输与设备", "Transfer & devices"),
     ("系统与高级", "System & advanced"),
     ("磁盘占用列表的进度条、百分比、大小开关，以及文件夹大小计算", "Progress bar, percentage and size switches for the disk usage list, plus folder size calculation"),
+    ("已存在放行规则「{rule}」", "Firewall allow rule \"{rule}\" already exists"),
+    ("未检测到「{rule}」放行规则；如果手机打不开地址，点右侧「放行防火墙端口」", "No \"{rule}\" allow rule found; if the phone cannot open the address, click Allow firewall port on the right"),
+    ("已添加入站放行规则「{rule}」TCP {port}（若已存在会覆盖更新）。如手机仍打不开，请确认路由器没有开启 AP 隔离。", "Added inbound allow rule \"{rule}\" for TCP {port} (an existing rule is updated). If the phone still cannot open it, make sure AP isolation is off on the router."),
 ];

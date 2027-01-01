@@ -193,11 +193,11 @@ class MainActivity : SwipeBackActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        Theme.apply(this)
         super.onCreate(savedInstanceState)
         // No window transition: switching the look rebuilds the screen in place (see rebuildForTheme), and the
         // activity-wide fade that came with it was the visible "render" the user saw while it switched.
         window.setWindowAnimations(0)
-        Theme.apply(this)
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_PERMISSIONS)
         buildUi(savedInstanceState)
     }
@@ -1138,14 +1138,7 @@ class MainActivity : SwipeBackActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(8), dp(16), dp(8))
         }
-        val smallButton = { label: String, primary: Boolean ->
-            styledButton(label, primary).apply {
-                textSize = 12f
-                setPadding(dp(8), dp(6), dp(8), dp(6))
-                minWidth = 0
-                minimumWidth = 0
-            }
-        }
+        val smallButton = { label: String, primary: Boolean -> compactButton(label, primary) }
         val dialog = AlertDialog.Builder(this).setTitle("历史版本").setView(ScrollView(this).apply { addView(box) }).setNegativeButton("关闭", null).create()
         for ((v, t) in entries) {
             val row = LinearLayout(this).apply {
@@ -1160,7 +1153,7 @@ class MainActivity : SwipeBackActivity() {
                 maxLines = 2
             }
             row.addView(label, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
-            val copyBtn = smallButton("复制", false)
+            val copyBtn = smallButton(getString(R.string.s0010), false)
             copyBtn.setOnClickListener {
                 val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 cm.setPrimaryClip(ClipData.newPlainText("Files 白板历史", t))
@@ -1299,17 +1292,8 @@ class MainActivity : SwipeBackActivity() {
         setTypeface(Typeface.DEFAULT_BOLD)
     }
 
-    private fun styledButton(text: String, primary: Boolean): Button = Button(this).apply {
-        this.text = text
-        isAllCaps = false
-        textSize = Ui.BUTTON_TEXT_SP
-        stateListAnimator = null
-        background = rounded(if (primary) Theme.accent else Theme.chip, Ui.BUTTON_RADIUS_DP)
-        setTextColor(if (primary) Theme.onAccent else Theme.chipText)
-        setPadding(dp(12), dp(10), dp(12), dp(10))
-        minHeight = 0
-        minimumHeight = 0
-    }
+    /** Thin alias so the whole screen shares Ui.button's look. */
+    private fun styledButton(text: String, primary: Boolean): Button = button(text, primary)
 
     // ---------------------------------------------------------------- receive folder
 
@@ -1362,7 +1346,7 @@ class MainActivity : SwipeBackActivity() {
             upBtn.setOnClickListener { parent?.let { current = it; render() } }
             list.removeAllViews()
             val dirs = try {
-                current.listFiles()?.filter { it.isDirectory && !it.isHidden }?.sortedBy { it.name.lowercase() } ?: emptyList()
+                current.listFiles()?.filter { it.isDirectory && !Hidden.of(it) }?.sortedBy { it.name.lowercase() } ?: emptyList()
             } catch (_: Exception) { emptyList() }
             if (dirs.isEmpty()) {
                 list.addView(TextView(this@MainActivity).apply {
@@ -2157,12 +2141,7 @@ class MainActivity : SwipeBackActivity() {
             })
             val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(6), 0, 0) }
             fun action(label: String, enabled: Boolean = true, onClick: () -> Unit): Button {
-                val b = styledButton(label, false)
-                b.textSize = 11f
-                b.isAllCaps = false
-                b.setPadding(dp(6), dp(5), dp(6), dp(5))
-                b.minHeight = 0
-                b.minimumHeight = 0
+                val b = compactButton(label, false)
                 b.isEnabled = enabled
                 b.alpha = if (enabled) 1f else 0.4f
                 b.setOnClickListener { onClick() }

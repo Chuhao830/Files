@@ -44,16 +44,16 @@ class QrScanActivity : Activity(), SurfaceHolder.Callback {
     private var lastFrameAt = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
         Theme.apply(this)
+        super.onCreate(savedInstanceState)
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         surfaceView = SurfaceView(this).also {
             it.holder.addCallback(this)
             root.addView(it, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         }
         val hint = TextView(this).apply {
-            text = "对准电脑「闪传」页上的二维码"
-            setTextColor(Color.WHITE)
+            text = getString(R.string.s0127)
+            setTextColor(Theme.textPrimary)
             textSize = 15f
             gravity = Gravity.CENTER
             setShadowLayer(4f, 0f, 1f, Color.BLACK)

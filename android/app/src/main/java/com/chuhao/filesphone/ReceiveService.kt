@@ -335,8 +335,6 @@ class ReceiveService : Service() {
         } catch (_: Exception) { null }
     }
 
-    private fun isHiddenEntry(f: File): Boolean = f.name.startsWith(".")
-
     private fun fsListing(raw: String, showHidden: Boolean = false): JSONObject? {
         val root = fsRoot().canonicalFile
         if (raw.isBlank()) {
@@ -345,7 +343,7 @@ class ReceiveService : Service() {
         }
         val dir = fsResolve(raw) ?: return null
         if (!dir.isDirectory) return null
-        val files = (dir.listFiles() ?: emptyArray()).filter { it.exists() && it.name != "." && it.name != ".." && (showHidden || !isHiddenEntry(it)) }
+        val files = (dir.listFiles() ?: emptyArray()).filter { it.exists() && it.name != "." && it.name != ".." && (showHidden || !Hidden.of(it)) }
         val sorted = files.sortedWith(compareBy<File> { if (it.isDirectory) 0 else 1 }.thenBy { it.name.lowercase() })
         val arr = org.json.JSONArray()
         for (f in sorted) fsEntry(f)?.let { arr.put(it) }
@@ -447,7 +445,7 @@ class ReceiveService : Service() {
                     val kids = d.listFiles() ?: return
                     for (f in kids) {
                         if (arr.length() >= 200) return
-                        if (!showHidden && isHiddenEntry(f)) continue
+                        if (!showHidden && Hidden.of(f)) continue
                         if (q.isNotEmpty() && f.name.lowercase().contains(q)) fsEntry(f)?.let { arr.put(it) }
                         if (f.isDirectory) walk(f, depth + 1)
                     }

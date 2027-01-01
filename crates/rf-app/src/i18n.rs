@@ -544,6 +544,36 @@ mod tests {
         assert_eq!(EN.len(), crate::i18n_en::EN.len());
     }
 
+    /// The phone/transfer/debug screens use `zh()` and `zfmt!()` for Chinese source texts that are
+    /// translated through the same EN table as `t!()`. Any new text without an entry would show
+    /// Chinese in an English UI, so keep the five text-producing modules covered by one check.
+    #[test]
+    fn phone_texts_all_have_english_entries() {
+        let sources: &[(&str, &str)] = &[
+            ("phone.rs", include_str!("phone.rs")),
+            ("phone_transfer_view.rs", include_str!("phone_transfer_view.rs")),
+            ("phone_debug_view.rs", include_str!("phone_debug_view.rs")),
+            ("wireless_debug.rs", include_str!("wireless_debug.rs")),
+            ("ferry.rs", include_str!("ferry.rs")),
+        ];
+        for (name, src) in sources {
+            for (prefix, start) in [("zh(\"", 4usize), ("zfmt!(\"", 7usize)] {
+                for (at, _) in src.match_indices(prefix) {
+                    let mut lit = String::new();
+                    let mut it = src[at + start..].chars();
+                    while let Some(c) = it.next() {
+                        if c == '\\' { if let Some(n) = it.next() { lit.push(c); lit.push(n); } continue; }
+                        if c == '"' { break; }
+                        lit.push(c);
+                    }
+                    if has_cjk(&lit) {
+                        assert!(EN.contains_key(lit.as_str()), "{name}: no English entry for {lit:?}");
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn ids_match_the_tools() {
         // python: fnv1a32("Aranacak metin") in scripts → 29b4f21c

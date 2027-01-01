@@ -86,8 +86,8 @@ class RemoteFilesActivity : SwipeBackActivity() {
     private val selected = linkedSetOf<String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
         Theme.apply(this)
+        super.onCreate(savedInstanceState)
         val prefs = getSharedPreferences("files_phone", Context.MODE_PRIVATE)
         base = (prefs.getString("server", "") ?: "").trimEnd('/')
         token = prefs.getString("token", "") ?: ""
@@ -188,24 +188,6 @@ class RemoteFilesActivity : SwipeBackActivity() {
             setOnClickListener { click() }
         }
 
-    private fun chipButton(text: String, primary: Boolean, weighted: Boolean, click: () -> Unit): TextView =
-        TextView(this).apply {
-            this.text = text
-            textSize = Ui.BUTTON_TEXT_SP
-            gravity = Gravity.CENTER
-            isClickable = true
-            isFocusable = true
-            setTextColor(if (primary) Theme.onAccent else Theme.chipText)
-            background = rounded(if (primary) Theme.accent else Theme.chip, Ui.BUTTON_RADIUS_DP)
-            setPadding(dp(14), dp(9), dp(14), dp(9))
-            layoutParams = LinearLayout.LayoutParams(
-                if (weighted) 0 else LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                if (weighted) 1f else 0f
-            ).apply { leftMargin = dp(3); rightMargin = dp(3) }
-            setOnClickListener { click() }
-        }
-
     /** Sort is a menu now instead of a button that cycled through the four orders. */
     private fun showSortMenu() {
         val checked = sortMode
@@ -294,7 +276,7 @@ class RemoteFilesActivity : SwipeBackActivity() {
 
     /** Folder contents as shown: hidden filter, folders first, then the chosen order. */
     private fun visibleEntries(): List<Entry> {
-        val shown = if (showHidden) entries else entries.filter { !it.name.startsWith(".") }
+        val shown = if (showHidden) entries else entries.filter { !Hidden.of(it.name) }
         val byName: Comparator<Entry> = Comparator { a, b -> a.name.compareTo(b.name, ignoreCase = true) }
         val inner: List<Entry> = when (sortMode) {
             1 -> shown.sortedWith(byName.reversed())

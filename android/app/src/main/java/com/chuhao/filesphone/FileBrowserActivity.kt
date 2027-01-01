@@ -52,8 +52,8 @@ class FileBrowserActivity : SwipeBackActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
         Theme.apply(this)
+        super.onCreate(savedInstanceState)
         target = intent?.getStringExtra(EXTRA_TARGET)?.takeIf { it.isNotBlank() } ?: "电脑"
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -78,19 +78,19 @@ class FileBrowserActivity : SwipeBackActivity() {
         root.addView(pathLabel)
 
         val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val up = smallButton("上一级")
+        val up = compactButton("上一级")
         up.setOnClickListener { val parent = current.parentFile; if (parent != null) open(parent) }
         bar.addView(up, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) })
-        sendFolderBtn = smallButton("上传当前文件夹")
+        sendFolderBtn = compactButton("上传当前文件夹")
         sendFolderBtn.setOnClickListener { sendFolder() }
         bar.addView(sendFolderBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.4f).apply { rightMargin = dp(6) })
-        sendSelectedBtn = smallButton("上传选中 (0)")
+        sendSelectedBtn = compactButton("上传选中 (0)")
         sendSelectedBtn.setOnClickListener { sendSelected() }
         bar.addView(sendSelectedBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.4f))
         root.addView(bar)
 
         val selectBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        selectAllBtn = smallButton("全选 (0)")
+        selectAllBtn = compactButton("全选 (0)")
         selectAllBtn.setOnClickListener { toggleSelectAll() }
         selectBar.addView(selectAllBtn, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         root.addView(selectBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
@@ -129,18 +129,6 @@ class FileBrowserActivity : SwipeBackActivity() {
         open(start)
     }
 
-    private fun smallButton(label: String): Button = Button(this).apply {
-        text = label
-        isAllCaps = false
-        textSize = Ui.BUTTON_TEXT_SP
-        stateListAnimator = null
-        background = rounded(Theme.accent, Ui.BUTTON_RADIUS_DP)
-        setTextColor(Theme.onAccent)
-        setPadding(dp(6), dp(9), dp(6), dp(9))
-        minHeight = 0
-        minimumHeight = 0
-    }
-
     private fun open(dir: File) {
         current = dir
         pathLabel.text = dir.absolutePath
@@ -150,7 +138,7 @@ class FileBrowserActivity : SwipeBackActivity() {
         } catch (_: Exception) {
             emptyList()
         }
-        visibleFiles = entries.filter { it.isFile && !it.name.startsWith(".") }
+        visibleFiles = entries.filter { it.isFile && !Hidden.of(it.name) }
         if (entries.isEmpty()) {
             listBox.addView(TextView(this).apply {
                 text = "这个文件夹是空的，或者没有读取权限。"
@@ -160,7 +148,7 @@ class FileBrowserActivity : SwipeBackActivity() {
             })
         }
         for (f in entries) {
-            if (f.name.startsWith(".")) continue
+            if (Hidden.of(f.name)) continue
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL

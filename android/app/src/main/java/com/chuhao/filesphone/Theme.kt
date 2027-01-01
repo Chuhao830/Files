@@ -1,5 +1,6 @@
 package com.chuhao.filesphone
 
+import android.app.Activity
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color
@@ -24,6 +25,12 @@ object Theme {
             MODE_DARK -> true
             MODE_LIGHT -> false
             else -> (ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        }
+        // The manifest has to declare one static theme, so platform widgets (AlertDialog, the
+        // spinner, the text selection handles) would stay light in dark mode. Applying the matching
+        // platform theme here makes the whole activity follow the same mode as our own palette.
+        if (ctx is Activity) {
+            ctx.setTheme(if (dark) android.R.style.Theme_Material_NoActionBar else android.R.style.Theme_Material_Light_NoActionBar)
         }
     }
 
