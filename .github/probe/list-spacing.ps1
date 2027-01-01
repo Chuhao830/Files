@@ -13,7 +13,7 @@ Add-Type -Namespace LSP -Name Native -MemberDefinition @'
 [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, UIntPtr e);
 [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT r);
 public static int[] WinRect(IntPtr h) { RECT r; GetWindowRect(h, out r); return new int[] { r.Left, r.Top, r.Right, r.Bottom }; }
-public static void LeftClick(int x, int y) { SetCursorPos(x, y); mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero); mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero); }
+public static void LeftClick(int x, int y) { SetCursorPos(x, y); mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero); mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero); }
 '@
 [LSP.Native]::SetProcessDPIAware() | Out-Null
 
