@@ -94,8 +94,8 @@ mod tests {
 
     #[test]
     fn the_setting_is_cut_to_the_range_and_nothing_means_the_old_budget() {
-        assert_eq!(limit_mb(None), 64);
-        assert_eq!(budget_bytes(None), 64 * 1024 * 1024);
+        assert_eq!(limit_mb(None), DEFAULT_MB);
+        assert_eq!(budget_bytes(None), DEFAULT_MB as usize * 1024 * 1024);
         assert_eq!(limit_mb(Some(0)), MIN_MB);
         assert_eq!(limit_mb(Some(1)), MIN_MB);
         assert_eq!(limit_mb(Some(256)), 256);
@@ -108,7 +108,7 @@ mod tests {
 
     #[test]
     fn the_default_limit_is_not_written_to_the_settings() {
-        assert_eq!(setting_for(64), None);
+        assert_eq!(setting_for(DEFAULT_MB), None);
         assert_eq!(setting_for(128), Some(128));
         // a value outside the range is stored as the range's edge, never as itself
         assert_eq!(setting_for(1), Some(MIN_MB));
