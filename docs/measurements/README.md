@@ -14,7 +14,7 @@
 | `hidden-toggle/` | `实测结论.md`、`old/`、`fixed/`、`eye-old/`、`eye-new/` | 内容白板历史清理与桌面隐藏显示切换的 A/B 实测，`dht-results.json` 与 `dht-evidence/*.png` |
 | `list-layout/` | `实测与修复说明.md`、`修复后-*.png`、`眼睛按钮-*.png`、`new/ui-layout-matrix/` | 列表视图「列优先」与眼睛按钮填充问题的对照证据，以及八视图布局矩阵（Explorer vs Files 的 UIA/geometry/截图） |
 | `icon-settle/` | `old/icon-settle.json`、`new/icon-settle.json`、`图标切换实测结论.md`、`*/icon-settle-evidence/*.png` | 打开多文件时内置图标→Windows 图标切换的逐帧差分证据与修复前后对照 |
-| `list-spacing/` | `list-spacing.json`、`list-spacing-evidence/*.png` | Explorer 与 Files 的 List 视图行距、列距、图标/文字偏移与选中框 UIA 对照（同一 684 文件文件夹与窗口尺寸） |
+| `list-spacing/` | `实测结论.md`、`before/`、`after/`（各含 `list-spacing.json` 与 `list-spacing-evidence/*.png`） | Explorer 与 Files 的 List 视图行距、列距、图标/文字偏移与选中框 UIA 对照（同一 684 文件文件夹与窗口尺寸），v1.2.83 修复前 vs v1.2.85 修复后 |
 | `eight-views/` | `八视图效果.html`、`八视图效果总览.png` 及各视图截图/布局 JSON | v1.2.70 八视图布局对齐后的实体机截图 |
 | `i18n-verify/` | 中英文界面验证截图 4 张 | 设置页分类名与界面文案中英文对照 |
 | `reports/` | `整改完成报告.md` | 八项待办完成汇总 |
@@ -34,6 +34,9 @@
 - 桌面文件夹隐藏切换：修复前（v1.2.81）切换后与「启动时开启」差 46 px，修复后差 3 px；运行中切换确实生效，改动为点击当帧同步 filter 并重建可见项。
 - 眼睛/扩展名按钮：去掉 `.when(..., bg(p.selection))` 选中底色，只保留 `Eye`/`EyeOff` 图标与 `aria_toggled`。
 
+### List 间距与选中框
+- `list-spacing/实测结论.md`：Explorer 实测 List 首项 (182,142,102,20)、行距 21 px、列距 10 px、选中框 `#CCE8FF` + 1 px 黑焦点框、直角；v1.2.85 修复后 Files 首项 (255,142,102,20)，垂直/行距/列距/项尺寸/选中框样式全部对齐，剩 73 px 水平偏移来自侧栏宽度 232 vs 168 px。
+
 ### 图标切换
 - `icon-settle/old/icon-settle.json`：旧版首帧与稳定帧差 724692 px，2284 ms 才稳定（53 个扩展名）。
 - `icon-settle/new/icon-settle.json`：修复后首帧差 16980 px（↓ 97.7%），930 ms 第二帧即稳定为 0 px；详见 `icon-settle/图标切换实测结论.md`。
@@ -47,6 +50,7 @@
 | 设置项效果 | `.github/probe/settings-effect.ps1` + `settings-matrix.json` | `.github/workflows/settings-effect.yml` |
 | 桌面隐藏切换 | `.github/probe/desktop-hidden-toggle.ps1` | `.github/workflows/desktop-hidden-toggle.yml` |
 | 图标切换逐帧 | `.github/probe/icon-settle.ps1` | `.github/workflows/icon-settle.yml` |
+| List 间距与选中框 | `.github/probe/list-spacing.ps1` | `.github/workflows/list-spacing.yml` |
 | 八视图截图 | `.github/probe/ui-layout-matrix` 相关脚本 | `.github/workflows/ui-shot.yml` |
 
 Actions 上传的 Artifact 默认只保留 7~30 天，本目录即为长期备份。
