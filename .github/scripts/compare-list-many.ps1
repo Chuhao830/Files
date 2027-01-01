@@ -169,7 +169,8 @@ try {
   $g.DrawString('Windows Explorer', $fontHeader, $white, (New-Object System.Drawing.RectangleF 0, 0, $winW, $headerH), $sf)
   $g.DrawString('Files v1.2.95', $fontHeader, $white, (New-Object System.Drawing.RectangleF $winW, 0, $winW, $headerH), $sf)
   $g.FillRectangle($bar, 0, $headerH, $W, $labelH)
-  $g.DrawString('List view — 160 files (T001.xlsx … T160.xlsx), compact view, window 1024×740', $fontLabel, $ink, (New-Object System.Drawing.RectangleF 14, $headerH, $W - 28, $labelH), $sfLeft)
+  $labelW = $W - 28
+  $g.DrawString('List view — 160 files (T001.xlsx … T160.xlsx), compact view, window 1024×740', $fontLabel, $ink, (New-Object System.Drawing.RectangleF 14, $headerH, $labelW, $labelH), $sfLeft)
   $imgY = $headerH + $labelH
   $imgL = [System.Drawing.Image]::FromFile($expShot)
   $imgR = [System.Drawing.Image]::FromFile($filesShot)
