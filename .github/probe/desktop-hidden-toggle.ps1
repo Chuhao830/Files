@@ -136,6 +136,16 @@ Take (& $shot '06-toggled-back.png')
 # ---- 4. also read back the settings file so we know the click reached Settings ----
 $settingAfter = (Get-Content $settingsPath -Raw -Encoding UTF8).Trim()
 
+# ---- 5. how the eye button itself looks: expose the address-bar copy of the hidden button and
+#         photograph both states. It must switch pictures (Eye / EyeOff), never wear a selected fill.
+Write-Settings @('address_buttons = ["hidden"]', 'show_hidden = true')
+Restart-Files
+Take (& $shot '07-eye-on.png')
+Foreground-Files
+[System.Windows.Forms.SendKeys]::SendWait('^h')
+Start-Sleep -Milliseconds 1600
+Take (& $shot '08-eye-off.png')
+
 $d = @{
     startup_off_vs_startup_on = Diff-Of (& $shot '01-startup-off.png') (& $shot '03-startup-on.png')
     noise = Diff-Of (& $shot '01-startup-off.png') $noise
@@ -143,6 +153,7 @@ $d = @{
     after_vs_toggled_back = Diff-Of (& $shot '05-after-toggle.png') (& $shot '06-toggled-back.png')
     startup_off_vs_toggled_back = Diff-Of (& $shot '01-startup-off.png') (& $shot '06-toggled-back.png')
     after_toggle_vs_startup_on = Diff-Of (& $shot '05-after-toggle.png') (& $shot '03-startup-on.png')
+    eye_on_vs_eye_off = Diff-Of (& $shot '07-eye-on.png') (& $shot '08-eye-off.png')
     settings_after_first_toggle = $settingAfterFirstToggle
     settings_after_two_toggles = $settingAfter
     desktop_files = $listing
