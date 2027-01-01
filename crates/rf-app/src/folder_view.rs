@@ -1484,6 +1484,10 @@ pub struct FolderView {
     load_started: Instant,
     _load_task: Option<Task<()>>,
     scroll: UniformListScrollHandle,
+    /// The scrolling box of Explorer's variable-height icon grids (medium, large, extra-large icons): its own, because those
+    /// grids are scrolled by a plain box and not by the uniform list, and a handle shared with the list had the list's own offset
+    /// written back over it every frame — the wheel moved the grid nowhere (the user, 2027-01-01: "大图标布局就是卡死的 上下滑动都没了").
+    grid_var_scroll: ScrollHandle,
     // Inactive tabs leave the element tree, but their settings scroll position lives with the pane.
     settings_scroll: ScrollHandle,
     /// A wheel click's auto-scroll while it runs (see [`FolderView::begin_autoscroll`]).
@@ -1866,6 +1870,7 @@ impl FolderView {
             load_started: Instant::now(),
             _load_task: None,
             scroll: UniformListScrollHandle::new(),
+            grid_var_scroll: ScrollHandle::new(),
             settings_scroll: ScrollHandle::new(),
             autoscroll: None,
             drag_edge: None,
@@ -2078,7 +2083,7 @@ impl FolderView {
         let Some(path) = self.location().path().map(Path::to_path_buf) else {
             return;
         };
-        let y = self.scroll.0.borrow().base_handle.offset().y;
+        let y = self.scroll_base().offset().y;
         self.scroll_memory.retain(|(p, _)| *p != path);
         self.scroll_memory.push((path.clone(), y));
         if self.scroll_memory.len() > KEPT {
@@ -4116,7 +4121,7 @@ impl FolderView {
                 } else {
                     // (after a click in another column the list starts where that column stood, so the item does not jump)
                     if let Some(y) = self.col_carry.take() {
-                        let base = self.scroll.0.borrow().base_handle.clone();
+                        let base = self.scroll_base();
                         let mut o = base.offset();
                         o.y = y;
                         base.set_offset(o);
@@ -4175,7 +4180,7 @@ impl FolderView {
             } else {
                 // (the listing's own "back to the top" may still wait for the next frame: it would undo this)
                 self.scroll.0.borrow_mut().deferred_scroll_to_item = None;
-                let base = self.scroll.0.borrow().base_handle.clone();
+                let base = self.scroll_base();
                 let mut o = base.offset();
                 o.y = y;
                 base.set_offset(o);
@@ -5134,7 +5139,7 @@ impl FolderView {
         let units = self.grid_units_now();
         let first = units.1.get(vi).copied().unwrap_or(0);
         let (m, unit) = self.grid_slices();
-        let top = (-f32::from(self.scroll.0.borrow().base_handle.offset().y) / f32::from(unit))
+        let top = (-f32::from(self.scroll_base().offset().y) / f32::from(unit))
             .max(0.) as usize;
         if first < top { first } else { first + m - 1 }
     }
@@ -5942,6 +5947,16 @@ impl FolderView {
         }
     }
 
+    /// The handle the list's standing is read from and written to, for the layout in view: the variable-height icon grids keep
+    /// theirs (`grid_var_scroll`), everything else the uniform list's.
+    fn scroll_base(&self) -> ScrollHandle {
+        if self.icon_grid_variable() {
+            self.grid_var_scroll.clone()
+        } else {
+            self.scroll_base()
+        }
+    }
+
     /// Explorer's variable-height icon grids (medium, large, extra-large): only the rows in view are built, each row
     /// as tall as its longest wrapped name, inside a scrolled box whose content is as tall as all the rows.
     fn render_icon_grid_variable(
@@ -5952,7 +5967,7 @@ impl FolderView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let layout = self.ensure_icon_grid_layout(cols, rows, window, cx);
-        let base = self.scroll.0.borrow().base_handle.clone();
+        let base = self.grid_var_scroll.clone();
         self.apply_icon_grid_deferred_scroll(&base, &layout);
         let bounds = base.bounds();
         let viewport_h = if bounds.size.height > px(1.) {
@@ -6374,7 +6389,7 @@ impl FolderView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let count = self.visible.len();
-        let base = self.scroll.0.borrow().base_handle.clone();
+        let base = self.scroll_base();
         let view = base.bounds();
         let row_h = self.grid_row_h();
         let view_h = if view.size.height > px(1.) {
@@ -6503,7 +6518,7 @@ impl FolderView {
                 if d.x.abs() > px(0.5) || d.y.abs() < px(0.5) {
                     return;
                 }
-                let base = this.scroll.0.borrow().base_handle.clone();
+                let base = this.scroll_base();
                 let most = base.max_offset().x;
                 let mut o = base.offset();
                 o.x = (o.x + d.y).clamp(-most, px(0.));
@@ -6709,7 +6724,7 @@ impl FolderView {
     /// Scrolls the List filled column by column so that the column of the visible index `vi` is in view.
     fn reveal_list_column(&mut self, vi: usize) {
         let rows = self.list_rows.max(1);
-        let base = self.scroll.0.borrow().base_handle.clone();
+        let base = self.scroll_base();
         let width = f32::from(base.bounds().size.width);
         let Some(&(left, cw)) = self.list_cols.get(vi / rows) else {
             return;
@@ -8870,9 +8885,9 @@ impl FolderView {
 
     /// Window position → coordinates inside the scrolled list content.
     fn content_point(&self, pos: Point<Pixels>) -> Point<Pixels> {
-        let st = self.scroll.0.borrow();
-        let b = st.base_handle.bounds();
-        let off = st.base_handle.offset();
+        let base = self.scroll_base();
+        let b = base.bounds();
+        let off = base.offset();
         point(pos.x - b.origin.x - off.x, pos.y - b.origin.y - off.y)
     }
 
@@ -8931,7 +8946,7 @@ impl FolderView {
             self.marquee_scrolling = false;
             return false;
         }
-        let base = self.scroll.0.borrow().base_handle.clone();
+        let base = self.scroll_base();
         let mut o = base.offset();
         let y = (o.y - px(marquee_scroll_speed(self.marquee_over) * secs))
             .clamp(-base.max_offset().y, px(0.));
@@ -9086,8 +9101,8 @@ impl FolderView {
     fn render_marquee(&self, p: &Palette) -> Option<AnyElement> {
         let m = self.marquee.as_ref()?;
         let (off, list_origin) = {
-            let st = self.scroll.0.borrow();
-            (st.base_handle.offset(), st.base_handle.bounds().origin)
+            let base = self.scroll_base();
+            (base.offset(), base.bounds().origin)
         };
         // the Column view's list is the current column, right of the others: the band is drawn where that column is (issue 263)
         let shift = if self.view_mode == ViewMode::Columns {
@@ -9337,11 +9352,8 @@ impl FolderView {
             return None;
         }
         let (y, h) = {
-            let st = self.scroll.0.borrow();
-            (
-                -st.base_handle.offset().y,
-                st.base_handle.bounds().size.height,
-            )
+            let base = self.scroll_base();
+            (-base.offset().y, base.bounds().size.height)
         };
         if y <= px(0.5) {
             return None;
@@ -9385,7 +9397,7 @@ impl FolderView {
             return;
         };
         let y = (self.row_h() * vi as f32 - from_top).max(px(0.));
-        let base = self.scroll.0.borrow().base_handle.clone();
+        let base = self.scroll_base();
         let mut o = base.offset();
         o.y = -y;
         base.set_offset(o);
@@ -9922,7 +9934,7 @@ impl FolderView {
             | Location::PhoneTransfer
             | Location::RecycleBin => return,
             _ if self.view_mode == ViewMode::Columns => return,
-            _ => self.scroll.0.borrow().base_handle.clone(),
+            _ => self.scroll_base(),
         };
         if handle.max_offset().y <= px(0.) {
             return;
@@ -10152,7 +10164,7 @@ impl FolderView {
                             v.drag_edge = None;
                             return false;
                         }
-                        let handle = v.scroll.0.borrow().base_handle.clone();
+                        let handle = v.scroll_base();
                         let (off, max) = (handle.offset(), handle.max_offset());
                         let y = (f32::from(off.y) - speed).clamp(-f32::from(max.y), 0.);
                         if (y - f32::from(off.y)).abs() > f32::EPSILON {
@@ -12487,7 +12499,7 @@ impl FolderView {
                     .when(
                         side_bar && cx.global::<crate::settings::Settings>().show_scrollbar,
                         |d| {
-                            let base = self.scroll.0.borrow().base_handle.clone();
+                            let base = self.scroll_base();
                             d.child(
                                 Scrollbar::horizontal(&base)
                                     .id("list-hscrollbar")
