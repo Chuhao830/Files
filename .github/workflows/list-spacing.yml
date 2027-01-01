@@ -45,8 +45,8 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory C:\list\files -Force | Out-Null
-          Invoke-WebRequest "https://github.com/Chuhao830/Files/releases/download/${{ inputs.release_tag }}/files-win-Portable.zip" -OutFile 'C:\list-spacing\portable.zip'
-          Expand-Archive 'C:\list-spacing\portable.zip' -DestinationPath 'C:\list\files' -Force
+          Invoke-WebRequest "https://github.com/Chuhao830/Files/releases/download/${{ inputs.release_tag }}/files-win-Portable.zip" -OutFile 'C:\list\portable.zip'
+          Expand-Archive 'C:\list\portable.zip' -DestinationPath 'C:\list\files' -Force
       - name: Measure List spacing and selection
         shell: pwsh
         run: .github\probe\list-spacing.ps1
