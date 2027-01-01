@@ -14404,18 +14404,23 @@ const LIST_COL_MIN: f32 = 80.;
 /// Explorer List's measured minimum cell width for its shortest 12 px names: an 88 px cell whose
 /// 2 px column gap makes the 90 px pitch measured for "T001.xlsx" at 100 % on the user's Explorer.
 const LIST_COL_FIT_MIN: f32 = 96.;
-/// Slack between the measured ink of the longest name and the column it sits in: a name that measures
-/// exactly the column's width came out as "T0…xlsx" (the truncation kicked in at the rounding).
-const LIST_FIT_MARGIN: f32 = 4.;
+/// Slack between the measured ink of the longest name and the column it sits in. Measured on the user's Explorer (UIA, 2027-01-01,
+/// `E:\Proe\程序单` in List): item `(342,369,80,20)`, icon rel `(4,0)` 16 px, name rel `(20,0)` 56 px wide — so the item is
+/// `4 + 16 + text + 4` and keeps 4 px right of the name. With the 3 px HarfBuzz slack below, 8 px reproduces that 80 px item and
+/// still leaves a name whole at the rounding (4 px did truncate "T0…xlsx", and issue 170's `CNC金属-…Slider Leg.x_t`).
+const LIST_FIT_MARGIN: f32 = 8.;
 /// Explorer measures List names with GDI/DirectWrite, GPUI with HarfBuzz: the same 12 px Segoe UI name comes out 3 px
 /// narrower here ("T001.xlsx" 47 px vs Explorer's 50, the long mix name 502 vs 506). Adding the difference keeps the
 /// columns Explorer's own widths (short folder 102 px, mix 558 px) and leaves the name room to stay whole.
 const LIST_TEXT_SLACK: f32 = 3.;
-/// Explorer List's icon inset inside a column cell: UIA puts the name box 48 px into the cell, the 16 px icon at 26 px
-/// (the row's own padding) and the name 6 px after the icon.
-const LIST_ROW_LEFT_PAD: f32 = 22.;
-/// The space between a List row's 16 px icon and its name (UIA: 26 + 16 = 42, name box at 48).
-const LIST_ICON_TEXT_GAP: f32 = 6.;
+/// Explorer List's icon inset inside its item, measured on the user's machine (UIA, `E:\Proe\程序单`, List): image rel `(4,0)`,
+/// name rel `(20,0)` in an 80 px item. Files had added 22 px of padding before the icon, which put the icon 26 px in and the name
+/// 48 px in: the selection box then had a 22 px empty strip left of the icon and 5 px right of the name — "选中后的框子 Files 的
+/// 明显左边空出一大节" (the user, 2027-01-01). 4 px puts both back where Explorer has them.
+const LIST_ROW_LEFT_PAD: f32 = 4.;
+/// The space between a List row's 16 px icon and its name: Explorer's image ends at 4 + 16 = 20 and its name box starts there too,
+/// so the gap is the name's own left bearing. 2 px keeps the ink from touching the icon while landing the name at 22 px.
+const LIST_ICON_TEXT_GAP: f32 = 2.;
 /// The widest a List column grows to fit its longest name. Explorer sizes the column to the longest
 /// name even past a quarter of the window; 260 cut "CNC金属-21141-2TB1080 Slider Leg.x_t" down to
 /// "…Slider…x_t", so the ceiling now leaves room for a long engineering name.
