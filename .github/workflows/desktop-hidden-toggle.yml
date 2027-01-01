@@ -1,0 +1,43 @@
+name: Desktop hidden toggle probe
+
+# On a real Windows Desktop folder, checks the *running* "show hidden items" switch (toolbar eye /
+# Ctrl+H) against the same setting applied at startup. The settings-effect probe restarts Files
+# with one settings.toml key, so it cannot tell whether clicking the switch works. Facts only;
+# nothing in the app is changed here. Results: dht-results.json + dht-evidence/ screenshots.
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+        with:
+          toolchain: stable
+      - name: Build cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: settings-effect
+          save-if: false
+      - name: Build current Files
+        run: cargo build --release --locked -p rf-app -p rf-dialog -p rf-elevate -p rf-launcher
+      - name: Portable copy
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory C:\dht\files | Out-Null
+          Copy-Item target\release\files.exe, target\release\files_dialog.dll, target\release\files-elevated.exe, target\release\files-launcher.exe C:\dht\files\ -Force
+      - name: Measure the running toggle on the Desktop
+        shell: pwsh
+        run: .github\probe\desktop-hidden-toggle.ps1
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-hidden-toggle
+          path: |
+            dht-results.json
+            dht-evidence
+          if-no-files-found: warn

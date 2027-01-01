@@ -429,11 +429,16 @@ impl PhoneServer {
         (true, self.inner.set_board_checked(text, by, None, pinned).unwrap_or_else(|b| b))
     }
 
-    /// Clears every saved earlier version from the board's history. The current text is untouched.
+    /// Clears every saved earlier version from the board's history. The current text and its version
+    /// are untouched (the version is used for conflict detection), but the "last updated by" badge
+    /// goes with the history: without this the PC kept showing "电脑刚刚更新 · 版本 N" after the
+    /// history had been wiped, which reads as left-over history that was not cleaned up.
     pub fn clear_board_history(&self) -> Board {
         let mut b = self.inner.board.lock().unwrap();
-        if !b.history.is_empty() {
+        if !b.history.is_empty() || !b.updated_by.is_empty() || b.updated_ms != 0 {
             b.history.clear();
+            b.updated_by.clear();
+            b.updated_ms = 0;
             save_board(&self.inner.config.state_dir, &b);
         }
         b.clone()
@@ -971,8 +976,10 @@ impl Inner {
 
     fn clear_board_history(&self) -> Board {
         let mut b = self.board.lock().unwrap();
-        if !b.history.is_empty() {
+        if !b.history.is_empty() || !b.updated_by.is_empty() || b.updated_ms != 0 {
             b.history.clear();
+            b.updated_by.clear();
+            b.updated_ms = 0;
             save_board(&self.config.state_dir, &b);
         }
         b.clone()

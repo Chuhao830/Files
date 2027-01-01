@@ -5199,7 +5199,16 @@ impl FolderView {
     pub fn toggle_hidden(&mut self, cx: &mut Context<Self>) {
         let v = !self.filter.show_hidden;
         crate::settings::update(cx, |s| s.show_hidden = v);
+        // The Settings observer is queued as an effect, so it runs after this call. Apply the new
+        // rule to this list right away: the toolbar eye, Ctrl+H and the context menu all come here,
+        // and the items must change in the same click (especially on the Desktop, where hidden
+        // files can be HIDDEN|SYSTEM). The observer then finds nothing to change and does not
+        // start a second, racing reload with the old filter.
+        self.filter.show_hidden = v;
+        self.column_cache.clear();
+        self.rebuild_visible();
         self.soft_reload(cx);
+        cx.notify();
     }
 
     pub fn set_sort_spec(&mut self, spec: SortSpec, cx: &mut Context<Self>) {
