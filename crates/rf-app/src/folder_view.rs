@@ -5767,7 +5767,12 @@ impl FolderView {
         if self.renaming.is_some() {
             base = base.max(self.rename_editor_height());
         }
-        let row_extra = if self.explorer_icon_grid_height().is_some() {
+        // Explorer's List row pitch is fixed by UseCompactMode (21 px compact / 33 px standard):
+        // its "spacing" setting does not loosen List rows, so the spacing slider must not add
+        // `row_extra` here. The other views keep their existing spacing response.
+        let row_extra = if self.view_kind() == ViewKind::List {
+            0.
+        } else if self.explorer_icon_grid_height().is_some() {
             self.spacing_row_extra().max(0.)
         } else {
             self.spacing_row_extra()
@@ -8075,9 +8080,18 @@ impl FolderView {
             // tiles: quiet fill + a thin accent outline (a pill would read as a crop)
             // (while it is renamed the text box's frame is the only one: two frames, one inside the other, discussion 610)
             .when(selected && !renaming_here, |d| {
-                d.bg(p.selection)
-                    .border_1()
-                    .border_color(p.selection_border)
+                if style == GridStyle::List {
+                    // Explorer's measured List selection: #CCE8FF fill + 1 px black focus outline
+                    // on light, #505050 + 1 px #C3C3C3 on dark, square corners (UIA item rect).
+                    d.bg(if p.dark { Hsla::from(rgb(0x505050)) } else { Hsla::from(rgb(0xCCE8FF)) })
+                        .border_1()
+                        .border_color(if p.dark { Hsla::from(rgb(0xC3C3C3)) } else { Hsla::from(rgb(0x000000)) })
+                        .rounded(px(0.))
+                } else {
+                    d.bg(p.selection)
+                        .border_1()
+                        .border_color(p.selection_border)
+                }
             })
             .when(selected && renaming_here, |d| {
                 d.bg(p.selection)
@@ -14350,7 +14364,9 @@ pub(crate) struct Spacing {
     pub row_extra: Pixels,
 }
 /// The List filled column by column: room above its rows and left of its first column.
-const LIST_PAD_TOP: f32 = 6.;
+/// Explorer's first List item is at y=142 in a 1024×752 window, 3 px below this build's
+/// content top, so 9 px above the first row lands on the measured 142 px.
+const LIST_PAD_TOP: f32 = 9.;
 const LIST_PAD_LEFT: f32 = 14.;
 /// The List filled column by column: a column's narrowest and widest, what a cell adds to its name (the icon, the gaps and the
 /// padding), and the most items whose names are measured for the columns' widths.
@@ -14482,7 +14498,7 @@ impl ViewKind {
                     LIST_ROW
                 } else {
                     LIST_ROW_COMFORT
-                } + row_extra.max(0.),
+                },
             ),
             ViewKind::Content => (0., 0., EXPLORER_CONTENT_ROW_H - 1. + row_extra),
             ViewKind::Details => (
