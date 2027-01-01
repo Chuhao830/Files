@@ -1243,7 +1243,9 @@ pub fn inbox_of(s: &Settings) -> PathBuf {
     if !custom.is_empty() {
         return PathBuf::from(custom);
     }
-    dirs::download_dir().or_else(|| dirs::home_dir().map(|h| h.join("Downloads"))).unwrap_or_default().join(zh("手机传输"))
+    // This is a folder name on disk, not UI text: it must stay the same in every language, or
+    // changing the UI language would move the default inbox away from the files already received.
+    dirs::download_dir().or_else(|| dirs::home_dir().map(|h| h.join("Downloads"))).unwrap_or_default().join("手机传输")
 }
 
 /// Opens the receive folder in Windows Explorer so a finished transfer is one click away.

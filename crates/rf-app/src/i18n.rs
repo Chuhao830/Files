@@ -552,7 +552,7 @@ mod tests {
         let sources: &[(&str, &str)] = &[
             ("phone.rs", include_str!("phone.rs")),
             ("phone_transfer_view.rs", include_str!("phone_transfer_view.rs")),
-            ("phone_debug_view.rs", include_str!("phone_debug_view.rs")),
+            ("phone_debug_view.rs", include_str!("phone_transfer_view/phone_debug_view.rs")),
             ("wireless_debug.rs", include_str!("wireless_debug.rs")),
             ("ferry.rs", include_str!("ferry.rs")),
         ];
