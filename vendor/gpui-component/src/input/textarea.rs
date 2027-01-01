@@ -1,7 +1,7 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, DefiniteLength, Entity, IntoElement, RenderOnce, SharedString, StyleRefinement, Styled,
+    App, DefiniteLength, Edges, Entity, IntoElement, Pixels, RenderOnce, SharedString, StyleRefinement, Styled,
     Window, prelude::FluentBuilder as _,
 };
 
@@ -19,6 +19,7 @@ pub struct Textarea {
     style: StyleRefinement,
     size: Size,
     height: Option<DefiniteLength>,
+    editor_padding: Option<Edges<Pixels>>,
     appearance: bool,
     bordered: bool,
     disabled: bool,
@@ -73,6 +74,7 @@ impl Textarea {
             style: StyleRefinement::default(),
             size: Size::default(),
             height: None,
+            editor_padding: None,
             appearance: true,
             bordered: true,
             disabled: false,
@@ -91,6 +93,13 @@ impl Textarea {
 
     pub fn h(mut self, height: impl Into<DefiniteLength>) -> Self {
         self.height = Some(height.into());
+        self
+    }
+
+    /// Overrides the multi-line editor's internal padding (by default derived from the size step).
+    /// The rename box draws its own border and 3 px inset, so it needs the editor itself to be flush.
+    pub fn editor_padding(mut self, padding: Edges<Pixels>) -> Self {
+        self.editor_padding = Some(padding);
         self
     }
 
@@ -203,6 +212,7 @@ impl Textarea {
             .tab_index(self.tab_index)
             .role(self.role)
             .with_size(self.size)
+            .when_some(self.editor_padding, |this, padding| this.editor_padding(padding))
             .when_some(self.height, |this, height| this.h(height))
             .when_some(self.accessibility_id, |this, id| this.accessibility_id(id))
             .when_some(self.aria_label, |this, label| this.aria_label(label))

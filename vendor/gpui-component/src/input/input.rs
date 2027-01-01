@@ -140,6 +140,7 @@ pub struct Input {
     prefix: Option<AnyElement>,
     suffix: Option<AnyElement>,
     height: Option<DefiniteLength>,
+    editor_padding: Option<Edges<Pixels>>,
     appearance: bool,
     cleanable: bool,
     mask_toggle: bool,
@@ -252,6 +253,7 @@ impl Input {
             prefix: None,
             suffix: None,
             height: None,
+            editor_padding: None,
             appearance: true,
             cleanable: false,
             mask_toggle: false,
@@ -282,6 +284,11 @@ impl Input {
 
     pub(crate) fn is_disabled(&self) -> bool {
         self.disabled
+    }
+
+    pub fn editor_padding(mut self, padding: Edges<Pixels>) -> Self {
+        self.editor_padding = Some(padding);
+        self
     }
 
     pub fn accessibility_id(mut self, id: impl Into<SharedString>) -> Self {
@@ -595,7 +602,9 @@ impl RenderOnce for Input {
             cx,
         );
         state.set_editor_paddings(
-            if state.presentation(cx).is_multi_line() {
+            if let Some(padding) = self.editor_padding {
+                padding
+            } else if state.presentation(cx).is_multi_line() {
                 Edges {
                     top: self.size.input_py(),
                     right: self.size.input_px(),

@@ -1,4 +1,4 @@
-# Captures Windows Explorer and Files v1.2.96 side by side in List view on a
+# Captures Windows Explorer and Files v1.2.97 side by side in List view on a
 # folder of 160 short-named files (T001.xlsx .. T160.xlsx), on a GitHub-hosted
 # Windows runner: 1024x740 window, 100% DPI, Explorer compact view on.
 $ErrorActionPreference = 'Stop'
@@ -75,9 +75,9 @@ Log "explorer list: $((Get-Item $expShot).Length) bytes"
 try { $ew.Quit() } catch {}
 Start-Sleep -Seconds 1
 
-# ---------------------------------------------------------------- Files v1.2.96 (List)
+# ---------------------------------------------------------------- Files v1.2.97 (List)
 $pkgZip = 'C:\cmplist\pkg.zip'
-Invoke-WebRequest -Uri 'https://github.com/Chuhao830/Files/releases/download/v1.2.96/files-win-Portable.zip' -OutFile $pkgZip -UseBasicParsing
+Invoke-WebRequest -Uri 'https://github.com/Chuhao830/Files/releases/download/v1.2.97/files-win-Portable.zip' -OutFile $pkgZip -UseBasicParsing
 Expand-Archive -Path $pkgZip -DestinationPath 'C:\cmplist\files' -Force
 $filesExe = 'C:\cmplist\files\current\files.exe'
 if (-not (Test-Path $filesExe)) { throw "Files binary missing: $filesExe" }
@@ -167,7 +167,7 @@ try {
   $sfLeft.LineAlignment = [System.Drawing.StringAlignment]::Center
   $g.FillRectangle($dark, 0, 0, $W, $headerH)
   $g.DrawString('Windows Explorer', $fontHeader, $white, (New-Object System.Drawing.RectangleF 0, 0, $winW, $headerH), $sf)
-  $g.DrawString('Files v1.2.96', $fontHeader, $white, (New-Object System.Drawing.RectangleF $winW, 0, $winW, $headerH), $sf)
+  $g.DrawString('Files v1.2.97', $fontHeader, $white, (New-Object System.Drawing.RectangleF $winW, 0, $winW, $headerH), $sf)
   $g.FillRectangle($bar, 0, $headerH, $W, $labelH)
   $labelW = $W - 28
   $g.DrawString('List view — 160 files (T001.xlsx … T160.xlsx), compact view, window 1024×740', $fontLabel, $ink, (New-Object System.Drawing.RectangleF 14, $headerH, $labelW, $labelH), $sfLeft)

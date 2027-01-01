@@ -7662,6 +7662,7 @@ impl FolderView {
                                 .appearance(false)
                                 .small()
                                 .w_full()
+                                .editor_padding(gpui::Edges::default())
                                 .text_size(list_text)
                                 .line_height(px(if wraps { RENAME_WRAP_LINE } else { self.name_line_h }))
                                 .font_weight(name_weight)
@@ -7901,7 +7902,7 @@ impl FolderView {
                                 .id(("nm", vi))
                                 // Explorer's Content name box: 66 px in, 17 px of air before the metadata block at the
                                 // right — 464 px wide in an 834 px row, 449 px in a 817 px one (with the scrollbar).
-                                .w(px((f32::from(tile_w) - 368.).max(120.)))
+                                .w(px((f32::from(tile_w) - 344.).max(120.)))
                                 .flex_shrink_0()
                                 .min_w_0()
                                 // Explorer's name edit box starts 66 px in and its text 8 px inside it (UIA box 66,
