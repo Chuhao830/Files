@@ -1,0 +1,71 @@
+name: Verify long names, rename editing, and icon sharpness
+
+# Manual: three GitHub-hosted Windows runner jobs capture Windows Explorer and the
+# released Files v1.2.95 side by side:
+#  - longnames: all eight layouts with mixed short/medium/very long file names
+#  - rename:    inline rename editing (short name and long name) in all eight layouts
+#  - icons:     many real file formats (PDF, PNG, JPG, TXT, DOCX, XLSX, PPTX, ZIP, EXE, folder)
+#               in Large / Extra large icons, plus a PDF-only folder for zoomed crops
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  longnames:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Capture long filename layouts
+        shell: pwsh
+        run: pwsh -NoProfile -File .github/scripts/compare-longnames.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: longname-compare
+          path: |
+            C:\cmplong\out\longname-compare-*.png
+            C:\cmplong\out\raw\*.png
+            C:\cmplong\out\capture.log
+          retention-days: 30
+          if-no-files-found: warn
+
+  rename:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Capture rename editing layouts
+        shell: pwsh
+        run: pwsh -NoProfile -File .github/scripts/compare-rename.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rename-compare
+          path: |
+            C:\cmprename\out\rename-*.png
+            C:\cmprename\out\raw\*.png
+            C:\cmprename\out\capture.log
+          retention-days: 30
+          if-no-files-found: warn
+
+  icons:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Capture multi-format icons and PDF
+        shell: pwsh
+        run: pwsh -NoProfile -File .github/scripts/compare-icons.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: icon-compare
+          path: |
+            C:\cmpicons\out\icons-*.png
+            C:\cmpicons\out\raw\*.png
+            C:\cmpicons\out\capture.log
+          retention-days: 30
+          if-no-files-found: warn
