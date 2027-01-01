@@ -108,7 +108,8 @@ function Capture-ExplorerFolder([string]$folder, [string]$match, $modes, [string
     Start-Sleep -Milliseconds 1000
     if ($null -ne $mode.IconSize) { try { $doc.IconSize = [int]$mode.IconSize } catch { Log "explorer icon $($mode.Name): $_" } }
     [Win32.INative]::SetCursorPos(512, 762) | Out-Null
-    Start-Sleep -Seconds 4
+    $wait = if ($mode.Name -eq 'extra_large') { 9 } else { 6 }
+    Start-Sleep -Seconds $wait
     $p = Join-Path $raw ("$prefix-" + $mode.Name + ".png")
     Save-Region $p
     Log "explorer $prefix $($mode.Name): $((Get-Item $p).Length) bytes"
