@@ -75,8 +75,8 @@ Get-ChildItem -LiteralPath $sample | ForEach-Object { $_.LastWriteTime = $when }
 Log "sample ready: $((Get-ChildItem -LiteralPath $sample).Count) items"
 
 $modeDefs = @(
-  @{ Name = 'large';       Fvm = 1; IconSize = 96;  Kind = 5; LegacyView = 1; GridSize = 3; RowSize = 2; DefaultView = 'grid' },
-  @{ Name = 'extra_large'; Fvm = 1; IconSize = 256; Kind = 6; LegacyView = 1; GridSize = 4; RowSize = 2; DefaultView = 'grid' }
+  @{ Name = 'extra_large'; Fvm = 1; IconSize = 256; Kind = 6; LegacyView = 1; GridSize = 4; RowSize = 2; DefaultView = 'grid' },
+  @{ Name = 'large';       Fvm = 1; IconSize = 96;  Kind = 5; LegacyView = 1; GridSize = 3; RowSize = 2; DefaultView = 'grid' }
 )
 
 # ---------------------------------------------------------------- Explorer icons
@@ -105,6 +105,7 @@ function Capture-ExplorerFolder([string]$folder, [string]$match, $modes, [string
   $doc = $ew.Document
   foreach ($mode in $modes) {
     try { $doc.CurrentViewMode = [int]$mode.Fvm } catch { Log "explorer view $($mode.Name): $_" }
+    Start-Sleep -Milliseconds 1000
     if ($null -ne $mode.IconSize) { try { $doc.IconSize = [int]$mode.IconSize } catch { Log "explorer icon $($mode.Name): $_" } }
     [Win32.INative]::SetCursorPos(512, 762) | Out-Null
     Start-Sleep -Seconds 4
