@@ -6349,8 +6349,8 @@ impl FolderView {
         }
     }
 
-    /// Whether the folder shows the List layout filled column by column (Settings: `list_columns_first`; issue 170: "an optional
-    /// Explorer-style List view that fills each column from top to bottom before starting the next column to the right").
+    /// Whether the folder shows the List layout filled column by column (Settings: `list_columns_first`; default on, matching
+    /// Windows 11 Explorer's measured List: column-major, 21 px rows, sideways scroll only; issue 170).
     fn column_list(&self, _cx: &App) -> bool {
         self.view_mode == ViewMode::Grid
             // Explorer's small icons fill row by row (UIA: T001 at x 182 and T002 at x 491 on the same y, T003/T004 on the

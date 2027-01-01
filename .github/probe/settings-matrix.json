@@ -1758,11 +1758,11 @@
   {
    "key": "list_columns_first",
    "type": "bool",
-   "default": "false",
+   "default": "true",
    "scenes": [
     "其他"
    ],
-   "test": "true"
+   "test": "false"
   },
   {
    "key": "list_item_width",

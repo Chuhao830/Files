@@ -1370,7 +1370,9 @@ pub struct Settings {
     pub select_on_hover: bool,
     /// Each tab as wide as its name (within the usual limits) instead of all tabs equally wide. Issue 119.
     pub tabs_fit_names: bool,
-    /// The List layout fills each column from top to bottom and scrolls sideways, as Explorer's List does (issue 170).
+    /// The List layout fills each column from top to bottom and scrolls sideways, as Explorer's List does (measured on
+    /// Windows 11: column-major, only a horizontal scrollbar, 27 rows in a 572 px view). On by default; the layout menu's
+    /// switch can still turn it off for a row-major list (issue 170).
     pub list_columns_first: bool,
     /// How wide each item of the List (filled column by column) is: a stop of the Size slider, `folder_view::LIST_WIDTHS`, and the
     /// last stop "as wide as the longest name". That fit is the default, as Explorer's List is: a fixed width cut the names Explorer
@@ -1901,7 +1903,7 @@ impl Default for Settings {
             rename_several_in_place: false,
             select_on_hover: false,
             tabs_fit_names: false,
-            list_columns_first: false,
+            list_columns_first: true,
             list_item_width: 6,
             ctrl_wheel_layouts: false,
             ctrl_wheel_scrolls: false,
