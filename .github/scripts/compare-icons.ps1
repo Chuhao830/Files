@@ -103,6 +103,12 @@ function Capture-ExplorerFolder([string]$folder, [string]$match, $modes, [string
   [Win32.INative]::MoveWindow($eh, 0, 0, $winW, $winH, $true) | Out-Null
   Start-Sleep -Seconds 3
   $doc = $ew.Document
+  # Warm-up: Explorer ignores the first IconSize change while switching into the icon
+  # view, so apply an icon size once before the screenshots, then change it per mode.
+  try { $doc.CurrentViewMode = 1 } catch {}
+  Start-Sleep -Milliseconds 900
+  try { $doc.IconSize = 96 } catch {}
+  Start-Sleep -Seconds 2
   foreach ($mode in $modes) {
     try { $doc.CurrentViewMode = [int]$mode.Fvm } catch { Log "explorer view $($mode.Name): $_" }
     Start-Sleep -Milliseconds 1000
