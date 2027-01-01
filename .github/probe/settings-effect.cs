@@ -1,9 +1,12 @@
-// Helpers for the settings-effect probe: place the Files window at a fixed rect, capture the
-// same screen region every run and compare two captures pixel by pixel in managed code (a
-// PowerShell loop over ~500k pixels for 271 settings would be far too slow).
+// Helpers for the settings-effect probe: place the Files window at a fixed rect and compare
+// two captures pixel by pixel in managed code (a PowerShell loop over ~500k pixels for the
+// whole settings matrix would be far too slow).
+//
+// Screenshots are taken by the PowerShell side with System.Drawing, and the raw 32bpp pixels
+// are handed to DiffBytes. Add-Type's compiler on PowerShell 7 / .NET 8 does not reference
+// System.Drawing.Common, so a C# file that names Bitmap fails with CS1069 even though the
+// type is available to the script at run time.
 using System;
-using System.Drawing;
-using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 
 public static class ShotDiff
@@ -19,53 +22,29 @@ public static class ShotDiff
         SetForegroundWindow(h);
     }
 
-    public static void Capture(string path, int x, int y, int w, int h)
+    // Two 32bpp BGRA buffers with stride = width * 4. Returns "differentPixels,minX,minY,maxX,maxY".
+    public static string DiffBytes(byte[] a, byte[] b, int width, int height)
     {
-        using (var bmp = new Bitmap(w, h, PixelFormat.Format32bppArgb))
-        using (var g = Graphics.FromImage(bmp))
+        if (a == null || b == null || a.Length != b.Length || a.Length != width * height * 4) return "-1,0,0,0,0";
+        long n = 0;
+        int minx = int.MaxValue, miny = int.MaxValue, maxx = -1, maxy = -1;
+        for (int y = 0; y < height; y++)
         {
-            g.CopyFromScreen(x, y, 0, 0, new Size(w, h), CopyPixelOperation.SourceCopy);
-            bmp.Save(path, ImageFormat.Png);
-        }
-    }
-
-    // "differentPixels,minX,minY,maxX,maxY" in the captured region's own coordinates.
-    public static string Diff(string a, string b)
-    {
-        using (var A = new Bitmap(a))
-        using (var B = new Bitmap(b))
-        {
-            if (A.Width != B.Width || A.Height != B.Height) return "-1,0,0,0,0";
-            var r = new Rectangle(0, 0, A.Width, A.Height);
-            var da = A.LockBits(r, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
-            var db = B.LockBits(r, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
-            var ba = new byte[da.Stride * da.Height];
-            var bb = new byte[db.Stride * db.Height];
-            Marshal.Copy(da.Scan0, ba, 0, ba.Length);
-            Marshal.Copy(db.Scan0, bb, 0, bb.Length);
-            int stride = da.Stride, width = A.Width, height = A.Height;
-            A.UnlockBits(da);
-            B.UnlockBits(db);
-            long n = 0;
-            int minx = int.MaxValue, miny = int.MaxValue, maxx = -1, maxy = -1;
-            for (int y = 0; y < height; y++)
+            int row = y * width * 4;
+            for (int x = 0; x < width; x++)
             {
-                int row = y * stride;
-                for (int x = 0; x < width; x++)
+                int i = row + x * 4;
+                if (a[i] != b[i] || a[i + 1] != b[i + 1] || a[i + 2] != b[i + 2])
                 {
-                    int i = row + x * 4;
-                    if (ba[i] != bb[i] || ba[i + 1] != bb[i + 1] || ba[i + 2] != bb[i + 2])
-                    {
-                        n++;
-                        if (x < minx) minx = x;
-                        if (x > maxx) maxx = x;
-                        if (y < miny) miny = y;
-                        if (y > maxy) maxy = y;
-                    }
+                    n++;
+                    if (x < minx) minx = x;
+                    if (x > maxx) maxx = x;
+                    if (y < miny) miny = y;
+                    if (y > maxy) maxy = y;
                 }
             }
-            if (n == 0) return "0,0,0,0,0";
-            return n + "," + minx + "," + miny + "," + maxx + "," + maxy;
         }
+        if (n == 0) return "0,0,0,0,0";
+        return n + "," + minx + "," + miny + "," + maxx + "," + maxy;
     }
 }

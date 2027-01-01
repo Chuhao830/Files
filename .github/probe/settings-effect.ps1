@@ -42,10 +42,35 @@ function Restart-Files([string]$path = $script:sample) {
     Start-Sleep -Milliseconds 1200
 }
 
-function Take([string]$path) { [ShotDiff]::Capture($path, 0, 0, $W, $H) }
+function Take([string]$path) {
+    $bmp = [System.Drawing.Bitmap]::new($W, $H, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    try {
+        $g.CopyFromScreen(0, 0, 0, 0, [System.Drawing.Size]::new($W, $H), [System.Drawing.CopyPixelOperation]::SourceCopy)
+        $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+    } finally { $g.Dispose(); $bmp.Dispose() }
+}
+
+function Get-Pixels([string]$path) {
+    $bmp = [System.Drawing.Bitmap]::new($path)
+    try {
+        $r = [System.Drawing.Rectangle]::new(0, 0, $bmp.Width, $bmp.Height)
+        $d = $bmp.LockBits($r, [System.Drawing.Imaging.ImageLockMode]::ReadOnly, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+        try {
+            $buf = New-Object byte[] ($d.Stride * $d.Height)
+            [System.Runtime.InteropServices.Marshal]::Copy($d.Scan0, $buf, 0, $buf.Length)
+            return @{ bytes = $buf; width = $bmp.Width; height = $bmp.Height; stride = $d.Stride }
+        } finally { $bmp.UnlockBits($d) }
+    } finally { $bmp.Dispose() }
+}
 
 function Diff-Of([string]$a, [string]$b) {
-    $r = [ShotDiff]::Diff($a, $b).Split(',')
+    $pa = Get-Pixels $a
+    $pb = Get-Pixels $b
+    if ($pa.stride -ne $pa.width * 4 -or $pb.stride -ne $pb.width * 4 -or $pa.width -ne $pb.width -or $pa.height -ne $pb.height) {
+        return @{ n = -1; minx = 0; miny = 0; maxx = 0; maxy = 0 }
+    }
+    $r = [ShotDiff]::DiffBytes($pa.bytes, $pb.bytes, $pa.width, $pa.height).Split(',')
     return @{ n = [int]$r[0]; minx = [int]$r[1]; miny = [int]$r[2]; maxx = [int]$r[3]; maxy = [int]$r[4] }
 }
 
