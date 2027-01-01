@@ -1,0 +1,3145 @@
+{
+ "items": [
+  {
+   "key": "theme",
+   "type": "ThemePref",
+   "default": "ThemePref::System",
+   "scenes": [
+    "主题",
+    "传输",
+    "侧边栏",
+    "其他",
+    "右键菜单",
+    "启动",
+    "导航",
+    "工具栏",
+    "性能",
+    "手机/传输",
+    "打开/保存对话框",
+    "搜索",
+    "文件夹视图",
+    "状态栏",
+    "玻璃/渲染",
+    "窗口/工具栏",
+    "预览窗格"
+   ],
+   "test": "\"light\""
+  },
+  {
+   "key": "default_view",
+   "type": "DefaultView",
+   "default": "DefaultView::Tiles",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "\"details\""
+  },
+  {
+   "key": "default_row_size",
+   "type": "u8",
+   "default": "2",
+   "scenes": [
+    "文件夹视图"
+   ],
+   "test": "3"
+  },
+  {
+   "key": "default_grid_size",
+   "type": "u8",
+   "default": "2",
+   "scenes": [
+    "文件夹视图"
+   ],
+   "test": "3"
+  },
+  {
+   "key": "default_spacing",
+   "type": "u8",
+   "default": "2",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "3"
+  },
+  {
+   "key": "explorer_defaults_version",
+   "type": "u8",
+   "default": "2",
+   "scenes": [],
+   "test": "3"
+  },
+  {
+   "key": "show_hidden",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "传输",
+    "侧边栏",
+    "其他",
+    "右键菜单",
+    "启动",
+    "导航",
+    "手机/传输",
+    "搜索",
+    "文件夹视图",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "preview_open",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "窗口/工具栏",
+    "预览窗格"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "picker_preview_open",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "窗口/工具栏"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "picker_sidebar_rail",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "picker_see_through",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "sidebar_open",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "侧边栏",
+    "窗口/工具栏"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "sidebar_rail",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "侧边栏",
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "explorer_sidebar_width",
+   "type": "Option<f32>",
+   "default": "None",
+   "scenes": [
+    "窗口/工具栏"
+   ],
+   "test": "1.0"
+  },
+  {
+   "key": "sidebar_hidden",
+   "type": "Vec<String>",
+   "default": "Vec::new()",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "[\"__probe__\"]"
+  },
+  {
+   "key": "sidebar_folded",
+   "type": "Vec<String>",
+   "default": "Vec::new()",
+   "scenes": [
+    "侧边栏",
+    "窗口/工具栏"
+   ],
+   "test": "[\"__probe__\"]"
+  },
+  {
+   "key": "sidebar_text_percent",
+   "type": "u16",
+   "default": "0",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "1"
+  },
+  {
+   "key": "sidebar_compact",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "sidebar_medium",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "sidebar_extra_compact",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "侧边栏",
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "home_hidden",
+   "type": "Vec<String>",
+   "default": "vec![\"recent\".to_string()]",
+   "scenes": [
+    "其他",
+    "右键菜单",
+    "文件夹视图"
+   ],
+   "test": "[\"__probe__\"]"
+  },
+  {
+   "key": "home_split_drives",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "右键菜单",
+    "文件夹视图"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "recent_cleared_ms",
+   "type": "i64",
+   "default": "0",
+   "scenes": [
+    "传输",
+    "文件夹视图"
+   ],
+   "test": "1"
+  },
+  {
+   "key": "search_history",
+   "type": "Vec<String>",
+   "default": "Vec::new()",
+   "scenes": [
+    "传输",
+    "窗口/工具栏"
+   ],
+   "test": "[\"__probe__\"]"
+  },
+  {
+   "key": "toolbar_hidden",
+   "type": "Vec<String>",
+   "default": "Vec::new()",
+   "scenes": [
+    "其他",
+    "右键菜单",
+    "窗口/工具栏"
+   ],
+   "test": "[\"__probe__\"]"
+  },
+  {
+   "key": "toolbar_extra",
+   "type": "Vec<String>",
+   "default": "Vec::new()",
+   "scenes": [
+    "其他",
+    "右键菜单",
+    "窗口/工具栏"
+   ],
+   "test": "[\"__probe__\"]"
+  },
+  {
+   "key": "toolbar_order",
+   "type": "Vec<String>",
+   "default": "Vec::new()",
+   "scenes": [
+    "其他",
+    "工具栏",
+    "窗口/工具栏"
+   ],
+   "test": "[\"__probe__\"]"
+  },
+  {
+   "key": "toolbar_right_order",
+   "type": "Vec<String>",
+   "default": "Vec::new()",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "[\"__probe__\"]"
+  },
+  {
+   "key": "toolbar_look",
+   "type": "Vec<String>",
+   "default": "Vec::new()",
+   "scenes": [
+    "其他",
+    "工具栏",
+    "窗口/工具栏"
+   ],
+   "test": "[\"__probe__\"]"
+  },
+  {
+   "key": "toolbar_icon_size",
+   "type": "ToolbarIconSize",
+   "default": "ToolbarIconSize::Medium",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "\"small\""
+  },
+  {
+   "key": "toolbar_windows_icons",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "sidebar_windows_icons",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "侧边栏",
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "toolbar_accent_icons",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "menu_windows_icons",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "address_buttons",
+   "type": "Vec<String>",
+   "default": "Vec::new()",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "[\"__probe__\"]"
+  },
+  {
+   "key": "preview_width",
+   "type": "f32",
+   "default": "300.",
+   "scenes": [
+    "窗口/工具栏",
+    "预览窗格"
+   ],
+   "test": "301.0"
+  },
+  {
+   "key": "app_icon",
+   "type": "Option<String>",
+   "default": "None",
+   "scenes": [
+    "传输",
+    "其他",
+    "启动",
+    "安装/集成",
+    "托盘"
+   ],
+   "test": "\"__probe__\""
+  },
+  {
+   "key": "preview_details",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "预览窗格"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "renderer",
+   "type": "RendererPref",
+   "default": "RendererPref::Auto",
+   "scenes": [
+    "其他",
+    "启动",
+    "文件夹视图",
+    "玻璃/渲染",
+    "窗口/工具栏"
+   ],
+   "test": "\"gpu\""
+  },
+  {
+   "key": "restore_session",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "性能"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "session_tabs",
+   "type": "Vec<String>",
+   "default": "Vec::new()",
+   "scenes": [
+    "传输",
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "[\"__probe__\"]"
+  },
+  {
+   "key": "session_active",
+   "type": "usize",
+   "default": "0",
+   "scenes": [
+    "传输",
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "1"
+  },
+  {
+   "key": "hidden_drives",
+   "type": "Vec<String>",
+   "default": "Vec::new()",
+   "scenes": [
+    "其他"
+   ],
+   "test": "[\"__probe__\"]"
+  },
+  {
+   "key": "hidden_places",
+   "type": "Vec<String>",
+   "default": "Vec::new()",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "[\"__probe__\"]"
+  },
+  {
+   "key": "accent_color",
+   "type": "String",
+   "default": "String::new()",
+   "scenes": [
+    "其他"
+   ],
+   "test": "\"#ff0000\""
+  },
+  {
+   "key": "selection_color",
+   "type": "String",
+   "default": "String::new()",
+   "scenes": [
+    "其他",
+    "启动"
+   ],
+   "test": "\"#ff0000\""
+  },
+  {
+   "key": "tab_active_color",
+   "type": "String",
+   "default": "String::new()",
+   "scenes": [
+    "其他",
+    "启动"
+   ],
+   "test": "\"#ff0000\""
+  },
+  {
+   "key": "progress_color",
+   "type": "String",
+   "default": "String::new()",
+   "scenes": [
+    "其他"
+   ],
+   "test": "\"#ff0000\""
+  },
+  {
+   "key": "du_show_bar",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "du_show_percent",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "du_show_size",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "square_corners_offered",
+   "type": "bool",
+   "default": "true",
+   "scenes": [],
+   "test": "false"
+  },
+  {
+   "key": "acrylic_offered",
+   "type": "bool",
+   "default": "false",
+   "scenes": [],
+   "test": "true"
+  },
+  {
+   "key": "seasonal_off_offered",
+   "type": "bool",
+   "default": "false",
+   "scenes": [],
+   "test": "true"
+  },
+  {
+   "key": "du_folder_colors",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "du_folder_colors_offered",
+   "type": "bool",
+   "default": "false",
+   "scenes": [],
+   "test": "true"
+  },
+  {
+   "key": "recent_default_offered",
+   "type": "bool",
+   "default": "false",
+   "scenes": [],
+   "test": "true"
+  },
+  {
+   "key": "paste_shortcut_offered",
+   "type": "bool",
+   "default": "false",
+   "scenes": [],
+   "test": "true"
+  },
+  {
+   "key": "phone_menu_off_offered",
+   "type": "bool",
+   "default": "false",
+   "scenes": [],
+   "test": "true"
+  },
+  {
+   "key": "open_packaged_alone",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "run_in_background",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "外壳集成",
+    "性能",
+    "窗口/工具栏"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "minimize_on_close",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "show_perf_info",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "notify_long_ops",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "sound_long_ops",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "auto_update",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "安装/集成",
+    "性能"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "beta_updates",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "启动",
+    "安装/集成"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "first_start_ms",
+   "type": "i64",
+   "default": "0",
+   "scenes": [
+    "安装/集成"
+   ],
+   "test": "1"
+  },
+  {
+   "key": "starts",
+   "type": "u32",
+   "default": "0",
+   "scenes": [
+    "传输",
+    "侧边栏",
+    "其他",
+    "启动",
+    "安装/集成",
+    "导航",
+    "性能",
+    "手机/传输",
+    "打开/保存对话框",
+    "托盘",
+    "搜索",
+    "文件夹视图",
+    "文件操作",
+    "状态栏",
+    "玻璃/渲染",
+    "窗口/工具栏",
+    "预览窗格"
+   ],
+   "test": "1"
+  },
+  {
+   "key": "star_asked",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "安装/集成",
+    "性能",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "donate_next_ms",
+   "type": "i64",
+   "default": "0",
+   "scenes": [
+    "安装/集成"
+   ],
+   "test": "1"
+  },
+  {
+   "key": "donate_never",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "安装/集成",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "donate_seen",
+   "type": "u32",
+   "default": "0",
+   "scenes": [
+    "安装/集成",
+    "窗口/工具栏"
+   ],
+   "test": "1"
+  },
+  {
+   "key": "tips_done",
+   "type": "Vec<String>",
+   "default": "Vec::new()",
+   "scenes": [
+    "其他"
+   ],
+   "test": "[\"__probe__\"]"
+  },
+  {
+   "key": "adaptive_offered",
+   "type": "bool",
+   "default": "false",
+   "scenes": [],
+   "test": "true"
+  },
+  {
+   "key": "background_offered",
+   "type": "bool",
+   "default": "false",
+   "scenes": [],
+   "test": "true"
+  },
+  {
+   "key": "background_notice_due",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "show_extensions",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "文件夹视图",
+    "窗口/工具栏"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "show_file_icons",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "文件夹视图"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "hide_shortcut_extensions",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "dialog_windows_apps",
+   "type": "Vec<String>",
+   "default": "Vec::new()",
+   "scenes": [
+    "其他",
+    "打开/保存对话框"
+   ],
+   "test": "[\"__probe__\"]"
+  },
+  {
+   "key": "date_format",
+   "type": "DatePref",
+   "default": "DatePref::Application",
+   "scenes": [
+    "其他"
+   ],
+   "test": "\"system\""
+  },
+  {
+   "key": "startup",
+   "type": "StartupPref",
+   "default": "StartupPref::Continue",
+   "scenes": [
+    "主题",
+    "其他",
+    "启动",
+    "安装/集成",
+    "导航",
+    "打开/保存对话框",
+    "搜索",
+    "窗口/工具栏",
+    "预览窗格"
+   ],
+   "test": "\"newtab\""
+  },
+  {
+   "key": "startup_pages",
+   "type": "Vec<String>",
+   "default": "Vec::new()",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "[\"__probe__\"]"
+  },
+  {
+   "key": "focus_new_tab",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "文件夹视图",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "reuse_existing_tab",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "reuse_home_tab",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "middle_click_new_tab",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "new_tab_opens",
+   "type": "NewTabOpens",
+   "default": "NewTabOpens::Home",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "\"current\""
+  },
+  {
+   "key": "new_tab_folder",
+   "type": "String",
+   "default": "String::new()",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "\"__probe__\""
+  },
+  {
+   "key": "last_tab_close",
+   "type": "LastTabClose",
+   "default": "LastTabClose::Window",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "\"home\""
+  },
+  {
+   "key": "tab_close_buttons",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "tabs_reach_top",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "menu_side_buttons",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "menu_show_all",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "右键菜单"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "new_tab_address",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "backspace_to_parent",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "文件夹视图",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "ctrl_number_tabs",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "ctrl_9_last_tab",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "pages_in_new_tab",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "item_hover_details",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "launch_in_new_window",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "sessions_in_this_window",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "dual_pane_new_tabs",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "reveal_single_pane",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "dual_pane_close",
+   "type": "DualPaneClose",
+   "default": "DualPaneClose::Right",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "\"left\""
+  },
+  {
+   "key": "dual_pane_vertical",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "窗口/工具栏",
+    "预览窗格"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "dual_pane_paths",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "dual_pane_tab_titles",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "dual_pane_split",
+   "type": "f32",
+   "default": "0.5",
+   "scenes": [
+    "窗口/工具栏"
+   ],
+   "test": "1.5"
+  },
+  {
+   "key": "smooth_scroll",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "show_scrollbar",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "scrollbar_always",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "icon_theme",
+   "type": "IconThemePref",
+   "default": "IconThemePref::Windows",
+   "scenes": [
+    "侧边栏",
+    "其他",
+    "启动",
+    "文件夹视图",
+    "窗口/工具栏"
+   ],
+   "test": "\"freedesktop\""
+  },
+  {
+   "key": "icon_theme_pack",
+   "type": "String",
+   "default": "String::new()",
+   "scenes": [
+    "其他",
+    "文件夹视图",
+    "窗口/工具栏"
+   ],
+   "test": "\"__probe__\""
+  },
+  {
+   "key": "animations",
+   "type": "AnimPref",
+   "default": "AnimPref::System",
+   "scenes": [
+    "主题",
+    "传输",
+    "侧边栏",
+    "其他",
+    "文件夹视图",
+    "状态栏",
+    "玻璃/渲染",
+    "窗口/工具栏"
+   ],
+   "test": "\"on\""
+  },
+  {
+   "key": "windows_file_explorer_theme",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "主题",
+    "侧边栏",
+    "其他",
+    "右键菜单",
+    "文件夹视图",
+    "状态栏",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "menu_material",
+   "type": "MenuMaterial",
+   "default": "MenuMaterial::default()",
+   "scenes": [
+    "其他",
+    "手机/传输",
+    "状态栏"
+   ],
+   "test": "\"automatic\""
+  },
+  {
+   "key": "compact_window",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "主题",
+    "其他",
+    "窗口/工具栏",
+    "预览窗格"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "explorer_metrics",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "主题",
+    "其他",
+    "文件夹视图",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "card_name_weight",
+   "type": "u8",
+   "default": "1",
+   "scenes": [],
+   "test": "2"
+  },
+  {
+   "key": "address_history",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "record_folder_history",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "compact_menus",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "玻璃/渲染"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "commandbar_over_list",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "commandbar_on_home",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "commandbar_on_home_explorer_look",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "picker_search_everywhere",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "command_bar_height",
+   "type": "u8",
+   "default": "0",
+   "scenes": [
+    "主题",
+    "其他"
+   ],
+   "test": "1"
+  },
+  {
+   "key": "compact_items",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "alternating_rows",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "heatmap",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "右键菜单",
+    "文件夹视图"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "tile_name_lines",
+   "type": "u8",
+   "default": "2",
+   "scenes": [
+    "文件夹视图"
+   ],
+   "test": "3"
+  },
+  {
+   "key": "tile_size_line",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "文件夹视图"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "card_fact_type",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "文件夹视图"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "card_fact_size",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "文件夹视图"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "card_fact_date",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "文件夹视图"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "card_fact_folder",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "文件夹视图"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "video_badge",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "video_badge_corner",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "thumb_app_badge",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "backdrop",
+   "type": "BackdropPref",
+   "default": "BackdropPref::Mica",
+   "scenes": [
+    "主题",
+    "其他",
+    "启动",
+    "手机/传输",
+    "搜索",
+    "状态栏",
+    "玻璃/渲染",
+    "窗口/工具栏"
+   ],
+   "test": "\"micaalt\""
+  },
+  {
+   "key": "solid_cleartype",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "主题",
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "tint",
+   "type": "Option<u32>",
+   "default": "None",
+   "scenes": [
+    "主题",
+    "其他",
+    "启动",
+    "搜索",
+    "文件夹视图",
+    "玻璃/渲染",
+    "窗口/工具栏"
+   ],
+   "test": "8"
+  },
+  {
+   "key": "background_opacity",
+   "type": "f32",
+   "default": "0.2",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "1.2"
+  },
+  {
+   "key": "hg_freeze_behind",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "font",
+   "type": "Option<String>",
+   "default": "None",
+   "scenes": [
+    "其他",
+    "右键菜单",
+    "启动",
+    "性能",
+    "文件夹视图",
+    "状态栏",
+    "预览窗格"
+   ],
+   "test": "\"__probe__\""
+  },
+  {
+   "key": "text_percent",
+   "type": "u16",
+   "default": "100",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "101"
+  },
+  {
+   "key": "seasonal_decor",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "seasonal_notice",
+   "type": "String",
+   "default": "String::new()",
+   "scenes": [],
+   "test": "\"__probe__\""
+  },
+  {
+   "key": "seasonal_strip_seen",
+   "type": "String",
+   "default": "String::new()",
+   "scenes": [
+    "其他"
+   ],
+   "test": "\"__probe__\""
+  },
+  {
+   "key": "show_toolbar",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "右键菜单",
+    "窗口/工具栏"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "show_statusbar",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "statusbar_media_duration",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "sync_layout",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "右键菜单",
+    "文件夹视图"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "default_sort_desc",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "default_group",
+   "type": "String",
+   "default": "\"none\".into()",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "\"__probe__\""
+  },
+  {
+   "key": "folders_first",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "启动",
+    "文件夹视图"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "files_first",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "右键菜单",
+    "启动",
+    "文件夹视图"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "show_system_files",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "侧边栏",
+    "其他",
+    "启动",
+    "文件夹视图"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "show_dot_files",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "侧边栏",
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "show_thumbnails",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "list_thumbnails",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "bookmarks_bar",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "bookmarks_live_drag",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "bookmarks_bar_tab_height",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "show_overlays",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "show_checkboxes",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "state_api",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "启动"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "single_click",
+   "type": "ClickPref",
+   "default": "ClickPref::Never",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "\"folders\""
+  },
+  {
+   "key": "open_folders_in_new_tab",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "confirm_delete",
+   "type": "DeletePref",
+   "default": "DeletePref::PermanentOnly",
+   "scenes": [
+    "其他",
+    "文件操作"
+   ],
+   "test": "\"always\""
+  },
+  {
+   "key": "delete_to_bin",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "文件操作"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "warn_extension_change",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "文件操作"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "fix_name_characters",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "文件操作",
+    "窗口/工具栏"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "rename_several_in_place",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "select_on_hover",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "tabs_fit_names",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "list_columns_first",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "list_item_width",
+   "type": "u8",
+   "default": "6",
+   "scenes": [
+    "文件夹视图"
+   ],
+   "test": "7"
+  },
+  {
+   "key": "ctrl_wheel_layouts",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "ctrl_wheel_scrolls",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "recent_arrivals",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "tab_shows_path",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "catch_explorer_windows",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "安装/集成"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "theme_folder",
+   "type": "String",
+   "default": "String::new()",
+   "scenes": [
+    "传输",
+    "其他"
+   ],
+   "test": "\"__probe__\""
+  },
+  {
+   "key": "tab_terminal_button",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "type_to_filter",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "filter_arrow_navigation",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "type_to_search",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "double_click_up",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "row_selection_box",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "select_previous_on_up",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "decimal_sizes",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "binary_prefixes",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "calculate_folder_sizes",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "preview_folder_size_on_request",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "预览窗格"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "folder_sizes_on_network",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "folder_sizes_everything",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "duplicates_min_mb",
+   "type": "u32",
+   "default": "1",
+   "scenes": [
+    "其他"
+   ],
+   "test": "2"
+  },
+  {
+   "key": "folder_size_on_disk",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "文件夹视图",
+    "预览窗格"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "fast_file_ops",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "状态栏"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "fast_recycle",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "状态栏"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "recycle_auto_clean_days",
+   "type": "u32",
+   "default": "0",
+   "scenes": [
+    "其他"
+   ],
+   "test": "1"
+  },
+  {
+   "key": "copy_verify",
+   "type": "CopyVerify",
+   "default": "CopyVerify::Off",
+   "scenes": [
+    "其他",
+    "状态栏"
+   ],
+   "test": "\"quick\""
+  },
+  {
+   "key": "wsl_drop_zone",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "状态栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "copy_speed_limit",
+   "type": "u32",
+   "default": "0",
+   "scenes": [
+    "其他",
+    "状态栏"
+   ],
+   "test": "1"
+  },
+  {
+   "key": "transfer_progress",
+   "type": "TransferProgress",
+   "default": "TransferProgress::StatusBar",
+   "scenes": [
+    "其他",
+    "状态栏",
+    "窗口/工具栏"
+   ],
+   "test": "\"floatingcard\""
+  },
+  {
+   "key": "status_clear_hours",
+   "type": "u32",
+   "default": "0",
+   "scenes": [
+    "其他",
+    "状态栏"
+   ],
+   "test": "1"
+  },
+  {
+   "key": "thumb_cache_mb",
+   "type": "Option<u32>",
+   "default": "None",
+   "scenes": [
+    "其他"
+   ],
+   "test": "8"
+  },
+  {
+   "key": "thumb_disk_cache",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "thumb_disk_mb",
+   "type": "Option<u32>",
+   "default": "None",
+   "scenes": [
+    "其他"
+   ],
+   "test": "8"
+  },
+  {
+   "key": "show_libraries",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "sidebar_user_folders",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "hd_pinned_top",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "hd_own_window",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "sidebar_bin_in_list",
+   "type": "bool",
+   "default": "false",
+   "scenes": [],
+   "test": "true"
+  },
+  {
+   "key": "sidebar_recycle_place",
+   "type": "SidebarRecyclePlace",
+   "default": "SidebarRecyclePlace::Bottom",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "\"list\""
+  },
+  {
+   "key": "addons_auto_update",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "sidebar_drive_space",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "sidebar_drive_bars",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "sidebar_drive_free",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "sidebar_network_drives_apart",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "sidebar_tree",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "侧边栏",
+    "其他",
+    "文件夹视图",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "sidebar_tree_follow",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "侧边栏",
+    "其他"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "address_commands",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "address_real_names",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "browse_archives",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "右键菜单",
+    "文件夹视图"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "archives_external",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "archives_open_in",
+   "type": "ArchiveOpen",
+   "default": "ArchiveOpen::Here",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "\"new_tab\""
+  },
+  {
+   "key": "quick_compress",
+   "type": "QuickCompress",
+   "default": "QuickCompress::Zip",
+   "scenes": [
+    "其他",
+    "右键菜单"
+   ],
+   "test": "\"menu\""
+  },
+  {
+   "key": "quick_extract",
+   "type": "QuickExtract",
+   "default": "QuickExtract::Named",
+   "scenes": [
+    "其他",
+    "右键菜单"
+   ],
+   "test": "\"menu\""
+  },
+  {
+   "key": "plain_drag",
+   "type": "PlainDrag",
+   "default": "PlainDrag::Auto",
+   "scenes": [
+    "其他"
+   ],
+   "test": "\"move\""
+  },
+  {
+   "key": "spring_folders",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "own_thumbnails",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "open_after_extract",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "状态栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "search_index",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "性能",
+    "文件夹视图"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "name_index",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "右键菜单",
+    "性能",
+    "搜索"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "index_excluded",
+   "type": "Vec<String>",
+   "default": "Vec::new()",
+   "scenes": [
+    "其他",
+    "右键菜单"
+   ],
+   "test": "[\"__probe__\"]"
+  },
+  {
+   "key": "index_hard_drives",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "index_drives",
+   "type": "Vec<String>",
+   "default": "Vec::new()",
+   "scenes": [
+    "其他"
+   ],
+   "test": "[\"__probe__\"]"
+  },
+  {
+   "key": "index_clouds",
+   "type": "Vec<String>",
+   "default": "Vec::new()",
+   "scenes": [
+    "其他"
+   ],
+   "test": "[\"__probe__\"]"
+  },
+  {
+   "key": "ide_button",
+   "type": "IdePref",
+   "default": "IdePref::GitRepos",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "\"always\""
+  },
+  {
+   "key": "ide_path",
+   "type": "String",
+   "default": "String::new()",
+   "scenes": [
+    "传输",
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "\"__probe__\""
+  },
+  {
+   "key": "terminal_path",
+   "type": "String",
+   "default": "String::new()",
+   "scenes": [
+    "传输",
+    "其他"
+   ],
+   "test": "\"__probe__\""
+  },
+  {
+   "key": "terminal_profile",
+   "type": "String",
+   "default": "String::new()",
+   "scenes": [
+    "传输",
+    "其他"
+   ],
+   "test": "\"__probe__\""
+  },
+  {
+   "key": "text_editor_path",
+   "type": "String",
+   "default": "String::new()",
+   "scenes": [
+    "传输",
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "\"__probe__\""
+  },
+  {
+   "key": "git_path",
+   "type": "String",
+   "default": "String::new()",
+   "scenes": [
+    "传输",
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "\"__probe__\""
+  },
+  {
+   "key": "git_integration",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "show_flatten",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他",
+    "右键菜单",
+    "窗口/工具栏"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "quick_search",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "启动",
+    "搜索",
+    "窗口/工具栏"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "quick_search_keys",
+   "type": "String",
+   "default": "\"alt-space\".into()",
+   "scenes": [
+    "其他",
+    "搜索"
+   ],
+   "test": "\"__probe__\""
+  },
+  {
+   "key": "web_search",
+   "type": "WebSearch",
+   "default": "WebSearch::Google",
+   "scenes": [
+    "其他",
+    "搜索"
+   ],
+   "test": "\"bing\""
+  },
+  {
+   "key": "quick_search_bookmarks",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "搜索"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "quick_search_recent",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "搜索"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "palette_folder_history",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "snip_autosave",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "其他"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "ferry_enabled",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "手机/传输"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "ferry_visibility",
+   "type": "FerryVisibility",
+   "default": "FerryVisibility::Trusted",
+   "scenes": [
+    "手机/传输"
+   ],
+   "test": "\"off\""
+  },
+  {
+   "key": "ferry_name",
+   "type": "String",
+   "default": "String::new()",
+   "scenes": [
+    "传输",
+    "手机/传输"
+   ],
+   "test": "\"__probe__\""
+  },
+  {
+   "key": "ferry_inbox",
+   "type": "String",
+   "default": "String::new()",
+   "scenes": [
+    "传输",
+    "手机/传输"
+   ],
+   "test": "\"__probe__\""
+  },
+  {
+   "key": "hd_downloads",
+   "type": "String",
+   "default": "String::new()",
+   "scenes": [
+    "其他"
+   ],
+   "test": "\"__probe__\""
+  },
+  {
+   "key": "ferry_auto_accept_trusted",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "手机/传输"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "phone_enabled",
+   "type": "bool",
+   "default": "false",
+   "scenes": [
+    "手机/传输"
+   ],
+   "test": "true"
+  },
+  {
+   "key": "phone_inbox",
+   "type": "String",
+   "default": "String::new()",
+   "scenes": [
+    "手机/传输"
+   ],
+   "test": "\"__probe__\""
+  },
+  {
+   "key": "phone_date_folders",
+   "type": "bool",
+   "default": "true",
+   "scenes": [
+    "手机/传输"
+   ],
+   "test": "false"
+  },
+  {
+   "key": "phone_shared_dir",
+   "type": "String",
+   "default": "String::new()",
+   "scenes": [
+    "手机/传输"
+   ],
+   "test": "\"__probe__\""
+  },
+  {
+   "key": "phone_host",
+   "type": "String",
+   "default": "String::new()",
+   "scenes": [
+    "手机/传输"
+   ],
+   "test": "\"__probe__\""
+  },
+  {
+   "key": "phone_port",
+   "type": "u16",
+   "default": "0",
+   "scenes": [
+    "手机/传输"
+   ],
+   "test": "1"
+  },
+  {
+   "key": "phone_board_auto_clip",
+   "type": "bool",
+   "default": "false",
+   "scenes": [],
+   "test": "true"
+  },
+  {
+   "key": "adb_save_dir",
+   "type": "String",
+   "default": "String::new()",
+   "scenes": [
+    "手机/传输"
+   ],
+   "test": "\"__probe__\""
+  }
+ ],
+ "manual": [
+  {
+   "key": "language",
+   "type": "Lang",
+   "default": "Lang::System",
+   "scenes": [
+    "主题",
+    "传输",
+    "其他",
+    "右键菜单",
+    "启动",
+    "导航",
+    "性能",
+    "打开/保存对话框",
+    "托盘",
+    "搜索",
+    "文件夹视图",
+    "文件操作",
+    "状态栏",
+    "窗口/工具栏",
+    "预览窗格"
+   ]
+  },
+  {
+   "key": "view_prefs",
+   "type": "ViewPrefTable",
+   "default": "ViewPrefTable::default()",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ]
+  },
+  {
+   "key": "picker_size",
+   "type": "Option<[u16; 2]>",
+   "default": "None",
+   "scenes": [
+    "打开/保存对话框",
+    "窗口/工具栏"
+   ]
+  },
+  {
+   "key": "sidebar_width",
+   "type": "f32",
+   "default": "DEFAULT_SIDEBAR_WIDTH",
+   "scenes": [
+    "窗口/工具栏"
+   ]
+  },
+  {
+   "key": "drive_places",
+   "type": "Vec<std::path::PathBuf>",
+   "default": "Vec::new()",
+   "scenes": [
+    "其他",
+    "右键菜单",
+    "窗口/工具栏"
+   ]
+  },
+  {
+   "key": "drive_place_icons",
+   "type": "Vec<(std::path::PathBuf",
+   "default": "Vec::new()",
+   "scenes": [
+    "其他"
+   ]
+  },
+  {
+   "key": "toolbar_commands",
+   "type": "Vec<crate::quick_commands::QuickCommand>",
+   "default": "Vec::new()",
+   "scenes": [
+    "传输",
+    "其他",
+    "窗口/工具栏"
+   ]
+  },
+  {
+   "key": "preview_position",
+   "type": "rf_core::previewpane::PreviewPos",
+   "default": "rf_core::previewpane::PreviewPos::Right",
+   "scenes": [
+    "其他",
+    "窗口/工具栏",
+    "预览窗格"
+   ]
+  },
+  {
+   "key": "props_size",
+   "type": "Option<[f32; 2]>",
+   "default": "None",
+   "scenes": [
+    "其他"
+   ]
+  },
+  {
+   "key": "preview_height",
+   "type": "f32",
+   "default": "rf_core::previewpane::BOTTOM_DEFAULT_H",
+   "scenes": [
+    "窗口/工具栏",
+    "预览窗格"
+   ]
+  },
+  {
+   "key": "session_panes",
+   "type": "Vec<SessionPane>",
+   "default": "Vec::new()",
+   "scenes": [
+    "传输",
+    "窗口/工具栏"
+   ]
+  },
+  {
+   "key": "session_tab_marks",
+   "type": "Vec<SessionTabMark>",
+   "default": "Vec::new()",
+   "scenes": [
+    "传输",
+    "窗口/工具栏"
+   ]
+  },
+  {
+   "key": "saved_sessions",
+   "type": "Vec<NamedSession>",
+   "default": "Vec::new()",
+   "scenes": [
+    "传输",
+    "窗口/工具栏"
+   ]
+  },
+  {
+   "key": "pinned",
+   "type": "Option<Vec<PathBuf>>",
+   "default": "None",
+   "scenes": [
+    "传输",
+    "侧边栏",
+    "其他",
+    "右键菜单",
+    "启动",
+    "安装/集成",
+    "手机/传输",
+    "打开/保存对话框",
+    "文件夹视图",
+    "文件操作",
+    "状态栏",
+    "窗口/工具栏"
+   ]
+  },
+  {
+   "key": "folder_aliases",
+   "type": "std::collections::BTreeMap<String",
+   "default": "Default::default()",
+   "scenes": [
+    "其他"
+   ]
+  },
+  {
+   "key": "corners",
+   "type": "Option<CornersPref>",
+   "default": "Some(CornersPref::System)",
+   "scenes": [
+    "主题",
+    "其他",
+    "启动",
+    "搜索",
+    "玻璃/渲染",
+    "窗口/工具栏"
+   ]
+  },
+  {
+   "key": "square_corners",
+   "type": "bool",
+   "default": "CornersPref::System.square()",
+   "scenes": [
+    "主题",
+    "其他",
+    "玻璃/渲染"
+   ]
+  },
+  {
+   "key": "open_rules",
+   "type": "Vec<rf_core::openrules::OpenRule>",
+   "default": "Vec::new()",
+   "scenes": [
+    "传输",
+    "其他"
+   ]
+  },
+  {
+   "key": "keybindings",
+   "type": "std::collections::BTreeMap<String",
+   "default": "Default::default()",
+   "scenes": [
+    "其他"
+   ]
+  },
+  {
+   "key": "dialog_folders",
+   "type": "std::collections::BTreeMap<String",
+   "default": "Default::default()",
+   "scenes": [
+    "传输",
+    "其他",
+    "打开/保存对话框"
+   ]
+  },
+  {
+   "key": "dialog_last_folders",
+   "type": "std::collections::BTreeMap<String",
+   "default": "Default::default()",
+   "scenes": [
+    "打开/保存对话框"
+   ]
+  },
+  {
+   "key": "window",
+   "type": "Option<[f32; 5]>",
+   "default": "None",
+   "scenes": [
+    "主题",
+    "传输",
+    "侧边栏",
+    "其他",
+    "右键菜单",
+    "启动",
+    "外壳集成",
+    "安装/集成",
+    "导航",
+    "工具栏",
+    "性能",
+    "手机/传输",
+    "打开/保存对话框",
+    "托盘",
+    "搜索",
+    "文件夹视图",
+    "文件操作",
+    "状态栏",
+    "玻璃/渲染",
+    "窗口/工具栏",
+    "预览窗格"
+   ]
+  },
+  {
+   "key": "window_display",
+   "type": "Option<(String",
+   "default": "None",
+   "scenes": [
+    "启动",
+    "窗口/工具栏"
+   ]
+  },
+  {
+   "key": "menu",
+   "type": "MenuPrefs",
+   "default": "MenuPrefs::default()",
+   "scenes": [
+    "主题",
+    "侧边栏",
+    "其他",
+    "右键菜单",
+    "启动",
+    "外壳集成",
+    "导航",
+    "工具栏",
+    "手机/传输",
+    "托盘",
+    "文件夹视图",
+    "文件操作",
+    "状态栏",
+    "玻璃/渲染",
+    "窗口/工具栏",
+    "预览窗格"
+   ]
+  },
+  {
+   "key": "convert_defaults",
+   "type": "std::collections::BTreeMap<String",
+   "default": "Default::default()",
+   "scenes": [
+    "其他",
+    "右键菜单",
+    "启动"
+   ]
+  },
+  {
+   "key": "background_image",
+   "type": "Option<PathBuf>",
+   "default": "None",
+   "scenes": [
+    "其他",
+    "窗口/工具栏"
+   ]
+  },
+  {
+   "key": "hg_frost",
+   "type": "u8",
+   "default": "HG_DEFAULT[0]",
+   "scenes": [
+    "其他"
+   ]
+  },
+  {
+   "key": "hg_tint",
+   "type": "u8",
+   "default": "HG_DEFAULT[1]",
+   "scenes": [
+    "其他"
+   ]
+  },
+  {
+   "key": "hg_refraction",
+   "type": "u8",
+   "default": "HG_DEFAULT[2]",
+   "scenes": [
+    "其他"
+   ]
+  },
+  {
+   "key": "hg_saturation",
+   "type": "u8",
+   "default": "HG_DEFAULT[3]",
+   "scenes": [
+    "其他"
+   ]
+  },
+  {
+   "key": "hg_surface",
+   "type": "u8",
+   "default": "HG_DEFAULT[4]",
+   "scenes": [
+    "主题",
+    "其他"
+   ]
+  },
+  {
+   "key": "default_sort",
+   "type": "rf_core::SortKey",
+   "default": "rf_core::SortKey::Name",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ]
+  },
+  {
+   "key": "columns",
+   "type": "ColumnPrefs",
+   "default": "ColumnPrefs::default()",
+   "scenes": [
+    "主题",
+    "其他",
+    "右键菜单",
+    "性能",
+    "手机/传输",
+    "文件夹视图",
+    "玻璃/渲染",
+    "预览窗格"
+   ]
+  },
+  {
+   "key": "windows_placeholder_icons",
+   "type": "PlaceholderIconsPref",
+   "default": "PlaceholderIconsPref::Off",
+   "scenes": [
+    "其他",
+    "文件夹视图"
+   ]
+  },
+  {
+   "key": "windows_preview_icons",
+   "type": "Option<PlaceholderIconsPref>",
+   "default": "None",
+   "scenes": [
+    "其他"
+   ]
+  },
+  {
+   "key": "copy_disk_kinds",
+   "type": "std::collections::BTreeMap<String",
+   "default": "Default::default()",
+   "scenes": [
+    "其他",
+    "状态栏"
+   ]
+  },
+  {
+   "key": "recycle_pin_position",
+   "type": "Option<usize>",
+   "default": "None",
+   "scenes": [
+    "窗口/工具栏"
+   ]
+  },
+  {
+   "key": "quick_search_file_limit",
+   "type": "usize",
+   "default": "crate::quick_search::DEFAULT_FILE_RESULT_LIMIT",
+   "scenes": [
+    "其他"
+   ]
+  }
+ ]
+}
