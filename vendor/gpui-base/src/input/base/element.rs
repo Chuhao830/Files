@@ -2484,7 +2484,7 @@ impl<M: InputModeKind> TextElement<M> {
         // Files: a single unwrapped line (the Details/List/Small/Content rename box) uses the
         // same whole-line shaping as a single-line Input. Slicing it through the multi-line
         // wrapper map broke DirectWrite positioning after ~200 px, overlapping later glyphs.
-        if !state.soft_wrap && !display_text.contains('\n') {
+        if !state.soft_wrap && !display_text.to_string().contains('\n') {
             let text: SharedString = display_text.to_string().into();
             let aligned_runs = align_runs_to_char_boundaries(&text, runs);
             let line_runs = aligned_runs.as_deref().unwrap_or(runs);
