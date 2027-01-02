@@ -8175,15 +8175,7 @@ impl FolderView {
                 };
                 d.child(box_el)
             })
-            .when(selected && renaming_here, |d| {
-                d.child(
-                    div()
-                        .absolute()
-                        .inset(px(1.))
-                        .rounded(crate::theme::radius())
-                        .bg(p.selection),
-                )
-            })
+            // (while renaming, the edit box is the only frame: no selection fill/outline behind it, as in Explorer)
             // the keyboard focus walked off the selection (Ctrl+arrows): the outline alone
             .when(is_cursor && !selected && self.focus_walk, |d| {
                 d.child(
