@@ -54,7 +54,9 @@ $names = @(
   'D_另一个特别长的中文文件名_用来验证重命名编辑状态在各布局下的显示效果_最终版.xlsx',
   'E_Mixed_中文和English_很长的文件名_abcdefghijklmnopqrstuvwxyz_final.pptx',
   'F_0123456789_0123456789_0123456789_0123456789_0123456789.txt',
-  'G_readme.txt', 'H_long_name_without_extension_many_words_for_truncation_check', 'I_short2.txt'
+  'G_readme.txt', 'H_long_name_without_extension_many_words_for_truncation_check', 'I_short2.txt',
+  'J_mid_len_filename_about_fifty_characters_long.docx',
+  'K_extremely_long_filename_that_keeps_going_and_going_to_check_scrolling_and_suffix_preservation_in_the_details_rename_box_2026_final_reviewed_version_with_more_text_here.docx'
 )
 foreach ($n in $names) { [IO.File]::WriteAllBytes((Join-Path $sample $n), (New-Object byte[] 4096)) }
 for ($i = 1; $i -le 80; $i++) { [IO.File]::WriteAllBytes((Join-Path $listDir ("T{0:D3}.xlsx" -f $i)), (New-Object byte[] 4096)) }
@@ -124,6 +126,16 @@ foreach ($tag in @('details', 'tiles')) {
   Start-Sleep -Milliseconds 1200
   Save-Shot (Join-Path $out "files-$tag-rename-long.png")
   Log "$tag rename captured"
+}
+# Details rename at several lengths: no wrapped/overlapped glyphs and the suffix stays inside the box
+$lenNames = @('A_short.txt', 'C_medium_filename_for_layout_test.pdf', 'J_mid_len_filename_about_fifty_characters_long.docx', $longName, 'K_extremely_long_filename_that_keeps_going_and_going_to_check_scrolling_and_suffix_preservation_in_the_details_rename_box_2026_final_reviewed_version_with_more_text_here.docx')
+for ($li = 0; $li -lt $lenNames.Count; $li++) {
+  $cfg = New-Config "details-len$li" $sample $modeDefs['details']
+  Start-Files $cfg "/select,`"$(Join-Path $sample $lenNames[$li])`"" "details-len$li" | Out-Null
+  [System.Windows.Forms.SendKeys]::SendWait('{F2}')
+  Start-Sleep -Milliseconds 1000
+  Save-Shot (Join-Path $out "files-details-rename-len$li.png")
+  Log "details rename length $li captured"
 }
 $cfg = New-Config 'list' $listDir $modeDefs['list']
 Start-Files $cfg "/select,`"$(Join-Path $listDir 'T037.xlsx')`"" 'list' | Out-Null
