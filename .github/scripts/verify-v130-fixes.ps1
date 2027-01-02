@@ -149,6 +149,14 @@ $cfg = New-Config 'list' $listDir $modeDefs['list']
 Start-Files $cfg "/select,`"$(Join-Path $listDir 'T037.xlsx')`"" 'list' | Out-Null
 Save-Shot (Join-Path $out 'files-list-select.png')
 Log 'list select captured'
+# diagnostic: long text in a single-line Input (search box)
+Start-Files $cfg "`"$listDir`"" 'search-long' | Out-Null
+[System.Windows.Forms.SendKeys]::SendWait('^f')
+Start-Sleep -Milliseconds 400
+[System.Windows.Forms.SendKeys]::SendWait($longName)
+Start-Sleep -Milliseconds 800
+Save-Shot (Join-Path $out 'files-search-long.png')
+Log 'search long captured'
 
 # 4: icon grids wheel scroll
 foreach ($tag in @('extra_large', 'large', 'medium')) {
