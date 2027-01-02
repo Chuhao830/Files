@@ -150,4 +150,135 @@ foreach ($tag in @('extra_large', 'large', 'medium')) {
   Log "$tag wheel scroll screenshot diff samples: $diff"
 }
 Get-Process Files -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+
+# ---------------------------------------------------------------- Explorer reference captures
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$adv = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+Set-ItemProperty -Path $adv -Name UseCompactMode -Value 1 -Type DWord
+Set-ItemProperty -Path $adv -Name HideFileExt -Value 0 -Type DWord
+Get-Process explorer -ErrorAction SilentlyContinue | Stop-Process -Force
+Start-Sleep -Seconds 2
+if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }
+Start-Sleep -Seconds 3
+$shell = New-Object -ComObject Shell.Application
+$shell.Open($listDir)
+$ew = $null
+for ($i = 0; $i -lt 40 -and -not $ew; $i++) {
+  $ew = $shell.Windows() | Where-Object { $_.LocationURL -like '*cmpfix/list*' } | Select-Object -First 1
+  if (-not $ew) { Start-Sleep -Milliseconds 500 }
+}
+if (-not $ew) { throw 'Explorer list window not found' }
+$eh = [IntPtr]$ew.HWND
+[Win32.VNative]::SetForegroundWindow($eh) | Out-Null
+[Win32.VNative]::MoveWindow($eh, 0, 0, $winW, $winH, $true) | Out-Null
+Start-Sleep -Seconds 1
+$ew.Document.CurrentViewMode = 4
+[Win32.VNative]::SetForegroundWindow($eh) | Out-Null
+Start-Sleep -Seconds 2
+$rootEl = [System.Windows.Automation.AutomationElement]::FromHandle($eh)
+$cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, 'T037.xlsx')
+$el = $rootEl.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
+if (-not $el) { throw 'Explorer T037.xlsx not found' }
+$r = $el.Current.BoundingRectangle
+[Win32.VNative]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) | Out-Null
+Start-Sleep -Milliseconds 150
+[Win32.VNative]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+[Win32.VNative]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+Start-Sleep -Milliseconds 900
+Save-Shot (Join-Path $out 'explorer-list-select.png')
+Log 'explorer list select captured'
+
+# Explorer rename reference in Details and Tiles, from the same sample folder
+try { $ew.Quit() } catch {}
+Start-Sleep -Seconds 1
+$shell.Open($sample)
+$ew = $null
+for ($i = 0; $i -lt 40 -and -not $ew; $i++) {
+  $ew = $shell.Windows() | Where-Object { $_.LocationURL -like '*cmpfix/sample*' } | Select-Object -First 1
+  if (-not $ew) { Start-Sleep -Milliseconds 500 }
+}
+if (-not $ew) { throw 'Explorer sample window not found' }
+$eh = [IntPtr]$ew.HWND
+[Win32.VNative]::SetForegroundWindow($eh) | Out-Null
+[Win32.VNative]::MoveWindow($eh, 0, 0, $winW, $winH, $true) | Out-Null
+Start-Sleep -Seconds 1
+foreach ($mode in @(@{ Name = 'details'; Fvm = 4 }, @{ Name = 'tiles'; Fvm = 6 })) {
+  $ew.Document.CurrentViewMode = [int]$mode.Fvm
+  [Win32.VNative]::SetForegroundWindow($eh) | Out-Null
+  Start-Sleep -Milliseconds 1800
+  $rootEl = [System.Windows.Automation.AutomationElement]::FromHandle($eh)
+  $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $longName)
+  $el = $rootEl.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
+  if (-not $el) { throw "Explorer item not found: $($mode.Name)" }
+  $r = $el.Current.BoundingRectangle
+  [Win32.VNative]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) | Out-Null
+  Start-Sleep -Milliseconds 150
+  [Win32.VNative]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+  [Win32.VNative]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+  Start-Sleep -Milliseconds 400
+  [Win32.VNative]::SetForegroundWindow($eh) | Out-Null
+  [System.Windows.Forms.SendKeys]::SendWait('{F2}')
+  Start-Sleep -Milliseconds 1000
+  Save-Shot (Join-Path $out "explorer-$($mode.Name)-rename-long.png")
+  Log "explorer $($mode.Name) rename captured"
+  [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+  Start-Sleep -Milliseconds 500
+}
+try { $ew.Quit() } catch {}
+
+# ---------------------------------------------------------------- compose comparison sheets
+function Compose-Pair([string]$Title, [string]$Left, [string]$Right, [string]$OutPath) {
+  $headerH = 44; $labelH = 34; $W = $winW * 2; $H = $headerH + $labelH + $winH
+  $bmp = New-Object System.Drawing.Bitmap $W, $H
+  $g = [System.Drawing.Graphics]::FromImage($bmp)
+  try {
+    $g.Clear([System.Drawing.Color]::FromArgb(243, 243, 243))
+    $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::ClearTypeGridFit
+    $fh = New-Object System.Drawing.Font('Segoe UI', 15, [System.Drawing.FontStyle]::Bold)
+    $fl = New-Object System.Drawing.Font('Segoe UI', 11, [System.Drawing.FontStyle]::Bold)
+    $sf = New-Object System.Drawing.StringFormat; $sf.Alignment = [System.Drawing.StringAlignment]::Center; $sf.LineAlignment = [System.Drawing.StringAlignment]::Center
+    $sfl = New-Object System.Drawing.StringFormat; $sfl.LineAlignment = [System.Drawing.StringAlignment]::Center
+    $g.FillRectangle([System.Drawing.Brushes]::Black, 0, 0, $W, $headerH)
+    $g.DrawString('Windows Explorer', $fh, [System.Drawing.Brushes]::White, (New-Object System.Drawing.RectangleF 0, 0, $winW, $headerH), $sf)
+    $g.DrawString('Files v1.3.0 (fixed)', $fh, [System.Drawing.Brushes]::White, (New-Object System.Drawing.RectangleF $winW, 0, $winW, $headerH), $sf)
+    $g.FillRectangle((New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(225,228,232))), 0, $headerH, $W, $labelH)
+    $g.DrawString($Title, $fl, [System.Drawing.Brushes]::Black, (New-Object System.Drawing.RectangleF 14, $headerH, $W - 28, $labelH), $sfl)
+    $a = [System.Drawing.Image]::FromFile($Left); $b = [System.Drawing.Image]::FromFile($Right)
+    try { $g.DrawImageUnscaled($a, 0, $headerH + $labelH); $g.DrawImageUnscaled($b, $winW, $headerH + $labelH) } finally { $a.Dispose(); $b.Dispose() }
+    $pen = New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb(150,150,150)), 1
+    $g.DrawLine($pen, $winW, $headerH + $labelH, $winW, $H); $pen.Dispose()
+  } finally { $g.Dispose() }
+  $bmp.Save($OutPath, [System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
+}
+function Compose-Scroll([string]$Layout, [string]$Before, [string]$After, [string]$OutPath) {
+  $W = $winW * 2; $headerH = 40; $H = 3 * 40 + 2 * $winH
+  $bmp = New-Object System.Drawing.Bitmap $W, $H
+  $g = [System.Drawing.Graphics]::FromImage($bmp)
+  try {
+    $g.Clear([System.Drawing.Color]::FromArgb(243,243,243))
+    $fl = New-Object System.Drawing.Font('Segoe UI', 12, [System.Drawing.FontStyle]::Bold)
+    $sfl = New-Object System.Drawing.StringFormat; $sfl.LineAlignment = [System.Drawing.StringAlignment]::Center
+    $y = 0
+    $g.FillRectangle([System.Drawing.Brushes]::Black, 0, $y, $W, $headerH)
+    $sf = New-Object System.Drawing.StringFormat; $sf.Alignment = [System.Drawing.StringAlignment]::Center; $sf.LineAlignment = [System.Drawing.StringAlignment]::Center
+    $g.DrawString($Layout, (New-Object System.Drawing.Font('Segoe UI', 13, [System.Drawing.FontStyle]::Bold)), [System.Drawing.Brushes]::White, (New-Object System.Drawing.RectangleF 0, $y, $W, $headerH), $sf)
+    $y += $headerH
+    foreach ($pair in @(@('before scrolling', $Before), @('after mouse wheel ×8', $After))) {
+      $g.FillRectangle((New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(225,228,232))), 0, $y, $W, 40)
+      $g.DrawString($pair[0], $fl, [System.Drawing.Brushes]::Black, (New-Object System.Drawing.RectangleF 14, $y, $W - 28, 40), $sfl)
+      $y += 40
+      $img = [System.Drawing.Image]::FromFile($pair[1])
+      try { $g.DrawImageUnscaled($img, 0, $y) } finally { $img.Dispose() }
+      $y += $winH
+    }
+  } finally { $g.Dispose() }
+  $bmp.Save($OutPath, [System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
+}
+
+Compose-Pair 'Details — rename editing — long filename' (Join-Path $out 'explorer-details-rename-long.png') (Join-Path $out 'files-details-rename-long.png') (Join-Path $out 'compare-details-rename.png')
+Compose-Pair 'Tiles — rename editing — long filename (wrapped lines centered)' (Join-Path $out 'explorer-tiles-rename-long.png') (Join-Path $out 'files-tiles-rename-long.png') (Join-Path $out 'compare-tiles-rename.png')
+Compose-Pair 'List — selected item — icon inset and selection box' (Join-Path $out 'explorer-list-select.png') (Join-Path $out 'files-list-select.png') (Join-Path $out 'compare-list-select.png')
+foreach ($tag in @('extra_large', 'large', 'medium')) {
+  Compose-Scroll $tag (Join-Path $out "files-$tag-before.png") (Join-Path $out "files-$tag-after.png") (Join-Path $out "compare-scroll-$tag.png")
+}
 Get-ChildItem -LiteralPath $out -File | Select-Object Name, Length
