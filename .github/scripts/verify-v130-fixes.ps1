@@ -149,6 +149,14 @@ $cfg = New-Config 'list' $listDir $modeDefs['list']
 Start-Files $cfg "/select,`"$(Join-Path $listDir 'T037.xlsx')`"" 'list' | Out-Null
 Save-Shot (Join-Path $out 'files-list-select.png')
 Log 'list select captured'
+$cfg = New-Config 'list-rename' $listDir $modeDefs['list']
+$lfw = Start-Files $cfg "/select,`"$(Join-Path $listDir 'T001.xlsx')`"" 'list-rename'
+[Win32.VNative]::SetForegroundWindow($lfw.MainWindowHandle) | Out-Null
+Start-Sleep -Milliseconds 500
+[System.Windows.Forms.SendKeys]::SendWait('{F2}')
+Start-Sleep -Milliseconds 1200
+Save-Shot (Join-Path $out 'files-list-rename.png')
+Log 'list rename captured'
 # diagnostic: long text in a single-line Input (search box)
 Start-Files $cfg "`"$listDir`"" 'search-long' | Out-Null
 [System.Windows.Forms.SendKeys]::SendWait('^f')
