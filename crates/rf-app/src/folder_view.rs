@@ -6072,7 +6072,9 @@ impl FolderView {
                 visible_rows
             },
         )
-        .with_sizing_behavior(ListSizingBehavior::Infer)
+        // (auto sizing: the list fills its flex slot and scrolls its full content height; Infer made the
+        // element as tall as every row, so there was nothing left for the wheel to scroll)
+        .with_sizing_behavior(ListSizingBehavior::Auto)
         .track_scroll(&vh)
         .flex_1()
         .min_h_0()

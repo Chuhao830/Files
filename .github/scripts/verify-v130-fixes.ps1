@@ -144,6 +144,8 @@ foreach ($tag in @('extra_large', 'large', 'medium')) {
     [Win32.VNative]::mouse_event(0x0800, 0, 0, -120, [UIntPtr]::Zero)
     Start-Sleep -Milliseconds 120
   }
+  # (park the pointer on the ribbon so a hover card cannot cover the scrolled rows)
+  [Win32.VNative]::SetCursorPos(400, 60) | Out-Null
   Start-Sleep -Milliseconds 1200
   Save-Shot $after
   $diff = Shot-Diff $before $after
@@ -172,21 +174,25 @@ $eh = [IntPtr]$ew.HWND
 [Win32.VNative]::SetForegroundWindow($eh) | Out-Null
 [Win32.VNative]::MoveWindow($eh, 0, 0, $winW, $winH, $true) | Out-Null
 Start-Sleep -Seconds 1
-$ew.Document.CurrentViewMode = 4
+# Explorer's own List view (FVM 3) — not Details (4) — with T037 selected through the shell document
+$ew.Document.CurrentViewMode = 3
 [Win32.VNative]::SetForegroundWindow($eh) | Out-Null
-Start-Sleep -Seconds 2
-$rootEl = [System.Windows.Automation.AutomationElement]::FromHandle($eh)
-$cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, 'T037.xlsx')
-$el = $rootEl.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
-if (-not $el) { throw 'Explorer T037.xlsx not found' }
-$r = $el.Current.BoundingRectangle
-[Win32.VNative]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) | Out-Null
-Start-Sleep -Milliseconds 150
-[Win32.VNative]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
-[Win32.VNative]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
-Start-Sleep -Milliseconds 900
+Start-Sleep -Seconds 3
+$doc = $ew.Document
+$it = $doc.Folder.ParseName('T037.xlsx')
+if ($it) {
+  $doc.SelectItem($it, 1)
+} else {
+  for ($k = 0; $k -lt $doc.Folder.Items().Count; $k++) {
+    $cand = $doc.Folder.Items().Item($k)
+    if ($cand.Name -eq 'T037.xlsx') { $doc.SelectItem($cand, 1); break }
+  }
+}
+[Win32.VNative]::SetCursorPos(400, 60) | Out-Null
+Start-Sleep -Milliseconds 1000
 Save-Shot (Join-Path $out 'explorer-list-select.png')
 Log 'explorer list select captured'
+
 
 # Explorer rename reference in Details and Tiles, from the same sample folder
 try { $ew.Quit() } catch {}
