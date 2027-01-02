@@ -142,11 +142,11 @@ foreach ($tag in @('extra_large', 'large', 'medium')) {
   Save-Shot $before
   for ($i = 0; $i -lt 8; $i++) {
     [Win32.VNative]::mouse_event(0x0800, 0, 0, -120, [UIntPtr]::Zero)
-    Start-Sleep -Milliseconds 120
+    Start-Sleep -Milliseconds 40
   }
-  # (park the pointer on the ribbon so a hover card cannot cover the scrolled rows)
-  [Win32.VNative]::SetCursorPos(400, 60) | Out-Null
-  Start-Sleep -Milliseconds 1200
+  # (move onto the sidebar so the hover card is dismissed while the scrollbar is still showing)
+  [Win32.VNative]::SetCursorPos(120, 500) | Out-Null
+  Start-Sleep -Milliseconds 350
   Save-Shot $after
   $diff = Shot-Diff $before $after
   Log "$tag wheel scroll screenshot diff samples: $diff"
@@ -245,10 +245,10 @@ function Compose-Pair([string]$Title, [string]$Left, [string]$Right, [string]$Ou
     $sf = New-Object System.Drawing.StringFormat; $sf.Alignment = [System.Drawing.StringAlignment]::Center; $sf.LineAlignment = [System.Drawing.StringAlignment]::Center
     $sfl = New-Object System.Drawing.StringFormat; $sfl.LineAlignment = [System.Drawing.StringAlignment]::Center
     $g.FillRectangle([System.Drawing.Brushes]::Black, 0, 0, $W, $headerH)
-    $g.DrawString('Windows Explorer', $fh, [System.Drawing.Brushes]::White, (New-Object System.Drawing.RectangleF 0, 0, $winW, $headerH), $sf)
-    $g.DrawString('Files v1.3.0 (fixed)', $fh, [System.Drawing.Brushes]::White, (New-Object System.Drawing.RectangleF $winW, 0, $winW, $headerH), $sf)
+    $g.DrawString('Windows Explorer', $fh, [System.Drawing.Brushes]::White, [System.Drawing.RectangleF]::new(0, 0, $winW, $headerH), $sf)
+    $g.DrawString('Files v1.3.0 (fixed)', $fh, [System.Drawing.Brushes]::White, [System.Drawing.RectangleF]::new($winW, 0, $winW, $headerH), $sf)
     $g.FillRectangle((New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(225,228,232))), 0, $headerH, $W, $labelH)
-    $g.DrawString($Title, $fl, [System.Drawing.Brushes]::Black, (New-Object System.Drawing.RectangleF 14, $headerH, $W - 28, $labelH), $sfl)
+    $g.DrawString($Title, $fl, [System.Drawing.Brushes]::Black, [System.Drawing.RectangleF]::new(14, $headerH, $W - 28, $labelH), $sfl)
     $a = [System.Drawing.Image]::FromFile($Left); $b = [System.Drawing.Image]::FromFile($Right)
     try { $g.DrawImageUnscaled($a, 0, $headerH + $labelH); $g.DrawImageUnscaled($b, $winW, $headerH + $labelH) } finally { $a.Dispose(); $b.Dispose() }
     $pen = New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb(150,150,150)), 1
@@ -267,11 +267,11 @@ function Compose-Scroll([string]$Layout, [string]$Before, [string]$After, [strin
     $y = 0
     $g.FillRectangle([System.Drawing.Brushes]::Black, 0, $y, $W, $headerH)
     $sf = New-Object System.Drawing.StringFormat; $sf.Alignment = [System.Drawing.StringAlignment]::Center; $sf.LineAlignment = [System.Drawing.StringAlignment]::Center
-    $g.DrawString($Layout, (New-Object System.Drawing.Font('Segoe UI', 13, [System.Drawing.FontStyle]::Bold)), [System.Drawing.Brushes]::White, (New-Object System.Drawing.RectangleF 0, $y, $W, $headerH), $sf)
+    $g.DrawString($Layout, (New-Object System.Drawing.Font('Segoe UI', 13, [System.Drawing.FontStyle]::Bold)), [System.Drawing.Brushes]::White, [System.Drawing.RectangleF]::new(0, $y, $W, $headerH), $sf)
     $y += $headerH
     foreach ($pair in @(@('before scrolling', $Before), @('after mouse wheel ×8', $After))) {
       $g.FillRectangle((New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(225,228,232))), 0, $y, $W, 40)
-      $g.DrawString($pair[0], $fl, [System.Drawing.Brushes]::Black, (New-Object System.Drawing.RectangleF 14, $y, $W - 28, 40), $sfl)
+      $g.DrawString($pair[0], $fl, [System.Drawing.Brushes]::Black, [System.Drawing.RectangleF]::new(14, $y, $W - 28, 40), $sfl)
       $y += 40
       $img = [System.Drawing.Image]::FromFile($pair[1])
       try { $g.DrawImageUnscaled($img, 0, $y) } finally { $img.Dispose() }
