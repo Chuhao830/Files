@@ -11,3 +11,7 @@ Vendored from `gpui-base 0.9.0` (crates.io).
    width. Centered lines are therefore centered inside the visible text column
    (e.g. the rename box's inner width), not shifted right by half of the
    engine's 10 px right margin.
+3. `src/input/base/element.rs` — an unwrapped single logical line (Details/List/Small/Content
+   rename box) is shaped with the same whole-line call as a single-line `Input`, instead of
+   slicing through the multi-line wrapper map. The wrapper path mispositioned later glyph runs
+   on Windows DirectWrite once the line passed ~200 px (`box_2026`, `.docx` overlapped).
