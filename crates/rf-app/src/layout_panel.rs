@@ -75,7 +75,7 @@ fn render(
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
-    let (mode, style, current, hidden, compared, spacing, folder_prefs) = {
+    let (mode, style, current, hidden, compared, folder_prefs) = {
         let r = v.read(cx);
         (
             r.view_mode,
@@ -83,7 +83,6 @@ fn render(
             r.view_kind(),
             r.filter.show_hidden,
             r.is_compared(),
-            r.spacing_index(),
             r.folder_view_prefs(),
         )
     };
@@ -234,67 +233,6 @@ fn render(
             .child(weight_control),
     );
 
-    // ---- spacing slider (gaps / padding between entries; the icon and tile sizes stay with the Size slider)
-    let spacing_stops = crate::folder_view::SPACING_STEPS.len();
-    let spacing_max = spacing_stops - 1;
-    let spacing_cur = spacing.min(spacing_max as u8) as usize;
-    let spacing_frac = spacing_cur as f32 / spacing_max as f32;
-    let mut spacing_stop_row = h_flex().absolute().inset_0();
-    for i in 0..spacing_stops {
-        let w = weak.clone();
-        spacing_stop_row = spacing_stop_row.child(
-            div()
-                .id(("lt-gap", i))
-                .flex_1()
-                .h_full()
-                .cursor_pointer()
-                .on_click(move |_, window, cx| {
-                    let _ = w.update(cx, |v, cx| v.set_spacing(i as u8, cx));
-                    window.refresh();
-                }),
-        );
-    }
-    let spacing_slider = div()
-        .relative()
-        .mx_3()
-        .h(px(20.))
-        .child(
-            div()
-                .absolute()
-                .left(px(KNOB_R))
-                .right(px(KNOB_R))
-                .top(px(8.))
-                .h(px(4.))
-                .rounded(theme::radius_full())
-                .bg(p.pressed)
-                .child(
-                    div()
-                        .h_full()
-                        .rounded(theme::radius_full())
-                        .bg(p.accent)
-                        .w(relative(spacing_frac)),
-                ),
-        )
-        .child(
-            div()
-                .absolute()
-                .top(px(2.))
-                .left(px(knob_left(spacing_frac)))
-                .size(px(KNOB_D))
-                .rounded(theme::radius_full())
-                .bg(p.card_bg)
-                .border_1()
-                .border_color(p.border)
-                .child(
-                    div()
-                        .m(px(3.))
-                        .size(px(8.))
-                        .rounded(theme::radius_full())
-                        .bg(p.accent),
-                ),
-        )
-        .child(spacing_stop_row);
-
     // ---- switches
     let row = |label: &str, control: AnyElement| {
         h_flex()
@@ -323,9 +261,6 @@ fn render(
         .child(divider(p))
         .child(section(p, t!("Ad ve simgeler")))
         .child(editor)
-        .child(divider(p))
-        .child(section(p, t!("Boşluk")))
-        .child(spacing_slider)
         .child(divider(p))
         .child(row(
             t!("Gizli öğeler"),

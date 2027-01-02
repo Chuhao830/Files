@@ -6255,7 +6255,8 @@ impl FolderView {
 
     /// The spacing step for this folder (gaps / padding between entries), independent of the Size slider.
     pub fn spacing_step(&self) -> Spacing {
-        SPACING_STEPS[self.spacing.clamp(0, SPACING_STEPS.len() as u8 - 1) as usize]
+        // Explorer's measured default spacing only; the per-folder Spacing option is gone.
+        SPACING_STEPS[2]
     }
 
     /// The gaps between entries at this folder's spacing step.
