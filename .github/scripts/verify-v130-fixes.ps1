@@ -137,6 +137,12 @@ for ($li = 0; $li -lt $lenNames.Count; $li++) {
   [System.Windows.Forms.SendKeys]::SendWait('{F2}')
   Start-Sleep -Milliseconds 1400
   Save-Shot (Join-Path $out "files-details-rename-len$li.png")
+  if ($li -eq 3) {
+    [System.Windows.Forms.SendKeys]::SendWait('{END}')
+    Start-Sleep -Milliseconds 500
+    Save-Shot (Join-Path $out "files-details-rename-len3-end.png")
+    Log 'details rename length 3 with caret at end captured'
+  }
   Log "details rename length $li captured"
 }
 $cfg = New-Config 'list' $listDir $modeDefs['list']
