@@ -858,9 +858,6 @@ pub struct Settings {
     /// of the grid, as indexes of their size steps (0 the smallest, 4 the largest).
     pub default_row_size: u8,
     pub default_grid_size: u8,
-    /// The spacing (padding / gaps between entries) a folder without its own layout opens at, as an index of the spacing steps
-    /// (0 tightest, 4 loosest). The icon and tile sizes stay on the Size slider; this one spreads the entries' room out.
-    pub default_spacing: u8,
     /// Per-view global appearance (icon / name text size / name weight), one slot per
     /// `ViewKind`. A folder's own `view_prefs` overrides these field by field.
     #[serde(default)]
@@ -1692,7 +1689,6 @@ impl Default for Settings {
             // Explorer's default Details pitch is 28 CSS px at 96 DPI.
             default_row_size: 2,
             default_grid_size: 2,
-            default_spacing: 2,
             view_prefs: ViewPrefTable::default(),
             explorer_defaults_version: 4,
             show_hidden: false,
@@ -2397,7 +2393,6 @@ impl Settings {
             self.card_fact_folder = false;
             self.default_row_size = 2;
             self.default_grid_size = 2;
-            self.default_spacing = 2;
             for kind in 0..8u8 {
                 let mut prefs = self.view_prefs.get(kind);
                 if prefs.text_px.is_none() {

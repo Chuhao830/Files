@@ -1375,8 +1375,6 @@ pub struct FolderView {
     grid_size: u8,
     /// Index into ROW_SIZES (Details row height), the "Size" slider in Details.
     row_size: u8,
-    /// Index into SPACING_STEPS (gaps / padding between entries), the "Spacing" slider; per-folder, defaults to Settings' default.
-    spacing: u8,
     /// This folder's per-view icon / text / weight overrides; merged field-by-field over the
     /// global `Settings::view_prefs` for the current `ViewKind`.
     /// Per-view icon/name-text/weight overrides for this folder. The values are resolved
@@ -1791,9 +1789,6 @@ impl FolderView {
             list_fit: None,
             grid_size: DEFAULT_GRID_SIZE,
             row_size: DEFAULT_ROW_SIZE,
-            spacing: prefs
-                .default_spacing
-                .clamp(0, SPACING_STEPS.len() as u8 - 1),
             view_prefs: crate::settings::ViewPrefTable::default(),
             icon_size: initial_kind.default_icon_px(),
             name_text_px: 12.,
@@ -4715,7 +4710,6 @@ impl FolderView {
             files_first: self.sort.files_first,
             row_size: self.row_size,
             grid_size: self.grid_size,
-            spacing: self.spacing,
             view_prefs: self.view_prefs.clone(),
             geometry_version: crate::layouts::GEOMETRY_VERSION,
             view_prefs_version: crate::layouts::VIEW_PREFS_VERSION,
@@ -4942,7 +4936,6 @@ impl FolderView {
         self.sorted_cache = None;
         self.row_size = l.row_size.min(ROW_SIZES.len() as u8 - 1);
         self.grid_size = l.grid_size.min(GRID_SIZES.len() as u8 - 1);
-        self.spacing = l.spacing.min(SPACING_STEPS.len() as u8 - 1);
         self.view_prefs = l.view_prefs;
         self.refresh_view_metrics(cx);
         self.group = GroupBy::from_index(l.group);
@@ -4995,7 +4988,6 @@ fn folder_layout_for(
                     files_first: !s.folders_first && s.files_first,
                     row_size: s.default_row_size.min(ROW_SIZES.len() as u8 - 1),
                     grid_size: s.default_grid_size.min(GRID_SIZES.len() as u8 - 1),
-                    spacing: s.default_spacing.min(SPACING_STEPS.len() as u8 - 1),
                     group: if grid {
                         crate::settings_view::group_ix(&s.default_group) as u8
                     } else {
@@ -5030,7 +5022,6 @@ fn folder_layout_for(
                     files_first: !s.folders_first && s.files_first,
                     row_size: s.default_row_size.min(ROW_SIZES.len() as u8 - 1),
                     grid_size: s.default_grid_size.min(GRID_SIZES.len() as u8 - 1),
-                    spacing: s.default_spacing.min(SPACING_STEPS.len() as u8 - 1),
                     group: crate::settings_view::group_ix(&s.default_group) as u8,
                     then: SortThen::NONE,
                     view_prefs: Default::default(),
@@ -6253,10 +6244,9 @@ impl FolderView {
         }
     }
 
-    /// The spacing step for this folder (gaps / padding between entries), independent of the Size slider.
+    /// Explorer's measured default spacing only; the per-folder Spacing option is gone.
     pub fn spacing_step(&self) -> Spacing {
-        // Explorer's measured default spacing only; the per-folder Spacing option is gone.
-        SPACING_STEPS[2]
+        EXPLORER_SPACING
     }
 
     /// The gaps between entries at this folder's spacing step.
@@ -6272,11 +6262,6 @@ impl FolderView {
     /// The extra vertical space added to the row height at this folder's spacing step.
     pub fn spacing_row_extra(&self) -> f32 {
         f32::from(self.spacing_step().row_extra)
-    }
-
-    /// The spacing step index (read for the layout flyout's slider).
-    pub fn spacing_index(&self) -> u8 {
-        self.spacing
     }
 
     /// The layouts Ctrl+wheel steps through with Settings › "Ctrl+wheel changes the layout" (issue 333):
@@ -6334,13 +6319,6 @@ impl FolderView {
             }
             _ => return,
         }
-        self.remember_layout(cx);
-        cx.notify();
-    }
-
-    /// Set the spacing step (gaps / padding between entries) for this folder, remembering it like the Size slider does.
-    pub fn set_spacing(&mut self, n: u8, cx: &mut Context<Self>) {
-        self.spacing = n.min(SPACING_STEPS.len() as u8 - 1);
         self.remember_layout(cx);
         cx.notify();
     }
@@ -14406,56 +14384,14 @@ fn static_column(
 }
 
 const GRID_GAP: Pixels = px(4.);
-/// Spacing steps for the "Spacing" slider: the gaps and padding between entries, independent of the icon / tile size (the Size
-/// slider). Index 0 tightest, 6 loosest; index 2 is Explorer's measured default at 96 DPI. `gap` is the space between entries in a
-/// row / column, `pad` the cell's horizontal padding, `line_gap` the extra gap between text lines, and `row_extra` the extra
-/// vertical space added to the row height (the icon / tile size itself stays with the Size slider).
-pub(crate) const SPACING_STEPS: [Spacing; 7] = [
-    Spacing {
-        gap: px(1.),
-        pad: px(2.),
-        line_gap: px(0.),
-        row_extra: px(-4.),
-    },
-    Spacing {
-        gap: px(2.),
-        pad: px(3.),
-        line_gap: px(0.),
-        row_extra: px(-2.),
-    },
-    Spacing {
-        // UIA measured a 250×52 Explorer tile, 4 px row/column gaps, 4 px side padding and
-        // 16 px text tops. The 48 px icon box is vertically centered in the 52 px row.
-        gap: px(4.),
-        pad: px(4.),
-        line_gap: px(0.),
-        row_extra: px(0.),
-    },
-    Spacing {
-        gap: px(8.),
-        pad: px(10.),
-        line_gap: px(2.),
-        row_extra: px(5.),
-    },
-    Spacing {
-        gap: px(10.),
-        pad: px(13.),
-        line_gap: px(3.),
-        row_extra: px(8.),
-    },
-    Spacing {
-        gap: px(12.),
-        pad: px(16.),
-        line_gap: px(3.),
-        row_extra: px(11.),
-    },
-    Spacing {
-        gap: px(14.),
-        pad: px(19.),
-        line_gap: px(4.),
-        row_extra: px(14.),
-    },
-];
+/// Explorer's measured default spacing (gaps / padding between entries). The old per-folder
+/// "Spacing" option and its extra presets are removed; every layout uses this one value.
+pub(crate) const EXPLORER_SPACING: Spacing = Spacing {
+    gap: px(4.),
+    pad: px(4.),
+    line_gap: px(0.),
+    row_extra: px(0.),
+};
 /// One spacing step: gaps and padding between entries, leaving the icon and tile sizes to the Size slider.
 #[derive(Clone, Copy)]
 pub(crate) struct Spacing {
@@ -14564,7 +14500,8 @@ impl ViewKind {
 
     /// This layout's cell and pitches at the given spacing stop, from the same constants the folder view draws with.
     pub(crate) fn metrics(self, spacing: u8) -> ExplorerMetrics {
-        let step = SPACING_STEPS[(spacing as usize).min(SPACING_STEPS.len() - 1)];
+        let _ = spacing;
+        let step = EXPLORER_SPACING;
         let row_extra = f32::from(step.row_extra);
         let gap = f32::from(step.gap);
         let icon = self.default_icon_px();

@@ -35,9 +35,6 @@ pub struct FolderLayout {
     pub row_size: u8,
     #[serde(default = "default_grid")]
     pub grid_size: u8,
-    /// "Spacing" slider: gaps / padding between entries (index of the spacing steps).
-    #[serde(default = "default_spacing")]
-    pub spacing: u8,
     /// 0 none, 1 name, 2 type, 3 modified, 4 size
     pub group: u8,
     /// The keys after `sort` when the list is sorted by several columns (Shift+click on headers).
@@ -73,8 +70,6 @@ struct FolderLayoutFile {
     row_size: u8,
     #[serde(default = "default_grid")]
     grid_size: u8,
-    #[serde(default = "default_spacing")]
-    spacing: u8,
     group: u8,
     /// The keys after `sort` (Details sorted by several columns). An older build does not know
     /// the field and sorts by the first key alone; a file without it reads as no further keys.
@@ -103,7 +98,6 @@ impl From<FolderLayout> for FolderLayoutFile {
             files_first: l.files_first,
             row_size: l.row_size,
             grid_size: l.grid_size,
-            spacing: l.spacing,
             group: l.group,
             then: l.then.to_list(),
             view_prefs: l.view_prefs,
@@ -121,7 +115,6 @@ impl From<FolderLayoutFile> for FolderLayout {
             // appearance are preserved by their own fields.
             f.row_size = default_row();
             f.grid_size = default_grid();
-            f.spacing = default_spacing();
             f.geometry_version = GEOMETRY_VERSION;
         }
         if f.view_prefs_version < VIEW_PREFS_VERSION {
@@ -149,7 +142,6 @@ impl From<FolderLayoutFile> for FolderLayout {
             files_first: f.files_first,
             row_size: f.row_size,
             grid_size: f.grid_size,
-            spacing: f.spacing,
             group: f.group,
             view_prefs: f.view_prefs,
             geometry_version: f.geometry_version,
@@ -173,9 +165,6 @@ fn default_row() -> u8 {
     2
 }
 fn default_grid() -> u8 {
-    2
-}
-fn default_spacing() -> u8 {
     2
 }
 
@@ -431,7 +420,7 @@ mod tests {
     };
 
     fn layout(sort: SortKey) -> FolderLayout {
-        FolderLayout { view: 0, view_kind: u8::MAX, sort, desc: true, dirs_first: true, files_first: false, row_size: 2, grid_size: 2, spacing: 2, group: 0, then: rf_core::SortThen::NONE, view_prefs: Default::default(), geometry_version: GEOMETRY_VERSION, view_prefs_version: VIEW_PREFS_VERSION }
+        FolderLayout { view: 0, view_kind: u8::MAX, sort, desc: true, dirs_first: true, files_first: false, row_size: 2, grid_size: 2, group: 0, then: rf_core::SortThen::NONE, view_prefs: Default::default(), geometry_version: GEOMETRY_VERSION, view_prefs_version: VIEW_PREFS_VERSION }
     }
 
     #[test]
@@ -566,7 +555,6 @@ mod tests {
         let map: HashMap<String, FolderLayout> = serde_json::from_str(old).unwrap();
         assert_eq!(map["c:\\a"].row_size, 4);
         assert_eq!(map["c:\\a"].grid_size, 3);
-        assert_eq!(map["c:\\a"].spacing, 3);
         assert_eq!(map["c:\\a"].geometry_version, GEOMETRY_VERSION);
     }
 
