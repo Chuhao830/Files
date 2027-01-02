@@ -1,5 +1,6 @@
 //! files ve DirectLook'un ortak kodu; iki program da bu kütüphaneyi kullanır.
 
+mod layout_engine;
 mod actions;
 mod admin_helper;
 mod torrent_choice;
