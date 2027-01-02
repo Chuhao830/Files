@@ -131,9 +131,11 @@ foreach ($tag in @('details', 'tiles')) {
 $lenNames = @('A_short.txt', 'C_medium_filename_for_layout_test.pdf', 'J_mid_len_filename_about_fifty_characters_long.docx', $longName, 'K_extremely_long_filename_that_keeps_going_and_going_to_check_scrolling_and_suffix_preservation_in_the_details_rename_box_2026_final_reviewed_version_with_more_text_here.docx')
 for ($li = 0; $li -lt $lenNames.Count; $li++) {
   $cfg = New-Config "details-len$li" $sample $modeDefs['details']
-  Start-Files $cfg "/select,`"$(Join-Path $sample $lenNames[$li])`"" "details-len$li" | Out-Null
+  $lfw = Start-Files $cfg "/select,`"$(Join-Path $sample $lenNames[$li])`"" "details-len$li"
+  [Win32.VNative]::SetForegroundWindow($lfw.MainWindowHandle) | Out-Null
+  Start-Sleep -Milliseconds 500
   [System.Windows.Forms.SendKeys]::SendWait('{F2}')
-  Start-Sleep -Milliseconds 1000
+  Start-Sleep -Milliseconds 1400
   Save-Shot (Join-Path $out "files-details-rename-len$li.png")
   Log "details rename length $li captured"
 }
