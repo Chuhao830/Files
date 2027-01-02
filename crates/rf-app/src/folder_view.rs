@@ -5585,8 +5585,10 @@ impl FolderView {
         let text_w = self.rename_text_px(text, window, cx);
         let wanted = (text_w + RENAME_BOX_CHROME).max(24.);
         if self.rename_wraps() {
+            // Explorer's wrapped rename box spans the item cell itself (UIA/pixel: Medium 74, Large 105,
+            // Extra large 271, Tiles 250 px) and keeps its own 1 px border + 2 px side padding inside.
             let tile = f32::from(self.grid_tile_w());
-            wanted.min((tile - 2.).max(24.))
+            wanted.min(tile.max(24.))
         } else {
             wanted
         }
@@ -5611,10 +5613,11 @@ impl FolderView {
             return 100_000.;
         }
         let tile = f32::from(self.grid_tile_w());
-        (tile - 2. - 8.).max(24.)
+        // Cell width minus the 1 px border and 2 px side padding on both sides.
+        (tile - 6.).max(24.)
     }
 
-    pub(crate) fn update_rename_metrics(&mut self, window: &Window, cx: &App) {
+    pub(crate) fn update_rename_metrics(&mut self, window: &Window, cx: &Context<Self>) {
         let Some((_, input)) = self.renaming.as_ref() else {
             return;
         };
@@ -5625,10 +5628,14 @@ impl FolderView {
         }
 
         let width = px(self.rename_text_width(cx));
-        let run = window.text_style().to_run(text.len());
+        let (font_px, weight, family) = self.name_text_style(window, cx, false);
+        let mut style = window.text_style();
+        style.font_family = family;
+        style.font_weight = weight;
+        let run = style.to_run(text.len());
         let shaped = window.text_system().shape_text(
             text.clone(),
-            px(self.name_text_px),
+            font_px,
             &[run],
             Some(width),
             None,
@@ -7313,7 +7320,9 @@ impl FolderView {
                     .w(px(box_w))
                     .flex_shrink_0()
                     .h(px(box_h))
-                    .px(px(3.))
+                    // Wrapped icon grids: 1 px border + 2 px side padding (Explorer's 68/99/265/244 content width).
+                    .px(px(if wraps { 2. } else { 3. }))
+                    .when(icon_grid_kind == Some(ViewKind::SmallIcons), |d| d.ml(px(-5.)))
                     .overflow_hidden()
                     .rounded(crate::theme::corner(px(4.)))
                     .bg(p.card_bg)
@@ -7348,6 +7357,9 @@ impl FolderView {
                             .font_weight(name_weight)
                             .font_family(name_family.clone())
                             .line_height(px(if wraps { RENAME_WRAP_LINE } else { self.name_line_h }))
+                            .when(wraps, |d| d.w(px(box_w + 4.)).flex_shrink_0())
+                            .when(!wraps, |d| d.w_full())
+                            .editor_padding(gpui::Edges::default())
                             .when(centered, |d| d.text_center()),
                     ))
                     .into_any_element()
@@ -7574,7 +7586,7 @@ impl FolderView {
             let box_h = if wraps {
                 self.rename_lines.clamp(1, RENAME_MAX_LINES) as f32 * RENAME_WRAP_LINE + 2.
             } else if style == GridStyle::Content {
-                22.
+                24.
             } else {
                 RENAME_SINGLE_H
             };
@@ -7588,7 +7600,9 @@ impl FolderView {
                         .pr(self.spacing_pad())
                 })
                 .when(content_like, |d| d.pl(px(34.)).pr(px(8.)))
-                .when(tiles_like, |d| d.w_full().h_full().pl(px(4.)))
+                .when(tiles_like, |d| {
+                    d.w_full().h_full().justify_center().pt(px(2.))
+                })
                 .when(!list_like && !content_like && !tiles_like, |d| d.px_2())
                 .gap(px(match style {
                     GridStyle::List => LIST_ICON_TEXT_GAP,
@@ -7599,37 +7613,34 @@ impl FolderView {
                 .items_center()
                 .when(content_like || tiles_like, |d| d.items_start())
                 .children(list_check)
+                // Explorer's Tiles rename box spans the whole tile (icon hidden) and is centred in it;
+                // it does not sit after the icon in the text column (which overlapped the next tile).
+                .when(!tiles_like, |d| {
+                    d.child(
+                        div()
+                            .size(icon_box)
+                            .flex_shrink_0()
+                            .when(content_like, |d| d.mt(px(8.)))
+                            .relative()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(visual)
+                            .when_some(tag_dot, |d, c| {
+                                d.child(crate::tags::corner_dot(c, p.card_bg))
+                            }),
+                    )
+                })
                 .child(
-                    div()
-                        .size(icon_box)
-                        .flex_shrink_0()
-                        .when(content_like, |d| d.mt(px(8.)))
-                        .when(tiles_like, |d| d.mt(px(EXPLORER_TILE_VERT_PAD)))
-                        .relative()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(visual)
-                        .when_some(tag_dot, |d, c| {
-                            d.child(crate::tags::corner_dot(c, p.card_bg))
-                        }),
-                )
-                .child(
-                    // Explorer's box: 1 px left of the name (Details, List, small icons), 3 px right for Content's name,
+                    // Explorer's box: 1 px left of the name (Details, List, small icons), 1 px right for Content's name,
                     // 3 px inner padding and a 1 px border around the text.
                     div()
                         .w(px(box_w))
                         .flex_shrink_0()
                         .h(px(box_h))
                         .when(list_like, |d| d.ml(px(-1.)))
-                        .when(content_like, |d| d.ml(px(3.)).mt(px(3.)))
-                        .when(tiles_like, |d| {
-                            d.mt(px(if e.is_dir() {
-                                if explorer_tile_lines >= 2 { 10. } else { 9. }
-                            } else {
-                                2.
-                            }))
-                        })
+                        .when(content_like, |d| d.ml(px(1.)).mt(px(3.)))
+                        .when(tiles_like, |d| d.mt(px(0.)))
                         .when(!list_like && !content_like && !tiles_like, |d| d.ml(px(-RENAME_INSET)))
                         .px(px(3.))
                         .rounded(crate::theme::corner(px(4.)))
@@ -7667,7 +7678,10 @@ impl FolderView {
                                 // field only has cell - 26 px of text width (38 px in Medium — the vertical
                                 // strip bug). Ask for 26 px more and don't let the row flex shrink it back;
                                 // the rename box clips the overflow, leaving the wrap width Explorer's box has.
-                                .when(wraps, |d| d.w(px(box_w + 18.)).flex_shrink_0())
+                                // gpui_base keeps a 10 px right margin inside its wrap width: ask for the
+                                // content width + that margin (box - 6 + 10 = box + 4) so text wraps exactly
+                                // at Explorer's inner width; the rename box clips the 10 px overflow.
+                                .when(wraps, |d| d.w(px(box_w + 4.)).flex_shrink_0())
                                 .when(!wraps, |d| d.w_full())
                                 .editor_padding(gpui::Edges::default())
                                 .text_size(list_text)
@@ -7716,7 +7730,7 @@ impl FolderView {
                     v_flex()
                         .w_full()
                         .h_full()
-                        .px(px(side))
+                        .when(!renaming_here, |d| d.px(px(side)))
                         .pt(px(2.))
                         .items_center()
                         // UIA on the user's Windows 11: the name box starts right at the picture's
@@ -11722,7 +11736,7 @@ impl FolderView {
                     .w(px(rename_w.unwrap_or(24.)))
                     .flex_shrink_0()
                     .h(px(RENAME_SINGLE_H))
-                    .ml(px(-1.))
+                    .ml(px(-3.))
                     .px(px(3.))
                     .rounded(crate::theme::corner(px(4.)))
                     .bg(p.card_bg)

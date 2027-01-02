@@ -1,6 +1,6 @@
-name: Compare List view (Explorer vs Files v1.2.99, 160 files)
+name: Compare List view (Explorer vs Files v1.3.0, 160 files)
 
-# Manual: captures Windows Explorer and the released Files v1.2.99 side by side
+# Manual: captures Windows Explorer and the released Files v1.3.0 side by side
 # in List view over a folder of 160 short-named files (T001.xlsx .. T160.xlsx)
 # on a GitHub-hosted Windows runner, and uploads the comparison image.
 on:

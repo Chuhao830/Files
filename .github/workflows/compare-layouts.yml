@@ -1,7 +1,7 @@
-name: Compare layouts (Explorer vs Files v1.2.99)
+name: Compare layouts (Explorer vs Files v1.3.0)
 
 # Manual: on a GitHub-hosted Windows runner, captures Windows Explorer and the released
-# Files v1.2.99 beside each other in all eight layouts (1024x740, compact view on) and
+# Files v1.3.0 beside each other in all eight layouts (1024x740, compact view on) and
 # uploads the composed comparison sheets. Nothing here is published.
 on:
   workflow_dispatch:
