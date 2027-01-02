@@ -66,7 +66,7 @@ impl Key {
     /// From the file's facts. `kind` tells the shell's kinds of request apart (one falls back to an icon, one does not).
     pub fn new(path: &Path, size: u64, mtime_ns: u64, px: u32, fit: u32, kind: u8) -> Self {
         let p = path.to_string_lossy().to_lowercase();
-        Self { text: format!("{p}\n{size}\n{mtime_ns}\n{px}\n{fit}\n{kind}") }
+        Self { text: format!("v2\n{p}\n{size}\n{mtime_ns}\n{px}\n{fit}\n{kind}") }
     }
 
     /// 128 bits of the text, two FNV-1a passes with different starts (the name of the cache file).

@@ -258,7 +258,7 @@ pub fn get_image(path: &Path, size: u32, kind: Kind) -> anyhow::Result<Bgra> {
                 if is_common_picture(path)
                     && let Some(b) = crate::look::decode::own_picture_thumbnail(path, size)
                 {
-                    return Ok(b);
+                    return Ok((b, true));
                 }
                 // Some thumbnail handlers have a maximum size below Explorer's 256 px Extra-large
                 // tile and fail the 256 px request outright (Mastercam's .mcam provider did: Big
@@ -266,14 +266,14 @@ pub fn get_image(path: &Path, size: u32, kind: Kind) -> anyhow::Result<Bgra> {
                 // the shell again at the largest size it can give, then scale that up to the tile.
                 let thumb_flags = SIIGBF(SIIGBF_THUMBNAILONLY.0 | SIIGBF_RESIZETOFIT.0 | SIIGBF_BIGGERSIZEOK.0);
                 if let Some(b) = smaller_thumbnail(&factory, size, thumb_flags) {
-                    return Ok(b);
+                    return Ok((b, true));
                 }
                 // (a type with no thumbnail to give: its icon, in the master size and set in the box like every other icon —
                 // this is the way most files come to the tile; use the native frame + proper resample for program icons too)
                 if embedded_icon_allowed(path)
                     && let Some(native) = crate::dock::iconload::native_frame(path, 0, icon_px as u32)
                 {
-                    return Ok(crate::dock::resample::square(&native, icon_px as u32));
+                    return Ok((crate::dock::resample::square(&native, icon_px as u32), false));
                 }
                 icon_drawn = true;
                 unsafe { factory.GetImage(icon_sz, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK)? }
@@ -284,7 +284,7 @@ pub fn get_image(path: &Path, size: u32, kind: Kind) -> anyhow::Result<Bgra> {
             match unsafe { factory.GetImage(sz, thumb_flags) } {
                 Ok(h) => h,
                 Err(e) => match smaller_thumbnail(&factory, size, thumb_flags) {
-                    Some(b) => return Ok(b),
+                    Some(b) => return Ok((b, true)),
                     None => return Err(e.into()),
                 },
             }
@@ -294,17 +294,20 @@ pub fn get_image(path: &Path, size: u32, kind: Kind) -> anyhow::Result<Bgra> {
     unsafe {
         let _ = DeleteObject(HGDIOBJ(hbmp.0));
     }
+    let mut cacheable = true;
     if icon_drawn {
         // (handed over as the shell drew it, at the size it was asked for: see icon_step — any resize here is what made the
         // hairlines pale, and the room each author left around the figure is Explorer's own look)
-        return r;
+        return r.map(|b| (b, false));
     }
     // A "thumbnail" that is really an icon drawn on a padded ground — some archive and packaged types come back that way — is
     // drawn like an icon; a picture, whose drawing fills its canvas, is left as the shell gave it.
     if matches!(kind, Kind::Thumbnail)
         && r.as_ref().is_ok_and(|b| content_rect(b).is_some_and(|(_, _, w, h)| w.max(h) * 100 < size * 60))
     {
-        return r.map(|b| fit_to(b, size));
+        // A type's own icon is not a thumbnail: do not write it to the thumbnail disk cache.
+        cacheable = false;
+        return r.map(|b| (fit_to(b, size), cacheable));
     }
     // A folder's preview is the folder drawn with its first pictures in it, on a transparent ground. For some folders (a hidden one,
     // some with programs' pictures in them) the shell hands it over with no alpha at all, and it came out as a black square with the
@@ -318,9 +321,9 @@ pub fn get_image(path: &Path, size: u32, kind: Kind) -> anyhow::Result<Bgra> {
         unsafe {
             let _ = DeleteObject(HGDIOBJ(hbmp.0));
         }
-        return r.map(|b| fit_to(b, size));
+        return r.map(|b| (fit_to(b, size), false));
     }
-    r
+    r.map(|b| (b, cacheable))
 }
 
 /// The picture types every PC can show, which our own decoders read without Windows' codecs. Pure.
@@ -661,7 +664,7 @@ fn urgent_image(path: &Path, size: u32, kind: Kind) -> Option<Bgra> {
 ///
 /// A THUMBNAIL THAT TURNS OUT TO BE AN ICON (a type whose provider is not installed: a PDF read by no Edge) is asked again the same
 /// way, at the box's pixels, instead of being squeezed down from the big canvas its type's artwork came on.
-fn make_picture(req: &Request) -> anyhow::Result<Bgra> {
+fn make_picture(req: &Request) -> anyhow::Result<(Bgra, bool)> {
     if matches!(req.kind, Kind::Icon)
         && let Some(px) = req.fit
     {
@@ -672,7 +675,7 @@ fn make_picture(req: &Request) -> anyhow::Result<Bgra> {
         // tile's box on this worker with the proper alpha-aware filter instead of letting the GPU
         // blit it.
         let b = get_image(&req.path, px, Kind::Icon)?;
-        return Ok(fit_to(b, kept_px(px, req.fit)));
+        return Ok((fit_to(b, kept_px(px, req.fit)), false));
     }
     let b = get_image(&req.path, req.size, req.kind)?;
     if matches!(req.kind, Kind::Thumbnail | Kind::ThumbnailOnly)
@@ -680,9 +683,9 @@ fn make_picture(req: &Request) -> anyhow::Result<Bgra> {
         && content_rect(&b).is_some_and(|(_, _, w, h)| w.max(h) * 100 < px * 60)
         && let Ok(icon) = get_image(&req.path, px, Kind::Icon)
     {
-        return Ok(icon);
+        return Ok((icon, false));
     }
-    Ok(fit_to(b, kept_px(req.size, req.fit)))
+    Ok((fit_to(b, kept_px(req.size, req.fit)), true))
 }
 
 /// Windows' own Shell image factory falls back to the type's icon when a provider cannot draw the file,
@@ -690,15 +693,16 @@ fn make_picture(req: &Request) -> anyhow::Result<Bgra> {
 /// for the 729 MB drawings (the tile's own preview is used, as in Explorer). The earlier 64 MB cap was
 /// added for a freeze that turned out to be the `scroll_base()` recursion fixed in 1.2.93.
 fn make_or_read(req: &Request) -> Option<Bgra> {
-    let make = || make_picture(req).ok();
     let kind = match req.kind {
         Kind::Thumbnail => 1,
         Kind::ThumbnailOnly => 2,
         // (4, not 3: pull request 1828 takes 3 for a folder's own picture)
         Kind::Icon if req.keep_icon => 4,
-        Kind::Icon => return make(),
+        Kind::Icon => return make_picture(req).ok().map(|(b, _)| b),
     };
-    let Some((store, key)) = crate::thumb_disk::key_for(&req.path, req.size, req.fit.unwrap_or(0), kind) else { return make() };
+    let Some((store, key)) = crate::thumb_disk::key_for(&req.path, req.size, req.fit.unwrap_or(0), kind) else {
+        return make_picture(req).ok().map(|(b, _)| b);
+    };
     if let Some(b) = crate::thumb_disk::get_safe(&store, &key) {
         if kind == 4 {
             let mut r = REFRESH.lock();
@@ -713,14 +717,16 @@ fn make_or_read(req: &Request) -> Option<Bgra> {
         return Some(b);
     }
     let started = std::time::Instant::now();
-    let made = make();
-    // (a kept icon is written however fast it was made now: it is a cold sign-in, not this moment, that it is kept for)
-    if let Some(b) = &made
+    let made = make_picture(req).ok();
+    let cacheable = made.as_ref().is_some_and(|(_, c)| *c);
+    // (a kept icon is written however fast it was made now: it is a cold sign-in, not this moment, that is kept for)
+    if let Some((b, _)) = &made
+        && cacheable
         && (started.elapsed() >= crate::thumb_disk::MIN_COST || kind == 4)
     {
         crate::thumb_disk::put_safe(&store, &key, b);
     }
-    made
+    made.map(|(b, _)| b)
 }
 
 /// Per-file icons served from our files, to be made again when the workers are idle (see `make_or_read`).
@@ -739,7 +745,7 @@ fn refresh_kept_icons(stack: &Mutex<Vec<Request>>, foreground: bool) {
     }
     while stack.lock().is_empty() {
         let Some(req) = REFRESH.lock().pop() else { break };
-        let Ok(b) = make_picture(&req) else { continue };
+        let Ok((b, _)) = make_picture(&req) else { continue };
         if let Some((store, key)) = crate::thumb_disk::key_for(&req.path, req.size, req.fit.unwrap_or(0), 4) {
             crate::thumb_disk::put_safe(&store, &key, &b);
         }
