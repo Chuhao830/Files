@@ -260,6 +260,14 @@ pub fn get_image(path: &Path, size: u32, kind: Kind) -> anyhow::Result<Bgra> {
                 {
                     return Ok(b);
                 }
+                // Some thumbnail handlers have a maximum size below Explorer's 256 px Extra-large
+                // tile and fail the 256 px request outright (Mastercam's .mcam provider did: Big
+                // and Medium drew the part, Extra large fell back to the generic MCAM icon). Ask
+                // the shell again at the largest size it can give, then scale that up to the tile.
+                let thumb_flags = SIIGBF(SIIGBF_THUMBNAILONLY.0 | SIIGBF_RESIZETOFIT.0 | SIIGBF_BIGGERSIZEOK.0);
+                if let Some(b) = smaller_thumbnail(&factory, size, thumb_flags) {
+                    return Ok(b);
+                }
                 // (a type with no thumbnail to give: its icon, in the master size and set in the box like every other icon —
                 // this is the way most files come to the tile; use the native frame + proper resample for program icons too)
                 if embedded_icon_allowed(path)
@@ -271,7 +279,16 @@ pub fn get_image(path: &Path, size: u32, kind: Kind) -> anyhow::Result<Bgra> {
                 unsafe { factory.GetImage(icon_sz, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK)? }
             }
         },
-        Kind::ThumbnailOnly => unsafe { factory.GetImage(sz, SIIGBF(SIIGBF_THUMBNAILONLY.0 | SIIGBF_RESIZETOFIT.0 | SIIGBF_BIGGERSIZEOK.0))? },
+        Kind::ThumbnailOnly => {
+            let thumb_flags = SIIGBF(SIIGBF_THUMBNAILONLY.0 | SIIGBF_RESIZETOFIT.0 | SIIGBF_BIGGERSIZEOK.0);
+            match unsafe { factory.GetImage(sz, thumb_flags) } {
+                Ok(h) => h,
+                Err(e) => match smaller_thumbnail(&factory, size, thumb_flags) {
+                    Some(b) => return Ok(b),
+                    None => return Err(e.into()),
+                },
+            }
+        }
     };
     let r = hbitmap_to_bgra(hbmp);
     unsafe {
@@ -406,10 +423,11 @@ fn content_rect(b: &Bgra) -> Option<(u32, u32, u32, u32)> {
     None
 }
 
-/// A square drawing carried up to `size` px by taking the nearest source pixel: the same strokes, hard edges, no averaging.
+/// A square drawing brought to `size` px on its longer side: scaled with CatmullRom so
+/// smaller provider thumbnails can fill a larger tile (and oversized shell results fit it).
 fn fit_to(b: Bgra, size: u32) -> Bgra {
     let longest = b.width.max(b.height);
-    if size == 0 || longest <= size || b.data.len() != (b.width as usize) * (b.height as usize) * 4 {
+    if size == 0 || longest == size || b.data.len() != (b.width as usize) * (b.height as usize) * 4 {
         return b;
     }
     let side = |v: u32| ((v as u64 * size as u64 + longest as u64 / 2) / longest as u64).max(1) as u32;
@@ -434,6 +452,31 @@ fn fit_to(b: Bgra, size: u32) -> Bgra {
         }
     }
     Bgra { width: w, height: h, data }
+}
+
+/// A thumbnail from a provider whose maximum output is smaller than the requested tile: retry
+/// at common thumbnail sizes below `size`, then scale the result to the tile's pixels.
+fn smaller_thumbnail(factory: &IShellItemImageFactory, size: u32, flags: SIIGBF) -> Option<Bgra> {
+    for &s in &[256u32, 192, 128, 96, 64, 48, 32] {
+        if s >= size {
+            continue;
+        }
+        let sz = SIZE { cx: s as i32, cy: s as i32 };
+        let Ok(hbmp) = (unsafe { factory.GetImage(sz, flags) }) else {
+            continue;
+        };
+        let r = hbitmap_to_bgra(hbmp);
+        unsafe {
+            let _ = DeleteObject(HGDIOBJ(hbmp.0));
+        }
+        if let Ok(b) = r
+            && b.width > 0
+            && b.height > 0
+        {
+            return Some(fit_to(b, size));
+        }
+    }
+    None
 }
 
 /// The file's own picture only (a song's cover art, a video's frame), never its type's icon: `None` when it has none. Blocking.

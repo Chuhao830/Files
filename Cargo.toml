@@ -225,3 +225,7 @@ velopack = { path = "vendor/velopack" }
 gpui-pre-windows = { git = "https://github.com/gelenmedya/gpui-pre-windows", rev = "e377495a0dcb285ee6e13bd3c77616805e3df6c0" }
 # Local UI typography normalization for Files. See vendor/gpui-component/PATCHES.md.
 gpui-component = { path = "vendor/gpui-component" }
+# Local gpui-base: keep centered text (Tiles and the icon-grid rename box) centered on
+# wrapped multi-line text, and center it inside the wrap width instead of the box plus
+# the engine's 10 px right margin. See vendor/gpui-base/PATCHES.md.
+gpui-base = { path = "vendor/gpui-base" }

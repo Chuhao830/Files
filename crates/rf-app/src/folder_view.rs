@@ -14,7 +14,7 @@ use futures::StreamExt;
 use futures::channel::mpsc;
 use gpui_kit::assets::IconName as L;
 use gpui_kit::component::scroll::{Scrollbar, ScrollbarMode};
-use gpui_kit::component::{Icon, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{Icon, Sizable as _, VirtualListScrollHandle, h_flex, v_flex, v_virtual_list};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use rf_core::entry::Filter;
@@ -2373,7 +2373,8 @@ impl FolderView {
                             .line_height(px(self.name_line_h))
                             .font_weight(name_weight)
                             .font_family(name_family.clone())
-                            .px_0(),
+                            .px_0()
+                            .editor_padding(gpui::Edges::default()),
                     ))
                     .into_any_element(),
                 None => {
@@ -5991,7 +5992,9 @@ impl FolderView {
     }
 
     /// Explorer's variable-height icon grids (medium, large, extra-large): only the rows in view are built, each row
-    /// as tall as its longest wrapped name, inside a scrolled box whose content is as tall as all the rows.
+    /// as tall as its longest wrapped name. Drawn by gpui's variable-height virtual list so the
+    /// wheel, the scrollbar and the visible-row range all use the same scrolling machinery as
+    /// the uniform list layouts; the scroll handle is shared with `grid_var_scroll` for the bar.
     fn render_icon_grid_variable(
         &mut self,
         cols: usize,
@@ -6002,91 +6005,82 @@ impl FolderView {
         let layout = self.ensure_icon_grid_layout(cols, rows, window, cx);
         let base = self.grid_var_scroll.clone();
         self.apply_icon_grid_deferred_scroll(&base, &layout);
-        let bounds = base.bounds();
-        let viewport_h = if bounds.size.height > px(1.) {
-            f32::from(bounds.size.height)
-        } else {
-            f32::from(window.viewport_size().height)
-        };
-        let scroll_top = (-f32::from(base.offset().y)).max(0.);
-        let content_top = scroll_top - EXPLORER_GRID_PAD_TOP;
-        let content_bottom = content_top + viewport_h;
-        let first = layout
-            .rows
-            .partition_point(|&(t, h)| t + h <= content_top)
-            .saturating_sub(1);
-        let last = (layout
-            .rows
-            .partition_point(|&(t, _)| t < content_bottom)
-            + 1)
-            .min(layout.rows.len());
+        let row_sizes: std::rc::Rc<Vec<Size<Pixels>>> = std::rc::Rc::new(
+            layout
+                .rows
+                .iter()
+                .map(|&(_, h)| Size {
+                    width: px(0.),
+                    height: px(h),
+                })
+                .collect(),
+        );
         let hover_select = cx.global::<crate::settings::Settings>().select_on_hover;
-        let p = Palette::for_window(window);
         let tile_w = self.grid_tile_w();
-        let thumb_px = picture_px(self.grid_thumb_px(), px(self.icon_size), window.scale_factor());
+        let visual_px = px(self.icon_size);
+        let thumb_px = picture_px(self.grid_thumb_px(), visual_px, window.scale_factor());
         let ext = ExtDisplay::from_settings(cx.global::<crate::settings::Settings>());
         let renamed = self.renamed.clone();
         let compare_marks = self.compare_marks(cx);
-        let mut g = GridCellCtx {
-            hover_select,
-            p,
-            tile_w,
-            row_h: px(0.),
-            thumb_px,
-            style: GridStyle::Tiles,
-            visual_px: px(self.icon_size),
-            ext,
-            renamed,
-            hover: p.hover,
-            compare_marks,
-            heat_now: cx.global::<crate::settings::Settings>().heatmap.then(now_ms),
-            cell_lines: 0,
-        };
+        let heat_now = cx.global::<crate::settings::Settings>().heatmap.then(now_ms);
         let gap = self.grid_gap();
         let count = self.visible.len();
-        let mut visible_rows = Vec::with_capacity(last.saturating_sub(first));
-        for r in first..last {
-            let (_, row_h) = layout.rows[r];
-            g.row_h = px(row_h);
-            let start = r * cols;
-            let len = cols.min(count.saturating_sub(start));
-            let mut row = h_flex().relative().w_full().h(px(row_h)).gap(gap).items_start();
-            for c in 0..len {
-                let vi = start + c;
-                g.cell_lines = layout.lines.get(vi).copied().unwrap_or(1) as usize;
-                if let Some(cell) = self.grid_cell(vi, None, &g, window, cx) {
-                    row = row.child(cell);
+        let list_layout = layout.clone();
+        let vh = VirtualListScrollHandle::from(base.clone());
+        let list = v_virtual_list(
+            cx.entity(),
+            "grid-var-rows",
+            row_sizes,
+            move |this, range, window, cx| {
+                let p = Palette::for_window(window);
+                let mut g = GridCellCtx {
+                    hover_select,
+                    p,
+                    tile_w,
+                    row_h: px(0.),
+                    thumb_px,
+                    style: GridStyle::Tiles,
+                    visual_px,
+                    ext,
+                    renamed: renamed.clone(),
+                    hover: p.hover,
+                    compare_marks: compare_marks.clone(),
+                    heat_now,
+                    cell_lines: 0,
+                };
+                let mut visible_rows: Vec<AnyElement> = Vec::with_capacity(range.len());
+                for r in range {
+                    let (_, row_h) = list_layout.rows[r];
+                    g.row_h = px(row_h);
+                    let start = r * cols;
+                    let len = cols.min(count.saturating_sub(start));
+                    let mut row = h_flex()
+                        .relative()
+                        .w_full()
+                        .h(px(row_h))
+                        .gap(gap)
+                        .items_start();
+                    for c in 0..len {
+                        let vi = start + c;
+                        g.cell_lines = list_layout.lines.get(vi).copied().unwrap_or(1) as usize;
+                        if let Some(cell) = this.grid_cell(vi, None, &g, window, cx) {
+                            row = row.child(cell);
+                        }
+                    }
+                    visible_rows.push(row.into_any_element());
                 }
-            }
-            visible_rows.push(row.into_any_element());
-        }
-        let first_top = layout.rows.get(first).map(|r| r.0).unwrap_or(0.);
-        let content_h = EXPLORER_GRID_PAD_TOP + layout.total + EXPLORER_GRID_PAD_BOTTOM;
-        div()
-            .id("grid-var")
-            .flex_1()
-            .min_h_0()
-            .w_full()
-            .overflow_y_scroll()
-            .track_scroll(&base)
-            // Rebuild the visible slices whenever the wheel/trackpad moves the offset; without this
-            // the scroller moved its already-built first rows and never requested the next ones.
-            .on_scroll(cx.listener(|_, _: &ScrollEvent, _, cx| cx.notify()))
-            .child(
-                div()
-                    .relative()
-                    .w_full()
-                    .h(px(content_h))
-                    .child(
-                        v_flex()
-                            .absolute()
-                            .top(px(EXPLORER_GRID_PAD_TOP + first_top))
-                            .left(px(EXPLORER_GRID_PAD_LEFT))
-                            .right(px(0.))
-                            .children(visible_rows),
-                    ),
-            )
-            .into_any_element()
+                visible_rows
+            },
+        )
+        .with_sizing_behavior(ListSizingBehavior::Infer)
+        .track_scroll(&vh)
+        .flex_1()
+        .min_h_0()
+        .w_full()
+        .pt(px(EXPLORER_GRID_PAD_TOP))
+        .pb(px(EXPLORER_GRID_PAD_BOTTOM))
+        .pl(px(EXPLORER_GRID_PAD_LEFT));
+        list.into_any_element()
     }
 
     /// The details list's empty strip on its right, for this list's width (see [`details_gutter`]).
@@ -7683,6 +7677,7 @@ impl FolderView {
                                 // at Explorer's inner width; the rename box clips the 10 px overflow.
                                 .when(wraps, |d| d.w(px(box_w + 4.)).flex_shrink_0())
                                 .when(!wraps, |d| d.w_full())
+                                .when(tiles_like, |d| d.text_center())
                                 .editor_padding(gpui::Edges::default())
                                 .text_size(list_text)
                                 .line_height(px(if wraps { RENAME_WRAP_LINE } else { self.name_line_h }))
@@ -11772,7 +11767,8 @@ impl FolderView {
                             .line_height(px(self.name_line_h))
                             .font_weight(name_weight)
                             .font_family(name_family.clone())
-                            .px_0(),
+                            .px_0()
+                            .editor_padding(gpui::Edges::default()),
                     ))
                     .into_any_element(),
                 None => {
@@ -12586,8 +12582,9 @@ impl FolderView {
                     .when(
                         list_body && cx.global::<crate::settings::Settings>().show_scrollbar,
                         |d| {
+                            let base = self.scroll_base();
                             d.child(
-                                Scrollbar::vertical(&self.scroll)
+                                Scrollbar::vertical(&base)
                                     .id("list-scrollbar")
                                     .mode(scrollbar_mode()),
                             )
@@ -14496,7 +14493,7 @@ const LIST_TEXT_SLACK: f32 = 3.;
 /// name rel `(20,0)` in an 80 px item. Files had added 22 px of padding before the icon, which put the icon 26 px in and the name
 /// 48 px in: the selection box then had a 22 px empty strip left of the icon and 5 px right of the name — "选中后的框子 Files 的
 /// 明显左边空出一大节" (the user, 2027-01-01). 4 px puts both back where Explorer has them.
-const LIST_ROW_LEFT_PAD: f32 = 29.;
+const LIST_ROW_LEFT_PAD: f32 = 4.;
 /// The space between a List row's 16 px icon and its name: Explorer's image ends at 4 + 16 = 20 and its name box starts there too,
 /// so the gap is zero (the glyph's own left bearing keeps the ink off the icon).
 const LIST_ICON_TEXT_GAP: f32 = 2.;
