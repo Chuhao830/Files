@@ -1360,10 +1360,14 @@ impl FolderView {
         };
         // Explorer's box stays one line in Details, List, small icons and Content; the icon grids and Tiles wrap it
         // (measured on Windows 11, 96 DPI).
-        let max_lines = if self.rename_wraps() { 40 } else { 1 };
+        let wraps = self.rename_wraps();
+        let max_lines = if wraps { 40 } else { 1 };
         let input = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .auto_grow(1, max_lines)
+                // Single-line layouts keep the whole name on one line (no soft wrap: a wrapped name in a
+                // 19 px box painted its later rows over the suffix); only Tiles/icon grids wrap.
+                .soft_wrap(wraps)
                 .submit_on_enter(true)
                 .default_value(name)
         });

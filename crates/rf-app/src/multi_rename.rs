@@ -101,9 +101,11 @@ impl FolderView {
         // different lengths
         let e = self.entry(lead);
         let at = if e.is_dir() || self.hidden_extension(lead, cx).is_some() { lead_text.len() } else { e.stem_len().min(lead_text.len()) };
+        let wraps = self.rename_wraps();
         let input = cx.new(|cx| {
                 TextareaState::new(window, cx)
-                    .auto_grow(1, 8)
+                    .auto_grow(1, if wraps { 8 } else { 1 })
+                    .soft_wrap(wraps)
                     .submit_on_enter(true)
                     .default_value(lead_text.clone())
             });

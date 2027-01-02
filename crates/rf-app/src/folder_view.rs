@@ -14481,7 +14481,10 @@ const LIST_PAD_LEFT: f32 = 14.;
 const LIST_COL_MIN: f32 = 80.;
 /// Explorer List's measured minimum cell width for its shortest 12 px names: an 88 px cell whose
 /// 2 px column gap makes the 90 px pitch measured for "T001.xlsx" at 100 % on the user's Explorer.
-const LIST_COL_FIT_MIN: f32 = 96.;
+const LIST_COL_FIT_MIN: f32 = 80.;
+/// The shortest fitted List column: the user's Explorer item for "T001.xlsx" is 80 px wide with the
+/// icon at rel x 4 and the name at x 20, leaving only ~4 px right of the name (a 96 px floor padded
+/// short columns with ~20 px of empty space on the right).
 /// Slack between the measured ink of the longest name and the column it sits in. Measured on the user's Explorer (UIA, 2027-01-01,
 /// `E:\Proe\程序单` in List): item `(342,369,80,20)`, icon rel `(4,0)` 16 px, name rel `(20,0)` 56 px wide — so the item is
 /// `4 + 16 + text + 4` and keeps 4 px right of the name. With the 3 px HarfBuzz slack below, 8 px reproduces that 80 px item and
