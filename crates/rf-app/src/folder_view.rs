@@ -6657,7 +6657,7 @@ impl FolderView {
                 }
                 most = most.max(w);
             }
-            widths.push((most + LIST_TEXT_SLACK + self.list_cell_chrome() + LIST_FIT_MARGIN).max(most + self.list_cell_chrome() + RENAME_BOX_CHROME - 1. + LIST_FIT_MARGIN).clamp(LIST_COL_FIT_MIN, LIST_COL_MAX));
+            widths.push((most + LIST_TEXT_SLACK + self.list_cell_chrome() + LIST_FIT_MARGIN).max(most + self.list_cell_chrome() + RENAME_BOX_CHROME - 1. + LIST_FIT_MARGIN - f32::from(self.list_column_gap())).clamp(LIST_COL_FIT_MIN, LIST_COL_MAX));
         }
         self.list_widths = Some((key, widths.clone()));
         widths
@@ -6725,7 +6725,7 @@ impl FolderView {
             }
             most = most.max(w);
         }
-        let w = (most + LIST_TEXT_SLACK + self.list_cell_chrome() + LIST_FIT_MARGIN).max(most + self.list_cell_chrome() + RENAME_BOX_CHROME - 1. + LIST_FIT_MARGIN).max(LIST_COL_MIN);
+        let w = (most + LIST_TEXT_SLACK + self.list_cell_chrome() + LIST_FIT_MARGIN).max(most + self.list_cell_chrome() + RENAME_BOX_CHROME - 1. + LIST_FIT_MARGIN - f32::from(self.list_column_gap())).max(LIST_COL_MIN);
         self.list_fit = Some((key, w));
         w
     }
