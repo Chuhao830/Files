@@ -423,11 +423,25 @@ fn content_rect(b: &Bgra) -> Option<(u32, u32, u32, u32)> {
     None
 }
 
-/// A square drawing brought to `size` px on its longer side: scaled with CatmullRom so
-/// smaller provider thumbnails can fill a larger tile (and oversized shell results fit it).
+/// A square drawing changed to `size` px on its longer side with CatmullRom (pictures that already
+/// fit are left as they are; see [`scale_to`] for the smaller-thumbnail retry that also scales up).
 fn fit_to(b: Bgra, size: u32) -> Bgra {
+    resample_to(b, size, false)
+}
+
+/// Like [`fit_to`], but also scales a smaller picture up to `size` (for a thumbnail provider capped
+/// below Explorer's extra-large tile).
+fn scale_to(b: Bgra, size: u32) -> Bgra {
+    resample_to(b, size, true)
+}
+
+fn resample_to(b: Bgra, size: u32, allow_upscale: bool) -> Bgra {
     let longest = b.width.max(b.height);
-    if size == 0 || longest == size || b.data.len() != (b.width as usize) * (b.height as usize) * 4 {
+    if size == 0
+        || longest == size
+        || (!allow_upscale && longest <= size)
+        || b.data.len() != (b.width as usize) * (b.height as usize) * 4
+    {
         return b;
     }
     let side = |v: u32| ((v as u64 * size as u64 + longest as u64 / 2) / longest as u64).max(1) as u32;
@@ -473,7 +487,7 @@ fn smaller_thumbnail(factory: &IShellItemImageFactory, size: u32, flags: SIIGBF)
             && b.width > 0
             && b.height > 0
         {
-            return Some(fit_to(b, size));
+            return Some(scale_to(b, size));
         }
     }
     None
