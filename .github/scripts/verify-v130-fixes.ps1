@@ -156,6 +156,9 @@ Start-Sleep -Milliseconds 400
 [System.Windows.Forms.SendKeys]::SendWait($longName)
 Start-Sleep -Milliseconds 800
 Save-Shot (Join-Path $out 'files-search-long.png')
+[System.Windows.Forms.SendKeys]::SendWait('^a')
+Start-Sleep -Milliseconds 500
+Save-Shot (Join-Path $out 'files-search-long-selected.png')
 Log 'search long captured'
 
 # 4: icon grids wheel scroll
